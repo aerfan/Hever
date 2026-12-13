@@ -1358,7 +1358,7 @@ function overview(x) {
   const avg = (k) => prev.length ? prev.reduce((a, d) => a + num(d, k), 0) / prev.length : null;
   const tl = (label, keys, href) => { const n = keys.reduce((a, k) => a + num(td, k), 0), av = prev.length ? keys.reduce((a, k) => a + avg(k), 0) : null;
     const d = av == null || !x.stats?.length ? "" : n > av ? `<span class="up">↑ ${(n - av).toFixed(1).replace(/\.0$/, "")} vs 7-day avg</span>` : n < av ? `<span class="dn">↓ ${(av - n).toFixed(1).replace(/\.0$/, "")} vs 7-day avg</span>` : '<span>same as 7-day avg</span>';
-    return `<a class="tile" href="${href}"><span class="tl">${esc(label)}</span><b>${x.stats?.length ? n : "—"}</b>${d}</a>`; };
+    return `<a class="tile" href="${href}"><span class="tl">${esc(label)}</span><b>${x.stats?.length ? n : "–"}</b>${d}</a>`; };
   V("kpis").html = tl("Reviews today", ["approve", "changes", "comment"], "#work/done") + tl("Approved", ["approve"], "#work/done") + tl("Changes requested", ["changes"], "#work/done") + tl("Builds", ["ok", "failed"], "#work/done");
 
   if (x.stats) {
@@ -2027,7 +2027,7 @@ const FEATURES = [
 const LANES = [["words", "Docs only"], ["light", "Small code"], ["screens", "Screens"], ["critical", "Big or risky"]];
 const ruleByKey = (k) => (S.rules?.catalog ?? []).find((r) => r.key === k);
 function ruleSelect(k, label) {
-  const r = ruleByKey(k); if (!r) return '<span class="dim">—</span>';
+  const r = ruleByKey(k); if (!r) return '<span class="dim">–</span>';
   const v = ruleVal(r);
   return `<select class="rsel" id="r-${esc(k).replace(/\./g, "-")}" data-rule-choice="${esc(k)}" aria-label="${esc(label ?? r.label)}">${(r.choices ?? []).map((c) => `<option value="${esc(c)}"${String(c) === String(v) ? " selected" : ""}>${esc(r.choiceLabels?.[c] ?? (c === "" ? "Default" : c))}</option>`).join("")}</select>`;
 }
@@ -2047,7 +2047,7 @@ function agentsPage() {
     return `<div class="fcard${v ? " on" : ""}"><div class="fch"><span class="aic"><i class="ph ph-${icon}" aria-hidden="true"></i></span><span class="sp"></span><button class="tsw" role="switch" aria-checked="${v}" aria-label="${esc(title)}" data-set2="rule.${esc(k)}:${!v}"><span class="knob"></span></button></div><b>${esc(title)}</b><div class="msub">${esc(sub)}</div>${rel.length ? `<a class="fset" href="#agents/reviewer/${id}"><i class="ph ph-gear-six" aria-hidden="true"></i>Settings</a>` : ""}</div>`;
   }).join("");
   const has = (k) => !!ruleByKey(k);
-  V("modelsR").html = `<div class="mtop"><span class="dim">Claude effort</span>${ruleSelect("reviewer.effort", "Claude effort")}</div><div class="tablewrap"><table class="mtable"><thead><tr><th>PR type</th><th>Claude</th><th>Codex</th><th>Codex effort</th><th>Antigravity</th></tr></thead><tbody>${LANES.map(([l, name]) => `<tr><th scope="row">${name}</th><td>${ruleSelect("reviewer.claudeModel." + l, "Claude for " + name)}</td><td>${ruleSelect("reviewer.codex.laneModel." + l, "Codex for " + name)}</td><td>${ruleSelect("reviewer.codex.laneEffort." + l, "Codex effort for " + name)}</td><td>${has("reviewer.fallback.agyModel." + l) ? ruleSelect("reviewer.fallback.agyModel." + l, "Antigravity for " + name) : '<span class="dim">—</span>'}</td></tr>`).join("")}</tbody></table></div>`;
+  V("modelsR").html = `<div class="mtop"><span class="dim">Claude effort</span>${ruleSelect("reviewer.effort", "Claude effort")}</div><div class="tablewrap"><table class="mtable"><thead><tr><th>PR type</th><th>Claude</th><th>Codex</th><th>Codex effort</th><th>Antigravity</th></tr></thead><tbody>${LANES.map(([l, name]) => `<tr><th scope="row">${name}</th><td>${ruleSelect("reviewer.claudeModel." + l, "Claude for " + name)}</td><td>${ruleSelect("reviewer.codex.laneModel." + l, "Codex for " + name)}</td><td>${ruleSelect("reviewer.codex.laneEffort." + l, "Codex effort for " + name)}</td><td>${has("reviewer.fallback.agyModel." + l) ? ruleSelect("reviewer.fallback.agyModel." + l, "Antigravity for " + name) : '<span class="dim">–</span>'}</td></tr>`).join("")}</tbody></table></div>`;
   agentRules("rulesR", [["Reviewer caps", "Volume and time", "How much it runs, and for how long."], ["Reviewer lanes", "PR sizes", "How PRs are sorted by size."]]);
   const shown = new Set([...FEATURES.flatMap((f) => [f[1], ...f[5]]), "reviewer.effort", ...LANES.flatMap(([l]) => ["reviewer.claudeModel." + l, "reviewer.codex.laneModel." + l, "reviewer.codex.laneEffort." + l, "reviewer.fallback.agyModel." + l])]);
   const placed = new Set(["Reviewer caps", "Reviewer lanes", ...USAGE_SECS.map((x) => x[0])]);
@@ -2077,7 +2077,7 @@ const FB_NAME = { codex: "Codex", agy: "Antigravity" };
 function usagePage(x) {
   V("urange").html = [[7, "7 days"], [14, "14 days"]].map(([d, l]) => `<button class="${URANGE === d ? "sel" : ""}" role="radio" aria-checked="${URANGE === d}" data-urange="${d}">${l}</button>`).join("");
   const st = (x.stats ?? []).slice(-URANGE), sm = (k) => st.reduce((a, d) => a + num(d, k), 0);
-  const t = (label, n) => `<div class="tile"><span class="tl">${esc(label)}</span><b>${st.length ? n : "—"}</b><span>last ${URANGE} days</span></div>`;
+  const t = (label, n) => `<div class="tile"><span class="tl">${esc(label)}</span><b>${st.length ? n : "–"}</b><span>last ${URANGE} days</span></div>`;
   V("utiles").html = t("Reviews", sm("approve") + sm("changes") + sm("comment")) + t("Approved", sm("approve")) + t("Builds finished", sm("ok")) + t("Builds failed", sm("failed"));
   if (!S.rules?.catalog) return;
   if (document.activeElement?.matches?.("input,select,textarea") && document.activeElement.closest("#p-usage")) return;
