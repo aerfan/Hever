@@ -844,6 +844,19 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
 .brand .railbtn{margin-left:auto;width:30px;height:30px;min-height:30px;padding:0;justify-content:center;border-radius:7px}
 .brand .railbtn i.ph{font-size:17px}
 @media (min-width:821px){.app.rail .brand{flex-direction:column;gap:14px;padding:2px 0 16px}.app.rail .brand .railbtn{margin-left:0}.app.rail .brand .lamp{display:none}}
+
+.wfilters .fchip2{gap:6px;padding:0 10px 0 12px;height:32px;border-color:var(--line);background:transparent;transition:border-color .15s,background .15s}
+.wfilters .fchip2:hover{background:var(--raise)}
+.wfilters .fchip2:focus-within{border-color:var(--ring);box-shadow:0 0 0 3px oklch(0.556 0 0 / .35)}
+.wfilters .fchip2.set{border-color:var(--accent);background:var(--ok-bg)}
+.wfilters .fchip2 select,:root:not([data-theme=light]) .wfilters .fchip2 select{field-sizing:content;background:transparent;box-shadow:none;border:0;height:auto;min-height:0;padding:0;font:500 13px var(--sans);color:var(--fg);outline:none}
+.wfilters .fchip2>span{font-size:13px}
+.wfilters .fchip2 i.ph{position:static;font-size:12px;margin-left:-2px}
+@media (max-width:820px){.wfilters .fchip2{height:36px}}
+
+@media (min-width:821px){.wrow{grid-template-columns:24px 28px minmax(0,1fr) 230px 32px}.wrow>.pill{justify-self:center;text-align:center;white-space:nowrap}}
+.wrow>.pill{display:inline-flex;align-items:center;justify-content:center;height:22px;line-height:1}
+.wmore>summary i.ph{font-size:18px;line-height:1;display:block}
 </style>
 </head>
 <body class="loading">
@@ -2247,7 +2260,7 @@ function workDone(x) {
   const box = $("wdone");
   if (box.querySelector("details[open]") || $("wfilters").contains(document.activeElement)) return;
   const all = doneRows(x), repos = [...new Set(all.map((r) => r.repo).filter(Boolean))];
-  const chip = (k, label, opts) => `<label class="fchip2"><span>${label}</span><select data-wf="${k}">${Object.entries(opts).map(([v, l]) => `<option value="${esc(v)}"${WF[k] === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><i class="ph ph-caret-down" aria-hidden="true"></i></label>`;
+  const chip = (k, label, opts) => `<label class="fchip2${WF[k] !== (k === "days" ? "7" : "all") ? " set" : ""}"><span>${label}</span><select data-wf="${k}">${Object.entries(opts).map(([v, l]) => `<option value="${esc(v)}"${WF[k] === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><i class="ph ph-caret-down" aria-hidden="true"></i></label>`;
   V("wfilters").html = chip("agent", "Agent", { all: "All", Reviewer: "Reviewer", Builder: "Builder" }) + chip("status", "Status", W_STATUS)
     + (repos.length > 1 ? chip("repo", "Repo", Object.fromEntries([["all", "All"], ...repos.map((r) => [r, r.split("/").pop()])])) : "")
     + chip("days", "Date", { "1": "Today", "7": "7 days", "30": "30 days", all: "All" }) + '<span class="sp"></span><button class="small" data-wcsv="1"><i class="ph ph-download-simple" aria-hidden="true"></i>Export CSV</button>';
