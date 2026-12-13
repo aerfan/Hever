@@ -34,11 +34,12 @@
     {
       "id": "openrouter",
       "label": "OpenRouter",
+      "legworkOnly": true,
       "kind": "cli",
       "models": [
-        { "id": "google/flash", "tier": 1 },
-        { "id": "moonshotai/kimi", "tier": 2 },
-        { "id": "qwen/qwen-max", "tier": 2 }
+        { "id": "google/flash", "kinds": ["quick"], "tier": 1 },
+        { "id": "moonshotai/kimi", "kinds": ["quick"], "tier": 2 },
+        { "id": "qwen/qwen-max", "kinds": ["quick"], "tier": 2 }
       ],
       "meter": "unknown",
       "tools": [],

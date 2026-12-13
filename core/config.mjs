@@ -1,4 +1,5 @@
 // Shared config loading for meter.mjs and route.mjs. Standalone: imports nothing from the rest of Pitwall.
+import { managed } from './auto.mjs';
 import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
@@ -49,7 +50,10 @@ const merge = (a, b) => {
 export function loadRouteConfig(file) {
   const f = file || process.env.PITWALL_ROUTE_CONFIG || join(CORE_DIR, "route.config.json");
   let raw = {};
-  try { raw = JSON.parse(readFileSync(f, "utf8")); } catch {}
+  try { raw = JSON.parse(readFileSync(f, "utf8")); }
+  catch (e) {
+    if (e.code !== "ENOENT" || file || process.env.PITWALL_ROUTE_CONFIG) throw new Error("Cannot read the selected provider configuration");
+  }
   const c = merge(DEFAULTS, raw);
   if (!Array.isArray(raw.accounts) || !raw.accounts.length) c.accounts = DEFAULTS.accounts;
   c.accounts = c.accounts.filter((a) => a && a.key).map((a) => ({ key: String(a.key), label: a.label || String(a.key), configDir: expand(a.configDir || "~/.claude"), tokenEnv: a.tokenEnv || "" }));
@@ -57,6 +61,8 @@ export function loadRouteConfig(file) {
     ...(p.kind === 'claude' ? { configDir: expand(p.configDir || '~/.claude') } : {}),
     ...(p.reviewMcpConfig ? { reviewMcpConfig: expand(isAbsolute(p.reviewMcpConfig) || /^~/.test(p.reviewMcpConfig) ? p.reviewMcpConfig : resolve(dirname(f), p.reviewMcpConfig)) } : {}),
     ...(p.meter?.kind === 'file' ? { meter: { ...p.meter, path: expand(isAbsolute(p.meter.path) || /^~/.test(p.meter.path) ? p.meter.path : resolve(dirname(f), p.meter.path)) } } : {}) }));
+  delete c.autoDir;
+  managed(c, f, raw);
   c.roles = { ...c.roles, ...readRoleSettings(c) };
   return c;
 }

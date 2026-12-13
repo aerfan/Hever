@@ -5,7 +5,19 @@ export const ROLES = ['builder', 'reviewer', 'quick', 'live'];
 const idOK = (s) => typeof s === 'string' && /^[a-zA-Z0-9_][\w.-]{0,63}$/.test(s) && !['__proto__', 'constructor', 'prototype'].includes(s);
 const modelOK = (s) => typeof s === 'string' && /^[\w][\w./:-]{0,159}$/.test(s);
 const tierOf = (m, i, n) => ({ haiku: 1, sonnet: 3, opus: 4, fable: 4 }[m] ?? Math.max(1, Math.min(4, Math.round(1 + i * 3 / Math.max(1, n - 1)))));
-export const roleFor = ({ role, kind }) => ROLES.includes(role) ? role : ['build', 'fix', 'finish', 'check'].includes(kind) ? 'builder' : kind === 'review' ? 'reviewer' : kind === 'live' ? 'live' : 'quick';
+export const localDecision = (kind) => ['merge', 'fold', 'approved', 'can-merge'].includes(kind);
+export const roleFor = ({ role, kind }) => localDecision(kind) ? null : ROLES.includes(role) ? role : ['build', 'fix', 'finish', 'check', 'held'].includes(kind) ? 'builder' : kind === 'review' ? 'reviewer' : kind === 'live' ? 'live' : 'quick';
+
+// Only this closed shape can be converted to a legwork prompt. No arbitrary text or identifiers cross the boundary.
+export function quickPrompt(job) {
+  if (job?.kind !== 'quick' || job.task !== 'summarize-counts' || !['public', 'synthetic'].includes(job.source)
+    || Object.keys(job).some(k => !['kind', 'task', 'source', 'counts'].includes(k))) return null;
+  const c = job.counts;
+  if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).sort().join(',') !== 'failed,passed,pending') return null;
+  const { passed, failed, pending } = c;
+  if (![passed, failed, pending].every(n => Number.isSafeInteger(n) && n >= 0 && n <= 9999)) return null;
+  return `Summarize these check counts in one sentence: ${passed} passed, ${failed} failed, ${pending} pending. Do not recommend an action.`;
+}
 
 export function providersFor(config) {
   let list = config.providers;
@@ -43,6 +55,11 @@ export function providersFor(config) {
     if (meter !== 'claude' && meter !== 'unknown' && !(meter?.kind === 'file' && typeof meter.path === 'string' && meter.path.trim())) throw new Error(`provider config: invalid meter on ${p.id}`);
     if (meter === 'claude' && p.kind !== 'claude') throw new Error(`provider config: Claude meter requires a Claude account`);
     const out = { ...p, models: normalized, tools: p.tools ?? [], meter, label: p.label || p.id, account: p.id, configDir: p.configDir ?? '', tokenEnv: p.tokenEnv ?? '' };
+    if (p.legworkOnly !== undefined && typeof p.legworkOnly !== 'boolean') throw new Error('legworkOnly must be a boolean');
+    if (p.legworkOnly || /^openrouter$/i.test(p.id)) {
+      if (p.kind !== 'cli' || out.tools.length || p.checkedBy) throw new Error('legwork providers must be tool-free CLIs without a checker');
+      out.legworkOnly = true;
+    }
     if (p.kind === 'cli') {
       out.input ??= 'stdin'; out.timeoutSeconds ??= 5400;
       if (!Array.isArray(p.command) || !p.command.length || !p.command.every((a) => typeof a === 'string' && !a.includes('\0')) || !p.command[0].trim()
@@ -68,10 +85,22 @@ export function rolePick(config, role) {
 
 export function providerInvocation(config, route, { promptFile, runDir, cwd }) {
   const p = providersFor(config).find((p) => p.id === route.provider);
+  if (localDecision(route.kind)) throw new Error('a local decision cannot start a provider');
+  if (p?.legworkOnly) throw new Error('legwork cannot run with a repository prompt; use quickPrompt with an isolated, read-only adapter');
   const m = p?.models.find((m) => m.id === route.model);
   if (!p || p.kind !== 'cli' || route.builder !== 'cli' || !m || (m.kinds && !m.kinds.includes(route.kind) && !(route.kind === 'check' && m.kinds.some((k) => ['build', 'fix', 'finish'].includes(k)))) || (m.sizes && !m.sizes.includes(route.size))) throw new Error('selected CLI provider/model is no longer configured for this job; route again');
   const values = { promptFile, runDir, cwd, kind: route.kind, size: route.size ?? '', model: route.model, provider: p.id };
   const [file, ...args] = p.command.map((a) => /^\{\w+\}$/.test(a) ? (Object.hasOwn(values, a.slice(1, -1)) ? String(values[a.slice(1, -1)]) : (() => { throw new Error(`unknown provider command placeholder ${a}`); })()) : a);
+  if (config.autoDir && p.adapter === 'codex') {
+    const exec = args.indexOf('exec');
+    if (exec < 0) throw new Error('missing Codex exec command');
+    if (route.model !== 'default') args.splice(exec + 1, 0, '--model', route.model);
+    if (route.kind === 'review') {
+      args.splice(exec + 1, 0, '--skip-git-repo-check', '--output-last-message', runDir + '/primary.md');
+      args[args.indexOf('--sandbox') + 1] = 'read-only';
+      args.splice(args.indexOf('--add-dir'), 2);
+    }
+  }
   return { file, args, stdin: p.input === 'stdin', timeoutMs: p.timeoutSeconds * 1000 };
 }
 

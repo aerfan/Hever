@@ -1,6 +1,7 @@
 // node runner.mjs <prompt file> <log file> <model> <checkout dir> [claude|cli] [kind] [size] [provider] [nopush]
 // Started detached by tick.mjs. Streams one local tool's output, writes a heartbeat every 20 seconds,
 // and appends the shared runner_exit line when it ends. Then it asks for a new tick.
+import { guidance } from '../core/guidance.mjs';
 import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, extname, isAbsolute, join } from "node:path";
@@ -77,6 +78,11 @@ function finish(code) {
 }
 
 // claude needs pipes (it can exit at once when its stdout is a plain file on Windows), so this parent holds them.
+let suggestions = "";
+if (provider) try {
+  const request = JSON.parse(readFileSync(join(dirname(logFile), "advice-request.json"), "utf8"));
+  suggestions = await guidance(loadRouteConfig(), provider, request.advisor, request.context, dirname(logFile));
+} catch {}
 let launched;
 try { launched = launch(); } catch (e) { logLine({ type: "runner_error", message: String(e.message) }); finish(127); }
 if (launched) {
@@ -87,6 +93,6 @@ if (launched) {
   child.stderr?.on("data", (d) => appendFileSync(logFile, d));
   // If a tool exits before it reads the prompt, EPIPE must not crash this runner.
   child.stdin?.on("error", (e) => logLine({ type: "runner_error", message: `stdin: ${e.message}` }));
-  try { child.stdin?.end(launched.stdin ? readFileSync(promptFile, "utf8") : undefined); } catch (e) { logLine({ type: "runner_error", message: `prompt: ${e.message}` }); }
+  try { child.stdin?.end(launched.stdin ? readFileSync(promptFile, "utf8") + suggestions : undefined); } catch (e) { logLine({ type: "runner_error", message: `prompt: ${e.message}` }); }
   child.on("close", (code) => finish(code));
 }

@@ -1,14 +1,17 @@
+import {portfolio,reviewFile} from "./projects.mjs";
 // Pitwall server. Plain node, no npm. 127.0.0.1 only (plus an optional Tailscale door).
 // A "brain" command is the one source of truth: this server reads `<brain> --json` and runs whitelisted
 // `<brain> <verb> ...` calls (contract: docs/state-schema.md). It never writes the brain's own files.
 // `--demo` (or PITWALL_DEMO=1) serves a made-up state instead, writes no files and starts no door.
 import http from "node:http";
+import { reviewHistory } from "./review-history.mjs";
 import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync as writeFileSyncReal, appendFileSync as appendFileSyncReal, existsSync, readdirSync, statSync, utimesSync, unlinkSync, openSync, readSync, closeSync, mkdirSync } from "node:fs";
 import { join, basename, dirname, isAbsolute } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
 import { startDoor } from "./door.mjs";
+import { projectFollowUp } from "./follow-up.mjs";
 import { parseBuildLine, FAILED, NOT_RESULT } from "./buildlog.mjs";
 import { loadRouteConfig } from "../core/config.mjs";
 import { validateRoleSetting } from "../core/provider-settings.mjs";
@@ -24,6 +27,7 @@ const DATA = process.env.PITWALL_DATA || (DEMO ? join(tmpdir(), "pitwall-demo") 
 if (!DEMO) try { mkdirSync(DATA, { recursive: true }); } catch {} // first run: the folder does not exist yet
 const readConfig = () => { try { return JSON.parse(readFileSync(join(DATA, "config.json"), "utf8")); } catch { return {}; } };
 const CFG = readConfig();
+const extraProjects=portfolio(DATA);
 const C = join(homedir(), ".claude");
 const P = CFG.paths ?? {};
 // Log folders come from config.json "paths". Without them these point at an empty folder in DATA, so the log
@@ -176,10 +180,13 @@ function allVerdicts() {
       if (!m) continue;
       const f = join(REVIEW_RUNS, d, `send-${m[2]}.json`);
       if (!existsSync(f)) continue;
-      out.push({ repo: m[1], n: Number(m[2]), event: readJson(f, {}).event ?? "?", t: new Date(statSync(f).mtimeMs).toISOString(), url: fill(UI.links.pr, { repo: m[1], n: m[2] }) });
+      // A send payload is written before the GitHub request; it is not a posting receipt.
+      const request = readJson(f, {}) ?? {};
+      out.push({ repo: m[1], n: Number(m[2]), head: request.commit_id, event: "SAVED", verdict: request.event ?? "?", posted: false, publication: "unverified", t: new Date(statSync(f).mtimeMs).toISOString(), url: fill(UI.links.pr, { repo: m[1], n: m[2] }) });
     }
   } catch {}
-  verdictCache = { at: Date.now(), v: out.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)) };
+  const receipts = tailLines(join(WATCHER, "review-receipts.jsonl"), 10000, 3000000);
+  verdictCache = { at: Date.now(), v: reviewHistory(out, receipts, (repo,n)=>fill(UI.links.pr,{repo,n})) };
   return verdictCache.v;
 }
 function builds() {
@@ -194,7 +201,7 @@ function stats(vs, bs) {
   const days = [];
   for (let i = 13; i >= 0; i--) days.push(localDay(Date.now() - i * 864e5));
   const row = Object.fromEntries(days.map((d) => [d, { approve: 0, changes: 0, comment: 0, ok: 0, failed: 0 }]));
-  for (const v of vs) { const r = row[localDay(Date.parse(v.t))]; if (r) r[v.event === "APPROVE" ? "approve" : v.event === "REQUEST_CHANGES" ? "changes" : "comment"]++; }
+  for (const v of vs) { if (v.posted === false || v.event === "SAVED") continue; const r = row[localDay(Date.parse(v.t))]; if (r) r[v.event === "APPROVE" ? "approve" : v.event === "REQUEST_CHANGES" ? "changes" : "comment"]++; }
   // failed, error, timeout and timed (timed out) count as failed; held, stopped, retry (and skipped, cancelled) are not results and are left out; the rest counts as ok.
   for (const b of bs) { const r = row[localDay(Date.parse(b.t))]; if (r && !NOT_RESULT.has(b.outcome)) r[FAILED.has(b.outcome) ? "failed" : "ok"]++; }
   return days.map((d) => ({ day: d, ...row[d] }));
@@ -244,7 +251,12 @@ async function build() {
     const vs = own.verdicts ?? allVerdicts(), bs = own.builds ?? builds();
     const extra = { verdicts: vs.slice(0, 40), builds: bs.slice(0, 40), stats: own.stats ?? stats(vs, bs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? activity(), keeper: own.keeper ?? k,
       at: new Date().toISOString(), port: PORT };
-    cache = { at: Date.now(), data: { ...ap, needsYou: DEMO ? ap.needsYou : stampNeeds(ap.needsYou), extra }, error: null };
+    if(!DEMO){
+      ap.projects=extraProjects.view();
+      const more=ap.projects.flatMap(x=>x.prs??[]);
+      if(more.length)ap.prs=[...(ap.prs??[]),...more.filter(x=>!ap.prs?.some(p=>p.url===x.url))];
+    }
+    cache = { at: Date.now(), data: { ...ap, prFollowUp: projectFollowUp(ap), needsYou: DEMO ? ap.needsYou : stampNeeds(ap.needsYou), extra }, error: null };
   }
   else cache = { ...cache, error: `the brain's --json gave no data: ${r.output.slice(0, 200)}` };
   push();
@@ -274,6 +286,7 @@ function argsFor(verb, args) {
   const a = (Array.isArray(args) ? args : []).map(String);
   if (["pause", "resume"].includes(verb)) return a.length === 1 && ["reviews", "builder", "base", "docker", "all"].includes(a[0]) ? a : null;
   if (verb === "stop") return a.length === 1 && ["reviews", "builder", "base", "all"].includes(a[0]) ? a : null;
+  if (["review", "review-stop"].includes(verb) && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}@[a-f0-9]{40}$/.test(a[0])) return a;
   if (["review", "review-stop", "build"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
   // Held merges (2.12): the Merge and track and Hold buttons of a held-merge card take one PR number. The brain acts only
   // on the commit the card was raised for, and its tick re-checks approval, green checks and open threads first.
@@ -314,7 +327,13 @@ function argsFor(verb, args) {
   // Tailscale: refuse any rule key the brain marks readOnly, and any whose last part names a command, whatever the
   // brain says (2026-12-10, CI trigger "Run a command"; the brain refuses it too).
   if (verb === "set" && a.length === 2 && /^route\.roles(?:\.|$)/.test(a[0])) {
-    try { validateRoleSetting(DEMO ? demo.routeConfig() : loadRouteConfig(), a[0], a[1]); return a; }
+    try {
+      const builder = DEMO ? null : join(DATA, "builder.config.json");
+      const managed = !DEMO && Array.isArray(BRAIN) && BRAIN.includes(builder);
+      const file = managed ? JSON.parse(readFileSync(builder, "utf8")).setupRoute : undefined;
+      validateRoleSetting(DEMO ? demo.routeConfig() : loadRouteConfig(file), a[0], a[1]);
+      return a;
+    }
     catch { return null; }
   }
   // Provider definitions and executable/path fields are local-only, even if a custom brain lists them in setKeys.
@@ -326,6 +345,7 @@ function argsFor(verb, args) {
 
 // ---- logs: only from known folders ------------------------------------------------------------
 function logFile(kind, id) {
+  if (kind === "review" && reviewFile(cache.data?.watcher?.prs ?? [], id)) return join(WATCHER, "runs", id);
   let f = null;
   try { f = logPath(kind, id); } catch {}
   return f && existsSync(f) ? f : null;
@@ -497,7 +517,7 @@ const server = http.createServer(async (req, res) => {
     // Setup: only on this PC (never through the phone door), never in the demo.
     if (url.pathname === "/api/setup") {
       if (DEMO || !setup) return send(res, 404, { error: "no setup in the demo" });
-      if (viaTailnet(req) || !/^(::ffff:)?127.0.0.1$/.test(String(req.socket.remoteAddress ?? ""))) return send(res, 403, { error: "Setup works only on this PC. Open the panel at 127.0.0.1 there." });
+      if (viaTailnet(req) || viaServe(req) || !/^(::ffff:)?127.0.0.1$/.test(String(req.socket.remoteAddress ?? ""))) return send(res, 403, { error: "Setup works only on this PC. Open the panel at 127.0.0.1 there." });
       if (req.method === "GET") return send(res, 200, await setup.status(url.searchParams.get("fresh") === "1"));
       if (req.method !== "POST") return send(res, 405, { error: "GET or POST" });
       if (!originOk(req)) return send(res, 403, { error: "bad origin" });
@@ -507,6 +527,7 @@ const server = http.createServer(async (req, res) => {
       if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "bad body" });
       const pick = {}; for (const k of ["repo", "assignee", "label", "checkout", "model", "branchPrefix", "trustedAuthors"]) if (typeof body[k] === "string") pick[k] = body[k].slice(0, 300);
       const r = await setup.handle(String(body.step ?? ""), pick);
+      if(r.body?.ok && String(body.step).endsWith("Project"))void extraProjects.refresh();
       return send(res, r.code, r.body);
     }
     if (req.method === "POST" && url.pathname === "/api/do") {
@@ -516,13 +537,14 @@ const server = http.createServer(async (req, res) => {
       let body; try { body = JSON.parse(raw); } catch { return send(res, 400, { error: "bad json" }); }
       const args = argsFor(String(body.verb), body.args);
       if (!args) return send(res, 400, { ok: false, output: `not allowed: ${String(body.verb).slice(0, 20)}` });
-      if (DEMO) { // change the made-up state, then push a fresh payload a moment later (the page ignores pushes older than the click)
-        const r = demo.act(String(body.verb), args);
-        setTimeout(() => refresh(true).catch(() => {}), 300);
-        return send(res, 200, r);
+      const r = DEMO ? demo.act(String(body.verb), args) : await runAp([String(body.verb), ...args], 330_000);
+      // Start after any in-flight read so a pre-action snapshot cannot confirm the switch.
+      const fresh = inflight ? inflight.then(() => refresh(true)) : refresh(true);
+      if (r.ok && ["resume", "pause", "stop"].includes(body.verb)) {
+        await fresh;
+        return send(res, 200, { ...r, state: payload() });
       }
-      const r = await runAp([String(body.verb), ...args], 330_000);
-      (inflight ? inflight.then(() => refresh(true)) : refresh(true)).catch(() => {}); // a fresh read that starts after the change
+      fresh.catch(() => {});
       return send(res, 200, r);
     }
     send(res, 404, { error: "not found" });
@@ -585,6 +607,7 @@ function listen(port) {
   });
 }
 listen(BASE_PORT);
+if(!DEMO){void extraProjects.refresh();setInterval(extraProjects.refresh,180000).unref()}
 
 // Phone door: same handler on the Tailscale address (door.mjs): port 80 (http://<name>), else 47800, back to 80 when it frees.
 // The state goes into the payload, and into door.json so ap.mjs --json can raise a needsYou entry.

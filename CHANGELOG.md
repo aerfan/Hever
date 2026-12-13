@@ -2,6 +2,74 @@
 
 What changed in each release. Installers for every version are on the [Releases](https://github.com/suv0/pitwall/releases) page. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Support per-stage provider routing and independent model fallback for additional projects. Preserve every issue comment and reject incomplete pages.
+
+- Build assigned issues across authorized repositories, including issues opened by teammates. Setup shows the target branch for each repository.
+
+- Protect controller-managed primary repositories in Setup and identify design work that requires a separate tool.
+
+- Connect additional repositories in local Setup. Track assigned issues and PRs by repository. Show review authors and exact run logs or activity on Overview and Reviews.
+
+- Show issue sync scope, selected work, model use and new issue discovery. Add optional controller policies for bounded review, evidence checks and duplicate detection.
+
+- Link identified Activity entries to their PRs and issues. Count confirmed GitHub review receipts in the 14-day chart and distinguish unverified submissions.
+
+- Add an optional independent review recovery step. A different model can locate missing evidence for the original checker to verify.
+
+- Pin active reviews above the queue. Show measured step counts or a clearly labeled time comparison, using successful job history instead of a fixed builder timer.
+
+- Show elapsed review time, recent activity and a history-based estimate on active review cards when the controller provides measurements.
+
+## [2.23.0] - 2026-12-13
+
+- Keep failed submissions editable, prevent duplicate requests and check for changed reviews, issues and sync suggestions before acting. Confirm builder schedule changes and cloning. Stop bulk closes on failure and show progress.
+
+- Separate active work, queues and missing checks. Show review outcomes and publication state first, with model names and evidence in Details. Shorten instructions across the dashboard.
+
+- Share controller model selection, cooldown handling, review effort and queue summaries. Verify live branch tips before retrying reviews with older PR metadata.
+
+- Show independent review progress and pending builder checks. Add a shared model selection and review agreement check for controllers.
+
+- Keep the manual review form and priority reviews above long queues.
+
+- Review now supports repository selection, PR links, commit-specific controls and draft progress when the controller supplies a review catalog.
+
+- Builder checks later eligible issues when the first needs an unavailable tool. Automatic routing saves short-window capacity for checks and complex work. Optional title classification is off by default.
+
+## 2.22.0
+
+- Add all panel pages to the desktop tray and reflect provider limits, local reviews, offline status and confirmed switches.
+
+- Show recent local PR work, provider, model, test counts and remaining steps when reported by the controller. Keep GitHub checks separate.
+- Clarify quota limits, improve mobile PR rows and keyboard access, and keep read-only switches locked.
+- Restore Activity and Help retries, confirm Stop even between scans and show Setup progress.
+
+- Continue PR checks and eligible local merges during a Claude quota pause. Skip unavailable PR routes without changing the required checker.
+- Wait for GitHub merge clearance and resolved threads even when a reviewer has approved. Honor blocked labels.
+- Add reusable checks for known failures inherited from the base branch and for isolated follow-up drafts. Repository-specific controllers opt in locally.
+
+## 2.21.0
+
+- Guided Auto checks model availability and capacity before dispatch. It favors stronger eligible models, protects tight quotas and reconsiders providers after reset.
+- Ask a second eligible provider for bounded suggestions when it has measured room. Record the outcome locally. Keep approval and required checks separate.
+- Apply the same catalog to panel role validation and support provider pauses for routed reviews.
+
+## 2.20.0
+
+- Start in read-only GitHub monitoring or let Setup detect signed-in Codex and Claude Code. Auto respects existing local catalogs. Saving previews the selected route. Schedule changes require confirmation from the scheduler.
+- Scope review controls to the repository and commit. Keep queued skips, reconcile existing comments and check the current head before posting.
+- Separate PR follow-up from new builds. Keep verified publication independent of provider capacity. A trusted private draft policy may allow a clearly labelled self-review. Normal review publication still requires distinct models.
+- Render the active screen on updates, wrap the phone header, and include starter workers and prompts in desktop resources.
+
+- Builder distinguishes a pause on new jobs from work still running and can count saved local patches. Review history separates saved verdicts from actual GitHub comments. The PR summary no longer infers merge readiness. Settings shows only roles the controller offers.
+
+- Resume all verifies the switches with the controller. Phone and desktop show quota pauses, accounts switched off and local work separately. Limits also shows current routing decisions and keeps the Codex cap when the brain supports it.
+
+- A routed builder can keep working on another eligible account when a provider reports a quota reset. Pinned jobs and required checks still wait for their chosen provider.
+- Quick now previews a synthetic task rather than a merge. The OpenRouter example accepts only bounded public or synthetic check counts, never repository jobs.
+
 ## 2.19.0
 
 - Who does what: a brain can turn on the role pickers and keep its limit controls (`providerRouting.keepLimits`). Account steering, the Codex week cap, the fallback ladder and model ceilings stay on the page while Builder, Reviewer and Quick follow your picks.
@@ -148,3 +216,8 @@ First public release with installers.
 - **Server:** runs on a fresh machine and on macOS and Linux, blocks framing, serves the home-screen icons and pushes only changes.
 - **Builder:** a Setup page (tool checks, project form, dry run, turn on), issue sync with an Okay step before any comment, trusted authors only, and no second job in one checkout.
 - **Core:** a generic usage meter and model router.
+
+
+### PR follow-up and review-base health
+
+Open PRs have their own read-only view, separate from the issue queue. Review and CI hints do not certify merge readiness. Review-base recovery can show as waiting for a retry rather than two identical active failure cards.

@@ -278,10 +278,10 @@ check("F12 a confirmed fold saves its time and fresh-approval wait on the base P
   && foldedBaseState?.openedAt === foldedBaseState?.lastFoldAt && foldedBaseState?.handledAt === foldedBaseState?.lastFoldAt && foldedBaseState?.branch === foldPr.baseRefName, foldedBaseState);
 const foldTime = Date.parse(foldedBaseState?.lastFoldAt);
 const olderApproval = new Date(foldTime - 1000).toISOString(), newerApproval = new Date(foldTime + 1000).toISOString();
-const baseMergeRun = (submittedAt, rec = foldedBaseState) => {
+const baseMergeRun = (submittedAt, rec = foldedBaseState, extra = {}, pausedUntil) => {
   writeCfg({ merge: { enabled: true } });
-  writeFileSync(join(data, "state.json"), JSON.stringify({ repo: "o/r", prs: { 10: { openedAt: "2026-01-01", handledAt: "2099-01-01", ...rec } } }));
-  gh.clearCalls(); gh.setReply({ reply: foldReplies({ ...foldPr, number: 10, headRefName: "feature", baseRefName: "main", reviewDecision: "APPROVED",
+  writeFileSync(join(data, "state.json"), JSON.stringify({ repo: "o/r", pausedUntil, prs: { 10: { openedAt: "2026-01-01", handledAt: "2099-01-01", ...rec } } }));
+  gh.clearCalls(); gh.setReply({ reply: foldReplies({ ...foldPr, number: 10, headRefName: "feature", baseRefName: "main", reviewDecision: "APPROVED", mergeStateStatus: "CLEAN", ...extra,
     reviews: [{ author: { login: "reviewer" }, state: "APPROVED", commit: { oid: fsha }, submittedAt }] }, [], []) });
   const res = run(TICK, ["--config", cfgFile], env({ PITWALL_DATA: join(root, "fold-meter") }));
   return { res, calls: gh.calls(), state: JSON.parse(readFileSync(join(data, "state.json"), "utf8")) };
@@ -292,6 +292,12 @@ for (const [name, submittedAt] of [["equal to fold time", foldedBaseState.lastFo
   const result = baseMergeRun(submittedAt);
   check(`F14 approval time ${name} cannot bypass the fold guard`, result.res.code === 0 && !result.calls.some((x) => x.startsWith("pr merge")) && result.state.prs[10].wait === freshWait, result);
 }
+for (const extra of [{mergeStateStatus:"BLOCKED"}, {mergeStateStatus:"UNKNOWN"}, {reviewDecision:"REVIEW_REQUIRED"}]) {
+  const r = baseMergeRun(newerApproval, foldedBaseState, extra);
+  check("A green individual approval still respects " + JSON.stringify(extra), r.res.code === 0 && !r.calls.some(x=>x.startsWith("pr merge")) && /not cleared/.test(r.state.prs[10].wait), r);
+}
+const onQuota = baseMergeRun(newerApproval, foldedBaseState, {}, new Date(Date.now()+600000).toISOString());
+check("Quota pause keeps verified local merges running", onQuota.calls.some(x=>x.startsWith("pr merge 10 ")) && !!onQuota.state.pausedUntil, onQuota);
 const baseNewer = baseMergeRun(newerApproval);
 check("F15 a newer current-head approval lets the folded base merge", baseNewer.res.code === 0 && baseNewer.calls.some((x) => x.includes(`pr merge 10 -R o/r --squash --match-head-commit ${fsha}`)) && baseNewer.state.prs[10].mergedAt, baseNewer);
 for (const [name, submittedAt] of [["older", olderApproval], ["undated", undefined]]) {
@@ -371,12 +377,53 @@ check("O7 other command timeout ends its process and records exit", /"type":"run
 otherRun = runOther("stdin", 'process.exit(0)');
 check("O8 clean other-tool exit without result has a terminal result marker", /"type":"result"/.test(otherRun.log) && /"type":"runner_exit","code":0/.test(otherRun.log), otherRun);
 writeFileSync(otherRun.logFile, JSON.stringify({ error: "usage_limit_reached", resetsAt: Math.floor(Date.now() / 1000) + 600 }) + '\n{"type":"runner_exit","code":1}\n');
+// Exercise legacy retry behavior independently of local auto-discovery.
+writeFileSync(routeFile, JSON.stringify({accounts:[{key:"main",configDir:root}]}));
 for (const builder of ["cli", "claude"]) {
   writeFileSync(join(data, "state.json"), JSON.stringify({ repo: "o/r", job: { kind: "build", target: "4", title: "limited build", builder, provider: builder === "cli" ? "test-tool" : "main", startedAt: new Date().toISOString(), runDir: otherRun.dir, log: otherRun.logFile, pid: 999999, issueUpdatedAt: "2026-01-01" } }));
-  run(TICK, ["--config", cfgFile], env({ PITWALL_DATA: join(root, "other-tick") }));
+  run(TICK, ["--config", cfgFile], env({ PITWALL_DATA: join(root, "other-tick"), PITWALL_ROUTE_CONFIG: routeFile }));
   const limited = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
   check(`O8b ${builder} limit preserves its own retry behavior`, builder === "cli" ? !limited.pausedUntil && limited.history?.[0]?.provider === "test-tool" : Boolean(limited.pausedUntil) && !limited.history.length, limited);
 }
+
+// A live rate-limit report beats a fresh but optimistic meter. Manual holds still win.
+const quotaState = { repo: "o/r", job: { kind: "build", target: "4", title: "throttled build", builder: "claude", provider: "main", startedAt: new Date().toISOString(), runDir: otherRun.dir, log: otherRun.logFile, pid: 999999, issueUpdatedAt: "2026-01-01" } };
+const quotaData = join(root, "quota-meter");
+mkdirSync(quotaData);
+writeFileSync(join(quotaData, "usage.json"), JSON.stringify({ at: new Date().toISOString(), accounts: { main: { fiveHour: .1, week: .1 }, second: { fiveHour: .99, week: .1 } } }));
+const quotaConfig = { providers: [
+  ...["main", "second"].map(id => ({ id, kind: "claude", models: [{ id: "opus", tier: 4 }] })),
+  { id: "codex", kind: "cli", models: [{ id: "test", tier: 4 }], command: [process.execPath, "-v"] },
+] };
+writeFileSync(routeFile, JSON.stringify(quotaConfig));
+writeFileSync(join(data, "state.json"), JSON.stringify(quotaState));
+const quotaEnv = env({ PITWALL_DATA: quotaData, PITWALL_ROUTE_CONFIG: routeFile });
+run(TICK, ["--config", cfgFile], quotaEnv);
+const paused = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+check("O8c only the exhausted provider cools down, with no try or job started while manually paused",
+  !paused.job && !paused.pausedUntil && Date.parse(paused.providerPauses?.main) > Date.now() && !paused.history.length && /switched paused/.test(paused.waiting), paused);
+gh.setReply({ reply: { "api graphql": page([issue(4)]), "pr list": [] } });
+const quotaPlan = () => JSON.parse(run(TICK, ["--dry", "--config", cfgFile], quotaEnv).out);
+const fallback = quotaPlan();
+check("O8d the next eligible peer can take the same build before Claude resets", fallback.route?.provider === "codex" && !fallback.route.hold, fallback);
+const dash = JSON.parse(run(BRAIN, ["--json"], { ...quotaEnv, BUILDER_CONFIG: cfgFile }).out);
+check("O8g the panel uses the same provider cooldown", dash.providerRouting?.roles.builder.auto.provider === "codex", dash.providerRouting);
+writeFileSync(join(data, "state.json"), JSON.stringify({ ...paused, checks: [{ kind: "build", target: "4", madeBy: "codex/test", checkBy: { provider: "main", model: "opus" } }] }));
+const checker = quotaPlan();
+check("O8h a queued check waits for its named checker", checker.route?.hold && checker.route.waitUntil === paused.providerPauses?.main, checker);
+writeFileSync(join(data, "state.json"), JSON.stringify({ ...quotaState, job: { ...quotaState.job, builder: "cli", provider: "codex" } }));
+run(TICK, ["--config", cfgFile], quotaEnv);
+const cliQuota = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+check("O8i a routed CLI with an explicit quota reset cools only that provider",
+  Date.parse(cliQuota.providerPauses?.codex) > Date.now() && !cliQuota.history.length && !cliQuota.retry["build:4"], cliQuota);
+writeFileSync(join(data, "state.json"), JSON.stringify(paused));
+writeFileSync(routeFile, JSON.stringify({ ...quotaConfig, roles: { builder: { provider: "main", model: "opus" } } }));
+const pinned = quotaPlan();
+check("O8e a pinned provider waits for its actual reset", pinned.route?.hold && pinned.route.waitUntil === paused.providerPauses?.main, pinned);
+writeFileSync(join(data, "state.json"), JSON.stringify({ repo: "o/r", pausedUntil: new Date(Date.now() + 600000).toISOString() }));
+writeFileSync(routeFile, JSON.stringify(quotaConfig));
+const migrated = quotaPlan();
+check("O8f an old anonymous Claude pause does not block a CLI", migrated.route?.provider === "codex" && !migrated.route.hold, migrated);
 
 // Real tick -> detached runner -> next tick, with the route file relative to the original caller.
 // The CLI is node (never a paid tool); fake GitHub stays inherited by every detached process.

@@ -17,8 +17,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 
-const REPO = process.env.BRAIN_REPO;
-const FILE = process.env.BRAIN_STATE || join(homedir(), ".minimal-brain.json");
+const args = process.argv.slice(2);
+const guided = /^[\w.-]+\/[\w.-]+$/.test(args[0]) && args.length >= 2;
+const REPO = guided ? args.shift() : process.env.BRAIN_REPO;
+const FILE = guided ? args.shift() : process.env.BRAIN_STATE || join(homedir(), ".minimal-brain.json");
 const PARTS = ["reviews", "builder"]; // "reviews" = watching PRs, "builder" = watching CI runs
 const load = () => { try { return JSON.parse(readFileSync(FILE, "utf8")); } catch { return {}; } };
 const save = (s) => writeFileSync(FILE, JSON.stringify(s, null, 1));
@@ -28,7 +30,7 @@ const say = (ok, output) => { console.log(output); process.exit(ok ? 0 : 1); };
 const s = load();
 s.control ??= Object.fromEntries(PARTS.map((p) => [p, { state: "on", since: now() }]));
 s.mine ??= [];
-const [verb, a] = process.argv.slice(2);
+const [verb, a] = args;
 
 // ---- verbs -------------------------------------------------------------------------------------
 if (verb && verb !== "--json") {
@@ -88,7 +90,7 @@ const failedRuns = runs.filter((r) => ["failure", "timed_out"].includes(r.conclu
 const out = {
   control: s.control,
   reviews: { state: s.control.reviews.state, headline: `${prs.length} open PRs · ${active.length} with CI running`, checkedMin: s.cache ? ageMin(s.cache.at) : null, held: 0 },
-  watcher: { prs: active.map((p) => ({ n: p.number, repo: REPO, title: p.title, status: "active", step: `CI running (${checks(p).busy} of ${checks(p).total} checks)`, elapsed: ageMin(p.createdAt) })) },
+  monitoring: REPO, watcher: { prs: active.map((p) => ({ n: p.number, repo: REPO, title: p.title, status: "active", step: `CI running (${checks(p).busy} of ${checks(p).total} checks)`, elapsed: ageMin(p.createdAt) })) },
   builder: { state: s.control.builder.state, eligible: 0, checkedMin: s.cache ? ageMin(s.cache.at) : null },
   builderDetail: {
     openPrs: prs.filter((p) => p.reviewDecision === "APPROVED").map((p) => ({ n: p.number, title: p.title, decision: "APPROVED", wait: checks(p).busy ? "CI running" : "someone to merge it" })),

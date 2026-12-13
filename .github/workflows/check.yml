@@ -22,20 +22,34 @@ jobs:
           done
       - name: GitHub-limit pause selftest
         run: node core/ghlimit.selftest.mjs
+      - name: Review timing and log privacy
+        run: node core/review-progress.selftest.mjs
+      - name: Repository isolation
+        run: node server/projects.selftest.mjs
+      - name: Project routing and discussion completeness
+        run: node core/project-routing.selftest.mjs
+      - name: Issue sync policy
+        run: node core/sync-policy.selftest.mjs
       - name: Router selftest
         run: node core/route.selftest.mjs
       - name: Provider peer routing selftest
         run: node core/providers.selftest.mjs
       - name: Provider settings and brain refusals
         run: node core/provider-settings.selftest.mjs
+      - name: Check review-base health, PR readiness, and follow-up
+        run: node --test core/base-health.selftest.mjs core/build-work-selection.selftest.mjs core/pr-readiness.selftest.mjs server/follow-up.selftest.mjs
       - name: Provider dashboard and server refusals
         run: node server/provider-routing.selftest.mjs
       - name: Reviewer selftest
         run: node reviewer/selftest.mjs
       - name: CI trigger selftest (every method, command refused from the panel)
         run: node core/citrigger.selftest.mjs
+      - name: Verified PR delivery selftests
+        run: node --test builder/draft-delivery.selftest.mjs builder/review-delivery.selftest.mjs builder/review-delivery-queue.selftest.mjs
       - name: Builder selftest
         run: node builder/selftest.mjs
+      - name: Guided setup and schedule checks
+        run: node server/setup.selftest.mjs
       - name: Combined brain selftest
         run: node brains/selftest.mjs
       - name: Builder log parser selftest
@@ -55,6 +69,19 @@ jobs:
           test -s state.json
           node -e 'JSON.parse(require("fs").readFileSync("state.json","utf8"))'
 
+  dashboard:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Test dashboard actions with isolated sample data
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.61.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          PITWALL_PLAYWRIGHT="$RUNNER_TEMP/browser/node_modules/playwright" node scripts/dashboard-actions.cjs
+
   app:
     runs-on: ubuntu-22.04
     steps:
@@ -70,3 +97,45 @@ jobs:
       - name: cargo check
         working-directory: app
         run: cargo check --locked
+
+  windows-package:
+    # Verify the actual bundled resources when an installer version changes.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: package
+        name: Check for desktop packaging changes
+        shell: bash
+        run: |
+          if ! git diff --quiet HEAD^ HEAD -- app/tauri.conf.json; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v7
+        if: steps.package.outputs.changed == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.package.outputs.changed == 'true'
+      - uses: swatinem/rust-cache@v2
+        if: steps.package.outputs.changed == 'true'
+        with:
+          workspaces: app -> target
+      - name: Build unsigned Windows installer
+        if: steps.package.outputs.changed == 'true'
+        working-directory: app
+        run: |
+          npm ci
+          npm run tauri -- build --bundles nsis
+      - uses: actions/upload-artifact@v4
+        if: steps.package.outputs.changed == 'true'
+        with:
+          name: Pitwall-Windows-unsigned
+          path: app/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14

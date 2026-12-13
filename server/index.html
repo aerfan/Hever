@@ -184,7 +184,7 @@ details.hz[open] .chips{margin-top:8px}
 .lstep:not(.on) h3{color:var(--dim);font-weight:600}
 .lgrp{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:13.5px;margin-top:6px}
 .lgrp b{font-weight:600}.lgrp .d{color:var(--dim);font-size:13px}
-/* places: what runs where */
+/* places: Local and remote links */
 .pgrp+.pgrp{margin-top:14px}
 .pgrp .gh{display:flex;align-items:baseline;gap:8px;margin-bottom:7px;font-size:13px;color:var(--dim)}
 .pgrp .gh b{color:var(--fg);font-weight:600;font-size:13.5px}
@@ -257,6 +257,9 @@ svg.chart{display:block;width:100%;height:auto}svg.chart text{fill:var(--dim);fo
 .list .meta{display:flex;align-items:center;gap:10px;justify-content:flex-end}
 .prog{height:4px;background:var(--line2);border-radius:2px;margin-top:8px;overflow:hidden;max-width:520px}.prog i{display:block;height:100%;background:var(--accent);border-radius:2px}
 .prog.over i{background:var(--warn)}
+.workMeter{margin-top:6px;max-width:520px;font-size:13px;color:var(--fg)}
+.workMeter .prog{height:7px;margin-top:4px}
+#revRunning{max-height:42vh;overflow:auto}
 .empty{color:var(--dim);font-size:13px;padding:4px 0}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{text-align:left;font-weight:600;font-size:13px;color:var(--dim);padding:6px 12px 8px 0;border-bottom:1px solid var(--line)}
@@ -312,10 +315,12 @@ pre.cmd{background:var(--nav);border:1px solid var(--line);border-radius:6px;pad
 details.pdec{border-top:1px solid var(--line2);padding:7px 0;min-width:0}details.pdec>summary{display:block;cursor:pointer;list-style:none;color:var(--fg);font-size:13.5px;overflow-wrap:anywhere}details.pdec>summary::-webkit-details-marker{display:none}details.pdec>summary::before{content:'▸ ';color:var(--dim)}details.pdec[open]>summary::before{content:'▾ '}
 .pwhy{display:block;font-size:13px;color:var(--dim);margin:2px 0 0 14px;overflow-wrap:anywhere}.pdt{color:var(--dim);font-variant-numeric:tabular-nums}.pcands{margin:6px 0 2px 14px;padding-left:16px;font-size:13px;color:var(--dim)}.pcands li{overflow-wrap:anywhere;margin:2px 0}details.pdrecent>summary{width:auto}#providerSummary details.pdec:not([open]) .pwhy{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:820px){.provider-role{grid-template-columns:minmax(0,1fr)}.provider-role select{max-width:none}.provider-fallback{margin-left:4px}.provider-table{font-size:13px}.provider-table th,.provider-table td{padding:10px 5px}.provider-table .pill{padding:1px 5px;font-size:11px}}
+.control-note{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 24px;background:var(--raise);border-bottom:1px solid var(--line2);font-size:13px;overflow-wrap:anywhere}
+.control-note a{display:inline-flex;align-items:center;flex:none;font-weight:600}
 .allstate{display:flex;gap:6px;flex-wrap:wrap}
 
 /* toast, dialogs */
-#toast{position:fixed;right:18px;bottom:18px;max-width:min(460px,calc(100vw - 32px));background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:10px 10px 10px 14px;display:flex;gap:10px;align-items:flex-start;white-space:pre-wrap;z-index:9;font-size:13px;box-shadow:0 8px 28px var(--shadow,oklch(0 0 0 / .45));animation:rise .2s var(--ease)}
+#toast{flex:1 0 100%;min-width:0;max-height:25vh;overflow:auto;overflow-wrap:anywhere;background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:10px 10px 10px 14px;display:flex;gap:10px;align-items:flex-start;white-space:pre-wrap;z-index:9;font-size:13px;box-shadow:0 8px 28px var(--shadow,oklch(0 0 0 / .45));animation:rise .2s var(--ease)}
 #toast.ok{border-color:oklch(0.76 0.14 155 / .5)}#toast.bad{border-color:oklch(0.7 0.17 25 / .6)}
 #toast>span{flex:1;padding-top:3px}
 #toast .x{background:transparent;border-color:transparent;color:var(--dim);padding:3px 8px}
@@ -466,8 +471,9 @@ details.hsec[open]{padding-bottom:12px}
   main{height:auto;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   .scroll{overflow:visible}
   .top{position:sticky;top:0;z-index:5;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));gap:4px 10px}
-  .top h1{font-size:17px}.tl{flex-wrap:nowrap;flex:none;gap:8px}.live{white-space:nowrap}
+  .top h1{font-size:17px}.tl{flex-wrap:wrap;flex:0 1 auto;gap:8px}.live{white-space:nowrap}
   .ctl{margin-left:auto;flex-wrap:wrap;width:auto;gap:6px}.ctl .allstate{display:none}.vsep{display:none}
+  .control-note{padding:4px 16px}.control-note a{min-height:44px}
   #banner{padding:8px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left))}
   .page{padding:16px max(16px,env(safe-area-inset-right)) 28px max(16px,env(safe-area-inset-left));gap:20px}
   .card{padding:14px}
@@ -487,7 +493,8 @@ details.hsec[open]{padding-bottom:12px}
   .list .meta{justify-content:space-between}
   .addf input{flex:1;min-width:0}
   #actTable col.c2{width:70px}
-  #toast{left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));bottom:calc(80px + env(safe-area-inset-bottom))}
+  html{scroll-padding-block:110px calc(84px + env(safe-area-inset-bottom))}
+  html:has(#toast:not([hidden])){scroll-padding-top:calc(115px + 25vh)}
 }
 /* setup (first run) */
 #p-setup{max-width:880px}
@@ -516,7 +523,7 @@ code.cmd.block{display:block;margin:6px 0}
 .sureps{display:flex;flex-direction:column}
 .surep{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,1.1fr);gap:4px 12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line2)}.surep:first-child{border-top:0}
 .surep .pill{justify-self:start}
-body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode .ctl,body.setupmode #navNeeds{display:none!important}
+body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode .ctl,body.setupmode #controlNote,body.setupmode #navNeeds{display:none!important}
 @media (max-width:820px){
   .sugrid{grid-template-columns:1fr}
   .surep{grid-template-columns:minmax(0,1fr)}
@@ -524,6 +531,20 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
 }
 @media (display-mode:standalone){.top{padding-top:max(12px,env(safe-area-inset-top))}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.monitoring .addf,.monitoring [data-do^="review-stop:"],.monitoring [data-log^="review:"]{display:none}
+.monitoring #demoPill{white-space:normal;overflow-wrap:anywhere}
+a.qh{width:24px;height:24px}
+.progress-note{margin-top:8px;border-left:3px solid var(--info);padding:4px 12px;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
+.progress-note .sub{margin-top:3px}
+#followRows .item{grid-template-columns:auto minmax(0,1fr);align-items:start}
+#followRows summary{cursor:pointer;min-height:28px;padding-top:4px}
+#followRows .title2{display:block;overflow-wrap:anywhere}
+@media(max-width:600px){
+ #followRows .item{grid-template-columns:minmax(0,1fr);padding:16px 0}
+ a.qh{width:28px;height:28px}
+ .seg{max-width:100%;flex-wrap:wrap}
+}
+
 </style>
 </head>
 <body>
@@ -533,6 +554,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
   <a href="#overview" data-p="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="full">Overview</span><span class="short">Overview</span><span class="cnt" id="navNeeds" role="img" hidden></span></a>
   <a href="#reviews" data-p="reviews"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span class="full">Reviews</span><span class="short">Reviews</span></a>
   <a href="#builder" data-p="builder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span class="full">Builder</span><span class="short">Builder</span></a>
+  <a href="#follow-up" data-p="follow-up" aria-label="PR follow-up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h8m5-1 2 2 3-4"/></svg><span class="full">PR follow-up</span><span class="short">PRs</span></a>
   <a href="#accounts" data-p="accounts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="full">Accounts and limits</span><span class="short">Limits</span></a>
   <a href="#activity" data-p="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="full">Activity</span><span class="short">Activity</span></a>
   <a href="#setup" data-p="setup" id="navSetup" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><circle cx="12" cy="12" r="9"/></svg><span class="full">Setup</span><span class="short">Setup</span></a>
@@ -557,98 +579,111 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
       <span class="vsep" id="stopSep" hidden></span>
       <button class="stop ghost" id="bStopAll" data-do="stop:all" hidden>Stop all</button>
     </div>
+    <div id="toast" hidden></div>
   </header>
   <div class="scroll" id="scroll">
+    <div class="control-note" id="controlNote" role="status" hidden></div>
     <div class="card" id="loadErr" hidden style="margin:20px 24px 0"><b>The panel could not load its data.</b><p class="dim" style="margin:6px 0 10px">The panel server did not answer. It keeps trying every 5 seconds.</p><button id="retryBtn">Retry now</button></div>
     <section class="page" id="p-overview">
       <div><div class="sh"><h2>Needs you</h2><a class="qh" href="#help/needs-you" aria-label="How Needs you works" title="How Needs you works">?</a><span class="note" id="needsNote"></span></div><div class="needs" id="needs" aria-live="polite"></div>
         <details class="more" id="needsMore" hidden><summary id="needsMoreSum"></summary><div class="needs" id="needsQuiet"></div></details></div>
       <div class="card"><div class="sh"><h2>Running now</h2><a class="qh" href="#help/running-now" aria-label="How Running now works" title="How Running now works">?</a></div><div class="list" id="running"></div></div>
       <div id="providerSummary" hidden></div>
-      <div><div class="sh"><h2>Limits</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits works" title="How limits works">?</a><a class="note" href="#accounts">5 hours and week used, per account</a></div><div class="mrow" id="meters"></div><div class="lline" id="limitLine" aria-live="polite" hidden></div><div class="lline" id="prLine" hidden></div></div>
+      <div><div class="sh"><h2>Limits</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><a class="note" href="#accounts">Usage by account</a></div><div class="mrow" id="meters"></div><div class="lline" id="limitLine" aria-live="polite" hidden></div><div class="lline" id="prLine" hidden></div></div>
       <div><div class="sh"><h2>Health</h2><a class="qh" href="#help/health" aria-label="How Health works" title="How Health works">?</a></div><div id="health"></div></div>
-      <div class="card" id="placesCard" hidden><div class="sh"><h2>Open the apps</h2><span class="note">what runs where</span></div><div id="places"></div></div>
+      <div class="card" id="placesCard" hidden><div class="sh"><h2>Open the apps</h2><span class="note">Local and remote links</span></div><div id="places"></div></div>
       <div class="k2" id="kpis"></div>
       <div class="grid2">
-        <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note">last 14 days</span></div><div class="legend"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes asked</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div><div class="chsum" id="chRevSum"></div></div>
+        <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note">posted · last 14 days</span></div><div class="legend"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes requested</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div><div class="chsum" id="chRevSum"></div></div>
         <div class="card"><div class="sh"><h2>Builder jobs per day</h2><span class="note">last 14 days</span></div><div class="legend"><span><i style="background:var(--ok)"></i>finished</span><span><i style="background:var(--bad)"></i>failed</span></div><div id="chBuild"></div><div class="chsum" id="chBuildSum"></div></div>
       </div>
     </section>
 
     <section class="page" id="p-reviews">
+      <div class="card"><div class="sh"><h2>Running now</h2><span class="note" id="revRunningCount"></span></div><div id="revRunning" class="list"></div></div>
+      <div class="card"><div class="sh"><h2><label for="revPr">Review a pull request</label></h2></div><p id="revReadOnly" class="dim" hidden>Monitoring only. Open the dashboard connected to your review controller to request a review.</p><form class="row addf" id="reviewForm" style="flex-wrap:wrap" onsubmit="return false"><select aria-label="Review repository" id="revRepo" style="max-width:100%" hidden></select><input id="revPr" type="text" style="flex:1 1 180px;min-width:0;width:100%" placeholder="PR number" autocomplete="off"><button type="submit" data-act="review">Queue review</button><span class="dim small" id="revHint" aria-live="polite"></span></form></div>
       <div class="card part"><div class="ph"><h2>Auto reviews</h2><a class="qh" href="#help/auto-reviews" aria-label="How Auto reviews works" title="How Auto reviews works">?</a><span id="revState"></span><span class="dim small" id="revHead"></span></div><div id="revCtl"></div></div>
-      <div class="card"><div class="sh"><h2>Running and waiting</h2></div><div class="list" id="revList"></div>
-        <form class="row addf" onsubmit="return false"><label class="sr" for="revPr">PR number</label><input id="revPr" type="number" inputmode="numeric" min="1" placeholder="PR number"><button type="button" data-act="review">Review now</button><span class="dim small">Skips the queue.</span></form></div>
-      <div class="card"><div class="sh"><h2>Up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a><span class="note">reviews you picked, in your order</span></div><div id="revUp"></div></div>
-      <div class="card"><div class="sh"><h2>Posted reviews</h2><span class="note" id="verdictsNote">newest first</span></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>PR</th><th>Verdict</th></tr></thead><tbody id="verdicts"></tbody></table></div></div>
+      <div class="card"><div class="sh"><h2>Up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a><span class="note">Priority doesn’t skip required checks</span></div><div id="revUp"></div></div>
+      <div class="card"><div class="sh"><h2>Review queue</h2></div><div class="list" id="revList"></div>
+      </div>
+      <div class="card"><div class="sh"><h2>Review history</h2><span class="note" id="verdictsNote">newest first</span></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>PR</th><th>Verdict</th></tr></thead><tbody id="verdicts"></tbody></table></div></div>
     </section>
 
     <section class="page" id="p-builder">
       <div class="card part"><div class="ph"><h2>Issue builder</h2><a class="qh" href="#help/issue-builder" aria-label="How the Issue builder works" title="How the Issue builder works">?</a><span id="bldState"></span><span class="dim small" id="bldHead"></span></div><div id="bldCtl"></div></div>
+      <div class="card" id="projectCard" hidden><div class="sh"><h2>Additional repositories</h2><a href="#setup">Manage</a></div><div id="projectRows"></div></div>
       <div class="card" id="syncCard" hidden>
         <div class="sh"><h2>Issue sync</h2><a class="qh" href="#help/issue-sync" aria-label="How Issue sync works" title="How Issue sync works">?</a><span class="note" id="syncNote"></span></div>
         <div class="synctop"><span id="syncPill"></span><span class="small dim" id="syncWhen"></span><button type="button" id="syncBtn" data-sync="start">Sync now</button></div>
         <div class="skline" id="syncLine"></div>
-        <div class="small dim" id="syncHelp" style="margin-top:4px"></div>
+        <div class="small dim" id="syncHelp" style="margin-top:4px"></div><div id="syncReport" aria-live="polite"></div>
         <details class="skg" id="syncDet" hidden><summary><b>What it found</b><span class="gd" id="syncSum"></span></summary><div class="skbody" id="syncItems"></div></details>
       </div>
-      <div class="card"><div class="sh"><h2>Working on</h2></div><div class="list" id="bldJob"></div>
+      <div class="card"><div class="sh"><h2>Working on</h2></div><div class="list" id="bldJob"></div><div class="list" id="bldProgress"></div>
         <form class="row addf" id="bldNoteRow" onsubmit="return false" hidden><label class="sr" for="bldNote">Note for the running job</label><input id="bldNote" type="text" maxlength="500" placeholder="Tell the running job something" style="flex:1;min-width:160px"><button type="button" data-act="note">Send note</button></form>
         <form class="row addf" onsubmit="return false"><label class="sr" for="bldIssue">Issue number</label><input id="bldIssue" type="number" inputmode="numeric" min="1" placeholder="Issue number"><button type="button" data-act="build">Build next</button><span class="dim small" id="bldQueue"></span></form></div>
-      <div class="card"><div class="sh"><h2 id="bldUpH">Build queue</h2><a class="qh" href="#help/build-queue" aria-label="How the Build queue works" title="How the Build queue works">?</a><span class="note" id="bldUpNote">in the order the builder takes them</span></div><div id="bldUp"></div></div>
-      <div class="card"><div class="sh"><h2 id="bldNextH">Not building now</h2><a class="qh" href="#help/issues-the-builder-holds-back" aria-label="How held issues works" title="How held issues works">?</a><span class="note" id="bldQNote"></span></div><div class="list" id="bldNext"></div><details class="skips" id="bldSkipWrap" open><summary id="bldSkipSum"></summary><div id="bldSkip"></div></details></div>
-      <div class="card"><div class="sh"><h2>Builder PRs waiting</h2></div><div class="list" id="bldPrs"></div></div>
-      <div class="card"><div class="sh"><h2>Recent jobs</h2></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>Job</th><th>Result</th><th>Took</th></tr></thead><tbody id="bldRecent"></tbody></table></div></div>
+      <div class="card"><div class="sh"><h2 id="bldUpH">Build queue</h2><a class="qh" href="#help/build-queue" aria-label="How the Build queue works" title="How the Build queue works">?</a><span class="note" id="bldUpNote">Next jobs first</span></div><div id="bldUp"></div></div>
+      <div class="card"><div class="sh"><h2 id="bldNextH">Issues on hold</h2><a class="qh" href="#help/issues-the-builder-holds-back" aria-label="Why issues wait" title="Why issues wait">?</a><span class="note" id="bldQNote"></span></div><div class="list" id="bldNext"></div><details class="skips" id="bldSkipWrap" open><summary id="bldSkipSum"></summary><div id="bldSkip"></div></details></div>
+      <div class="card"><a href="#follow-up">See pending PRs in PR follow-up</a></div>
+      <div class="card"><div class="sh"><h2>Recent jobs</h2></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>Job</th><th>Result</th><th>Duration</th></tr></thead><tbody id="bldRecent"></tbody></table></div></div>
       <div class="grid2">
-        <div class="card part"><div class="ph"><h2>Review base</h2><span id="baseState"></span><span class="dim small" id="baseLine"></span></div><div class="swhelp" style="margin:-6px 0 10px">The shared copy every review starts from.</div><div id="baseCtl"></div></div>
+        <div class="card part"><div class="ph"><h2>Review base</h2><span id="baseState"></span><span class="dim small" id="baseLine"></span></div><div class="swhelp" style="margin:-6px 0 10px">Code used for comparison.</div><div id="baseCtl"></div></div>
         <div class="card part"><div class="ph"><h2>Docker auto-start</h2><span id="dockState"></span></div><div id="dockCtl"></div></div>
       </div>
     </section>
 
+    <section class="page" id="p-follow-up">
+      <div class="card"><div class="sh"><h2>Pending pull requests</h2><a class="qh" href="#help/pr-follow-up" aria-label="How PR follow-up works">?</a></div>
+        <p class="dim small">Track open PRs here. This page can’t approve or merge them.</p>
+        <div class="dim small" id="followSummary"></div><div class="list" id="followRows"></div>
+      </div>
+      <div class="card" id="followWorkCard" hidden><div class="sh"><h2>Queued follow-ups</h2></div><div class="list" id="followWork"></div></div>
+    </section>
     <section class="page" id="p-accounts">
       <div class="grid2" id="accts"></div>
+      <div class="card" id="limitDecisions" hidden></div>
       <div class="card" id="ladderCard" hidden><div class="sh"><h2>If limits run low</h2><a class="qh" href="#help/if-limits-run-low" aria-label="How If limits run low works" title="How If limits run low works">?</a><span class="note" id="ladderNote"></span></div><div class="lpace" id="ladderPace"></div><ol class="lsteps" id="ladderSteps"></ol></div>
-      <div class="card" id="routingCard"><div class="sh"><h2>Right now a new job would use</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits works" title="How limits works">?</a></div><div id="routing"></div>
+      <div class="card" id="routingCard"><div class="sh"><h2>Model selection examples</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a></div><div id="routing"></div>
         <div class="row addf" id="readRow"><span class="dim small" id="readAge"></span><span class="sp"></span><button id="meterBtn" data-meter="1">Read limits now</button><span class="dim small">at most once per 5 min</span></div></div>
-      <div class="card" id="wiwCard" hidden><div class="sh"><h2>Where it went</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits works" title="How limits works">?</a><span class="note" id="wiwNote">which jobs used each limit</span></div><div id="wiw"></div></div>
-      <div class="card"><div class="sh"><h2>Week used over time</h2><span class="note" id="histNote"></span></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
+      <div class="card" id="wiwCard" hidden><div class="sh"><h2>Usage by task</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><span class="note" id="wiwNote">which jobs used each limit</span></div><div id="wiw"></div></div>
+      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
     </section>
 
     <section class="page" id="p-activity">
-      <div class="filters" id="filters"></div>
+      <div class="filters" id="filters"></div><p class="dim small">Past events, newest first. See Overview for live progress.</p>
       <div class="card"><div class="tablewrap"><table id="actTable"><colgroup><col class="c1"><col class="c2"><col></colgroup><tbody id="act"></tbody></table></div><div class="row addf" id="actMore"></div></div>
     </section>
 
     <section class="page" id="p-help"><div class="hv">
       <div class="card hero">
-        <h1>How Pitwall works, in one picture</h1>
-        <p>Bots build your issues and review your pull requests. Pitwall shows what they do, tells you when a person is needed, and gives you safe buttons. The lit step below moves through one round.</p>
+        <h1>How Pitwall works</h1>
+        <p>Follow a task from issue to merge. Required checks can pause a step while other work continues.</p>
         <ol class="flow" aria-label="One round, from issue to merge">
           <li style="--i:0"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h0"/></svg></span><div class="t"><b>Issue</b><span>An issue assigned to you, not Blocked.</span></div><span class="who gh">GitHub</span></li>
-          <li style="--i:1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M14 6l4 4-9 9H5v-4z"/><path d="M12 8l4 4"/></svg></span><div class="t"><b>Builder builds</b><span>Writes the code and runs the tests it touched.</span></div><span class="who bot">Builder bot</span></li>
+          <li style="--i:1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M14 6l4 4-9 9H5v-4z"/><path d="M12 8l4 4"/></svg></span><div class="t"><b>Build</b><span>Writes the code and runs the tests it touched.</span></div><span class="who bot">Builder bot</span></li>
           <li style="--i:2"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-3"/></svg></span><div class="t"><b>Draft PR</b><span>Opened as a draft, so nobody is asked yet.</span></div><span class="who bot">Builder bot</span></li>
           <li style="--i:3"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></span><div class="t"><b>Self-review</b><span>Reads its own diff and fixes what it finds.</span></div><span class="who bot">Builder bot</span></li>
           <li style="--i:4"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div class="t"><b>Ready for review</b><span>The draft is opened for people and bots.</span></div><span class="who gh">GitHub</span></li>
-          <li style="--i:5"><span class="ic"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><div class="t"><b>Review watcher</b><span>Reviews every new push and posts the verdict.</span></div><span class="who bot">Reviewer bot</span></li>
-          <li style="--i:6"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 8v8M8 6c6 0 8 2 8 4"/></svg></span><div class="t"><b>Merge</b><span>Approved and green: merged, by you or the builder.</span></div><span class="who you">You or builder</span></li>
+          <li style="--i:5"><span class="ic"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><div class="t"><b>Review watcher</b><span>Checks eligible changes. Posts only when required checks pass.</span></div><span class="who bot">Reviewer bot</span></li>
+          <li style="--i:6"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 8v8M8 6c6 0 8 2 8 4"/></svg></span><div class="t"><b>Merge</b><span>Merge when approvals, checks and permissions allow.</span></div><span class="who you">You or builder</span></li>
         </ol>
         <div class="loopback"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>Change requested? The builder fixes the PR and the review runs again, until it is approved.</div>
       </div>
 
       <div class="card">
-        <div class="sh"><h2>Who talks to whom</h2></div>
-        <p class="dim" style="margin:0;max-width:64ch">The panel decides nothing. It shows the state and passes your button presses to the brain, which does the work.</p>
+        <div class="sh"><h2>How the dashboard connects</h2></div>
+        <p class="dim" style="margin:0;max-width:64ch">Use the dashboard to monitor jobs and send commands to Pitwall on your PC.</p>
         <div class="talk" aria-label="You, the panel, the brain and GitHub, in a line">
           <div><b>You</b><span>On the PC or your phone. You press buttons.</span></div><div class="wire" aria-hidden="true"><i></i></div>
           <div><b>Pitwall panel</b><span>This page. Shows the state every 10 seconds.</span></div><div class="wire" aria-hidden="true"><i></i></div>
-          <div><b>Brain</b><span>Your automation. Runs the bots and answers each button.</span></div><div class="wire" aria-hidden="true"><i></i></div>
+          <div><b>Controller</b><span>Runs tasks and checks permissions.</span></div><div class="wire" aria-hidden="true"><i></i></div>
           <div><b>GitHub</b><span>Issues, pull requests, reviews and checks.</span></div>
         </div>
       </div>
 
       <div class="parts">
         <div class="pcard" id="hv-needs-you"><h2>Needs you</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Overview</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Overview</span>
             <div class="need warn" style="grid-template-columns:minmax(0,1fr) auto"><div><b>Issue 409 failed 3 builds and is waiting.</b><p>Fix the cause, then build it again.</p></div><span class="since">50 min</span></div>
             <div class="mrowx"><span class="co">1</span><button class="small" tabindex="-1">Build again now</button><span class="co">2</span><span class="dim">how long it has waited</span></div>
           </div>
@@ -656,31 +691,31 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
           <a class="more" href="#help/full-needs-you">Full details</a></div>
 
         <div class="pcard" id="hv-running-now"><h2>Running now</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Overview</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Overview</span>
             <div class="mrowx"><b>PR 1203</b><span class="pill info">review</span><span class="dim">opus · step: reading the files</span></div>
             <div class="mrowx"><span class="co">1</span><div class="mbar"><i style="--a:35%;--b:70%;background:var(--accent)"></i></div><span class="dim">14 of ~25 min</span></div>
           </div>
-          <dl class="wwh"><dt>What</dt><dd>Every job running now: which model, which step, and how long against the usual time <span class="co">1</span>.</dd><dt>When</dt><dd>Live. A job quiet for 20 minutes gets a "may be stuck" warning.</dd><dt>Switch</dt><dd>Stop on each row. Pause all at the top.</dd></dl>
+          <dl class="wwh"><dt>Steps</dt><dd>Completed steps divided by all reported steps. This can change if the plan changes.</dd><dt>Time</dt><dd>Without a checklist, the bar compares elapsed time with typical duration. A full time bar does not mean the work is finished.</dd><dt>Activity</dt><dd>Last update shows when Pitwall last saw output. A quiet job may still be running.</dd></dl>
           <a class="more" href="#help/full-running-now">Full details</a></div>
 
         <div class="pcard" id="hv-auto-reviews"><h2>Auto reviews</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Reviews</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Reviews</span>
             <div class="mrowx"><span class="seg sw"><button class="sel on" tabindex="-1">On</button><button tabindex="-1">Paused</button><button tabindex="-1">Stopped</button></span><span class="co">1</span></div>
             <div class="mrowx"><b>PR 1188</b><span class="pill ok">approved</span><span class="co">2</span><span class="dim">12:40</span></div>
           </div>
-          <dl class="wwh"><dt>What</dt><dd>Reviews each new push to an open PR and posts the verdict <span class="co">2</span>.</dd><dt>When</dt><dd>Checks GitHub every few minutes while nothing runs.</dd><dt>Switch</dt><dd>Reviews On, Paused or Stopped <span class="co">1</span>. Fine-tune under Settings, Reviews.</dd></dl>
+          <dl class="wwh"><dt>What</dt><dd>A draft stays on your PC until required checks pass. Published reviews appear in Review history <span class="co">2</span>.</dd><dt>When</dt><dd>Checks GitHub every few minutes while nothing runs.</dd><dt>Switch</dt><dd>Reviews On, Paused or Stopped <span class="co">1</span>. Fine-tune under Settings, Reviews.</dd></dl>
           <a class="more" href="#help/full-auto-reviews">Full details</a></div>
 
         <div class="pcard" id="hv-issue-builder"><h2>Issue builder</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Builder</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Builder</span>
             <div class="mrowx"><b>Building issue 418</b><span class="dim">running the unit tests it touched</span></div>
             <div class="mrowx"><span class="co">1</span><span class="dim">Up next:</span><span class="pill mute">433</span><span class="pill mute">421</span><span class="co">2</span><button class="small" tabindex="-1">Tell the builder</button></div>
           </div>
-          <dl class="wwh"><dt>What</dt><dd>Turns your issues into draft PRs, reviews its own work, then opens them. Up next shows the order <span class="co">1</span>.</dd><dt>When</dt><dd>Every 5 minutes, one job at a time, when the account has room.</dd><dt>Switch</dt><dd>Builder On, Paused or Stopped. Tell the builder <span class="co">2</span> gives one issue a note.</dd></dl>
+          <dl class="wwh"><dt>What</dt><dd>Builds eligible issues locally. Publishing requires checks and permission. Up next shows the order <span class="co">1</span>.</dd><dt>When</dt><dd>Checks the queue regularly while enabled.</dd><dt>Switch</dt><dd>Builder On, Paused or Stopped. Tell the builder <span class="co">2</span> gives one issue a note.</dd></dl>
           <a class="more" href="#help/full-issue-builder">Full details</a></div>
 
         <div class="pcard" id="hv-accounts-and-limits"><h2>Accounts and limits</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Accounts and limits</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Accounts and limits</span>
             <div class="mrowx"><span style="width:62px" class="dim">5 hours</span><div class="mbar"><i style="--a:30%;--b:45%;background:var(--ok)"></i></div></div>
             <div class="mrowx"><span style="width:62px" class="dim">Week</span><div class="mbar"><i style="--a:62%;--b:68%;background:var(--warn)"></i></div><span class="co">1</span></div>
             <div class="mrowx"><span class="seg cap"><button class="sel" tabindex="-1">auto</button><button tabindex="-1">prefer</button><button tabindex="-1">avoid</button><button tabindex="-1">off</button></span><span class="co">2</span></div>
@@ -689,15 +724,15 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
           <a class="more" href="#help/full-accounts-and-limits">Full details</a></div>
 
         <div class="pcard" id="hv-pause-all-stop-all-and-undo"><h2>Pause all and Stop all</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Top bar</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Top bar</span>
             <div class="mrowx"><button class="small" tabindex="-1">Pause all</button><span class="co">1</span><button class="small stop" tabindex="-1">Stop all</button><span class="co">2</span></div>
             <div class="mrowx dim">Paused. <button class="small" tabindex="-1">Undo</button><span class="co">3</span></div>
           </div>
-          <dl class="wwh"><dt>What</dt><dd>Pause <span class="co">1</span> lets running jobs finish and starts nothing new. Stop <span class="co">2</span> ends them now.</dd><dt>When</dt><dd>When you need the PC or the account calm, at once.</dd><dt>Switch</dt><dd>Resume all turns everything back on. Undo <span class="co">3</span> in the message reverses a pause.</dd></dl>
+          <dl class="wwh"><dt>What</dt><dd>Pause <span class="co">1</span> lets running jobs finish and starts nothing new. Stop <span class="co">2</span> ends them now.</dd><dt>When</dt><dd>Pause to finish current jobs. Stop to end them now.</dd><dt>Switch</dt><dd>Resume all turns the manual switches back on. Quota pauses and accounts turned off in Limits stay separate. Undo <span class="co">3</span> in the message reverses a pause.</dd></dl>
           <a class="more" href="#help/full-pause-all-stop-all-and-undo">Full details</a></div>
 
         <div class="pcard" id="hv-settings"><h2>Settings</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Settings</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Settings</span>
             <div class="mrowx" style="justify-content:space-between"><b>Skip issues labelled Blocked</b><button class="tsw" role="switch" aria-checked="true" tabindex="-1"><span class="knob"></span></button></div>
             <div class="eff"><div class="now on"><i>On</i>Blocked issues wait until the label comes off.</div><div><i>Off</i>Blocked issues are built too.</div></div>
             <div class="mrowx"><span class="badge">Changed</span><span class="co">1</span><button class="small" tabindex="-1">Reset all to defaults</button><span class="co">2</span></div>
@@ -706,7 +741,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
           <a class="more" href="#help/full-settings">Full details</a></div>
 
         <div class="pcard" id="hv-activity"><h2>Activity</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Activity</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Activity</span>
             <div class="mrowx"><span class="dim mono">12:40</span><span class="src reviews">reviews</span><span>PR 1188 approved</span></div>
             <div class="mrowx"><span class="dim mono">12:31</span><span class="src builder">builder</span><span>issue 418: build started</span><span class="co">1</span></div>
           </div>
@@ -730,16 +765,15 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
 </main>
 </div>
 <div id="toastLive" class="sr" role="status" aria-live="polite"></div>
-<div id="toast" hidden></div>
 <dialog id="dlg" aria-labelledby="dlgTitle"><div class="row"><b id="dlgTitle">Log</b><span class="sp"></span><button id="dlgClose">Close</button></div><pre id="dlgBody" tabindex="0"></pre></dialog>
-<dialog id="cfm" aria-labelledby="cfmTitle"><b id="cfmTitle"></b><p id="cfmText"></p><ul id="cfmList" hidden></ul><div id="cfmComment" hidden><label class="small dim" for="cfmBody" id="cfmLabel"></label><textarea id="cfmBody" maxlength="500"></textarea></div><div class="err" id="cfmErr" role="alert"></div><div class="row" style="justify-content:flex-end"><button id="cfmNo" autofocus></button><button id="cfmYes"></button></div></dialog>
+<dialog id="cfm" aria-labelledby="cfmTitle" aria-describedby="cfmText"><b id="cfmTitle"></b><p id="cfmText"></p><ul id="cfmList" hidden></ul><div id="cfmComment" hidden><label class="small dim" for="cfmBody" id="cfmLabel"></label><textarea id="cfmBody" maxlength="500"></textarea></div><div class="err" id="cfmErr" role="alert"></div><div class="row" style="justify-content:flex-end"><button id="cfmNo" autofocus></button><button id="cfmYes"></button></div></dialog>
 
 <script>
 // Title, links and time zone come from the server (config.json "ui"); these are the neutral defaults.
 let UI = { title: "Pitwall", tzOffsetHours: 0, tzLabel: "UTC", tzName: "UTC", links: {} };
-const PAGES = { overview: "Overview", reviews: "Reviews", builder: "Builder", accounts: "Accounts and limits", activity: "Activity", settings: "Settings", help: "How it works", setup: "Setup" };
+const PAGES = { overview: "Overview", reviews: "Reviews", builder: "Builder", "follow-up": "PR follow-up", accounts: "Accounts and limits", activity: "Activity", settings: "Settings", help: "How it works", setup: "Setup" };
 // The address is "#page", or "#help/section" for a part of the How it works page. Anything else is the Overview.
-const route = () => { const [p, sec] = location.hash.slice(1).split("/"); return { p: PAGES[p] ? p : "overview", sec: /^[a-z0-9-]{1,60}$/.test(sec ?? "") ? sec : "" }; };
+const route = () => { const [p, sec] = location.hash.slice(1).split("/"); return { p: Object.hasOwn(PAGES,p) ? p : "overview", sec: /^[a-z0-9-]{1,60}$/.test(sec ?? "") ? sec : "" }; };
 // Setup was opened by the page (brain not answering), not by you: kept across reloads, since the app window reopens its last address.
 let forcedSetup = (() => { try { return localStorage.getItem("pw.forcedSetup") === "1"; } catch { return false; } })();
 const setForced = (v) => { forcedSetup = v; try { v ? localStorage.setItem("pw.forcedSetup", "1") : localStorage.removeItem("pw.forcedSetup"); } catch {} };
@@ -773,10 +807,14 @@ function put(el, html) {
   if (typeof el === "string") el = $(el);
   if (el._h === html) return;
   const f = document.activeElement, keep = f && f !== document.body && el.contains(f) ? focusKey(f) : null;
+  const expanded = new Set(Array.from(el.querySelectorAll("details[data-review-key][open]"), d => d.dataset.reviewKey));
   el._h = html; el.innerHTML = html;
+  if (expanded.size) for (const d of el.querySelectorAll("details[data-review-key]")) {
+    if (expanded.has(d.dataset.reviewKey)) d.open = true;
+  }
   if (keep) el.querySelector(keep)?.focus({ preventScroll: true });
 }
-const focusKey = (e) => { if (e.id) return "#" + CSS.escape(e.id); for (const a of ["data-do", "data-set2", "data-dn", "data-unpos", "data-un", "data-act", "data-f", "data-log", "data-go", "data-days", "data-meter"]) if (e.hasAttribute(a)) return `[${a}="${CSS.escape(e.getAttribute(a))}"]`; return null; };
+const focusKey = (e) => { if (e.id) return "#" + CSS.escape(e.id); for (const a of ["data-review-summary", "data-do", "data-set2", "data-dn", "data-unpos", "data-un", "data-act", "data-f", "data-log", "data-go", "data-days", "data-meter"]) if (e.hasAttribute(a)) return `[${a}="${CSS.escape(e.getAttribute(a))}"]`; return null; };
 const V = (id) => ({ set html(h) { put(id, h); } }); // V("id").html = "..." is put("id", "...")
 const num = (d, k) => Number(d?.[k]) || 0;
 const plural = (n, one, many = one + "s") => `${n} ${+n === 1 ? one : many}`; // "1 issue", "2 issues"
@@ -813,35 +851,74 @@ const statePill = (st) => st && st !== "on" ? `<span class="pill ${st === "pause
 function runningNow(part) {
   if (!S) return [];
   if (part === "reviews") return (S.watcher?.prs ?? []).filter((p) => p.status === "active").map((p) => "PR " + p.n);
-  if (part === "builder") { const j = S.builderDetail?.job; return j ? [`${j.kind} ${j.target}`] : []; }
+  if (part === "builder") {
+    const j = S.builderDetail?.job ?? S.builder?.job;
+    if (j) return [`${j.kind} ${j.target}`];
+    return S.builderDetail?.localWork?.state === "running" ? [localWork(S)] : [];
+  }
   if (part === "base") return S.base?.status === "building" ? ["base refresh"] : [];
   if (part === "all") return ["reviews", "builder", "base"].flatMap(runningNow);
   return [];
 }
 // The words under a switch. Reviews and the builder share the generic ones; the review base and Docker have their own.
-const STATE_HELP = { on: "Works normally and picks up new jobs.", paused: "Finishes the job it is on, then starts nothing new.", stopped: "Nothing runs. Any running job was ended." };
+const STATE_HELP = { on: "Can start jobs when limits allow.", paused: "Finishes the job it is on, then starts nothing new.", stopped: "Nothing runs. Any running job was ended." };
 const PART_HELP = {
   base: { on: "Keeps the shared review copy fresh.", paused: "Finishes a refresh that is running, then leaves the shared copy as it is.", stopped: "Stops refreshing the shared copy. A refresh that was running was ended." },
   docker: { on: "Starts Docker again if it stops.", paused: "Leaves Docker alone." },
 };
-const helpFor = (part, state) => PART_HELP[part]?.[state] ?? STATE_HELP[state];
+const helpFor = (part, state) => part === "builder" && state === "on" && S?.control?.builder?.quotaLimited
+  ? S.control.builder.why || "Some jobs are waiting for provider capacity. Check Accounts and limits."
+  : PART_HELP[part]?.[state] ?? STATE_HELP[state];
 // A three-way switch (a radio group) that shows the current state; clicking the current one does nothing.
 function ctl(part, stop = true) {
   const st = S?.control?.[part]?.state ?? "?", run = runningNow(part);
-  const opt = (state, verb, label) => `<button class="${state === st ? "sel " + state : ""}" role="radio" aria-checked="${state === st}" data-do="${verb}:${part}" title="${helpFor(part, state)}">${label}</button>`;
-  return `<div class="row" style="gap:10px 14px"><span class="seg sw" role="radiogroup" aria-label="${PART[part] ?? part} state">${opt("on", "resume", "On")}${opt("paused", "pause", "Paused")}${stop ? opt("stopped", "stop", "Stopped") : ""}</span><span class="swhelp">${helpFor(part, st) ?? ""}${run.length ? " Running now: " + esc(run.join(", ")) + "." : ""}</span></div>`;
+  const opt = (state, verb, label) => `<button class="${state === st ? "sel " + state : ""}" role="radio" aria-checked="${state === st}" data-do="${verb}:${part}" ${state === "on" && metered(S.control?.[part]) ? "disabled" : ""} title="${esc(helpFor(part, state))}">${label}</button>`;
+  return `<div class="row" style="gap:10px 14px"><span class="seg sw" role="radiogroup" aria-label="${PART[part] ?? part} state">${opt("on", "resume", "On")}${opt("paused", "pause", "Paused")}${stop ? opt("stopped", "stop", "Stopped") : ""}</span><span class="swhelp">${metered(S.control?.[part]) ? 'Quota pause for new jobs. Current work can finish. Check <a href="#accounts">Limits</a>.' : esc(helpFor(part, st) ?? "")}${run.length ? " Running now: " + esc(run.join(", ")) + "." : ""}</span></div>`;
+}
+const switchParts = s => ["reviews", "builder", "base", "docker"].filter(p => s?.control?.[p]);
+const switchLabel = (p, state) => p === "builder" && state === "paused" ? "Builder queue" : PART[p];
+const metered = c => c?.by === "meter" && c.state === "paused";
+function localWork(s) {
+  const w = s.builderDetail?.localWork;
+  if (!w || !["running", "review-patch-ready"].includes(w.state)) return "";
+  const count = Number.isSafeInteger(w.readyCount) && w.readyCount > 0 ? w.readyCount : 0;
+  const ready = count > 1 ? `${count} patches ready for review` : "patch ready for review";
+  const status = w.state === "running" ? "running" + (count ? "; " + ready : "") : ready;
+  const many = count > 1 && w.state === "review-patch-ready";
+  return `Local ${w.providerLabel || "worker"}${w.target && !many ? " #" + w.target : ""}: ${status}${w.unsubmitted ? ", not submitted" : ""}${w.target && many ? " (including #" + w.target + ")" : ""}`;
+}
+function controlNotes(s) {
+  const notes = [];
+  for (const p of switchParts(s)) {
+    const c = s.control[p];
+    const reason = metered(c) ? "quota pause" : ["user", "manual", "panel"].includes(c.by) ? "manually " + c.state : c.state;
+    if (c.state !== "on") notes.push(`${switchLabel(p, c.state)}: ${reason || "unknown"}${c.why ? " · " + c.why : ""}`);
+    else if (c.quotaLimited) notes.push(PART[p] + " · " + (c.why || "Provider capacity is limited."));
+    else if (c.light) notes.push(`${PART[p]}: light mode${c.why ? " · " + c.why : ""}`);
+  }
+  if (s.builder?.pausedUntil && !s.control?.builder?.quotaLimited && !metered(s.control?.builder)) notes.push("Builder queue: quota pause until " + s.builder.pausedUntil);
+  if (s.builder?.capped) notes.push("Builder: daily cap reached");
+  for (const a of s.accounts ?? []) if (s.routing?.prefs?.[a.key]?.mode === "off") notes.push(`Claude ${a.key}: off in Limits`);
+  const work = localWork(s);
+  if (work) notes.push(work);
+  return notes;
 }
 function topControls() {
   // Only the parts the controller reports take part (it may have no base or Docker part).
   // Buttons that would do nothing are hidden, not greyed out, so the bar only offers real choices.
-  const parts = ["reviews", "builder", "base", "docker"].filter((p) => S.control?.[p]), st = Object.fromEntries(parts.map((p) => [p, S.control?.[p]?.state]));
+  const parts = switchParts(S), st = Object.fromEntries(parts.map((p) => [p, S.control?.[p]?.state]));
   const on = parts.filter((p) => st[p] === "on"), notOn = parts.filter((p) => st[p] !== "on"), stoppable = parts.filter((p) => p !== "docker" && st[p] !== "stopped");
-  const same = !on.length && notOn.length > 1 && notOn.every((p) => st[p] === st[notOn[0]]);
+  const same = !runningNow("all").length && !on.length && notOn.length > 1 && notOn.every((p) => st[p] === st[notOn[0]]);
   V("allState").html = same ? `<span class="pill ${st[notOn[0]] === "stopped" ? "bad" : "warn"}" title="${notOn.map((p) => PART[p]).join(", ")}">All ${esc(st[notOn[0]])}</span>`
-    : notOn.length ? notOn.map((p) => `<span class="pill ${st[p] === "stopped" ? "bad" : "warn"}">${PART[p]} ${esc(st[p])}</span>`).join(" ")
-    : `<span class="pill ok">All on</span>`;
+    : notOn.length ? notOn.map((p) => `<span class="pill ${st[p] === "stopped" ? "bad" : "warn"}">${switchLabel(p, st[p])} ${esc(st[p])}</span>`).join(" ")
+    : parts.length ? '<span class="pill mute">Switches on</span>' : "";
+  const notes = controlNotes(S);
+  $("controlNote").hidden = !notes.length;
+  V("controlNote").html = notes.length ? `<div>${notes.map(n => `<div>${esc(n)}</div>`).join("")}</div><a href="#accounts">Limits</a>` : "";
   const set = (id, ok, why) => { const b = $(id); b.hidden = !ok; b.title = why; };
-  set("bResumeAll", notOn.length > 0, "Turn on: " + notOn.map((p) => PART[p]).join(", "));
+  const manual = notOn.filter(p => !metered(S.control[p]));
+  set("bResumeAll", manual.length > 0, "Turn on: " + manual.map((p) => PART[p]).join(", "));
+  $("bResumeAll").disabled = sent.has("resume:all");
   set("bPauseAll", on.length > 0, "Pause: " + on.map((p) => PART[p]).join(", ") + ". Running jobs finish first.");
   const run = runningNow("all");
   set("bStopAll", stoppable.length > 0, run.length ? "Ends what is running now: " + run.join(", ") : "Nothing is running; this keeps everything off");
@@ -892,23 +969,22 @@ const pc = (x) => x == null ? "?" : Math.round(x * 100) + "%";
 const quiet = (n) => n.owner === "auto" || n.owner === "waiting";
 // A card that was handed to a model says so: when, to whom, and where to look (2026-12-09).
 const handoffLine = (h, ext) => !h ? "" : `<p class="ho"><span class="pill info">Handed off</span> ${esc(tidy(h.text ?? ""))}${h.log ? ` <button type="button" class="lnk" data-log="${esc(h.log)}">${esc(h.logLabel ?? "Open")}</button>` : ""}${h.url ? " " + ext(h.url, h.urlLabel ?? "Open", "lnk") : ""}</p>`;
-// Open PRs (2.14.0): one line under Limits, from the brain's `prs` (yours, open). Approved ones split into ready to merge,
-// stacked on another PR, and waiting on CI, so a pile of unmerged PRs is visible at a glance.
+// CI and approval are evidence, not a merge decision: unresolved threads and branch rules can still block the PR.
 function prLine() {
   const el = $("prLine"), ps = Array.isArray(S?.prs) ? S.prs : null;
   if (!el) return;
   if (!ps) { el.hidden = true; return; }
   const open = ps.filter((p) => !p.draft), drafts = ps.length - open.length;
   const appr = open.filter((p) => p.decision === "APPROVED");
-  const stacked = appr.filter((p) => p.base && !["development", "main", "master", "staging"].includes(p.base));
-  const ci = appr.filter((p) => !stacked.includes(p) && (p.ci === "waiting" || p.ci === "red" || p.ci === "none"));
-  const ready = appr.length - stacked.length - ci.length;
+  const stacked = appr.filter((p) => p.base && (p.defaultBranch?p.base!==p.defaultBranch:!["development", "main", "master", "staging"].includes(p.base)));
+  const green = appr.filter(p => !stacked.includes(p) && p.ci === "green").length;
+  const other = appr.length - stacked.length - green;
   const changes = open.filter((p) => p.decision === "CHANGES_REQUESTED").length, review = open.length - appr.length - changes;
-  const parts = [`${appr.length} approved` + (appr.length ? ` (${[ready ? `${ready} ready to merge` : "", stacked.length ? `${stacked.length} stacked on another PR` : "", ci.length ? `${ci.length} waiting on CI` : ""].filter(Boolean).join(", ")})` : ""),
-    changes ? `${changes} with changes asked` : "", review ? `${review} waiting for review` : "", drafts ? `${drafts} draft${drafts > 1 ? "s" : ""}` : ""].filter(Boolean);
+  const parts = [`${appr.length} approved` + (appr.length ? ` (${[green ? `${green} with green CI` : "", stacked.length ? `${stacked.length} stacked on another PR` : "", other ? `${other} with CI pending, failing or unknown` : ""].filter(Boolean).join(", ")})` : ""),
+    changes ? `${changes} with changes requested` : "", review ? `${review} waiting for review` : "", drafts ? `${drafts} draft${drafts > 1 ? "s" : ""}` : ""].filter(Boolean);
   const repo = (ps[0]?.url ?? "").match(/github\.com\/([^/]+\/[^/]+)\//)?.[1];
-  const link = repo ? `<a href="https://github.com/${repo}/pulls/@me" target="_blank" rel="noopener">open on GitHub</a>` : "";
-  el.innerHTML = `<div class="allgood ${ready > 3 ? "stale" : ""}">${ICON[ready > 3 ? "warn" : "ok"]}<span>${esc(`Your open PRs: ${ps.length}. ${parts.join(", ")}.`)}</span>${link}</div>`;
+  const link = new Set(ps.map(p=>p.url?.split("/pull/")[0])).size>1?'<a href="#follow-up">View all repositories</a>':repo ? `<a href="https://github.com/${esc(repo)}/pulls/@me" target="_blank" rel="noopener">open on GitHub</a>` : "";
+  el.innerHTML = `<div class="allgood ${other > 0 ? "stale" : ""}">${ICON[other > 0 ? "warn" : "ok"]}<span>${esc(`Your open PRs: ${ps.length}. ${parts.join(", ")}.`)}</span>${link}</div>`;
   el.hidden = false;
 }
 function overview(x) {
@@ -929,7 +1005,7 @@ function overview(x) {
   $("needsNote").textContent = nl.length ? `${nl.length} open` : "";
   V("needs").html = nl.length ? nl.map(card).join("")
     : nolive ? `<div class="allgood stale">${ICON.warn}<span>Can't tell right now: the page is not live.</span></div>`
-    : `<div class="allgood">${ICON.ok}<span>Nothing needs you right now.</span><span class="dim">checked ${hm(x.at ?? S.servedAt)}</span></div>`;
+    : `<div class="allgood">${ICON.ok}<span>No action needed right now.</span><span class="dim">checked ${hm(x.at ?? S.servedAt)}</span></div>`;
   $("needsMore").hidden = !qt.length;
   $("needsMoreSum").textContent = `${qt.length} more: fixing itself or waiting`;
   V("needsQuiet").html = qt.map(card).join("");
@@ -948,7 +1024,7 @@ function overview(x) {
   else {
   if (S.docker != null) h.push(["Docker", S.docker === "up" ? "g" : "r", S.docker === "up" ? "up" : "down"]);
   if (st !== undefined) { const miss = st?.missing ?? [], bad = st?.unhealthy ?? []; h.push(["Build stack", !st ? "a" : miss.length ? "r" : bad.length ? "a" : "g", !st ? "unknown" : miss.length ? "down: " + miss.join(", ") : bad.length ? "unhealthy" : "up"]); }
-  if (S.base) h.push(["Review base", { ready: "g", building: "a", failing: "r" }[S.base.status] ?? "a", S.base.status ?? "?"]);
+  if (S.base) h.push(["Review base", { ready: "g", building: "a", recovering: "a", failing: "r" }[S.base.status] ?? "a", (S.base.status === "recovering" ? "waiting to retry" : S.base.status) ?? "?"]);
   const kok = k && /^(0|267009|267011)$/.test(String(k.lastResult)) && k.state !== "Disabled";
   if (k) h.push(["Watch keeper", !k || k.state === "unknown" ? "a" : kok ? "g" : "r", !k || k.state === "unknown" ? "unknown" : kok ? "ok" : "last run failed"]);
   if (S.watch) h.push(["Autopilot", S.watch.alive ? "g" : "r", S.watch.alive ? ago(S.watch.lastRunMin) : "not running"]);
@@ -980,84 +1056,257 @@ function overview(x) {
   const rv = sum("approve") + sum("changes") + sum("comment"), bj = sum("ok") + sum("failed");
   const waiting = (S.builderDetail?.openPrs ?? []).length;
   const kp = (p, n, label, c) => `<a href="#${p}"><b style="${c ? "color:" + c : ""}">${n}</b>${esc(label)}</a>`;
-  V("kpis").html = kp("reviews", rv, `reviews in 7 days (${sum("approve")} approved, ${sum("changes")} changes asked)`)
+  V("kpis").html = kp("reviews", rv, `reviews in 7 days (${sum("approve")} approved, ${sum("changes")} changes requested)`)
     + kp("builder", bj, `builder jobs in 7 days (${sum("ok")} finished, ${sum("failed")} failed)`, sum("failed") > sum("ok") ? "var(--warn)" : "")
-    + kp("builder", waiting, waiting ? "builder PRs waiting" : "builder PRs waiting: none open", S.ci?.blocked && waiting ? "var(--bad)" : "");
+    + kp("follow-up", waiting, "PRs tracked by Builder", S.ci?.blocked && waiting ? "var(--bad)" : "");
 
   if (x.stats) {
     V("chRev").html = bars(x.stats, ["approve", "changes", "comment"], [css("--ok"), css("--warn"), css("--info")]);
     V("chBuild").html = bars(x.stats, ["ok", "failed"], [css("--ok"), css("--bad")]);
-    $("chRevSum").textContent = `Last 7 days: ${rv} review${rv === 1 ? "" : "s"}, ${sum("approve")} approved.`;
+    const total = x.stats.reduce((n,d)=>n+num(d,"approve")+num(d,"comment")+num(d,"changes"),0);
+    const unverified = (x.verdicts ?? []).some(v=>v.publication==="unverified");
+    $("chRevSum").textContent = !total && unverified ? "No confirmed posts in this period. Saved drafts are excluded." :
+      total + " posted in " + x.stats.length + " days · " + rv + " in the last 7 days · " + sum("approve") + " approved this past week";
     $("chBuildSum").textContent = `Last 7 days: ${bj} builder job${bj === 1 ? "" : "s"}, ${sum("ok")} finished, ${sum("failed")} failed.`;
   }
 
   let r = "";
-  for (const p of (S.watcher?.prs ?? [])) r += reviewRow(p);
-  const j = S.builderDetail?.job;
-  r += j ? jobRow(j) : `<div class="item"><span class="pill ${S.builder?.capped ? "warn" : "mute"}">builder</span><div>${S.builder?.capped ? `Daily limit reached (${S.builder.capped.starts} job starts in 24 h). The next can start at ${esc(S.builder.capped.freesAt)}.` : `Idle${S.builder?.eligible ? `, ${plural(S.builder.eligible, "issue")} can be built` : ", nothing to build"}`}</div><div class="meta stamp">checked ${ago(S.builder?.checkedMin)}</div></div>`;
-  if (!(S.watcher?.prs ?? []).length) r = `<div class="item"><span class="pill mute">reviews</span><div>Idle, nothing to review</div><div class="meta stamp">checked ${ago(S.reviews?.checkedMin)}</div></div>` + r;
-  V("running").html = r;
+  for (const p of (S.watcher?.prs ?? [])) if(p.status==="active") r += reviewRow(p);
+  const j = S.builderDetail?.job ?? S.builder?.job;
+  r += j ? jobRow(j) : localWork(S) ? `<div class="item"><span class="pill info">local</span><div>${esc(localWork(S))}${S.builderDetail.localWork.state==="running" ? jobMeter({...S.builderDetail.localWork,kind:"build"}) : ""}</div></div>` : `<div class="item"><span class="pill ${S.builder?.capped ? "warn" : "mute"}">builder</span><div>${S.builder?.capped ? `Daily limit reached (${S.builder.capped.starts} job starts in 24 h). The next can start at ${esc(S.builder.capped.freesAt)}.` : `Idle${S.builder?.eligible ? `, ${plural(S.builder.eligible, "issue")} can be built` : ", no active build reported"}`}</div><div class="meta stamp">checked ${ago(S.builder?.checkedMin)}</div></div>`;
+  if (!(S.watcher?.prs ?? []).some(p=>p.status==="active")) r = `<div class="item"><span class="pill mute">reviews</span><div>No review running. <a href="#reviews">View queue</a></div><div class="meta stamp">checked ${ago(S.reviews?.checkedMin)}</div></div>` + r;
+  V("running").html = r + (S.projects??[]).filter(p=>p.work?.stage==="running").map(projectInfo).join("") + progressSummary();
 }
 // Which model on which account runs a job (2026-12-03).
-const runBy = (model, account) => [model ? model[0].toUpperCase() + model.slice(1) : null, account ? account + " account" : null].filter(Boolean).join(" on the ");
+const runBy = (model, account) => /^codex-(max|strong)$/.test(model) && account==="codex" ? (model==="codex-max"?"Codex · maximum effort":"Codex · high effort") : [model ? model[0].toUpperCase() + model.slice(1) : null, account ? account + " account" : null].filter(Boolean).join(" on the ");
+function reviewTarget(value, repo, catalog) {
+  const input = value.trim();
+  const link = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d{0,8})\/?(?:[?#].*)?$/i.exec(input);
+  const n = link?.[2] ?? input.replace(/^#/,"");
+  if (!/^[1-9]\d{0,8}$/.test(n)) throw Error("Enter a pull request number or GitHub PR URL.");
+  if (!catalog) {
+    if (link) throw Error("This controller only supports PR numbers.");
+    return n;
+  }
+  const selected = link?.[1] ?? repo;
+  if (link && repo && repo !== selected) throw Error("The link and selected repository differ.");
+  if (selected && !catalog.repos.includes(selected)) throw Error("That repository is not connected.");
+  const matches = catalog.rows.filter(p => String(p.n) === n && (!selected || p.repo === selected));
+  if (!matches.length) throw Error("No eligible PR in the current list. Check the repository, draft status and latest scan.");
+  if (matches.length > 1) throw Error("Multiple repositories have this PR number. Choose a repository.");
+  const p = matches[0];
+  if (!catalog.repos.includes(p.repo) || !/^[\w.-]+\/[\w.-]+$/.test(p.repo) || p.target !== p.repo+"#"+n+"@"+p.head || !/^[a-f0-9]{40}$/.test(p.head)) throw Error("Refresh the queue to verify the commit.");
+  return p.target;
+}
+function reviewSelector() {
+  const select = $("revRepo"), catalog = S.reviewCatalog;
+  $("revReadOnly").hidden = !S.monitoring;
+  select.hidden = !catalog;
+  const repos = catalog?.repos ?? [], signature = JSON.stringify(repos);
+  if (select.dataset.signature !== signature) {
+    const prior = select.value;
+    select.replaceChildren(new Option("Choose automatically",""), ...repos.map(r=>new Option(r.split("/").pop(),r)));
+    if (repos.includes(prior)) select.value = prior;
+    select.dataset.signature = signature;
+  }
+  $("revPr").placeholder = catalog ? "PR number or GitHub URL" : "PR number";
+  $("revHint").textContent = catalog ? "Adds this PR to Up next. Reviews start when a slot is free." : "Enter a PR number from the default repository.";
+}
+// Prefer observed counts. Never present elapsed time as completed work.
+function workMeter(t, elapsed, typical) {
+  if (notLive()) return "";
+  const done = t?.completed, total = t?.total;
+  const measured = Number.isSafeInteger(total) && total > 0 && Number.isSafeInteger(done) && done >= 0 && done <= total;
+  const clock = Number.isFinite(elapsed) && elapsed >= 0 && Number.isFinite(typical) && typical > 0;
+  if (!measured && !clock) return "";
+  const pct = measured ? Math.floor(100 * done / total) : Math.floor(100 * elapsed / typical);
+  if (!Number.isFinite(pct)) return "";
+  const width = Math.min(100,pct);
+  const caption = measured ? pct + "% of steps done · " + done + " of " + total :
+    pct + "% of usual time · " + Math.floor(elapsed / 60) + " of ~" + Math.max(1,Math.round(typical / 60)) + " min";
+  return '<div class="workMeter">' + caption + '<div class="prog' + (pct > 100 ? ' over' : '') +
+    '" role="' + (measured ? 'progressbar' : 'meter') + '" aria-label="' + (measured ? 'Completed steps' : 'Time used') +
+    '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + width + '" aria-valuetext="' + caption +
+    '"><i style="width:' + width + '%"></i></div></div>';
+}
+function jobMeter(j) {
+  if (notLive()) return '<div class="sub">Waiting for fresh data.</div>';
+  const t = j.progress ?? {};
+  const times = (S.extra?.builds ?? []).filter(b => b.kind === j.kind &&
+    ["pr","fixed","merged","folded","success"].includes(b.outcome) && Number.isFinite(b.minutes) && b.minutes > 0)
+    .map(b => b.minutes).sort((a,b) => a-b);
+  const mid = Math.floor(times.length/2);
+  const typical = t.samples >= 5 && Number.isFinite(t.typicalMin) ? t.typicalMin :
+    times.length >= 5 ? (times[mid] + times[Math.floor((times.length-1)/2)]) / 2 : null;
+  const elapsed = Number.isFinite(t.elapsedSec) ? t.elapsedSec : Number.isFinite(j.elapsed) ? j.elapsed*60 : null;
+  return workMeter(t, elapsed, typical ? typical*60 : null) || '<div class="sub">No estimate yet</div>';
+}
+function reviewTiming(p) {
+  if (p.status !== "active") return "";
+  if (notLive()) return '<div class="sub">Updates paused. Waiting for fresh data.</div>';
+  const t = p.progress ?? {};
+  const duration = sec => sec < 60 ? "under 1 min" : Math.floor(sec/60) + " min";
+  const measured = Number.isFinite(t.elapsedSec) && t.elapsedSec >= 0;
+  const parts = [measured ? "Running for " + duration(t.elapsedSec) : "Timing unavailable"];
+  if (measured && Number.isFinite(t.typicalMin) && t.typicalMin > 0 && Number.isInteger(t.samples) && t.samples >= 5) {
+    const left = Math.ceil(Math.round(t.typicalMin * 60 - t.elapsedSec)/60);
+    parts.push(left >= 1 ? "About " + left + " min left" : "Taking longer than usual");
+  } else parts.push("No estimate yet");
+  const last = [];
+  if (t.lastStep) last.push("Last step: " + t.lastStep);
+  if (Number.isFinite(t.quietSec) && t.quietSec >= 0) last.push("Last update " + (t.quietSec < 60 ? "just now" : duration(t.quietSec) + " ago"));
+  const quiet = t.quietSec >= 300;
+  return '<div class="reviewTiming"><div class="sub">' + esc(parts.join(" · ")) + '</div>' +
+    (last.length ? '<div class="sub">' + esc(last.join(" · ")) + '</div>' : "") +
+    (quiet ? '<div class="sub">No recent output. The review may still be running.</div>' :
+      workMeter(t,t.elapsedSec,Number.isInteger(t.samples) && t.samples >= 5 && Number.isFinite(t.typicalMin) ? t.typicalMin*60 : null)) + '</div>';
+}
+function reviewMeta(p) {
+  const login=p.author?.login || (typeof p.author==="string" && p.author) || S.projects?.find(x=>x.repo===p.repo)?.authors?.[p.n];
+  const by=login?' <span class="by">by '+esc(login===S.authors?.me?"you":login)+'</span>':(!p.repo.includes("/")?au("pr",p.n,p.repo):"");
+  const file=p.progress?.logFile;
+  const log=p.status!=="active"?"":file?' · <button type="button" class="lnk" data-log="review:'+esc(file)+'" data-who="'+esc(p.repo+" #"+p.n)+'">Log</button>':
+    ' · <button type="button" class="lnk" data-review-activity="'+esc(p.target)+'">Activity</button>';
+  return by+log;
+}
 function reviewRow(p) {
+  if(S.reviewCatalog && p.target) {
+    const active=p.status==="active";
+    const label=p.label || (p.verifying?"Checking":p.preparing?"Preparing":p.provider?"Drafting":p.status);
+    const info=[...(Array.isArray(p.detail)?p.detail:[]),...(p.verifying?[p.why]:[]),"Commit "+p.head.slice(0,8)];
+    const t = p.progress;
+    if (active && t && !notLive()) {
+      if (Number.isFinite(Date.parse(t.startedAt))) info.unshift("Started " + new Date(t.startedAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) + " (your time)");
+      if (Number.isInteger(t.samples) && t.samples >= 5 && Number.isFinite(t.typicalMin)) info.unshift("Estimate based on the median of " + t.samples + " completed reviews in this repository (" + Math.round(t.typicalMin) + " min).");
+    }
+    const details='<details class="more" data-review-key="'+esc(p.target)+'"><summary data-review-summary="'+esc(p.target)+'">Details</summary>'+info.map(t=>'<div class="sub">'+esc(t)+'</div>').join("")+'</details>';
+    const prioritize=active||p.priority?'':'<button class="small go" data-do="review:'+esc(p.target)+'">Prioritize</button>';
+    return '<div class="item" style="flex-wrap:wrap"><span class="pill '+(active?'ok':p.blocked?'warn':'mute')+'">'+esc(label)+'</span><div style="min-width:0;flex:1 1 220px;overflow-wrap:anywhere"><div class="title2">'+lk("https://github.com/"+p.repo+"/pull/"+p.n,esc(p.repo.split("/").pop()+" #"+p.n))+reviewMeta(p)+' '+esc(p.title)+'</div><div class="sub">'+esc(p.verifying&&p.why?.endsWith(' · reading the PR')?'Checking the draft with '+p.why.split(' · ').at(-2)+'. Nothing posted yet.':p.why)+'</div>'+reviewTiming(p)+details+'</div><div class="meta">'+prioritize+'<button class="small ghost" data-do="review-stop:'+esc(p.target)+'">'+(active?'Stop':'Skip this version')+'</button></div></div>';
+  }
   const rs = S.settings ?? {}, model = p.model ?? (/critical|design/.test(p.lane ?? "") ? rs["review.criticalModel"] : rs["review.model"]), w = runBy(model, p.account);
-  const pc = p.typical && p.elapsed != null ? Math.min(100, Math.round((p.elapsed / p.typical) * 100)) : null, act = p.status === "active";
-  return `<div class="item"><span class="pill ${act ? "ok" : "mute"}">${act ? "reviewing" : esc(p.status)}</span><div><div class="title2" title="${esc(p.title ?? "")}">${prL(p.n, p.repo)} ${esc(p.title ?? "")}</div><div class="sub">${esc(p.step ?? "")}${p.lane ? " · " + esc(p.lane) + " size" : ""} · <b class="who">${esc(w || "?")}</b> · <button type="button" class="lnk" data-log="review:${+p.n}" data-who="${esc(w)}">log</button></div>${pc != null && act ? `<div class="prog ${p.over ? "over" : ""}" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100" aria-label="Review progress"><i style="width:${pc}%"></i></div>` : ""}</div><div class="meta"><span class="stamp">${p.elapsed != null ? p.elapsed + " min" : ""}${p.by ? " · done by ~" + esc(p.by) : ""}</span>${doNextBtn("review", p)}<button class="small ${act ? "stop ghost" : ""}" data-do="review-stop:${+p.n}" aria-label="${act ? "Stop the review of" : "Skip"} PR ${+p.n}" title="${act ? "Stop this review now. A new push reviews it again." : "Skip this PR until its next push"}">${act ? "Stop" : "Skip"}</button></div></div>`;
+  const act = p.status === "active";
+  return `<div class="item"><span class="pill ${act ? "ok" : "mute"}">${act ? (S.monitoring ? "CI running" : "reviewing") : esc(p.status)}</span><div><div class="title2" title="${esc(p.title ?? "")}">${prL(p.n, p.repo)} ${esc(p.title ?? "")}</div><div class="sub">${esc(p.step ?? "")}${p.lane ? " · " + esc(p.lane) + " size" : ""} · <b class="who">${esc(w || "?")}</b> · <button type="button" class="lnk" data-log="review:${+p.n}" data-who="${esc(w)}">log</button></div>${act ? workMeter(p.progress, Number.isFinite(p.elapsed) ? p.elapsed*60 : null, Number.isFinite(p.typical) ? p.typical*60 : null) : ""}</div><div class="meta"><span class="stamp">${p.elapsed != null ? p.elapsed + " min" : ""}${p.by ? " · done by ~" + esc(p.by) : ""}</span>${doNextBtn("review", p)}<button class="small ${act ? "stop ghost" : ""}" data-do="review-stop:${esc(p.target ?? +p.n)}" aria-label="${act ? "Stop the review of" : "Skip"} PR ${+p.n}" title="${act ? "Stop this review now. A new push reviews it again." : "Skip this PR until its next push"}">${act ? "Stop" : "Skip"}</button></div></div>`;
 }
 function jobRow(j) {
-  const target = ["fix", "merge", "finish", "held"].includes(j.kind) ? prL(j.target) : isL(j.target);
-  const pc = Math.min(100, Math.round(((j.elapsed ?? 0) / 40) * 100)), jw = runBy(j.model ?? j.receipt?.model, j.account);
-  return `<div class="item"><span class="pill info">${esc(j.kind)}</span><div><div class="title2" title="${esc(j.title ?? "")}">${target} ${esc(j.title ?? "")}</div><div class="sub">${jw ? `<b class="who">${esc(jw)}</b> · ` : ""}${esc(j.step ?? "")}${j.quietMin >= 20 ? ` · <span style="color:var(--warn)">quiet for ${j.quietMin} min, may be stuck</span>` : ""}${j.receipt ? ` · Given: ${j.receipt.chars != null ? Math.round(j.receipt.chars / 1000) + "k chars" : "?"}, ${j.receipt.lessons} lesson${j.receipt.lessons === 1 ? "" : "s"}` : ""}${j.notes ? ` · ${j.notes} note${j.notes === 1 ? "" : "s"} sent` : ""}${j.runDir ? ` · <button type="button" class="lnk" data-log="run:${esc(String(j.runDir).split(/[\\/]/).pop())}" data-who="${esc(jw)}">log</button>` : ""}</div><div class="prog ${j.elapsed > 40 ? "over" : ""}" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100" aria-label="Job progress"><i style="width:${pc}%"></i></div></div><div class="meta stamp">${j.elapsed ?? "?"} min · usually 30 to 40</div></div>`;
+  const target = j.repo && /^[\w.-]+\/[\w.-]+$/.test(j.repo) ? lk("https://github.com/"+j.repo+(isPrWork(j)?"/pull/":"/issues/")+Number(j.target),esc(j.repo+" #"+Number(j.target)))+(j.author?" · by "+esc(j.author):"") : ["fix", "merge", "finish", "held"].includes(j.kind) ? prL(j.target) : isL(j.target);
+  const jw = runBy(j.model ?? j.receipt?.model, j.account);
+  return `<div class="item"><span class="pill info">${esc(j.kind)}</span><div><div class="title2" title="${esc(j.title ?? "")}">${target} ${esc(j.title ?? "")}</div><div class="sub">${jw ? `<b class="who">${esc(jw)}</b> · ` : ""}${esc(j.step ?? "")}${j.quietMin >= 20 ? ` · <span style="color:var(--warn)">quiet for ${j.quietMin} min, may be stuck</span>` : ""}${j.receipt ? ` · Given: ${j.receipt.chars != null ? Math.round(j.receipt.chars / 1000) + "k chars" : "?"}, ${j.receipt.lessons} lesson${j.receipt.lessons === 1 ? "" : "s"}` : ""}${j.notes ? ` · ${j.notes} note${j.notes === 1 ? "" : "s"} sent` : ""}${j.runDir ? ` · <button type="button" class="lnk" data-log="run:${esc(String(j.runDir).split(/[\\/]/).pop())}" data-who="${esc(jw)}">log</button>` : ""}</div>${jobMeter(j)}</div><div class="meta stamp">${Number.isFinite(j.elapsed) ? j.elapsed + " min" : ""}</div></div>`;
 }
 function reviews(x) {
+  reviewSelector();
   const c = S.control?.reviews ?? {};
-  V("revState").html = statePill(c.state) + (c.light ? ' <span class="pill warn">light</span>' : "");
-  $("revHead").textContent = (S.reviews?.headline ?? "") + (S.reviews?.held ? `, ${S.reviews.held} waiting` : "");
-  V("revCtl").html = ctl("reviews");
+  V("revState").html = statePill(c.state) + (c.light && c.state === "on" ? ' <span class="pill warn">Some tasks limited</span>' : "");
+  $("revHead").textContent = (S.reviews?.headline ?? "").split(" | Codex preferences:")[0] + (!S.reviewCatalog && S.reviews?.held ? `, ${S.reviews.held} waiting` : "");
+  const prefs=(S.reviews?.headline??"").split(" | Codex preferences: ")[1];
+  V("revCtl").html = ctl("reviews") + (prefs?'<details class="more"><summary>Preferred Codex models</summary>'+esc(prefs)+'</details>':"");
   const prs = S.watcher?.prs ?? [];
-  V("revList").html = prs.map(reviewRow).join("") || `<div class="empty">No review running or waiting. New PRs show up here within 5 minutes.</div>`;
+  const running = prs.filter(p=>p.status==="active");
+  $("revRunningCount").textContent = running.length ? String(running.length) : "";
+  V("revRunning").html = running.map(reviewRow).join("") || '<div class="empty">No review running.</div>';
+  V("revList").html = prs.filter(p=>p.status!=="active" && (!S.reviewCatalog || !p.priority)).map(reviewRow).join("") || '<div class="empty">No other reviews waiting.</div>';
   upNext("review");
   let t = "", last = "";
   for (const v of x.verdicts ?? []) {
     const k = dayKey(v.t); if (k !== last) { t += `<tr class="dayrow"><td colspan="3">${dayName(k)}</td></tr>`; last = k; }
     const ev = String(v.event ?? "comment"), cls = ev === "APPROVE" ? "ok" : ev === "REQUEST_CHANGES" ? "warn" : "info";
-    t += `<tr><td class="t">${hm(v.t)}</td><td>${prL(v.n, v.repo)}${repoOf(v.repo) !== repoOf(null) ? ` <span class="dim small">${esc(repoOf(v.repo))}</span>` : ""}</td><td><span class="pill ${cls}">${esc(ev === "REQUEST_CHANGES" ? "changes asked" : ev === "APPROVE" ? "approved" : ev.toLowerCase())}</span></td></tr>`;
+    const status = v.publication === "unverified" ? "GitHub status not verified" : v.posted === false ? "saved locally" : v.posted === true && ev === "COMMENT" ? "comment posted" : null;
+    const text = status ? [v.verdict?.toLowerCase().replaceAll("_", " "), status].filter(Boolean).join(" · ")
+      : ev === "REQUEST_CHANGES" ? "changes requested" : ev === "APPROVE" ? "approved" : ev.toLowerCase();
+    t += `<tr><td class="t">${hm(v.t)}</td><td>${prL(v.n, v.repo)}${repoOf(v.repo) !== repoOf(null) ? ` <span class="dim small">${esc(repoOf(v.repo))}</span>` : ""}</td><td><span class="pill ${cls}">${esc(text)}</span></td></tr>`;
   }
-  V("verdicts").html = t || `<tr><td colspan="3" class="empty">No reviews posted yet.</td></tr>`;
+  V("verdicts").html = t || `<tr><td colspan="3" class="empty">No review history yet.</td></tr>`;
 }
-// What the builder will do with one of its PRs, in words: "fix: new review" means a fix job answers that review next.
-function waitText(p, b) {
-  if (p.held) return "Waiting: " + esc(p.held);
-  if (!p.wait) return "Nothing recorded";
-  const m = /^(fix|merge|finish): (.+)$/.exec(p.wait), JOB = { fix: "a fix job answers it", merge: "a merge job merges it", finish: "a finish job readies it" };
-  if (!m) return "Waiting: " + esc(p.wait);
-  return `Next: ${JOB[m[1]]} (${esc(m[2])})${b.capped ? `, once the daily limit frees at ${esc(b.capped.freesAt)}` : ""}`;
+const isPrWork = j => ["merge", "fix", "finish", "held"].includes(j?.kind);
+function followStatus(p) {
+  const checked = typeof p.checkedAt === "number" ? p.checkedAt : Date.parse(p.checkedAt ?? "");
+  const age = Date.now() - checked;
+  return p.state === "ready" && (notLive() || !Number.isFinite(age) || age < 0 || age > 180000) ? "unknown" : p.state;
+}
+function progressNote(p, compact = false) {
+  const x = p.progress;
+  if (!x) return "";
+  const labels = {analysis:"Analyzing feedback", repair:"Preparing a local fix", tested:"Tested locally",
+    finding:"Review found a possible change", waiting:"Waiting for review", failed:"Local work needs attention"};
+  const elapsed = x.at ? Math.max(0, Math.floor((Date.now() - Date.parse(x.at)) / 60000)) : null;
+  const old = notLive() || (["analysis","repair"].includes(x.stage) && (elapsed == null || elapsed >= 15));
+  const title = (old ? "Last reported · " : "") + labels[x.stage];
+  const meta = [x.provider, x.model, x.passed ? plural(x.passed, "test") + " passed" : "", elapsed == null ? "" : ago(elapsed)].filter(Boolean);
+  const link = compact ? '<a href="#follow-up">PR #' + p.n + '</a> · ' : "";
+  return '<div class="progress-note">' + link + '<b>' + esc(title) + '</b><div class="sub">' +
+    esc(meta.join(" · ")) + '</div>' + esc(x.detail) + (!old && ["analysis","repair"].includes(x.stage) ? workMeter(x) : "") + '</div>';
+}
+function progressSummary() {
+  const rows = (S.prFollowUp?.rows ?? []).filter(p => p.progress)
+    .sort((a,b) => (Date.parse(b.progress.at)||0) - (Date.parse(a.progress.at)||0));
+  if (!rows.length) return "";
+  return '<div class="item" style="display:block"><b>Latest PR work</b>' +
+    rows.slice(0,3).map(p => progressNote(p,true)).join("") +
+    '<div class="sub"><a href="#follow-up">All PRs and blockers</a></div></div>';
+}
+function followUp() {
+  const f = S.prFollowUp ?? {}, stale = notLive();
+  const rows = f.rows ?? [];
+  const statusOf = followStatus;
+  const texts = { ready: "Ready at last check", wait: "Waiting", unknown: "Needs verification" };
+  const tags = { ready: "ok", wait: "warn", unknown: "mute" };
+  const tally = rows.reduce((acc, p) => (acc[statusOf(p)]++, acc), { ready:0, wait:0, unknown:0 });
+  $("followSummary").textContent = !f.available ? "This setup has not reported open PRs yet." : f.localOnly ? "Local records only. Open status is not verified." :
+    tally.ready + " ready at last check, " + tally.wait + " waiting, " + tally.unknown + " not verified." + (stale ? " These results may be out of date." : "");
+  V("followRows").html = rows.map(p => {
+    const state = statusOf(p), title = (p.repo||p.url?.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\//)?.[1]||"")+" #"+p.n+" "+(p.title??"")+(p.author?" · by "+p.author:"");
+    const reasons = state === "unknown" && (stale || p.state === "ready") ? ["Latest check is stale or not verified"] : [...(p.blockers ?? []), ...(p.unknowns ?? [])];
+    const unique = [...new Set(reasons)];
+    return '<div class="item"><span class="pill ' + tags[state] + '">' + texts[state] +
+      '</span><div><div class="title2">' + lk(p.url, esc(title)) + '</div><div class="sub">' +
+      (p.base ? 'Target: ' + esc(p.base) + ' · ' : '') + esc(unique[0] ?? p.reason ?? "") + '</div>' +
+      (unique.length > 1 ? '<details><summary class="small dim">View checks and blockers</summary><div class="sub">' + unique.slice(1).map(esc).join(" · ") + '</div></details>' : '') +
+      progressNote(p) + (p.localNote && !p.progress ? '<div class="sub">Latest update: ' + esc(p.localNote) + '</div>' : '') + '</div></div>';
+  }).join("") || (f.available ? '<div class="empty">No PRs in the last snapshot.</div>' : "");
+  const d = S.builderDetail ?? {}, tracked = (S.buildQueue ?? []).filter(isPrWork);
+  const running = isPrWork(d.job) ? jobRow(d.job) : "";
+  const planned = (tracked.length ? tracked : (d.queue ?? []).filter(isPrWork)).map(j =>
+    '<div class="item"><span class="pill info">' + esc(j.kind) + '</span><div class="skmain">' + prL(j.pr ?? j.target) + ' ' + esc(j.title ?? "") +
+    '<div class="sub">' + esc(j.what ?? j.why ?? "Already planned by the existing worker.") + '</div></div><span></span></div>').join("");
+  $("followWorkCard").hidden = !(running || planned);
+  V("followWork").html = running + planned;
+}
+function projectInfo(p){
+  if(p.error)return '<div class="item">'+esc(p.repo??"Repositories")+' · '+esc(p.error)+'</div>';
+  const w=p.work;
+  const work=w?'<div class="sub">'+lk("https://github.com/"+p.repo+(w.kind==="pr"?"/pull/":"/issues/")+Number(w.n),esc((w.kind==="pr"?"PR":"Issue")+" #"+w.n))+' · '+esc(w.stage)+' · '+esc(when(w.at))+(w.detail?' · '+esc(w.detail):'')+'</div>':"";
+  return '<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><b>'+esc(p.repo)+'</b> · '+esc(p.mode==="build"?p.base:p.branch)+'<div class="sub">'+(p.mode==="build"?"Build assigned issues and open PRs":p.mode==="draft"?"Local drafts only":"Monitoring")+' · '+p.assigned.length+' assigned · '+p.prs.length+' of your PRs'+(p.partial?' · partial list':'')+' · '+esc(when(p.checkedAt))+'</div>'+work+p.assigned.map(i=>'<div class="sub">'+lk("https://github.com/"+p.repo+"/issues/"+i.n,"#"+Number(i.n))+' '+esc(i.title)+' · '+esc(i.author||"Unknown author")+(i.hold?' · '+esc(i.hold):p.mode==='draft'&&i.author!==p.me?' · Monitoring only':'')+'</div>').join("")+'</div></div>';
 }
 function builder(x) {
+  $("projectCard").hidden=!S.projects?.length;
+  V("projectRows").html=(S.projects??[]).map(projectInfo).join("");
   const c = S.control?.builder ?? {}, b = S.builder ?? {}, d = S.builderDetail ?? {};
-  V("bldState").html = statePill(c.state) + (c.light ? ' <span class="pill warn">light: no new builds</span>' : "") + (b.capped ? ' <span class="pill warn">daily limit</span>' : "");
-  $("bldHead").textContent = `${d.job ? "Working" : "Idle"}${b.pausedUntil ? ", waiting for the Claude limit until " + b.pausedUntil + " " + UI.tzLabel : ""}${b.capped ? `, ${b.capped.starts} of ${b.capped.max} job starts used in 24 h: the next can start at ${b.capped.freesAt}` : ""} · ${b.eligible == null ? "? issues" : plural(b.eligible, "issue")} can be built`;
-  V("bldCtl").html = ctl("builder");
+  // The start switch and the active job are independent: pausing never means the current job ended.
+  const job = d.job ?? b.job, local = localWork(S);
+  const sameJob = !job || String(job.target) === String(d.localWork?.target);
+  const work = local && sameJob ? local : job ? "Working" : c.state === "paused" ? "No active job" : "Idle";
+  const badge = c.state === "paused" ? '<span class="pill warn">New starts paused</span>' : statePill(c.state);
+  V("bldState").html = badge + (c.light && c.state === "on" ? ' <span class="pill warn">' + (c.quotaLimited ? "Limited capacity" : "Some tasks limited") + '</span>' : "") + (b.capped ? ' <span class="pill warn">daily limit</span>' : "");
+  $("bldHead").textContent = `${work}${b.pausedUntil && !c.quotaLimited ? " · New jobs paused until " + b.pausedUntil + " " + UI.tzLabel : ""}${b.capped ? `, ${b.capped.starts} of ${b.capped.max} job starts used in 24 h: the next can start at ${b.capped.freesAt}` : ""} · ${b.eligible == null ? "Eligibility not checked" : plural(b.eligible, "eligible issue")}`;
+  V("bldCtl").html = ctl("builder") + (S.builderChecks?.length ? '<h3>Local changes awaiting publication</h3><div class="list" aria-label="Prepared changes">'+S.builderChecks.map(x=>'<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><strong>Issue #'+esc(x.n)+'</strong><div class="sub">'+esc(x.phase)+'</div>'+(x.by?'<details class="more"><summary>Models</summary>'+esc([x.by,x.checker].filter(Boolean).join(" → "))+'</details>':"")+'</div></div>').join("")+'</div>' : "");
   $("bldNoteRow").hidden = !d.job;
-  V("bldJob").html = d.job ? jobRow(d.job) : `<div class="empty">Nothing running. The builder looks every few minutes for issues assigned to you with no open PR.</div>`;
+  V("bldJob").html = isPrWork(job) ? '<div class="empty">Working on an open pull request. <a href="#follow-up">See PR follow-up</a>.</div>' : job ? jobRow(job) : local ? `<div class="empty">${esc(local)}${d.localWork.state==="running" ? jobMeter({...d.localWork,kind:"build"}) : ""}</div>` : c.state === "paused" ? `<div class="empty">No active job. New starts are paused.</div>` : `<div class="empty">No active issue build. Check PR follow-up for work on existing changes.</div>`;
+  V("bldProgress").html = progressSummary();
   V("bldQueue").html = S.upNext ? "" : b.buildFirst?.length ? "Picked first: " + b.buildFirst.map((n) => isL(n)).join(", ") : "";
   // The builder's own order from its last check.
-  const q = d.queue ?? [], first = (b.buildFirst ?? []).map(String);
-  $("bldQNote").textContent = `from its check ${ago(b.checkedMin)}${c.light ? " · light: only merges and fixes start" : ""}`;
+  const q = (d.queue ?? []).filter(j => !isPrWork(j)), first = (b.buildFirst ?? []).map(String);
+  $("bldQNote").textContent = `from its check ${ago(b.checkedMin)}${c.light && c.state === "on" ? " · " + (c.why || "Some tasks limited") : ""}`;
   $("bldNext").hidden = !!S.buildQueue;
-  $("bldNextH").textContent = S.buildQueue ? "Not building now" : "Next in line";
+  $("bldNextH").textContent = S.buildQueue ? "Issues on hold" : "Next in line";
   if (S.buildQueue) $("bldQNote").textContent = "";
   $("bldNext").closest(".card").hidden = !!S.buildQueue && !(d.skipped ?? []).length;
   V("bldNext").html = q.slice(0, 8).map((j, i) => `<div class="item"><span class="pill ${j.kind === "build" ? "mute" : "info"}">${i + 1}. ${esc(j.kind)}</span><div><div class="title2" title="${esc(j.title ?? "")}">${j.kind === "build" ? isL(j.target) : prL(j.target)} ${esc(j.title ?? "")}</div><div class="sub">${first.includes(j.target) ? "you asked for it first · " : ""}${esc(j.why ?? "")}</div></div><span>${j.kind === "build" ? doNextBtn("build", { n: j.target }) : ""}</span></div>`).join("")
     + (q.length > 8 ? `<div class="small dim" style="padding-top:8px">and ${plural(q.length - 8, "more issue")} after these</div>` : "")
-    || `<div class="empty">Nothing waiting. New issues assigned to you show up here at the next check.</div>`;
+    || `<div class="empty">Nothing waiting. Eligible issues appear after a successful check.</div>`;
   skips(d.skipped ?? []);
   issueSync();
   upNext("build");
-  V("bldPrs").html = (d.openPrs ?? []).map((p) => `<div class="item"><span class="pill ${p.decision === "APPROVED" ? "ok" : p.decision === "CHANGES_REQUESTED" ? "warn" : "mute"}">${esc((p.decision ?? "open").toLowerCase().replace("_", " "))}</span><div><div class="title2" title="${esc(p.title ?? "")}">${prL(p.n)} ${esc(p.title ?? "")}${p.issue ? " · " + isL(p.issue) : ""}</div><div class="sub">${waitText(p, b)}</div></div><span></span></div>`).join("") || `<div class="empty">No builder PRs open.</div>`;
   let t = "", last = "";
-  for (const r of x.builds ?? []) {
+  for (const r of (x.builds ?? []).filter(j => !isPrWork(j))) {
     const k = dayKey(r.t); if (k !== last) { t += `<tr class="dayrow"><td colspan="4">${dayName(k)}</td></tr>`; last = k; }
     const bad = ["failed", "error", "timeout", "timed"].includes(r.outcome), OUT = { pr: "PR opened", timed: "timed out", nothing: "nothing to do", held: "waiting" };
     const tone = bad ? "bad" : r.outcome === "held" ? "warn" : r.outcome === "nothing" ? "mute" : "ok";
@@ -1071,7 +1320,7 @@ function builder(x) {
 // OpenRouter (2026-12-03).
 // The brain sends routing.prefs.openrouter (the settings) and openrouter (models to pick, this week's runs). A brain
 // without them gets the old read-only card.
-const OR_LABELS = { tag: "provider", intro: "Runs the jobs your brain assigns to this provider.", short: "Roles and models are configured by your brain.",
+const OR_LABELS = { tag: "provider", intro: "Available for eligible tasks.", short: "Roles and models come from local settings.",
   on: ["Use OpenRouter", "Allow jobs on this provider."], chores: ["Short tasks", "Summaries, lists and sorting."], drafts: ["Longer tasks", "Tasks that need a larger model."],
   cheapModel: ["Chores model", "Tried first; the others follow if it fails."], midModel: ["Drafts model", "Tried first; the others follow if it fails."] };
 function orCard(u, p, v) {
@@ -1098,7 +1347,7 @@ function accounts(x) {
   const col = (v, cap) => v == null ? "var(--dim)" : v > .85 || (cap < 100 && v >= cap / 100) ? "var(--bad)" : v >= .6 ? "var(--warn)" : "var(--ok)";
   const lbar = (label, v, cap, resets) => { const p = v == null ? 0 : Math.round(v * 100), c = col(v, cap); return `<div class="lb"><span class="small dim">${label}</span><div class="track" role="img" aria-label="${label}: ${v == null ? "not read" : p + "% used"}"><i style="width:${p}%;background:${c}"></i>${cap < 100 ? `<u style="left:calc(${cap}% - 1px)" title="cap ${cap}%"></u>` : ""}</div><div class="lbt">${v == null ? "not read" : `<b style="color:${c}">${p}% used</b>`}${cap < 100 ? ` · cap ${cap}%` : ""} · resets ${resets ? when(resets) : "?"}</div></div>`; };
   const step = (key, val, lo, hi, label) => `<div class="step"><span class="small dim" style="width:86px">${label}</span><button data-set2="${key}:${Math.max(lo, val - 5)}" ${val <= lo ? "disabled" : ""} aria-label="Lower ${label} by 5">−</button><b>${val}%</b><button data-set2="${key}:${Math.min(hi, val + 5)}" ${val >= hi ? "disabled" : ""} aria-label="Raise ${label} by 5">+</button></div>`;
-  const HELP = { auto: "The router decides.", prefer: "Used whenever it has room.", avoid: "Used only when the other has no room.", off: "Never used." };
+  const HELP = { auto: "Pitwall chooses automatically.", prefer: "Prefer this account when available.", avoid: "Use only if other accounts are unavailable.", off: "Never used." };
   const acct = (a) => {
     const bad = a.login === "expired" || a.login === "missing", p = pf[a.key] ?? { mode: "auto", weekCap: 100, fiveCap: 100 };
     // The fix command comes from config.json ui.tokenHint ({dir} {email} {key} are filled in); without one, a plain sentence.
@@ -1113,17 +1362,23 @@ function accounts(x) {
       ${a.loginExpires ? `<div class="small dim">Token valid until ${esc(a.loginExpires)}</div>` : ""}${fix}</div>`;
   };
   const cxCap = pf.codex?.weekCap ?? 60;
-  if (document.activeElement?.matches?.("select") && $("accts").contains(document.activeElement)) { /* a menu is open: do not redraw under it */ } else V("accts").html = u ? (S.accounts ?? []).map(acct).join("")
-    + (u.codex == null ? "" : `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">provider</span></div><div class="small dim">${hidesLimits() ? 'Choose its roles in <a href="#settings">Who does what</a>.' : "Runs the jobs your brain assigns to this provider."}</div>${lbar("Week", u.codex?.week, cxCap, u.codex?.weekResets)}${peerControl() ? "" : `<div style="margin-top:8px">${step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`)
-    + orCard(u, pf.openrouter, S.openrouter)
-    : `<div class="empty">No reading yet. Press Read limits now.</div>`;
+  if (document.activeElement?.matches?.("select") && $("accts").contains(document.activeElement)) { /* a menu is open: do not redraw under it */ } else V("accts").html = u || S.accounts?.length ? (S.accounts ?? []).map(acct).join("")
+    + (u ? (u.codex == null ? "" : `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">provider</span></div><div class="small dim">${hidesLimits() ? 'Choose its roles in <a href="#settings">Who does what</a>.' : "Available for eligible tasks."}</div>${lbar("Week", u.codex?.week, cxCap, u.codex?.weekResets)}${hidesLimits() ? "" : `<div style="margin-top:8px">${step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`)
+    + orCard(u, pf.openrouter, S.openrouter) : "")
+    : `<div class="empty">No provider usage has been reported yet.</div>`;
+  V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
+  $("limitDecisions").hidden = !$("limitDecisions").childElementCount;
   const hist = x.usageHistory ?? [];
   $("histNote").textContent = hist.length < 3 ? `recording since ${hist[0] ? when(hist[0].at) : "now"}; a new point every 30 min` : "last 7 days, a point every 30 min";
   V("chUse").html = lines(hist); $("chUseSum").textContent = lines.sum;
-  $("routingCard").querySelector(".sh").hidden = ladderOk; $("routing").hidden = ladderOk; $("routingCard").hidden = hidesLimits();
+  const hidePicks = ladderOk || hidesLimits();
+  $("routingCard").querySelector(".sh").hidden = hidePicks;
+  $("routing").hidden = hidePicks;
+  $("routingCard").hidden = (hidePicks && !!S.monitoring) || (hidesLimits() && !S.demo && !S.usage?.canRefresh);
+  $("readRow").hidden = !!S.monitoring;
   V("routing").html = (rt.picks ?? []).map((k) => `<div class="row" style="padding:4px 0">${esc(k.text)} <span class="pill mute">${esc(k.model ?? "?")}</span></div>`).join("") + (rt.isDefault === false ? '<div class="small dim" style="margin-top:4px">Steering is on: a mode or cap differs from its default.</div>' : "") || '<div class="empty">No routing answer.</div>';
   const m = u ? Math.round((Date.now() - Date.parse(u.at)) / 60000) : null;
-  $("readAge").textContent = `Limits read ${m == null ? "?" : ago(m)} (every 30 min).`;
+  $("readAge").textContent = `${Number.isFinite(m) ? "Usage last checked " + ago(m) + "." : "Usage check time unavailable."}`;
 }
 // The brain checks the same things every 10 minutes, so a problem that stays writes the same line again and again.
 // Rows are newest first: neighbours with the same source, the same text and the same day become one row.
@@ -1137,9 +1392,43 @@ function collapseRepeats(rows) {
   }
   return out;
 }
+function activityLinks(text, src, links = UI.links, repos = S.reviewCatalog?.repos ?? []) {
+  const aliases = new Map();
+  for (const path of repos) {
+    const name = path.split("/").pop();
+    const key = name.startsWith(links.stripPrefix || "") ? name.slice((links.stripPrefix || "").length) : name;
+    aliases.set(key.toLowerCase(),key);
+    aliases.set(name.toLowerCase(),key);
+    aliases.set(path.toLowerCase(),key);
+  }
+  if (links.defaultRepo) aliases.set(links.defaultRepo.toLowerCase(),links.defaultRepo);
+  let out = "", at = 0;
+  const pattern = /\b((?:[\w.-]+\/)?[\w.-]+)(?:\s+#?|#)([1-9]\d{0,8})(?![\w-]|\.\d)|#([1-9]\d{0,8})(?![\w-]|\.\d)/gi;
+  for (const m of text.matchAll(pattern)) {
+    const key = m[1]?.toLowerCase(), n = m[2] || m[3];
+    if (m.index && /[\w/#-]/.test(text[m.index-1])) continue;
+    const alias = aliases.get(key);
+    if (alias && src !== "reviews" && !m[0].includes("#")) continue;
+    const pr = key === "pr" || (alias && src === "reviews") ||
+      (src === "builder" && ["fix","merge","finish"].includes(key));
+    const issue = key === "issue" || (src === "builder" && key === "build");
+    const bare = !alias && !pr && !issue && m[0].includes("#");
+    if (!alias && !pr && !issue && !bare) continue;
+    if (bare && m[1] && !m[0].includes(" ")) continue;
+    const repo = alias || links.defaultRepo;
+    if (!repo && (links.pr || links.issue || "").includes("{repo}")) continue;
+    const tpl = pr ? links.pr : links.issue;
+    if (!tpl || (bare && !/^https:\/\/github\.com\//i.test(tpl))) continue;
+    const href = linkTo(tpl,repo,n);
+    const start = bare ? m.index + m[0].indexOf("#") : m.index;
+    out += esc(text.slice(at,start)) + lk(href,esc(text.slice(start,m.index+m[0].length)));
+    at = m.index + m[0].length;
+  }
+  return out + esc(text.slice(at));
+}
 function activity(x) {
   const F = [["all", "Everything"], ["reviews", "Reviews"], ["builder", "Builder"], ["autopilot", "Autopilot"], ["actions", "Your actions"]];
-  V("filters").html = F.map(([f, l]) => `<button class="fchip ${f === filter ? "sel" : ""}" data-f="${f}" aria-pressed="${f === filter}">${l}</button>`).join("") + `<span class="sp"></span><button class="small" data-log="builder:x">Builder log</button><button class="small" data-log="watcher:x">Watcher log</button>`;
+  V("filters").html = F.map(([f, l]) => `<button class="fchip ${f === filter ? "sel" : ""}" data-f="${f}" aria-pressed="${f === filter}">${l}</button>`).join("") + `<span class="sp"></span><button class="small" data-log="builder:x">Builder log</button><button class="small" data-log="watcher:x">Review log</button>`;
   const live = Array.isArray(x.activity) ? x.activity : [], more = actDays > 2 && Array.isArray(olderRows) ? olderRows.filter((e) => e && Number.isFinite(Date.parse(e.t))) : [];
   const rowKey = (e) => `${e.t}|${e.src}|${String(e.text ?? "").slice(0, 200)}`, seen = new Set(more.map(rowKey)), tms = (e) => Date.parse(e?.t) || 0;
   const rows = actDays > 2 ? [...more, ...live.filter((e) => e && !seen.has(rowKey(e)))].sort((a, b) => tms(b) - tms(a)) : live;
@@ -1147,9 +1436,11 @@ function activity(x) {
   let t = "", last = "";
   for (const e of collapseRepeats(rows.filter((e) => filter === "all" || e.src === filter))) {
     const k = dayKey(e.t); if (k !== last) { t += `<tr class="dayrow"><td colspan="3">${dayName(k)}</td></tr>`; last = k; }
-    const full = String(e.text ?? ""), short = tidy(full);
+    const full = String(e.text ?? "");
+    const oldWait=/^review of (.+?) waits until .*?\(ladder rung \d+\): (.*)$/i.exec(full);
+    const short = oldWait ? oldWait[1]+(/draft already saved/i.test(oldWait[2])?" · Draft saved. Checks were pending.":" · Waiting for an available reviewer at that time.") : tidy(full);
     const rep = e.count > 1 ? ` <span class="dim small" title="The same line, ${e.count} times">×${e.count} · ${hm(e.first)} to ${hm(e.t)}</span>` : "";
-    t += `<tr><td class="t">${hm(e.t)}</td><td><span class="src ${esc(e.src)}">${esc(e.src === "actions" ? "you" : e.src)}</span></td><td${short !== full ? ` title="${esc(full)}"` : ""}>${esc(short)}${rep}</td></tr>`;
+    t += `<tr><td class="t">${hm(e.t)}</td><td><span class="src ${esc(e.src)}">${esc(e.src === "actions" ? "you" : e.src)}</span></td><td${short !== full ? ` title="${esc(full)}"` : ""}>${activityLinks(short,e.src)}${rep}</td></tr>`;
   }
   V("act").html = t || `<tr><td class="empty" colspan="3">Nothing ${filter === "all" ? "" : "from this source "}in the last ${days} days.</td></tr>`;
   V("actMore").html = `<span class="dim small">${recentOnly ? `No older lines were found, so this shows the last 2 days.` : `Showing the last ${actDays} days.`}</span>` + (actDays < 30 ? ` <button class="small" data-days="${actDays < 7 ? 7 : 30}">Show ${actDays < 7 ? 7 : 30} days</button>` : "") + (actDays > 2 ? ` <button class="small" data-days="2">Back to 2 days</button>` : "");
@@ -1187,7 +1478,7 @@ function ruleRow(r) {
   const reset = changed ? `<button class="rs" data-set2="rule.${k}:${esc(dv)}" title="Back to the default: ${esc(ruleShow(r, r.default))}" aria-label="Reset ${esc(r.label)} to ${esc(ruleShow(r, r.default))}">↺ Reset</button>` : "";
   const badge = changed ? `<span class="badge" title="Default: ${esc(ruleShow(r, r.default))}">Changed</span>` : "";
   let ctrl, eff = "";
-  if (r.type === "bool") {
+  if (r.type === "bool" && !r.readOnly) {
     ctrl = `<button class="tsw" id="${id}" role="switch" aria-checked="${!!v}" aria-label="${esc(r.label)}" data-set2="rule.${k}:${!v}"><span class="knob"></span></button>`;
     if (r.on || r.off) eff = `<div class="eff">${r.on ? `<div class="${v ? "now on" : ""}"><i>On</i><span>${esc(r.on)}</span></div>` : ""}${r.off ? `<div class="${!v ? "now off" : ""}"><i>Off</i><span>${esc(r.off)}</span></div>` : ""}</div>`;
   } else if (r.readOnly) ctrl = v === "" || v == null ? `<span class="ro-none">Not set</span>` : `<code class="ro" id="${id}">${esc(v)}</code>`;
@@ -1197,7 +1488,7 @@ function ruleRow(r) {
   else ctrl = `<span class="num"><input id="${id}" type="number" inputmode="numeric" min="${r.min ?? 0}" max="${r.max ?? 99999}" value="${esc(v)}" data-rule="${k}" aria-label="${esc(r.label)}"><span class="u">${esc(r.unit ?? "")}</span></span>`;
   const hint = r.type !== "bool" && r.zeroMeans ? ` 0 means ${esc(r.zeroMeans)}.` : "";
   const where = r.type === "choice" && r.choiceHelp?.[v] ? `<div class="rowhere">${esc(r.choiceHelp[v])}</div>` : r.readOnly ? `<div class="rowhere">Set ${r.setIn ? "in " + esc(r.setIn) : "in the brain's own config file"}. The panel shows it but can't change it.</div>` : "";
-  return `<div class="tg${r.type === "bool" ? " isb" : ""}${changed ? " chg" : ""}${isDep(r) ? " dep" : ""}"><div><div class="lb2"><label for="${id}">${esc(r.label)}</label>${badge}</div><div class="sub${(r.help ?? "").length > 130 ? " long" + (subOpen.has(r.key) ? " open" : "") : ""}" data-k="${k}" title="${(r.help ?? "").length > 130 ? "Click to read all" : ""}">${esc(r.help ?? "")}${hint}${changed && r.type !== "bool" ? ` Default: ${esc(ruleShow(r, r.default))}.` : ""}</div>${where}${eff}</div><div class="ctl">${reset}${ctrl}</div></div>`;
+  return `<div class="tg${r.type === "bool" ? " isb" : ""}${changed ? " chg" : ""}${isDep(r) ? " dep" : ""}"><div><div class="lb2"><label for="${id}">${esc(r.label)}</label>${badge}</div><div class="sub${(r.help ?? "").length > 130 ? " long" + (subOpen.has(r.key) ? " open" : "") : ""}" data-k="${k}" ${(r.help ?? "").length > 130 ? 'role="button" tabindex="0" aria-expanded="' + subOpen.has(r.key) + '"' : ""} title="${(r.help ?? "").length > 130 ? "Click to read all" : ""}">${esc(r.help ?? "")}${hint}${changed && r.type !== "bool" ? ` Default: ${esc(ruleShow(r, r.default))}.` : ""}</div>${where}${eff}</div><div class="ctl">${reset}${ctrl}</div></div>`;
 }
 // A row, then the rows that depend on it (showWhen) and are shown now, each indented under it.
 function rowWithDeps(r, depth = 0) {
@@ -1216,11 +1507,11 @@ function rulesPage() {
   const groups = [...new Set(cat.map((r) => r.group ?? r.section))];
   const shown = cat.filter((r) => ruleVis(r)), changed = shown.filter(ruleChanged), anyChanged = cat.some(ruleChanged), sw = shown.filter((r) => r.type === "bool"), on = sw.filter((r) => ruleVal(r));
   if (!changed.length && setView === "changed") setView = "all";
-  const summary = `<div class="card"><div class="sh"><h2>Your settings</h2>${qh("settings", "Settings")}<span class="note">the bots read a change on their next check</span></div>
+  const summary = `<div class="card"><div class="sh"><h2>Your settings</h2>${qh("settings", "Settings")}<span class="note">Changes apply at the next check</span></div>
     <div class="ssum"><div class="stat"><b>${on.length}</b>of ${sw.length} switches on</div><div class="stat${changed.length ? " chg" : ""}"><b>${changed.length}</b>changed from default</div>
       <div class="acts"><span class="seg" role="group" aria-label="Show"><button class="${setView === "all" ? "sel" : ""}" aria-pressed="${setView === "all"}" data-sview="all">All</button><button class="${setView === "changed" ? "sel" : ""}" aria-pressed="${setView === "changed"}" data-sview="changed" ${changed.length ? "" : "disabled"}>Changed only</button></span>
       ${R.reset ? `<button class="stop" data-sreset="1" ${anyChanged ? "" : "disabled"}>Reset all to defaults</button>` : ""}</div></div>
-    <div class="skey"><span><button class="tsw" role="switch" aria-checked="true" tabindex="-1" aria-hidden="true" style="transform:scale(.75)"><span class="knob"></span></button>green means on</span><span><span class="badge">Changed</span>not the default</span><span>↺ Reset puts one back</span></div></div>`;
+    <div class="skey"><span><button class="tsw" role="switch" aria-checked="true" tabindex="-1" aria-hidden="true" inert style="transform:scale(.75)"><span class="knob"></span></button>green means on</span><span><span class="badge">Changed</span>not the default</span><span>↺ Reset puts one back</span></div></div>`;
   V("rules").html = summary + groups.map((g) => {
     const rows = cat.filter((r) => (r.group ?? r.section) === g && ruleVis(r)), anyMain = rows.some((r) => !isAdv(r)), main = anyMain ? rows.filter((r) => !isAdv(r)) : rows, adv = anyMain ? rows.filter(isAdv) : [];
     const nCh = rows.filter(ruleChanged).length, aCh = adv.filter(ruleChanged).length;
@@ -1266,9 +1557,15 @@ function providerPickText(pick) {
   const slash = pick.indexOf("/");
   return slash < 0 ? pick : `${providerName(pick.slice(0, slash))} · ${pick.slice(slash + 1)}`;
 }
+function providerRoleExample(role, r, data) {
+  if (role === "reviewer" && r.auto?.hold && typeof S !== "undefined" && S.reviewCatalog) return "Some reviews can continue with another model. See Reviews for each PR.";
+  if (role !== "builder" || !r.auto?.hold) return providerAutoText(r.auto);
+  const code = data?.decisions?.now?.find(d => d.kind === "build" && d.lane === "critical" && !d.hold && d.provider);
+  return code ? "For example, a critical build can use " + decisionPick(code) + "." : "See model choices by task below.";
+}
 function providerAutoText(r) {
   if (!r) return "Auto cannot be checked yet.";
-  if (r.hold) return `Auto would wait${r.waitUntil ? " until " + when(r.waitUntil) : ""}${r.why ? ": " + r.why : "."}`;
+  if (r.hold) return `This example needs an available model.${r.waitUntil ? " Next check: " + when(r.waitUntil) + "." : ""}`;
   return `Auto would choose ${providerName(r.provider ?? r.account)} · ${r.model ?? "unknown model"}.`;
 }
 // The panel controls roles only when the brain offers them. A brain that routes by itself sends readOnly: its picks,
@@ -1283,17 +1580,17 @@ function jobLabel(d) {
   const k = String(d.kind ?? "job"), l = LANE_WORD[d.lane];
   return l ? `${l} ${k}` : k[0].toUpperCase() + k.slice(1);
 }
-function decisionPick(d) { return d.hold || !d.provider ? "waits for room" : `${d.providerLabel ?? providerName(d.provider)} · ${d.modelName ?? d.model ?? "unknown model"}`; }
-function autoShort(a) { return !a ? "not checked" : a.hold || !a.provider ? "waits for room" : `${providerName(a.provider)} · ${a.model ?? "unknown model"}`; }
+function decisionPick(d) { return d.hold || !d.provider ? "waiting for capacity" : `${d.providerLabel ?? providerName(d.provider)} · ${d.modelName ?? d.model ?? "unknown model"}`; }
+function autoShort(a) { return !a ? "not checked" : a.hold || !a.provider ? "waiting for capacity" : `${providerName(a.provider)} · ${a.model ?? "unknown model"}`; }
 // One job and where it goes; the reason under it; open it for every provider with its score or why not.
 function decisionRow(d, recent) {
   const c = d.candidates ?? [];
   const head = `${recent ? `<span class="pdt">${esc(when(d.at))}${d.target ? ` · #${esc(d.target)}` : ""}</span> ` : ""}<b>${esc(jobLabel(d))}</b> <span aria-hidden="true">→</span><span class="sr">goes to</span> ${esc(decisionPick(d))}`;
-  return `<details class="pdec"><summary>${head}${d.why ? `<span class="pwhy">${esc(d.why)}</span>` : ""}</summary>${c.length ? `<ul class="pcands" aria-label="Every provider compared">${c.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : '<div class="pwhy">No other providers were compared.</div>'}</details>`;
+  return `<details class="pdec"><summary>${head}</summary>${d.why ? `<div class="pwhy">${esc(d.why)}</div>` : ""}${c.length ? `<ul class="pcands" aria-label="Every provider compared">${c.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : '<div class="pwhy">No other providers were compared.</div>'}</details>`;
 }
 function decisionsBlock(dec, compact) {
   const now = dec?.now ?? [], recent = dec?.recent ?? [];
-  return (now.length ? `<div class="pdecs"><div class="pdh">Right now a new job would go to</div>${now.map((d) => decisionRow(d, false)).join("")}</div>` : "")
+  return (now.length ? `<div class="pdecs"><div class="pdh">Examples for new jobs</div>${now.map((d) => decisionRow(d, false)).join("")}</div>` : "")
     + (recent.length ? `<details class="more pdrecent"${compact ? "" : " open"}><summary>Recent decisions (${recent.length})</summary>${recent.map((d) => decisionRow(d, true)).join("")}</details>` : "");
 }
 function providerRoutingView() {
@@ -1303,22 +1600,22 @@ function providerRoutingView() {
   if (!show) return;
   const ro = !!data.readOnly, roles = data.roles ?? {};
   if (!ro && data.roles && !data.keepLimits) { $("ladderCard").hidden = true; $("limitLine").hidden = true; }
-  const roleLine = Object.entries(PROVIDER_ROLES).filter(([role]) => !ro || roles[role]).map(([role, [label]]) => `${label}: ${esc(ro ? autoShort(roles[role]?.auto) : providerPickText(roles[role]?.pick))}`).join(" · ");
+  const roleLine = Object.entries(PROVIDER_ROLES).filter(([role]) => roles[role]).map(([role, [label]]) => `${label}: ${esc(ro ? autoShort(roles[role]?.auto) : providerPickText(roles[role]?.pick))}`).join(" · ");
   V("providerSummary").html = `<div>${roleLine}${roleLine ? " · " : ""}<a href="#settings">Who does what</a></div>${decisionsBlock(data.decisions, true)}`;
   if (document.activeElement?.matches?.("select") && document.activeElement.closest("#providerSettings")) return;
   const providers = data.providers ?? [], choices = providers.flatMap((p) => (p.models ?? []).map((m) => ({ value: `${p.id}/${m.id}`, label: `${p.label ?? p.id} · ${m.id}` })));
   const rows = Object.entries(PROVIDER_ROLES).map(([role, [label, help]]) => {
     const r = roles[role] ?? {}, pick = r.pick ?? "auto", fixed = pick !== "auto", key = `route.roles.${role}`, opts = [{ value: "auto", label: "Auto (default)" }, ...choices];
-    if (ro) return roles[role] ? `<div class="set provider-role"><div><div class="lb2">${label}</div><div class="sub">${help}. Your brain picks it for each job.</div>${r.auto?.why ? `<div class="sub">${esc(r.auto.why)}</div>` : ""}</div><span class="pill mute">${esc(autoShort(r.auto))}</span></div>` : "";
-    if (!data.roles) return "";
+    if (ro) return roles[role] ? `<div class="set provider-role"><div><div class="lb2">${label}</div><div class="sub">${help}. Pitwall chooses for each job.</div>${r.auto?.why ? `<div class="sub">${esc(r.auto.why)}</div>` : ""}</div><span class="pill mute">${esc(autoShort(r.auto))}</span></div>` : "";
+    if (!roles[role]) return "";
     if (fixed && !opts.some((o) => o.value === pick)) opts.push({ value: pick, label: `Unavailable: ${providerPickText(pick)}`, disabled: true });
-    return `<div class="set provider-role"><div><label for="provider-${role}">${label}</label><div class="sub">${help}. ${fixed ? "Use this provider and model." : "Choose by tools, tier and available room."}</div><div class="sub" id="provider-${role}-auto" title="${esc(r.auto?.why ?? "")}">${esc(providerAutoText(r.auto))}</div></div><select id="provider-${role}" data-set="${key}.pick" aria-describedby="provider-${role}-auto"${providers.length ? "" : " disabled"}>${opts.map((o) => `<option value="${esc(o.value)}"${pick === o.value ? " selected" : ""}${o.disabled ? " disabled" : ""}>${esc(o.label)}</option>`).join("")}</select></div>`
+    return `<div class="set provider-role"><div><label for="provider-${role}">${label}</label><div class="sub">${help}. ${fixed ? "Use this provider and model." : "Auto checks tools, model capabilities and usage limits."}</div><div class="sub" id="provider-${role}-auto" title="${esc(r.auto?.why ?? "")}">${esc(providerRoleExample(role, r, data))}</div></div><select id="provider-${role}" data-set="${key}.pick" aria-describedby="provider-${role}-auto"${providers.length ? "" : " disabled"}>${opts.map((o) => `<option value="${esc(o.value)}"${pick === o.value ? " selected" : ""}${o.disabled ? " disabled" : ""}>${esc(o.label)}</option>`).join("")}</select></div>`
       + (fixed ? `<div class="provider-fallback"><div><span>Fall back to Auto</span><div class="sub">${r.fallbackToAuto ? "On: Auto can choose another provider if this choice is unavailable." : "Off: wait if this provider or model is unavailable."}</div></div><button class="tsw" role="switch" aria-label="${label}: fall back to Auto" aria-checked="${!!r.fallbackToAuto}" data-set2="${key}.fallbackToAuto:${r.fallbackToAuto ? "off" : "on"}"><span class="knob"></span></button></div>` : "");
   }).join("");
   const inventory = providers.length ? `<table class="provider-table"><caption class="sr">Configured providers, model tiers and available room</caption><thead><tr><th scope="col">Provider</th><th scope="col">Models and tiers</th><th scope="col">Room</th></tr></thead><tbody>${providers.map((p) => `<tr><th scope="row">${esc(p.label ?? p.id)}<div class="sub">${(p.tools ?? []).length ? "Tools: " + esc(p.tools.join(", ")) : "No extra tools"}</div></th><td>${(p.models ?? []).map((m) => `<span class="provider-model">${esc(m.id)} <span class="pill mute">Tier ${esc(m.tier)}</span></span>`).join("")}</td><td>${esc(p.room ?? "Unknown")}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">No providers configured yet.</div>';
-  const why = data.decisions ? `<div class="sh" style="margin-top:20px"><h3>Why each job goes where</h3><span class="note">open a job to see every provider</span></div>${decisionsBlock(data.decisions, false)}` : "";
-  const intro = ro ? "Your brain picks a provider and model for each job by itself, from how good each one is at that kind of work and how much room it has." : "Auto considers every configured provider. Fixed choices wait unless you turn on fallback.";
-  V("providerSettings").html = `<div class="sh"><h2>Who does what</h2><span class="note">${ro ? "chosen by your brain" : "takes effect on the next job"}</span></div><div class="small dim">${intro}</div>${data.error ? `<div class="rerr" role="status">${esc(data.error)}</div>` : ""}${rows}${why}<div class="sh" style="margin-top:20px"><h3>Configured providers</h3><span class="note">read only</span></div><div class="small dim">Models, tiers and tools come from the local route config. Auto previews use a representative job; each real job checks its own requirements.</div>${inventory}`;
+  const why = data.decisions ? `<div class="sh" style="margin-top:20px"><h3>How Pitwall chooses models</h3><span class="note">Select a task to compare providers</span></div>${decisionsBlock(data.decisions, false)}` : "";
+  const intro = ro ? "Pitwall chooses a model based on task requirements and remaining capacity." : "Auto considers every configured provider. Fixed choices wait unless you turn on fallback.";
+  V("providerSettings").html = `<div class="sh"><h2>Who does what</h2><span class="note">${ro ? "selected automatically" : "takes effect on the next job"}</span></div><div class="small dim">${intro}</div>${data.error ? `<div class="rerr" role="status">${esc(data.error)}</div>` : ""}${rows}${why}<div class="sh" style="margin-top:20px"><h3>Configured providers</h3><span class="note">read only</span></div><div class="small dim">Examples use local settings. Actual jobs may need different tools or models.</div>${inventory}`;
 }
 function settings() {
   if (document.activeElement?.matches?.("input,textarea,select") && document.activeElement.closest("#settings")) return;
@@ -1331,19 +1628,18 @@ function settings() {
   const M = S.modelChoices ?? ["fable", "opus", "sonnet", "haiku"];
   // What the router really runs (autopilot/route.mjs withSettings): the setting is a ceiling, code reviews have an Opus floor.
   const RK = { haiku: 0, sonnet: 1, opus: 2, fable: 3 }, cap = (m, c) => (RK[c] != null && RK[c] < RK[m] ? c : m), floor = (m) => (RK[m] < RK.opus ? "opus" : m), Cap = (m) => m[0].toUpperCase() + m.slice(1);
-  const revSub = (c) => `Code reviews run on ${Cap(floor(cap("opus", c)))} (never below Opus). Text-only reviews run on ${Cap(cap("sonnet", c))}.`;
-  const critSub = (c) => `Critical and design reviews run on ${Cap(floor(cap("fable", c)))} (never below Opus).`;
-  const slots = row("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once");
-  const models = hidesLimits() ? "" : row("review.model", M, "Review model (most allowed)", revSub(rs["review.model"]))
-    + row("review.criticalModel", M, "Critical review model (most allowed)", critSub(rs["review.criticalModel"]))
-    + row("builder.model", M, "Builder model: build and fix", "Used for building issues and fixing review threads")
-    + row("builder.mergeModel", M, "Builder model: merge", "Used for merge jobs");
-  $("settings").hidden = !(slots || models);
-  V("settings").html = !(slots || models) ? ""
-    : models ? `<div class="sh"><h2>Models and jobs at once</h2>${qh("settings", "Settings")}<span class="note">each model is the most a job may use; code reviews never go below Opus</span></div>` + slots + models
-    : `<div class="sh"><h2>Jobs at once</h2></div>` + slots;
+  const revSub = (c) => `When using Claude: ${Cap(floor(cap("opus", c)))} for code, ${Cap(cap("sonnet", c))} for text.`;
+  const critSub = (c) => `When using Claude: ${Cap(floor(cap("fable", c)))} for critical and design reviews.`;
+  V("settings").html = hidesLimits()
+    ? `<div class="sh"><h2>Jobs at once</h2></div>` + sel("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once")
+    : `<div class="sh"><h2>Models and simultaneous jobs</h2>${qh("settings", "Settings")}<span class="note">Choose limits for each type of work.</span></div>`
+    + sel("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once")
+    + sel("review.model", M, "Claude limit for reviews", revSub(rs["review.model"]))
+    + sel("review.criticalModel", M, "Claude limit for critical reviews", critSub(rs["review.criticalModel"]))
+    + sel("builder.model", M, "Claude for builds and fixes", "Used for building issues and fixing review threads")
+    + sel("builder.mergeModel", M, "Claude for merges", "Used for merge jobs");
   const ph = S.phone ?? {};
-  V("where").html = (isLocal() && !S.demo ? `<div class="set"><div>Setup<div class="sub">Change the repository, run a dry run, or turn the starter builder on or off.</div></div><a class="btn" href="#setup">Open setup</a></div>` : "") + `<div class="set"><div>On this PC<div class="sub">http://127.0.0.1:${esc(S.extra?.port ?? 47800)}</div></div><span class="pill ok">on</span></div>`
+  V("where").html = (isLocal() && !S.demo ? `<div class="set"><div>Setup<div class="sub">Change repositories, preview a build or manage automation.</div></div><a class="btn" href="#setup">Open setup</a></div>` : "") + `<div class="set"><div>On this PC<div class="sub">http://127.0.0.1:${esc(S.extra?.port ?? 47800)}</div></div><span class="pill ok">on</span></div>`
     + `<div class="set"><div>On your phone (Tailscale, your devices only)<div class="sub">${esc(ph.url ?? "not listening")}${ph.why ? " · " + esc(ph.why) : ""}</div></div><span class="pill ${ph.state === "ok" ? "ok" : ph.state === "fallback" ? "warn" : "bad"}">${esc(ph.state ?? "?")}</span></div>`;
 }
 
@@ -1351,7 +1647,10 @@ function render() {
   if (!S) return;
   $("loadErr").hidden = true;
   if (S.ui) { UI = S.ui; $("brandName").textContent = UI.title; $("verdictsNote").textContent = "newest first, " + (UI.tzName ?? UI.tzLabel); show(true); }
-  $("demoPill").hidden = !S.demo;
+  $("demoPill").hidden = !S.demo && !S.monitoring;
+  $("demoPill").title = S.monitoring ? "Read-only GitHub monitoring" : "Demo data";
+  document.body.classList.toggle("monitoring", !!S.monitoring);
+  $("demoPill").textContent = S.monitoring ? "Monitoring only · " + S.monitoring : "Demo data";
   const setupMode = !!S.setup;
   // The page put you on Setup because the brain did not answer: once it does, go back to the Overview instead of
   // staying on Setup (2026-12-09: a busy PC's panel stayed on Setup after the brain came back).
@@ -1368,7 +1667,7 @@ function render() {
   try { topControls(); } catch (e) { console.error(e); }
   const x = S.extra ?? {}, nolive = notLive();
   const at = hm(x.at ?? S.servedAt);
-  $("upd").textContent = pendingN ? "Saving…" : settledAt && x.at && Date.parse(x.at) < settledAt ? "Saved, refreshing…" : nolive ? `Not live · last data ${hm(lastOk)}` : `Updated ${at} ${UI.tzLabel}`;
+  $("upd").textContent = pendingN ? "Saving…" : nolive ? `Not live · last data ${hm(lastOk)}` : `Updated ${at} ${UI.tzLabel}`;
   $("liveDot").className = "dot " + (nolive ? "a" : "g");
   // Not live: say so at the top, dim the page, and never show a green all-clear.
   document.body.classList.toggle("notlive", nolive);
@@ -1379,7 +1678,12 @@ function render() {
   $("lamp").style.background = nolive ? "var(--warn)" : high ? "var(--bad)" : nl.length ? "var(--warn)" : "var(--ok)";
   setTitle();
   $("foot").innerHTML = `Phone: ${esc(S.phone?.url ?? "off")}<br>PC: 127.0.0.1:${esc(x.port ?? 47800)}`;
-  for (const f of [overview, reviews, builder, accounts, activity, providerRoutingView, settings, rulesPage, lookCard]) { try { f(x); } catch (e) { console.error(f.name, e); } }
+  const views = {
+    overview: [overview, providerRoutingView], reviews: [reviews], builder: [builder],
+    "follow-up": [followUp], accounts: [accounts, providerRoutingView], activity: [activity],
+    settings: [providerRoutingView, settings, rulesPage, lookCard],
+  };
+  for (const f of views[route().p] ?? []) { try { f(x); } catch (e) { console.error(f.name, e); } }
 }
 // The tab title carries how many things need you: "(2) Pitwall".
 function setTitle() {
@@ -1426,13 +1730,15 @@ function helpScroll() {
 }
 async function loadHelp() {
   if (helpState.loaded || helpState.loading) return;
+  const retry = '<p role="alert">Help is unavailable. <button id="retryHelp">Try again</button></p>';
   helpState.loading = true;
   try {
-    const j = await (await fetch("/api/help")).json();
-    $("helpBody").innerHTML = j.md ? mdToHtml(j.md) : '<p class="gone">The how it works text was not found next to this server (docs/how-it-works.md).</p>';
+    const j = await (await fetch("/api/help",{signal:AbortSignal.timeout(15000)})).json();
+    $("helpBody").innerHTML = j.md ? mdToHtml(j.md) : retry;
     helpState.loaded = !!j.md;
-  } catch { $("helpBody").innerHTML = '<p class="gone">Could not load the how it works text. Reload the page to try again.</p>'; }
+  } catch { $("helpBody").innerHTML = retry; }
   helpState.loading = false;
+  if (!helpState.loaded) $("retryHelp").onclick = loadHelp;
   helpScroll();
 }
 function show(keepScroll) {
@@ -1441,14 +1747,13 @@ function show(keepScroll) {
   document.querySelectorAll("nav a").forEach((a) => { a.classList.toggle("cur", a.dataset.p === p); if (a.dataset.p === p) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   $("ptitle").textContent = PAGES[p]; setTitle();
   if (p === "setup") { $("navSetup").hidden = false; if (!keepScroll) setTimeout(() => loadSetup(false)); } // on arrival only (render calls show(true) on every push), after the script has run
-  if (p === "help") setTimeout(loadHelp); // after the script has run, like Setup
+  if (p === "help" && !keepScroll) setTimeout(loadHelp); // after the script has run, like Setup
   if (!keepScroll) { $("scroll").scrollTop = 0; scrollTo(0, 0); if (p === "help" && helpState.loaded) helpScroll(); }
 }
-addEventListener("hashchange", () => show()); show();
+addEventListener("hashchange", () => { show(); if (S) render(); }); show();
 
-// Every click shows its result at once (optimistic), then is sent in order (never dropped).
-// State pushes older than the last finished action are ignored, so the screen never jumps back.
-let queue = Promise.resolve(), pendingN = 0, settledAt = 0;
+// Preserve the confirmed switch state until the controller reads it back. Only settings use optimistic edits.
+let queue = Promise.resolve(), pendingN = 0;
 function optimistic(verb, args) {
   if (!S) return;
   if (verb === "set") {
@@ -1458,9 +1763,6 @@ function optimistic(verb, args) {
     else if (key.startsWith("rule.")) { S.rules ??= {}; S.rules.values ??= {}; S.rules.values[key.slice(5)] = val === "true" ? true : val === "false" ? false : /^\d{1,5}$/.test(val) ? Number(val) : val === "none" ? "" : val; } // text and choice values stay text
     else { S.settings ??= {}; S.settings[key] = /^\d+$/.test(val) ? Number(val) : val; }
   } else if (verb === "defaults") { if (S.rules) S.rules.values = {};
-  } else if (["pause", "resume", "stop"].includes(verb)) {
-    const parts = args[0] === "all" ? ["reviews", "builder", "base", "docker"] : [args[0]];
-    for (const p of parts) if (S.control?.[p]) S.control[p].state = verb === "resume" ? "on" : verb === "stop" && p !== "docker" ? "stopped" : "paused";
   }
 }
 const sent = new Map(); // "verb:args" -> when it was pressed
@@ -1468,12 +1770,16 @@ const who = (a) => (PART[a[0]] ?? a[0]).toLowerCase();
 const ACT_TEXT = { handoff: (a) => a[0] === "copy" ? "Building the context pack…" : "Sending this card with its logs, code and settings…", defaults: () => "Putting every setting back to its default…", build: (a) => `Asking the builder to build issue ${a[0]}…`, review: (a) => `Asking for a review of PR ${a[0]}…`, "review-stop": (a) => `Stopping the review of PR ${a[0]}…`, fix: (a) => `Starting the ${a[0]} repair…`, note: () => "Sending your note to the running job…", meter: () => "Reading the limits (1 to 3 minutes; the page keeps updating)…", pause: (a) => `Pausing ${who(a)}…`, resume: (a) => `Turning ${who(a)} on…`, stop: (a) => `Stopping ${who(a)}…` };
 const UNDO = { pause: "resume", resume: "pause" };
 // What a finished action says when the controller sent no words (or only a raw prefix).
-const DONE = { defaults: "Every setting is back to its default.", pause: "Paused.", resume: "Turned on.", stop: "Stopped.", build: "Asked the builder to build it next.", review: "Review asked for.", "review-stop": "Review stopped.", set: "Saved.", note: "Note sent.", meter: "Limits read.", order: "Order saved.", sync: "Sync started.", close: "Issue closed.", hide: "Hidden.", unhide: "Unhidden.", okay: "Done.", tell: "Saved." };
+const DONE = { defaults: "Every setting is back to its default.", pause: "Paused.", resume: "Turned on.", stop: "Stopped.", build: "Asked the builder to build it next.", review: "Added to Up next.", "review-stop": "Review stopped or skipped for this version.", set: "Saved.", note: "Note sent.", meter: "Limits read.", order: "Order saved.", sync: "Sync started.", close: "Issue closed.", hide: "Hidden.", unhide: "Unhidden.", okay: "Done.", tell: "Saved." };
 const doneText = (verb, out) => { const t = tidy(String(out ?? "")).replace(/^\s*(?:\[[^\]]*\]|(?:ok|done|success)\b[:\s-]*)\s*/i, "").trim(); return t || DONE[verb] || "Done."; };
 // One call to the panel server. Reading the limits takes minutes, everything else answers in seconds.
 async function callDo(verb, args) {
   const ac = new AbortController(), secs = verb === "meter" ? 300 : 30, tm = setTimeout(() => ac.abort(), secs * 1000);
-  try { return await (await fetch("/api/do", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ verb, args }), signal: ac.signal })).json(); }
+  try {
+    const response = await fetch("/api/do", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ verb, args }), signal: ac.signal });
+    const j = await response.json();
+    return response.ok && j?.ok === true ? j : { ok: false, output: j?.error || j?.output || "HTTP " + response.status };
+  }
   catch (e) { if (e.name === "AbortError") { const t = new Error(`no answer after ${secs} seconds`); t.timeout = true; throw t; } throw e; }
   finally { clearTimeout(tm); }
 }
@@ -1488,24 +1794,53 @@ async function copyText(text, title) {
   let ok = false; try { ok = document.execCommand("copy"); } catch {}
   toast(ok ? done : "The context is open and selected: copy it from there.", ok ? "ok" : "");
 }
+const sending = new Set();
+async function submitInput(input, verb, args) {
+  const original = input.value;
+  if (await act(verb, args) && input.value === original) input.value = "";
+}
 function act(verb, args) {
   const key = `${verb}:${args.join(",")}`;
+  const switching = ["pause", "resume", "stop"].includes(verb);
+  const request = JSON.stringify([verb, args]);
+  if (verb !== "set" && sending.has(request)) return false;
+  sending.add(request);
   sent.set(key, Date.now());
   if (verb !== "set") toast((ACT_TEXT[verb] ?? (() => `Sending: ${verb} ${args.join(" ")}…`))(args)); // at once, before the brain answers
   const post = async () => {
     try {
       const j = await callDo(verb, args);
       if (j.ok === false) { sent.delete(key); toast("Not done: " + (tidy(j.output ?? j.error ?? "") || "no reason given"), "bad"); }
+      else if (switching) {
+        const next = j.state;
+        const parts = args[0] === "all" ? switchParts(S) : [args[0]];
+        if (!next?.control || next.stale || !parts.length || !parts.every(p => next.control[p]?.state)) {
+          toast("Request sent, but the switches couldn't be verified. Check again before retrying.", "bad");
+          return;
+        }
+        S = next; lastOk = Date.now(); offline = false;
+        const missed = parts.filter(p => next.control[p].state !== (verb === "resume" ? "on" : verb === "stop" && p !== "docker" ? "stopped" : "paused"));
+        if (missed.length) toast("Still waiting: " + missed.map(p => PART[p] + (metered(next.control[p]) ? " (quota pause)" : " (" + next.control[p].state + ")")).join(", "), "bad");
+        else if (verb === "resume") toast((args[0] === "all" ? "Manual switches" : PART[args[0]]) + " on. Account limits still apply.", "ok");
+        else toast(doneText(verb, j.output), "ok", UNDO[verb] ? () => act(UNDO[verb], args) : null);
+      }
       else if (verb === "handoff" && args[0] === "copy") { sent.delete(key); await copyText(String(j.output ?? ""), "Context pack"); }
       else toast(doneText(verb, j.output), "ok", UNDO[verb] ? () => act(UNDO[verb], args) : null);
-    } catch (e) { sent.delete(key); toast(failText(e), "bad"); }
+      return j.ok === true;
+    } catch (e) { sent.delete(key); toast(failText(e), "bad"); return false; }
+    finally { sending.delete(request); }
   };
   // Only switches and settings change what the page shows, so only they hold back live updates while they save.
   // Reading the limits, asking for a review or a build run on their own: the page keeps updating meanwhile
   // (2026-11-28: a 4-minute limits reading froze the whole page on "saving…").
-  if (!["set", "pause", "resume", "stop"].includes(verb)) { render(); return post().then(() => { if (verb === "meter") sent.delete(key); render(); }); }
+  if (!["set", "pause", "resume", "stop"].includes(verb)) { render(); return post().then(ok => { if (verb === "meter") sent.delete(key); render(); return ok; }); }
   optimistic(verb, args); pendingN++; render();
-  queue = queue.then(async () => { await post(); pendingN--; settledAt = Date.now(); render(); });
+  queue = queue.then(post, post).finally(() => {
+    if (switching) sent.delete(key);
+    pendingN--;
+    render();
+    if (!pendingN) poll();
+  });
   return queue;
 }
 // ---- Up next and Do next (2026-12-07) ------------------------------------------------
@@ -1514,7 +1849,7 @@ function act(verb, args) {
 // a picked review waits for a free slot, a picked build for the builder to be free.
 const unList = (kind) => (S?.upNext?.[kind] ?? []);
 const queueName = () => (S?.buildQueue ? "the Build queue" : "Up next"); // what the builder's list is called now
-const skipName = () => (S?.buildQueue ? "Not building now" : "Next in line"); // where the issues it won't build are listed
+const skipName = () => (S?.buildQueue ? "Issues on hold" : "Next in line"); // where the issues it won't build are listed
 const isStuck = (u) => !!u.stuck || u.status === "stuck";
 const repoTag = (repo) => (repoOf(repo) !== repoOf(null) ? ` <span class="dim small">${esc(repoOf(repo))}</span>` : "");
 function doNextBtn(kind, p) {
@@ -1527,9 +1862,9 @@ function doNextBtn(kind, p) {
 // Build queue (2026-12-09): Up next and Next in line as one list, numbered in the order the builder takes the work.
 // Your picks carry up, down and remove; its own picks carry Do next. `when` says when it starts, `what` the reason.
 function buildQueueView() {
-  const box = $("bldUp"), Q = S.buildQueue ?? [];
+  const box = $("bldUp"), Q = (S.buildQueue ?? []).filter(j => !isPrWork(j));
   $("bldUpH").textContent = "Build queue";
-  $("bldUpNote").textContent = `in the order the builder takes them · from its check ${ago(S.builder?.checkedMin)}`;
+  $("bldUpNote").textContent = `Next jobs first · from its check ${ago(S.builder?.checkedMin)}`;
   box.closest(".card").hidden = false;
   const picks = unList("build").map((u) => u.n), last = picks.length - 1;
   // 2026-12-09: rows next to each other with the same reason show it once, above the group, not on every row.
@@ -1558,6 +1893,16 @@ function upNext(kind) {
   box.closest(".card").hidden = !S?.upNext;
   if (!S?.upNext) return;
   const L = unList(kind), last = L.length - 1;
+  if(kind==="review" && S.reviewCatalog){
+    const waiting = L.filter(p=>p.status!=="active" && !S.watcher?.prs?.some(r=>r.status==="active" && r.target===p.target));
+    put(box,waiting.length?waiting.map(reviewRow).join(""):'<div class="skempty">No priority reviews waiting. Enter a PR above to queue one.</div>');
+    return;
+  }
+  if (kind === "review" && L.some(u => u.target)) {
+    put(box, L.map(u => `<div class="skrow"><div class="skmain">${prL(u.n,u.repo)} ${esc(u.repo)} · ${esc(u.title)}</div>
+      <div class="skact"><button data-do="review:${esc(u.target)}">Do next</button><button data-do="review-stop:${esc(u.target)}">Skip</button></div></div>`).join(""));
+    return;
+  }
   put(box, L.length ? L.map((u, i) => `<div class="skrow unrow" draggable="true" data-drag="${kind}:${u.n}"><span class="ungrip" aria-hidden="true" title="Drag to move">⠿</span><span class="qn">${i + 1}</span><div class="skmain"><div class="t" title="${esc(u.title ?? "")}">${kind === "build" ? isL(u.n) : prL(u.n, u.repo) + repoTag(u.repo)}${u.title ? " · " + esc(u.title) : ""}</div><div class="skline"${isStuck(u) ? ' style="color:var(--warn)"' : ""}>${esc(u.why ?? "")}</div></div>`
     + `<div class="skact">${unPos(kind, u.n, i, L.length)}<button class="small" data-un="up:${kind}:${u.n}" aria-label="Move ${u.n} up"${i === 0 ? " disabled" : ""}>↑</button><button class="small" data-un="down:${kind}:${u.n}" aria-label="Move ${u.n} down"${i === last ? " disabled" : ""}>↓</button><button class="small ghost" data-un="x:${kind}:${u.n}" aria-label="Remove ${u.n} from Up next" title="Remove from Up next">✕</button></div></div>`).join("")
     : `<div class="skempty">Nothing picked. Press Do next on any ${kind === "build" ? "issue" : "PR waiting for review"} to put it here.</div>`);
@@ -1658,12 +2003,26 @@ function issueSync() {
   const next = y.on ? `next automatic run ${y.at} ${UI.tzLabel}` : "daily run is off in Settings";
   $("syncWhen").textContent = running ? `started ${y.startedAt ? when(y.startedAt) : "just now"}${y.phase ? " · " + y.phase : ""}` : y.finishedAt ? `last run ${when(y.finishedAt)} · ${next}` : next;
   $("syncNote").textContent = y.docsSha ? `docs ${y.docsSha} · development ${y.devSha ?? "?"}` : "";
-  const btn = $("syncBtn"); btn.disabled = running; btn.textContent = running ? "Running…" : "Sync now";
-  V("syncLine").html = running ? (y.previous?.line ? `<span class="dim">Last time: ${esc(y.previous.line)}</span>` : "") : y.status === "failed" ? `<span class="sy-bad">${esc(y.error ?? "The last run stopped before it finished.")}</span>` : y.line ? esc(y.line) + (y.dry ? ' <span class="dim">(trial run: nothing was posted)</span>' : "") : '<span class="dim">It has not run yet. Press Sync now, or it runs by itself at ' + esc(y.at) + ".</span>";
+  const btn = $("syncBtn"); btn.disabled = running || (y.scope && !y.on); btn.textContent = running ? "Running…" : y.scope && !y.on?"Paused in Settings":"Sync now";
+  V("syncLine").html = running ? workMeter(y.progress ?? y) + (y.previous?.line ? `<span class="dim">Last time: ${esc(y.previous.line)}</span>` : "") : y.status === "failed" ? `<span class="sy-bad">${esc(y.error ?? "The last run stopped before it finished.")}</span>` : y.line ? esc(y.line) + (y.dry ? ' <span class="dim">(trial run: nothing was posted)</span>' : "") : '<span class="dim">It has not run yet. Press Sync now, or it runs by itself at ' + esc(y.at) + ".</span>";
   $("syncHelp").textContent = "Checks every open issue you created, are assigned to or are involved in against the newest docs and development. " + (y.post ? "It comments when it is sure." : "It only proposes: each change waits for your Okay.") + (y.rewrite === false ? "" : " When a docs line under one of your own issues changed, it rewrites the issue to the new line (the old wording stays in a collapsed block).") + " It never closes an issue by itself and never builds.";
+  if (y.scope) {
+    $("syncHelp").textContent = "AI checks " + y.scope + ". Other issues are monitored without AI. " +
+      (y.post ? "Verified updates are on." : "Updates need approval.") + " " +
+      (y.discover ? y.create && y.post ? "New issues need independent verification." : "New issues are suggested only." : "Gap discovery is off.") +
+      " Sync never closes issues or starts builds.";
+  }
+  const report = y.discovery;
+  V("syncReport").html = !y.scope ? "" : [
+    y.scopeCounts ? '<div class="sub">' + esc(y.scopeCounts.focus + " in scope · " + y.scopeCounts.monitor + " monitored · " + y.scopeCounts.selected + " selected for AI") + '</div>' : "",
+    y.models?.length ? '<div class="sub">Models used · ' + esc(y.models.join(", ")) + '</div>' : "",
+    report ? '<div class="sub">Missing issues · ' + esc(report.status) + (report.pending ? " · " + esc(report.pending) + " files pending" : "") + '</div>' : "",
+    report?.proposal ? '<div>' + esc(report.proposal) + '</div>' : "",
+    ...(report?.created ?? []).map(i=>'<div>'+lk(i.url,esc(i.title))+'</div>')
+  ].join("");
   const items = y.items ?? [], det = $("syncDet");
   det.hidden = !items.length;
-  const sig = JSON.stringify(items.map((i) => [i.id, i.verdict, i.action, i.carried, i.kind]));
+  const sig = JSON.stringify(items);
   if (sig === syncSig) return;
   syncSig = sig;
   $("syncSum").textContent = `${items.length} issue${items.length === 1 ? "" : "s"}`;
@@ -1671,7 +2030,7 @@ function issueSync() {
   put("syncItems", order.map((v) => {
     const rows = items.filter((i) => i.verdict === v); if (!rows.length) return "";
     return `<div class="skwho">${esc(SYV[v][0])} (${rows.length}) <span style="text-transform:none;font-weight:400;letter-spacing:0">${esc(SYV[v][1])}</span></div>` + rows.map((i) => {
-      const num = lk(i.url, `${i.repo === "docs" ? "Docs " : "issue "}${+i.issue}`), ev = i.evidence ? (i.evidence.url ? lk(i.evidence.url, esc(i.evidence.label || i.evidence.ref)) : esc(i.evidence.label || i.evidence.ref)) : "";
+      const num = lk(i.url, `${i.repo === "docs" ? "Docs " : i.repo==="mono"?"issue ":esc(i.repo)+" #"}${+i.issue}`), ev = i.evidence ? (i.evidence.url ? lk(i.evidence.url, esc(i.evidence.label || i.evidence.ref)) : esc(i.evidence.label || i.evidence.ref)) : "";
       const act = i.action === "done" ? `<span class="sy-ok">✓ ${esc(i.actionNote)}</span>` : i.action === "proposed" ? `<span class="sy-warn">Waiting for your Okay${i.newText ? ": " + SYK[i.kind ?? "plain"] : ""}</span>${i.actionNote && !/^Waiting for your Okay/.test(i.actionNote) ? ` <span class="dim">· ${esc(i.actionNote)}</span>` : ""}` : i.action === "close-proposed" ? `<span class="sy-warn">Waiting for your Okay to close it, in ${skipName()} under Close it.</span>` : i.action === "failed" ? `<span class="sy-bad">${esc(i.actionNote || "Not finished")}</span>` : i.action === "skipped" ? `<span class="dim">Nothing posted: ${esc(i.actionNote)}</span>` : `<span class="dim">${esc(i.actionNote || "No change on GitHub.")}</span>`;
       const okay = (i.action === "proposed" && i.newText ? `<details><summary class="small">The new issue text</summary><div class="sy-comment">${esc(i.newText)}</div></details>` : "") + (i.action === "proposed" && i.comment ? `<div class="sy-comment">${esc(i.comment)}</div>` : "");
       return `<div class="skrow"><div class="skmain"><div class="t">${num} · ${esc(i.title ?? "")}${i.his ? "" : ' <span class="dim">(not yours)</span>'}</div><div class="skline">${esc(i.why ?? "")}${ev ? " · " + ev : ""}</div><div class="small" style="margin-top:4px">${act}</div>${okay}</div>${i.action === "proposed" && (i.comment || i.newText) ? `<div class="skact"><button type="button" data-sync="apply:${esc(i.repo)}:${+i.issue}">${i.newText ? "Okay: update the issue" : "Okay: post this comment"}</button></div>` : ""}</div>`;
@@ -1690,9 +2049,13 @@ document.addEventListener("click", async (ev) => {
   }
   if (verb === "apply") {
     const it = (S?.issueSync?.items ?? []).find((i) => i.repo === repo && +i.issue === +num); if (!it) return;
-    const what = it.newText ? `Update ${repo === "docs" ? "Docs" : "issue"} ${num}?` : `Post this comment on ${repo === "docs" ? "Docs" : "issue"} ${num}?`;
+    const label=repo==="mono"?"issue":repo==="docs"?"Docs":repo+" issue";
+    const what = it.newText ? `Update ${label} ${num}?` : `Post this comment on ${label} ${num}?`;
     const body = it.newText ? `It rewrites the issue to the new docs line and keeps the old wording in a collapsed block. Then: ${SYK[it.kind ?? "plain"]}.${it.comment ? " It also posts: " + it.comment : ""}` : (it.verdict === "answered" && it.his ? "It takes Blocked off the issue and posts: " : "It posts: ") + it.comment;
-    if (!(await skConfirm(what, body, it.newText ? "Update it" : "Post it"))) return;
+    const preview = JSON.stringify(it);
+    if (!(await skConfirm(what, (it.newText ? it.newText + "\n\n" : "") + body, it.newText ? "Update issue" : "Post comment"))) return;
+    const current = S?.issueSync?.items?.find(i => i.repo === repo && +i.issue === +num);
+    if (notLive() || JSON.stringify(current) !== preview) return toast("The suggestion changed or disconnected. Check it again.", "bad");
     t.disabled = true;
     const a = await skAct("sync-apply", [`${repo}:${num}`], false);
     t.disabled = false; syncSig = "";
@@ -1713,7 +2076,7 @@ const skOpen = { close: true, call: true, waiting: false, notcode: false, hidden
 const skNoteOpen = new Set(), skWhyOpen = new Set(), skTellOpen = new Set(), skDraft = new Map();
 const skDone = new Map(); // issue -> { verb, at, group }: rows acted on, kept out of the list until the next check shows them changed
 let skSig = "";
-const SK_BTN = { build: ["Do next", "go"], okay: ["Okay it", "go"], tell: ["Tell the builder…", ""], close: ["Close", "stop"], hide: ["Hide", "ghost"], unhide: ["Unhide", ""] };
+const SK_BTN = { build: ["Do next", "go"], okay: ["Clear hold and queue", "go"], tell: ["Add instructions…", ""], close: ["Close", "stop"], hide: ["Hide", "ghost"], unhide: ["Unhide", ""] };
 function skRows(list) {
   return list.map((s) => ({ ...s, group: SKG.some(([g]) => g === s.group) ? s.group : "call", line: s.line || s.reason || "", actions: Array.isArray(s.actions) ? s.actions : [] }))
     .map((s) => { const d = skDone.get(s.issue); if (!d) return s;
@@ -1737,7 +2100,7 @@ function skNote(s, n) {
 function skRow(s, shared = { line: "", reason: "" }) {
   if (shared.line) s = { ...s, line: "" };
   if (shared.reason) s = { ...s, reason: "" };
-  const n = +s.issue, btns = s.actions.filter((a) => SK_BTN[a]).map((a) => `<button class="small ${SK_BTN[a][1]}" data-sk="${a}:${n}"${a === "tell" ? ` aria-expanded="${skTellOpen.has(n)}"` : ""}>${SK_BTN[a][0]}</button>`).join("");
+  const n = +s.issue, btns = s.actions.filter((a) => SK_BTN[a]).map((a) => `<button class="small ${SK_BTN[a][1]}" data-sk="${a}:${n}" aria-label="${SK_BTN[a][0]} issue ${n}"${a === "tell" ? ` aria-expanded="${skTellOpen.has(n)}"` : ""}>${SK_BTN[a][0]}</button>`).join("");
   const link = s.link && safeUrl(s.link.url) ? ` ${lk(s.link.url, esc(s.link.label ?? "open"))}` : "";
   const tellForm = s.actions.includes("tell") && skTellOpen.has(n) ? `<form class="sktf" data-skf="${n}"><input name="t" maxlength="500" placeholder="${s.actions.includes("okay") ? `Okay issue ${n} with an instruction for the builder…` : `Tell the builder what to do on its next build of issue ${n}…`}" aria-label="Instruction for issue ${n}" value="${esc(skDraft.get(n) ?? "")}"><button class="small primary">${s.actions.includes("okay") ? "Save and okay it" : "Save and build"}</button></form>` : "";
   return `<div class="skrow" data-row="${n}"><div class="skmain"><div class="t" title="${esc(s.title ?? "")}">${isL(n)} · ${esc(s.title ?? "")}</div>${s.line || link ? `<div class="skline">${esc(s.line)}${link}</div>` : ""}`
@@ -1769,7 +2132,15 @@ function skips(list) {
   }).join(""));
 }
 // The brain's answer, without act()'s queue: these change GitHub or the builder's files, not what the page draws.
+const issueRequests = new Set();
 async function skAct(verb, args, quiet = false) {
+  const key = JSON.stringify([verb, args[0]]);
+  if (issueRequests.has(key)) return { ok: false, output: "Already in progress." };
+  issueRequests.add(key);
+  try { return await sendIssueAction(verb, args, quiet); }
+  finally { issueRequests.delete(key); }
+}
+async function sendIssueAction(verb, args, quiet) {
   if (!quiet) toast({ build: `Putting issue ${args[0]} first for the builder…`, review: `Putting PR ${args[0]} first for review…`, okay: `Taking Needs review off issue ${args[0]}…`, tell: skFind(args[0])?.actions.includes("okay") ? `Saving your note and okaying issue ${args[0]}…` : `Saving your note for issue ${args[0]}…`, close: `Closing issue ${args[0]}…`, hide: `Hiding issue ${args[0]}…`, unhide: `Unhiding issue ${args[0]}…` }[verb] ?? "Sending…");
   try {
     const j = await callDo(verb, args);
@@ -1782,8 +2153,11 @@ const skFind = (n) => skRows(S?.builderDetail?.skipped ?? []).find((r) => +r.iss
 function skMark(n, verb) { const r = skFind(n); skDone.set(+n, { verb, at: Date.now(), group: r?.group }); skSig = ""; skips(S?.builderDetail?.skipped ?? []); }
 // The one confirm dialog (stop, skip, close, okay, sync): a title, a sentence, optional list and comment box, and the
 // button words. `danger` makes the yes button red. Resolves true / false, or the comment text when a comment is asked for.
+let confirming = false;
 function ask({ title, body = "", yes, no = "Cancel", danger = false, list = null, comment = null }) {
   return new Promise((res) => {
+    if (confirming) return res(comment ? null : false);
+    confirming = true;
     const d = $("cfm"); let out = comment ? null : false;
     $("cfmTitle").textContent = title; $("cfmText").textContent = body; $("cfmText").hidden = !body;
     $("cfmList").hidden = !list; $("cfmList").innerHTML = list ?? ""; d.classList.toggle("wide", !!(list || comment));
@@ -1791,13 +2165,31 @@ function ask({ title, body = "", yes, no = "Cancel", danger = false, list = null
     if (comment) { $("cfmLabel").textContent = comment.label; $("cfmBody").value = comment.value; }
     $("cfmYes").textContent = yes; $("cfmYes").className = danger ? "stop" : "go"; $("cfmNo").textContent = no;
     $("cfmYes").onclick = () => {
-      if (comment) { const t = $("cfmBody").value.replace(/\s+/g, " ").trim(); if (!t) { $("cfmErr").textContent = "Write a short comment first."; return; } out = t; } else out = true;
+      if (comment) { const t = $("cfmBody").value.replace(/\s+/g, " ").trim(); if (!t) { $("cfmErr").textContent = "Write a short comment first."; $("cfmBody").focus(); return; } out = t; } else out = true;
       d.close();
     };
     $("cfmNo").onclick = () => d.close();
-    d.onclose = () => res(out); // Escape and the buttons end here
+    d.onclose = () => { confirming = false; res(out); }; // Escape and the buttons end here
     d.showModal();
   });
+}
+let closingIssues = false;
+async function closeIssues(rows, text) {
+  for (const [index, row] of rows.entries()) {
+    const current = skFind(row.issue);
+    const progress = "Closed " + index + " of " + rows.length + ". ";
+    if (notLive() || !current?.actions.includes("close") || current.title !== row.title || current.group !== row.group) {
+      return toast(progress + "Check issue #" + row.issue + " again. The list changed or disconnected.", "bad");
+    }
+    if (rows.length > 1) toast("Closing issue #" + row.issue + " (" + (index + 1) + " of " + rows.length + ")…");
+    const result = await skAct("close", [String(row.issue), text], rows.length > 1);
+    if (!result.ok) {
+      if (rows.length > 1) toast(progress + "Check issue #" + row.issue + " before retrying. " + tidy(result.output), "bad");
+      return;
+    }
+    skMark(row.issue, "close");
+  }
+  if (rows.length > 1) toast("Closed all " + rows.length + " issues with your comment.", "ok");
 }
 const skConfirmClose = (rows) => { const one = rows.length === 1; return ask({ title: one ? `Close issue ${rows[0].issue}?` : `Close these ${rows.length} issues?`, body: one ? "It closes on GitHub with the comment below." : "Each one closes on GitHub with the comment below.", yes: one ? "Close it" : `Close all ${rows.length}`, danger: true,
   list: rows.map((r) => `<li>${isL(r.issue)} · ${esc(r.title ?? "")}<div class="small dim">${esc(r.line ?? "")}</div></li>`).join(""), comment: { label: "Comment posted on GitHub before it closes (edit it if you like)", value: rows[0].closeText || "Closing this, it's no longer needed." } }); };
@@ -1810,19 +2202,15 @@ document.addEventListener("click", async (ev) => {
   if (verb === "close" || verb === "closeall") {
     const rows = verb === "close" ? [skFind(n)].filter(Boolean) : skRows(S?.builderDetail?.skipped ?? []).filter((r) => r.group === "close" && r.actions.includes("close")).slice(0, 25);
     if (!rows.length) return;
-    const text = await skConfirmClose(rows); if (!text) return;
-    let done = 0;
-    for (const r of rows) {
-      if (rows.length > 1) toast(`Closing ${done + 1} of ${rows.length}: issue ${r.issue}…`);
-      const a = await skAct("close", [String(r.issue), text], rows.length > 1);
-      if (!a.ok) break; done++; skMark(r.issue, "close");
-    }
-    if (rows.length > 1 && done === rows.length) toast(`Closed all ${done} issues with your comment.`, "ok");
-    else if (rows.length > 1) toast(`Closed ${done} of ${rows.length}; stopped at issue ${rows[done].issue}. See the reason above and try again.`, "bad");
+    if (closingIssues) return toast("Still closing issues. Wait for the result.");
+    const text = await skConfirmClose(rows); if (!text || closingIssues) return;
+    closingIssues = true;
+    try { await closeIssues(rows, text); } finally { closingIssues = false; }
     return;
   }
-  // Okay it changes GitHub (takes the hold label off) and starts a real build, so it asks first.
-  if (verb === "okay" && !(await skConfirm(`Okay issue ${n}?`, "This takes the Needs review label off the issue on GitHub and puts it next in line for the builder.", "Okay it and build"))) return;
+  // Clear hold and queue changes GitHub (takes the hold label off) and starts a real build, so it asks first.
+  if (verb === "okay" && !(await skConfirm(`Clear the hold on issue ${n}?`, "This takes the Needs review label off the issue on GitHub and puts it next in line for the builder.", "Clear hold and queue"))) return;
+  if (verb === "okay" && (notLive() || !skFind(n)?.actions.includes("okay"))) return toast("Check the issue again before clearing the hold.", "bad");
   t.disabled = true;
   const a = await skAct(verb, [String(n)]);
   t.disabled = false;
@@ -1836,6 +2224,8 @@ document.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const n = +f.dataset.skf, text = f.t.value.replace(/\s+/g, " ").trim();
   if (!text) { toast("Write what the builder should do first.", "bad"); return; }
+  if (skFind(n)?.actions.includes("okay") && !(await skConfirm("Clear the hold on issue #" + n + "?", "Sending this note also clears the hold and queues the issue for the builder.", "Send and queue"))) return;
+  if (notLive() || !skFind(n)?.actions.includes("tell")) return toast("Refresh the issue list before sending.", "bad");
   f.querySelector("button").disabled = true;
   const a = await skAct("tell", [String(n), text]);
   f.querySelector("button").disabled = false;
@@ -1865,8 +2255,11 @@ function readable(lines) {
   }
   return out.join("\n") || "(nothing readable yet)";
 }
-// A push older than the last finished action is ignored, but only when it says when it was made.
-function accept(next) { lastOk = Date.now(); offline = false; if (pendingN > 0) return; if (settledAt && next.extra?.at && Date.parse(next.extra.at) < settledAt) return; S = next; render(); }
+// Compare two server readings, never the server clock with the phone's clock.
+function accept(next) {
+  if (pendingN > 0 || Date.parse(next.extra?.at) < Date.parse(S?.extra?.at)) return;
+  lastOk = Date.now(); offline = false; S = next; render();
+}
 // First load: if it fails, say so with a Retry button and keep trying every 5 seconds until something answers.
 let pollTimer = 0;
 async function poll() {
@@ -1882,38 +2275,89 @@ document.addEventListener("click", async (ev) => {
   const t = ev.target.closest("[data-do],[data-act],[data-f],[data-log],[data-set2],[data-meter],[data-days],[data-go]");
   if (!t) return;
   if (t.dataset.go) { if (t.dataset.gof) filter = t.dataset.gof; location.hash = t.dataset.go; return render(); }
-  if (t.dataset.days) { const d = +t.dataset.days; if (d > 2) { t.disabled = true; t.textContent = "Loading…"; try { olderRows = (await (await fetch(`/api/activity?days=${d}`)).json()).rows; } catch { return toast("Could not load older activity. Try again in a moment.", "bad"); } } actDays = d; return render(); }
+  if (t.dataset.days) {
+    const days = Number(t.dataset.days);
+    if (days > 2) {
+      const label = t.textContent;
+      t.disabled = true; t.textContent = "Loading…";
+      try {
+        const response = await fetch("/api/activity?days=" + days, {signal:AbortSignal.timeout(15000)});
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (!Array.isArray(data.rows)) throw Error();
+        olderRows = data.rows;
+      } catch { return toast("Could not load older activity. Try again in a moment.", "bad"); }
+      finally { t.disabled = false; t.textContent = label; }
+    }
+    actDays = days; return render();
+  }
   if (t.getAttribute("aria-checked") === "true" && t.getAttribute("role") !== "switch") return; // the current state of a radio: nothing to do
   if (t.dataset.set2) { const i = t.dataset.set2.lastIndexOf(":"); return act("set", [t.dataset.set2.slice(0, i), t.dataset.set2.slice(i + 1)]); }
   if (t.dataset.meter) { t.disabled = true; t.textContent = "Reading (1 to 3 min)…"; await act("meter", []); t.disabled = false; t.textContent = "Read limits now"; return; }
   if (t.dataset.f) { filter = t.dataset.f; return render(); }
+  if(t.dataset.reviewActivity){
+    const p=S.watcher?.prs?.find(x=>x.target===t.dataset.reviewActivity);
+    if(!p)return toast("Review changed. Refresh the queue.");
+    $("dlgTitle").textContent="Review activity · "+p.repo+" #"+p.n;
+    $("dlgBody").textContent=[p.why,p.progress?.startedAt&&"Started "+when(p.progress.startedAt),p.progress?.lastStep,...(p.detail||[]),"No separate run log was reported for this step."].filter(Boolean).join("\n");
+    $("dlg").showModal();return;
+  }
   if (t.dataset.log) {
     ev.preventDefault(); const [kind, id] = t.dataset.log.split(":");
-    $("dlgTitle").textContent = (kind === "run" ? "Build log" : kind === "review" ? `Review log, PR ${id}` : kind[0].toUpperCase() + kind.slice(1) + " log") + (t.dataset.who ? " · " + t.dataset.who : "");
+    $("dlgTitle").textContent = (kind === "run" ? "Build log" : kind === "review" ? (/^\d+$/.test(id)?`Review log, PR ${id}`:"Review log") : kind[0].toUpperCase() + kind.slice(1) + " log") + (t.dataset.who ? " · " + t.dataset.who : "");
     $("dlgBody").textContent = "Loading…"; $("dlg").showModal();
     try { const j = await (await fetch(`/api/log?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`)).json(); $("dlgBody").textContent = Array.isArray(j.lines) && j.lines.length ? readable(j.lines) : (j.error ?? "No log yet."); }
     catch { $("dlgBody").textContent = "Could not load the log."; }
     $("dlgBody").scrollTop = 1e9; return;
   }
-  if (t.dataset.act === "note") { const n = $("bldNote").value.trim(); if (!n) { $("bldNote").focus(); return toast("Type a note first."); } $("bldNote").value = ""; return act("note", [n]); }
-  if (t.dataset.act) { const inp = $(t.dataset.act === "review" ? "revPr" : "bldIssue"), n = inp.value.trim(); if (!/^\d+$/.test(n)) { inp.focus(); return toast(`Type ${t.dataset.act === "review" ? "a PR" : "an issue"} number first.`); } inp.value = ""; return act(t.dataset.act, [n]); }
+  if (t.dataset.act === "note") { const n = $("bldNote").value.trim(); if (!n) { $("bldNote").focus(); return toast("Type a note first."); } return submitInput($("bldNote"), "note", [n]); }
+  if (t.dataset.act==="review") {
+    ev.preventDefault();
+    const input=$("revPr");
+    try { const target=reviewTarget(input.value,$("revRepo").value,S.reviewCatalog); return submitInput(input,"review",[target]); }
+    catch(err){input.focus();return toast(err.message,"bad");}
+  }
+  if (t.dataset.act) { const inp = $(t.dataset.act === "review" ? "revPr" : "bldIssue"), n = inp.value.trim(); if (!/^[1-9]\d*$/.test(n) || !Number.isSafeInteger(Number(n))) { inp.focus(); return toast(`Type ${t.dataset.act === "review" ? "a PR" : "an issue"} number first.`); } return submitInput(inp, t.dataset.act, [n]); }
   const [verb, part] = t.dataset.do.split(":");
   if (verb === "proc-stop" && !(await ask({ title: "Stop this program?", danger: true, yes: "Stop it", no: "Keep it", body: "It ends at once and anything it was doing is lost. Windows parts are never stopped from here." }))) return;
   if (verb === "restart" && part === "now" && !(await ask({ title: "Restart the PC now?", danger: true, yes: "Restart in 60 seconds", no: "Not yet", body: "The PC restarts after a 60 second countdown. Running jobs end. Press Cancel on the card during the countdown to stop it. Reviews and builds switch back on after you log in." }))) return;
-  if (verb === "stop" && runningNow(part).length && !(await confirmStop(part))) return;
+  if (verb === "stop") {
+    if (runningNow(part).length) { if (!(await confirmStop(part))) return; }
+    else if (!(await ask({title:"Stop " + (part === "all" ? "all automation" : PART[part]) + "?", body:"New jobs will be blocked. A job started since the last check could be interrupted.", yes:"Stop", no:"Cancel", danger:true}))) return;
+  }
   if (verb === "review-stop") { // Stop or Skip one PR's review: asks first, like stopping a part
-    const live = (S?.watcher?.prs ?? []).find((q) => String(q.n) === part)?.status === "active";
-    if (!(await ask({ title: live ? `Stop the review of PR ${part}?` : `Skip PR ${part}?`, danger: live, yes: live ? "Stop review" : "Skip it", no: "Keep it",
-      body: live ? "This ends the review now and the work in progress is lost. A new push to the PR reviews it again." : "It will not be reviewed until its next push." }))) return;
+    const current = () => [...(S?.watcher?.prs ?? []), ...unList("review")].find(q => String(q.target ?? q.n) === part);
+    const row = current(), live = row?.status === "active";
+    const version = q => JSON.stringify([q?.repo, q?.head, q?.status, q?.startedAt]);
+    const before = version(row);
+    if (!row || notLive()) return toast("Refresh the review list before trying again.", "bad");
+    if (!(await ask({ title: (live ? "Stop reviewing " : "Skip this version of ") + (row.repo ? row.repo + " " : "") + "PR #" + row.n + "?",
+      danger: true, yes: live ? "Stop review" : "Skip this version", no: "Cancel",
+      body: live ? "This ends the review and discards work in progress." : "Pitwall will skip this version. A new push can trigger another review." }))) return;
+    if (notLive() || !current() || version(current()) !== before) return toast("The review changed or disconnected. Check its status and try again.", "bad");
   }
   // A card button may carry its own question (a hand-off to a model that may change files, for one): ask it first.
   if (t.dataset.confirm && !(await ask({ title: `${t.textContent.trim()}?`, yes: "Go ahead", no: "Not now", body: t.dataset.confirm }))) return;
   if (verb === "handoff") return act(verb, part.split(",")); // target, card key
   act(verb, [part]);
 });
+document.addEventListener("keydown", ev => {
+  const el = ev.target;
+  if (el.matches?.(".tg .sub.long") && ["Enter"," "].includes(ev.key)) { ev.preventDefault(); el.click(); return; }
+  if (!el.matches?.('button[role="radio"]') || ev.altKey || ev.metaKey || ev.ctrlKey) return;
+  const group = el.closest('[role="radiogroup"]');
+  if (!group) return;
+  const radios = [...group.querySelectorAll('button[role="radio"]:enabled')];
+  const i = radios.indexOf(el), n = radios.length;
+  const next = {ArrowLeft:i-1, ArrowRight:i+1, ArrowUp:i-1, ArrowDown:i+1, Home:0, End:n-1}[ev.key];
+  if (next == null || !n) return;
+  ev.preventDefault();
+  // Focus only. Selecting Stop or changing a policy needs explicit activation.
+  radios[(next+n)%n].focus();
+});
 document.addEventListener("toggle", (ev) => { if (ev.target.matches?.("details.adv[data-g]")) advOpen.set(ev.target.dataset.g, ev.target.open); }, true);
 document.addEventListener("click", (ev) => {
-  const sub = ev.target.closest(".tg .sub.long"); if (sub) { const o = sub.classList.toggle("open"); if (o) subOpen.add(sub.dataset.k); else subOpen.delete(sub.dataset.k); return; }
+  const sub = ev.target.closest(".tg .sub.long"); if (sub) { const o = sub.classList.toggle("open"); sub.setAttribute("aria-expanded", String(o)); if (o) subOpen.add(sub.dataset.k); else subOpen.delete(sub.dataset.k); return; }
   if (ev.target.closest("[data-theme-cycle]")) { const order = ["dark", "light", "auto"], cur = document.documentElement.dataset.theme || "dark"; return setTheme(order[(order.indexOf(cur) + 1) % 3]); }
   const t = ev.target.closest("[data-sview],[data-sreset],[data-theme-set]"); if (!t) return;
   if (t.dataset.sview) { setView = t.dataset.sview; return rulesPage(); }
@@ -1945,28 +2389,37 @@ function ruleChange(inp, rk) {
 // Shown instead of the panel when no brain is set (or the one set has never started). Works only on 127.0.0.1.
 let SU = null, suBusy = null, suDraft = null, suErr = {}, suMsg = null, suLoading = false;
 const isLocal = () => ["127.0.0.1", "localhost"].includes(location.hostname);
-const SU_PILL = { ok: ["ok", "Done"], need: ["warn", "Needs you"], warn: ["warn", "Check this"], fail: ["bad", "Failed"], wait: ["mute", "Waiting"], old: ["warn", "Run it again"] };
+const SU_PILL = { ok: ["ok", "Done"], need: ["warn", "Needs you"], warn: ["warn", "Check this"], fail: ["bad", "Failed"], wait: ["mute", "Waiting"], old: ["warn", "Preview again"] };
 const suPill = (s) => { const [k, t] = SU_PILL[s] ?? SU_PILL.wait; return `<span class="pill ${k}">${t}</span>`; };
 async function loadSetup(fresh) {
+  if (S?.demo) { $("setup").innerHTML = '<div class="card"><h2>Setup is unavailable in the demo</h2><p>The demo uses sample data. Open Pitwall on your computer to connect a repository.</p><a href="#overview">Back to Overview</a></div>'; return; }
   if (!isLocal() || suLoading) return setupPage();
+  if (!SU) setupPage();
   suLoading = true; if (fresh) { suBusy = "check"; setupPage(); }
   try { const r = await fetch("/api/setup" + (fresh ? "?fresh=1" : "")); const j = await r.json(); SU = r.ok ? j : { error: j.error ?? "Setup did not answer." }; }
   catch { SU = { error: "Could not reach the panel server. Check that it is running." }; }
   suLoading = false; if (fresh) suBusy = null; setupPage();
 }
 function suForm() { const v = SU?.project?.values ?? {}; return { ...v, ...(suDraft ?? {}) }; }
-async function setupStep(step) {
+async function setupStep(step,extra={}) {
   if (suBusy) return;
   suBusy = step; suMsg = null; setupPage();
   try {
-    const r = await fetch("/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step, ...(["save", "clone"].includes(step) ? suForm() : {}) }) });
+    const r = await fetch("/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step,...extra, ...(["save", "clone", "watch"].includes(step) ? suForm() : {}) }) });
     const j = await r.json();
+    if (!r.ok || j?.ok !== true) {
+      suErr = j?.errors ?? {};
+      suMsg = { ok: false, text: j?.output || j?.error || "Could not confirm the change. Refresh Setup to check.", step };
+      return;
+    }
     if (j.status) SU = j.status;
     suErr = j.errors ?? {};
     suMsg = { ok: j.ok !== false, text: j.output ?? j.error ?? "", step };
-    if (step === "save" && j.ok) suDraft = null;
+    if (["save","watch","unwatch"].includes(step) && j.ok) suDraft = null;
   } catch (e) { suMsg = { ok: false, text: "Failed: " + e.message + ". Check that the panel server is running.", step }; }
-  suBusy = null; setupPage();
+  finally { suBusy = null; setupPage(); }
+  if (["watch", "unwatch"].includes(step) && suMsg.ok) { location.hash = "#overview"; poll(); }
+  if (step === "save" && suMsg.ok) return setupStep("dry");
   if (step === "enable" && suMsg.ok) { toast("The builder is on. Opening the Builder page.", "ok"); setTimeout(() => { location.hash = "#builder"; poll(); }, 900); }
   if (step === "clone" && suMsg.ok) return setupStep("save"); // a fresh clone is saved at once
   if (step === "disable" && suMsg.ok) toast(SU?.schedule?.kind === "launchd" ? "Pitwall's cron line is removed. The launchd agent is left as it is." : "The builder is off. Your settings are kept.", "ok");
@@ -1984,34 +2437,34 @@ function setupPage() {
   const inp = (k, ph) => `<input id="su-${k}" data-suf="${k}" value="${esc(f[k] ?? "")}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false"${suErr[k] ? ` aria-invalid="true" aria-describedby="suerr-${k}"` : ""}>`;
   const sep = SU.platform === "win32" ? "\\" : "/";
   const suggest = short ? `${P.suggest}${sep}${short}-builder` : "";
-  const projState = P.state, dryState = projState !== "ok" ? "wait" : D?.state ?? "need", onState = SU.on ? "ok" : dryState === "ok" ? "need" : "wait";
+  const projState = P.state, dryState = projState !== "ok" ? "wait" : suDraft ? "old" : D?.state ?? "need", onState = SU.on ? "ok" : dryState === "ok" ? "need" : "wait";
   const step = (n, title, state, body) => `<section class="card sustep" aria-labelledby="sut-${n}"><div class="suhead"><span class="sunum${state === "ok" ? " done" : ""}" aria-hidden="true">${state === "ok" ? "✓" : n}</span><h2 id="sut-${n}">${title}</h2>${suPill(state)}</div>${body}</section>`;
   // Links in the dry run go to the repo being set up, whatever the panel's own link settings say.
   const ghL = (kind, n) => /^[\w.-]+\/[\w.-]+$/.test(f.repo ?? "") ? `<a href="https://github.com/${esc(f.repo)}/${kind === "pr" ? "pull" : "issues"}/${+n}" target="_blank" rel="noopener">${kind === "pr" ? "PR" : "issue"} ${+n}</a>` : `${kind === "pr" ? "PR" : "issue"} ${+n}`;
 
   const fails = S?.setup?.reason === "fails" ? `<div class="need bad" role="alert"><span></span><div><b>The agents' controller did not start</b><p>${esc(S.setup.detail || "no output")}</p><p>Fix the controller command ("brain") in config.json, or set up the starter builder below. Turning it on sets that command for you.</p></div></div>` : "";
   const toolsBody = `<div class="sutools">${T.list.map((t) => `<div class="sutool"><div class="suname"><b>${esc(t.label)}</b><span class="dim small">${esc(t.detail)}</span>${t.fix ? `<div class="sufix"><span class="small dim">Run this in a terminal${t.fixNote ? `, ${esc(t.fixNote)}` : ""}:</span><div class="row"><code class="cmd">${esc(t.fix)}</code><button class="small" data-copy="${esc(t.fix)}">Copy</button></div></div>` : ""}</div>${suPill(t.state)}</div>`).join("")}</div>
-    <div class="row suact"><button data-su="check" ${dis}>${busy("check") ? "Checking…" : "Check again"}</button><span class="small dim">${T.ok ? "Everything needed is here." : "Install what is missing, then check again. Pitwall never signs in for you."}</span></div>`;
-  const projBody = `<p class="dim small">Which repository the builder works on. It builds issues assigned to you and opens pull requests from your GitHub account.</p>
+    <div class="row suact"><button data-su="check" ${dis}>${busy("check") ? "Checking…" : "Check again"}</button><span class="small dim">${T.ok ? "Tool check finished. Review the agent status above." : "Install what is missing, then check again. Pitwall never signs in for you."}</span></div>`;
+  const projBody = `<p class="dim small">Choose Monitor only for read-only GitHub activity. Enabling Builder lets the selected agents edit a separate checkout, run tools and open pull requests.</p>
     <div class="sugrid">
       ${field("repo", "Repository", "owner/name, as in the GitHub address.", inp("repo", "octocat/hello-world"))}
       ${field("assignee", "Your GitHub login", T.login ? `Filled in from gh (signed in as ${esc(T.login)}).` : "The account the issues are assigned to.", inp("assignee", "octocat"))}
       ${field("label", "Label", "Only issues with this label get built. Empty means every issue assigned to you.", inp("label", "pitwall"))}
       ${field("trustedAuthors", "Trusted teammates", "GitHub logins, comma separated. The builder also builds issues they opened and answers their review comments. Leave empty to trust only you.", inp("trustedAuthors", "alice, bob"))}
-      ${field("model", "Claude model", "Sonnet is the usual pick. Opus is slower and uses more of your limit.", `<select id="su-model" data-suf="model">${(SU.models ?? ["sonnet"]).map((m) => `<option value="${m}"${f.model === m ? " selected" : ""}>${m[0].toUpperCase() + m.slice(1)}${m === "sonnet" ? " (recommended)" : ""}</option>`).join("")}</select>`)}
+      ${field("model", "Coding agent", "Auto uses your configured providers or detected Claude Code and Codex accounts. Only enable agents you trust with this repository.", `<select id="su-model" data-suf="model">${(SU.models ?? ["sonnet"]).map((m) => `<option value="${m}"${f.model === m ? " selected" : ""}>${m[0].toUpperCase() + m.slice(1)}${m === "auto" ? " (recommended)" : ""}</option>`).join("")}</select>`)}
       <div class="suwide">${field("checkout", "Checkout folder", "A separate clone the builder may switch branches in. Not the folder you work in.", inp("checkout", suggest || (SU.platform === "win32" ? "C:\\work\\my-repo-builder" : "/home/you/work/my-repo-builder")))}
         ${suggest && !f.checkout ? `<button class="small" data-su="suggest" data-val="${esc(suggest)}">Use ${esc(suggest)}</button>` : ""}</div>
     </div>
-    <div class="row suact"><button class="primary" data-su="save" ${dis}>${busy("save") ? "Checking with GitHub…" : "Save"}</button><button data-su="clone" ${dis}>${busy("clone") ? "Cloning, this can take a few minutes…" : "Clone it for me"}</button><span class="small dim">${P.saved ? `Saved in <span class="mono">${esc(P.file)}</span>` : "Clone makes a fresh copy in the checkout folder."}</span></div>
-    ${msg("save")}${msg("clone")}${P.problems.length ? `<p class="bad-t small">${P.problems.map(esc).join(" ")}</p>` : ""}`;
+    <div class="row suact">${SU.watching ? `<button data-su="unwatch" ${dis}>Stop monitoring</button>` : `<button data-su="watch" ${dis}>Monitor only</button>`}<button class="primary" data-su="save" ${dis || (SU.on ? "disabled" : "")}>${busy("save") ? "Checking with GitHub…" : "Save"}</button><button data-su="clone" ${dis}>${busy("clone") ? "Cloning, this can take a few minutes…" : "Clone it for me"}</button><span class="small dim">${P.saved ? `Saved in <span class="mono">${esc(P.file)}</span>` : "Clone makes a fresh copy in the checkout folder."}</span></div>
+    ${msg("unwatch")}${msg("watch")}${msg("save")}${msg("clone")}${P.problems.length ? `<p class="bad-t small">${P.problems.map(esc).join(" ")}</p>` : ""}`;
   const ws = D?.wouldStart, rep = D?.report ?? [];
   const repRow = (r) => r.issue != null
     ? `<div class="surep"><span class="pill ${r.pick ? "ok" : "mute"}">${r.pick ? "would build" : "skipped"}</span><span>${ghL("issue", r.issue)}${r.title ? ` · ${esc(r.title)}` : ""}</span><span class="dim small">${esc(r.reason)}</span></div>`
     : `<div class="surep"><span class="pill info">PR</span><span>${ghL("pr", r.pr)}</span><span class="dim small">${esc(r.need)}</span></div>`;
-  const dryBody = `<p class="dim small">Reads GitHub and shows what the builder would pick up and why it skips the rest. It starts nothing and changes nothing.</p>
-    <div class="row suact"><button class="${dryState === "ok" ? "" : "primary"}" data-su="dry" ${dis || (projState !== "ok" ? "disabled" : "")}>${busy("dry") ? "Reading GitHub (up to a minute)…" : D ? "Run it again" : "Run the dry run"}</button>${projState !== "ok" ? `<span class="small dim">Save step 2 first.</span>` : D?.state === "old" ? `<span class="small dim">The project changed since the last run.</span>` : D ? `<span class="small dim">Last run ${esc(when(D.at))}</span>` : ""}</div>
-    ${msg("dry")}
-    ${D && D.state !== "old" ? (D.ok ? `<div class="suresult"><b>${ws ? `It would start: ${esc(ws.kind)} ${ghL(ws.kind === "build" ? "issue" : "pr", ws.target)}` : "Nothing to start right now."}</b>
+  const dryBody = `<p class="dim small">See which issues would run or wait. This preview makes no changes.</p>
+    <div class="row suact"><button class="${dryState === "ok" ? "" : "primary"}" data-su="dry" ${dis || (projState !== "ok" ? "disabled" : "")}>${busy("dry") ? "Reading GitHub (up to a minute)…" : D ? "Preview again" : "Preview next build"}</button>${projState !== "ok" ? `<span class="small dim">Save step 2 first.</span>` : D?.state === "old" ? `<span class="small dim">The project changed since the last run.</span>` : D ? `<span class="small dim">Last run ${esc(when(D.at))}</span>` : ""}</div>
+    ${msg("dry")}${D?.route?.provider && D.state === "ok" && !D.route.hold ? `<p>Selected · ${esc(D.route.provider)} / ${esc(D.route.model)}</p>` : ""}
+    ${D && D.state !== "old" ? (D.ok ? `<div class="suresult"><b>${D.route?.hold ? "Waiting · " + esc(D.route.why) : ws ? `It would start: ${esc(ws.kind)} ${ghL(ws.kind === "build" ? "issue" : "pr", ws.target)}` : "Nothing to start right now."}</b>
       ${!ws && !rep.some((r) => r.issue != null) ? `<p class="dim small">No open issue is assigned to ${esc(f.assignee)}${f.label ? ` with the label "${esc(f.label)}"` : ""}. Assign one${f.label ? " and add the label (or clear the Label field to build every issue assigned to you)" : ""}, then run this again. You can also turn the builder on now; it waits until one comes.</p>` : ""}
       <div class="sureps">${rep.map(repRow).join("")}</div></div>`
       : `<div class="suresult"><b class="bad-t">${esc(D.why ?? "The dry run failed.")}</b><pre class="cmd">${esc((D.lines ?? []).join("\n") || "(no output)")}</pre></div>`) : ""}`;
@@ -2030,14 +2483,25 @@ function setupPage() {
   const onBody = `<p class="dim small">${schedText}${stopped ? "" : " Then the panel shows the builder, where you can pause or stop it at any time."}</p>${brainNote}${cronNote}
     <div class="row suact">${SU.on ? `<a class="btn primary" href="#builder">Open the builder</a>${agent ? cronBtn : `<button class="stop ghost" data-su="disable" ${dis}>${busy("disable") ? "Turning off…" : "Turn it off"}</button>`}`
       : blocked ? `<button data-su="check" ${dis}>${busy("check") ? "Checking…" : "Check again"}</button>${oldBtn}`
-      : `<button class="primary" data-su="enable" ${dis || (dryState !== "ok" ? "disabled" : "")}>${busy("enable") ? "Turning on…" : "Turn it on"}</button>${dryState !== "ok" ? `<span class="small dim">Run the dry run first.</span>` : ""}${oldBtn}`}</div>
+      : `<button class="primary" data-su="enable" ${dis || (dryState !== "ok" ? "disabled" : "")}>${busy("enable") ? "Turning on…" : "Enable builder"}</button>${dryState !== "ok" ? `<span class="small dim">Preview next build first.</span>` : ""}${oldBtn}`}</div>
     ${stopNote}${msg("enable")}${msg("disable")}`;
-  box.innerHTML = `<div class="suintro"><h2>Set up the issue builder</h2><p class="dim">Four steps, about 5 minutes. The builder takes GitHub issues assigned to you, has Claude build each one and opens a pull request. Nothing runs on its own until step 4.</p></div>
+  box.innerHTML = `<div class="suintro"><h2>Connect a repository</h2><p class="dim">${SU.managedPrimary?"Manage additional repositories here.":"Choose monitoring or automatic builds. Saving runs a preview. You decide when to enable builds."}</p></div>
     ${fails}
+    <section class="card"><h2>Repositories</h2>
+    ${SU.primary?'<div>Primary · '+esc(SU.primary)+'</div>':""}
+    <p class="sub">Additional repositories track your assigned issues and open PRs. ${SU.adapter?"Build opens PRs for verified assigned work. Local drafts stay on this PC.": "Local drafts require a controller that supports them."}</p>
+    ${(SU.projects||[]).map(p=>{
+      const target=SU.buildTargets?.[p.repo];
+      const btn=(step,label)=>'<button data-su="'+step+'Project" data-project="'+esc(p.repo)+'" '+dis+'>'+esc(label)+'</button>';
+      return '<div class="row suact"><strong>'+esc(p.repo)+'</strong><span>'+esc(p.mode==="build"?"Build → "+p.base:p.mode==="draft"?"Local drafts":"Monitoring")+'</span>'+
+        (target&&p.mode!=="build"&&SU.adapter?btn("build","Build and open PRs"):"")+(p.mode!=="draft"&&SU.adapter?btn("draft","Local drafts only"):"")+(p.mode!=="monitor"?btn("monitor","Monitor only"):"")+btn("remove","Disconnect")+'</div>';
+    }).join("")}
+    <div class="row suact"><label for="newProject">Additional repository</label><input id="newProject" placeholder="owner/name" autocomplete="off"><button data-su="addProject" ${dis}>Add repository</button></div>
+    ${["add","remove","draft","monitor","build"].map(k=>msg(k+"Project")).join("")}</section>
     ${step(1, "Check the tools", T.ok ? "ok" : "need", toolsBody)}
-    ${step(2, "Your project", projState, projBody)}
-    ${step(3, "Dry run", dryState, dryBody)}
-    ${step(4, "Turn it on", onState, onBody)}`;
+    ${SU.managedPrimary ? '<p class="sub">Your controller manages the primary repository. Use Builder to pause or resume work.</p>' : step(2, "Your project", projState, projBody)}
+    ${SU.managedPrimary?"":step(3, "Dry run", dryState, dryBody)}
+    ${SU.managedPrimary?"":step(4, "Enable builder", onState, onBody)}`;
 }
 document.addEventListener("input", (ev) => { const k = ev.target.dataset?.suf; if (k) suDraft = { ...(suDraft ?? {}), [k]: ev.target.value }; });
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.suf; if (k) suDraft = { ...(suDraft ?? {}), [k]: ev.target.value }; });
@@ -2046,10 +2510,29 @@ document.addEventListener("click", async (ev) => {
   if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); c.textContent = "Copied"; setTimeout(() => { c.textContent = "Copy"; }, 1500); } catch { toast("Could not copy. Select the command and copy it by hand.", "bad"); } return; }
   const t = ev.target.closest("[data-su]"); if (!t) return;
   const s = t.dataset.su;
+  if(s.endsWith("Project")){
+    const repo=t.dataset.project||$("newProject").value.trim();
+    if(s==="removeProject"&&!await ask({title:"Disconnect "+repo+"?",body:"Stop tracking new work. Local drafts and GitHub work stay intact.",yes:"Disconnect",danger:true}))return;
+    if(s==="buildProject"&&!await ask({title:"Build assigned issues in "+repo+"?",body:"Pitwall may push a new branch and open PRs into "+SU.buildTargets[repo]+" after verification. Review and CI still apply. No automatic merges.",yes:"Enable builds"}))return;
+    if(s==="draftProject"&&!await ask({title:"Prepare local changes for "+repo+"?",body:"Eligible work can use your AI quota. No automatic GitHub writes.",yes:"Enable local drafts"}))return;
+    return setupStep(s,{repo});
+  }
   if (s === "reload") return loadSetup(false);
+  if (s === "enable" && suDraft) return toast("Save the changed project and preview it first.");
   if (s === "check") return loadSetup(true);
   if (s === "suggest") { suDraft = { ...(suDraft ?? {}), checkout: t.dataset.val }; return setupPage(); }
-  if (s === "disable" && !confirm(t.dataset.ask === "cron" ? "Remove Pitwall's cron line? The launchd agent keeps running the builder every 5 minutes." : "Turn the builder off? This removes the 5-minute schedule. A job that is running now finishes. Your settings are kept.")) return;
+  const project = suForm();
+  const prompts = {
+    enable: ["Enable the builder?", "Pitwall checks " + (project.repo || "the saved repository") + " now and every 5 minutes. Eligible issues can start AI work and open pull requests.", "Enable builder"],
+    disable: ["Turn off the builder?", "This removes the schedule. Running jobs can finish. Your settings are kept.", "Turn off builder"],
+    clone: ["Clone and save this project?", "Copy " + (project.repo || "the repository") + " to " + (project.checkout || "the checkout folder") + ", save the settings and preview the next build.", "Clone and save"]
+  };
+  if (s === "disable" && t.dataset.ask === "cron") prompts.disable = ["Remove Pitwall's cron line?", "The launchd agent keeps running the builder every 5 minutes.", "Remove the cron line"];
+  if (Object.hasOwn(prompts, s)) {
+    const [title, body, yes] = prompts[s];
+    if (!(await ask({title, body, yes, danger: s === "disable"}))) return;
+    if (JSON.stringify(project) !== JSON.stringify(suForm()) || (s === "enable" && suDraft)) return toast("Project changed. Check the settings again.", "bad");
+  }
   setupStep(s);
 });
 $("dlgClose").onclick = () => $("dlg").close();
@@ -2058,11 +2541,11 @@ poll();
 // If limits run low: /api/ladder is the brain's `ladder --json` (docs/state-schema.md): the router's dry run per job kind,
 // plus an optional pace forecast per account window. The Overview gets one status line; Accounts and limits gets the steps.
 // A brain without the verb: no line, no card. A brain without `forecasts`: no pace lines.
-const LSTEPS = [["Normal", "The job's usual model, on the account with the most room."],
-  ["Fewer jobs at once", "The job fits only once running jobs finish, so nothing new starts yet."],
-  ["A cheaper model", "The usual model would not fit, so the job uses the next model down."],
-  ["Configured fallback", "The brain uses its configured fallback when the usual account has no room."],
-  ["Wait for the reset", "No room anywhere: the job waits until a limit resets."]];
+const LSTEPS = [["Normal", "Use the usual model on an available account."],
+  ["Fewer jobs at once", "This job needs a free slot."],
+  ["A cheaper model", "Use a lower-cost model if it meets the requirements."],
+  ["Configured fallback", "Another eligible model can draft or check the work."],
+  ["No eligible model", "Only tasks without an eligible model need to wait."]];
 const cap1 = (t) => { const x = String(t ?? ""); return x.charAt(0).toUpperCase() + x.slice(1); };
 const KIND_N = { review: "Review jobs", build: "Build jobs", fix: "Fix jobs", merge: "Merges", finish: "Finish jobs" };
 // Rows that share step, kind, model, account and the step's extra (draft tool, wait time) become one group; sizes are joined.
@@ -2105,7 +2588,7 @@ function loadLadderView(d) {
   const perDay = (x) => x == null ? "?" : Math.round(x * 2400) + "%";
   const pacingText = (w) => w.state === "fast" ? `${w.name} week is spending too fast: ${perDay(w.perHour)} a day, the budget is ${perDay(w.budgetPerHour)} a day to end at ${pc(w.goal)} by the reset ${when(w.resetsAt)}. Fewer jobs at once and cheaper models until it slows.`
     : w.state === "behind" ? `${w.name} week is behind: at this rate about ${pc(w.expires)} expires unused at the reset ${when(w.resetsAt)}. ${(d.accounts ?? []).some((a) => a.key === w.key) ? "It gets jobs first, on the Settings model." : "It gets more of the work."}`
-    : w.state === "out" ? `${w.name} week reached its ${pc(w.goal)} goal. New work there waits for the reset ${when(w.resetsAt)}; money and critical work may use the reserve.`
+    : w.state === "out" ? `${d.names?.[w.key] || w.name} reached its weekly target (${pc(w.goal)}). Resets ${when(w.resetsAt)}. Other accounts can still work.`
     : `${w.name} week is on pace (${pc(w.used)} now, goal ${pc(w.goal)} by ${when(w.resetsAt)}).`;
   const pacingLine = (w) => line(w.state === "out" ? "bad" : w.state === "on" ? "" : "stale", w.state === "out" ? "bad" : w.state === "on" ? "ok" : "warn", pacingText(w));
 
@@ -2156,7 +2639,7 @@ async function loadLadder() {
   card.hidden = false; ladderOk = true; if (S) accounts(S.extra ?? {});
   loadLadderView(d);
 }
-// Where it went: /api/usage is the brain's `usage --json`: per account and window, which jobs used how much.
+// Usage by task: /api/usage is the brain's `usage --json`: per account and window, which jobs used how much.
 // Asked only while the Accounts page is open, at most once a minute. A brain without it: the card stays hidden.
 const KINDS = ["review", "build", "fix", "merge", "finish", "chore", "map"]; // colour slots 1 to 7, fixed; any other kind is slot 8
 const kslot = (k) => { const i = KINDS.indexOf(k); return i < 0 ? 8 : i + 1; };
@@ -2209,7 +2692,7 @@ document.addEventListener("click", (ev) => { const t = ev.target.closest("[data-
 addEventListener("hashchange", () => loadUsage()); setInterval(() => loadUsage(), 10_000); document.addEventListener("visibilitychange", () => loadUsage()); loadUsage();
 loadLadder(); setInterval(() => { if (!document.hidden) loadLadder(); }, 30_000); document.addEventListener("visibilitychange", () => { if (!document.hidden) loadLadder(); });
 const es = new EventSource("/api/events");
-es.onopen = () => { if (offline) { offline = false; lastOk = Date.now(); render(); } };
+es.onopen = () => { if (offline) poll(); };
 es.onerror = () => { if (!offline) { offline = true; render(); } };
 es.onmessage = (m) => { try { accept(JSON.parse(m.data)); } catch {} };
 matchMedia("(max-width:600px)").addEventListener("change", () => { if (S) render(); });

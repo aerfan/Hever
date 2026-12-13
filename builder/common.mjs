@@ -47,6 +47,10 @@ export function loadConfig() {
   c.repo = flag("repo") || c.repo;
   c.assignee = flag("assignee") || c.assignee;
   c.configFile = file;
+  if (c.router && c.setupRoute) {
+    process.env.PITWALL_ROUTE_CONFIG = resolve(c.setupRoute);
+    process.env.PITWALL_DATA = dirname(file);
+  }
   const base = dirname(file);
   c.dataDir = home(c.dataDir, base) || slash(join(HERE, "data"));
   c.runsDir = home(c.runsDir, base) || `${c.dataDir}/runs`;
@@ -99,7 +103,7 @@ export function writeJsonAtomic(p, v) { writeFileSync(p + ".tmp", JSON.stringify
 export function gh(args) {
   for (let i = 0; ; i++) {
     try { return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 90_000, windowsHide: true }); }
-    catch (e) { if (i >= 1 || isLimitError(e)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3_000); }
+    catch (e) { if (i >= 1 || args.includes("event=COMMENT") || isLimitError(e)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3_000); }
   }
 }
 export const ghJson = (args) => JSON.parse(gh(args));

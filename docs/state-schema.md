@@ -71,6 +71,10 @@ Every field is optional. A section without its data stays empty or hidden, so st
 }
 ```
 
+An automatic pause can add `"by": "meter"` and a short `why` to a control. Use `by: "user"` for manual pauses. The panel distinguishes these states, directs people to Limits and does not offer Resume all when there is only a quota pause. The brain must preserve quota checks on every resume. The panel server reads the state again after a successful switch command; an acknowledgement alone does not mean jobs can run.
+
+A brain with a separate local Codex worker can send `builderDetail.localWork`: `{ "state": "running", "target": "409", "unsubmitted": true }`. Other states are `review-patch-ready` and `idle`. Optional `providerLabel` names the worker and `readyCount` counts saved patches. A running job may be present while new starts are paused. This is a status only, never a submission, approval or merge. Omit it if not applicable.
+
 `state` is `on`, `paused` or `stopped`. Report only the parts you have. `control` can also carry two lists of numbers, `buildFirst` (issue numbers) and `reviewFirst` (PR numbers): what was put first with Do next, in order. The page uses them to show which rows are queued. The top buttons (Resume all, Pause all, Stop all) and the switches work on the parts present, and the Builder page hides the base and Docker cards when those parts are missing.
 
 ### Needs you
@@ -228,6 +232,7 @@ Existing account-only configs still work. Deprecated `otherBuilder` configs are 
 - `providers` is a read-only inventory in configured order. It exposes only `id`, `label`, `kind`, `models` (`id`, tier 1–4), `tools` and plain-text `room`. Unknown or stale meter readings must say unknown, not claim available room. Commands, arguments, meter paths, account folders and credentials are omitted.
 - All four roles default to `auto`. A fixed pick is `<provider>/<model>`; a model may itself contain `/`. `fallbackToAuto` defaults to false and appears only for fixed picks. A fixed choice waits when it cannot serve the job unless fallback is enabled. A removed fixed provider/model stays visible as unavailable rather than silently becoming Auto.
 - `auto` is the router's result for a representative job with that role set to Auto. It describes what Auto would choose now, including `hold`, `why` and `waitUntil` when it would wait. A real job still checks its own size, required tools and model restrictions.
+- Quick's Auto example uses synthetic check counts, not a merge decision. Provider room and Builder Auto reflect temporary builder quota pauses. A provider summary is advisory only; it never authorizes approval or merge.
 - The page sends only `set route.roles.<builder|reviewer|quick|live>.pick <auto|provider/model>` or `set route.roles.<role>.fallbackToAuto <on|off>`. The server validates the key and pair against the local route config before starting the brain; starter brains validate again. Custom brains must enforce the same boundary. Setting fallback requires a fixed pick.
 - Provider commands, paths, models, tiers, tools and meters are edited locally, never through panel settings, `setKeys`, `rule.*`, or saved role overrides. Role overrides are saved separately in `route-settings.json` under the Pitwall data folder; the local provider config remains authoritative.
 
@@ -337,8 +342,7 @@ A brain can send its own history. Otherwise the server reads the author's log fo
 }
 ```
 
-- `verdicts`: reviews that were posted to GitHub only. The review charts and the 7-day count read them, so a review that was only saved goes in `reviews.saved` instead.
-- `event`: `APPROVE`, `REQUEST_CHANGES` or `COMMENT`.
+- `event`: `APPROVE`, `REQUEST_CHANGES` or `COMMENT` for actual GitHub events. The starter reviewer emits `SAVED` and `posted: false` when a review stays local, `COMMENT` and `posted: true` after a successful comment, or `APPROVE` when its `approve` setting posted an approval. Its model's own `verdict` is not a GitHub approval. Saved-only entries are excluded from posted review totals.
 - `builds.outcome`: `failed`, `error`, `timeout` and `timed` (the page's word for "timed out") count as failed. `held`, `stopped`, `retry`, `skipped` and `cancelled` are not results and are left out of the daily counts. Anything else (`ok`, `finished`, `merged`, ...) counts as ok. `label` and `url` replace the default "issue N" or "PR N" link.
 - `activity`: the last 2 days. `src` is `reviews`, `builder`, `autopilot` or `actions` (the page shows `actions` as "you"). Put up to 30 days in `activityAll` and the "Show the last 7/30 days" button uses it. The server keeps `activityAll` for `/api/activity` and doesn't push it to the page with the state. It keeps the newest 5000 rows, cuts `src` at 40 characters and `text` at 1000, and answers with up to 3000 rows, newest first. Without `activityAll` the server reads older lines from the log folders in `paths`. Either way, the 7 and 30 day views show those older rows together with the live `activity` rows, newest first, and a row in both lists shows once. When no row is older than 2 days, the page says so.
 - `stats`: 14 daily rows of `{ day, approve, changes, comment, ok, failed }`. Leave it out and the server works them out from `verdicts` and `builds`.
@@ -356,3 +360,90 @@ A brain can send its own history. Otherwise the server reads the author's log fo
 $env:BRAIN_REPO = "cli/cli"
 node examples/minimal-brain.mjs --json
 ```
+
+
+## PR follow-up
+
+Each optional `builderDetail.openPrs[]` record can include `progress` with a matching `head`, a `stage` (analysis, repair, tested, finding, waiting or failed), optional `provider`, `model`, `detail`, ISO timestamp `at`, and positive integer `passed` for tested work. Send short public summaries only. Omit local paths, commands, credentials and raw logs. Entries join to snapshot rows by PR URL and commit. No stage grants actions or proves GitHub readiness. A controller can set `control.builder.quotaLimited` with `light` and a plain-language `why` to explain partial availability while on.
+
+A brain may supply `prs` as its separate open-PR snapshot. Each row has `n`, `title`, `url`, `base`, `head`, `draft` and any known `decision`, `ci`, or `changesBy`. Keep polling it when build work is paused. The current status rollup can show waiting or failing, but cannot prove required checks or permissions to merge.
+
+Only report a fully verified candidate when the same head and base were checked recently (`checkedAt`, `checkedHead`), the PR is open and non-draft, and the host provides mergeability, unresolved thread count, required approvals and checks, and a positive protection verdict. Unknowns stay unknown. In compatibility mode `builderDetail.openPrs` is historical context only, and displays as a local record, not a live check. This page adds no write API, automation permission, approvals, pushes, or merges.
+
+The optional `base.status` value `recovering` means a dependency is now up but the last base build failed and its scheduled retry has not succeeded. Do not show `ready` until the base actually reports it. Repeated attempts can stay in the Activity history without each becoming its own live alert.
+
+Legacy brains can use core/build-work-selection.mjs to preserve follow-up priority when it can run, without letting a provider-specific pause starve other eligible issue builds. The picker changes no permissions, checks, or merge gates.
+
+Legacy review send payloads are local intent, not evidence of a GitHub review. The fallback reader exposes them as `event: "SAVED", posted: false, publication: "unverified"`; they are excluded from posted-review totals and labelled as unverified.
+
+## Starter review controls and monitoring
+
+Starter watcher rows and queued reviews may include a target string of the form `owner/repo#123@<40 lowercase hex characters>`. Pass it as one argument to `review` or `review-stop`. A number alone is ambiguous across repositories and is refused there. A single-repo priority pick may still use a number. Skip applies to the selected commit, including while paused. A skipped commit remains in local state until superseded. The reviewer reads up to 10,000 open PRs per repository.
+
+A monitoring-only controller may return `monitoring` with the watched repository name. The panel labels that mode and suppresses individual review controls. Guided Builder exposes only the Builder role. Setup keeps the local route file path out of panel input and returns only the preview choice and hold reason.
+
+### Guided Auto in 2.21
+
+Setup's generated Codex and Claude catalog enables quality-first routing. Local custom catalogs retain their policy and can enable `engine.qualityFirst` to rank by category capability and tier. The generated catalog checks Codex's recommended model and usage windows and Claude's known model aliases by CLI handshake. This does not test entitlement with a paid prompt. On older CLIs it can fall back to the configured models. Claude usage comes from recent structured rate events. Discovery is cached for one minute, measurements expire after an hour. Unknown capacity can run a primary job.
+
+After compatibility checks, models within ten percentage points of a cap yield to alternatives in the same eligible band. On equal strength guided Auto favors Claude for reviews and text, then uses measured capacity, pace and catalog order. A reset makes a provider eligible on the next dispatch. Running work stays on its original provider. Required tools, floors, fixed picks and required checks still apply.
+
+A routed starter reviewer can use the same local catalog with `router: true` and `setupRoute` pointing to the generated file. Enabling Builder alone does not enable Reviewer. A separate custom controller must adopt these routes itself.
+
+A receipt's optional `advisor` is a request. The runner records `received`, `failed`, `timeout`, `oversize` or `skipped` in `guidance.json`. Only received suggestions are passed as untrusted context. This can spend a second provider call and share the task title and reason or up to 12,000 characters of the PR diff with the other configured coding provider. It requires measured headroom of at least ten percentage points. It never counts as verification, approval or permission to publish. To disable this, set `"guidance": false` at the top of the generated catalog. Setup preserves this opt-out when regenerating the catalog. Custom catalogs do not automatically share work.
+
+A controller that supports manual usage refresh with provider-based routing can set `usage.canRefresh` to true. Monitoring-only connections never show a refresh action.
+
+### Build readiness
+
+The optional local builder setting `inferBuildLane` defaults to false. Explicit size labels win. With inference enabled, narrowly identified frontend tests and copy fixes may use light or words routing. Visual and ambiguous frontend work retains screen requirements. Queue adapters may use `queueTiming` for the existing `when` string. A reset is an estimate, never permission to publish. No new remote controls.
+
+### Review catalog
+
+Optional reviewCatalog contains repos (trusted owner/repository names) and rows with repo, n, head, title and target (owner/repository#number@40-character-lowercase-commit). The controller rechecks repository, PR status and commit before acting. Ambiguous numbers require a repository. watcher.prs and upNext.review carry status, why and optional draft provider. A draft is local evidence only. No model or command can be supplied by the form. Without a catalog the number-only form is retained.
+
+### Independent checks
+
+A review row can set verifying to true while the independent checker runs. The why field describes its progress or the hold. Optional builderChecks lists prepared issues with n, by, checker and phase. Display values are advisory. Controllers retain exclusive responsibility for tests, evidence, permissions and publication.
+
+### Controller policy
+
+Controllers can import the pure helpers in core/controller-policy.mjs. The optional reviews.headline reports waiting and held counts and ordered preferences. Jobs still report the model actually used. Only trusted local configuration supplies ordered strong and max tiers. The first eligible model wins, subject to fixed selections, explicit fallback and per-model or provider cooldowns. Review jobs inherit the configured effort.
+
+For snapshot verification, pass an argument-based git runner bound to the isolated checkout and trusted origin. It must throw on failure. Supply the original head, current checkout, clean flag, branch, reported base and any previously pinned tip. Pin the returned tip for subsequent checks. A lagging base must be an ancestor with the same unique merge base. Recheck before publication. This check grants no publication rights.
+
+### Review card text
+
+Controllers may send label (current step), why (short summary), detail (list of plain-text facts) and blocked (required checks incomplete) on review rows. Only active jobs belong in Running now. A reset is a capacity estimate and must not imply a review will be published. Review status messages are display-only. A priority review can try a different checker once when new evidence is available, subject to the existing authorization, capacity, pause and publication checks.
+
+### Optional review progress
+
+Active review catalog rows can include `progress` in the catalog, watcher and priority lists. Send `startedAt` (ISO timestamp), `elapsedSec` (measured by the controller), optional `quietSec` since the latest output and a short `lastStep` label. Avoid sending raw logs. For estimates supply `typicalMin` and `samples` from at least five successful runs in that repository. These are estimates of total duration, never completion percentages. The optional local adapter in `core/review-progress.mjs` reads bounded log tails. Compute it once per refresh.
+
+Active reviews, builder jobs and sync tasks may report integer `progress.completed` and `progress.total` for their current checklist. Active PR follow-up rows may report those counts alongside the stage in `progress`. The dashboard prefers these counts over duration comparisons. Time bars compare elapsed time to typical duration and can exceed 100%. They do not determine job status.
+
+Controllers can use `verificationSteps` to report independent assessment, comparison, validation and submission. A helper collecting evidence does not count as a completed check. The optional `recoverEvidence` adapter in core/independent-check.mjs requires a read-only model runner, an eligibility guard and fresh context. It preserves the original checker and does not authorize publication.
+
+### Confirmed review history
+
+For local controllers without their own verdict history, append one JSON object per confirmed GitHub review to `review-receipts.jsonl` in the configured watcher directory. Include `repo` (repository folder prefix), `n` (PR number), `id` (review ID), `head` (40 character commit), `state` (APPROVED, CHANGES_REQUESTED or COMMENTED) and `t` (GitHub submission time in ISO format). Never log a pending request as a receipt. Duplicate IDs count once. Do not include review text or credentials.
+
+### Scoped issue sync
+
+Controllers may supply `issueSync.scope` as a short description, `scopeCounts` with focus, monitor and selected counts, `models` as display names, `progress` with completed and total, booleans `discover` and `create`, and a `discovery` object with status, pending file count, optional proposal and created entries (title and URL). Omit scope to use the original card. The dashboard never receives credentials or chooses a command.
+
+The optional core/sync-policy.mjs functions classify issues using controller-supplied labels and patterns, distribute a finite budget, validate exact batch membership and check evidence. No function grants write access. Controllers must enforce their own permissions, freshness, independent checks, deduplication and safe retries. Discovery and creation require explicit controller configuration.
+
+### Additional repositories
+
+Local Setup stores a verified list in projects.json under the data directory. Each entry has repo (owner/name) and mode (monitor by default, or draft when the locally configured projectDrafts adapter is available). Set primaryRepo for a custom controller. A controller must recheck permission, assignment, linked work, pause and claims before preparing local work. It can report project-work.json keyed by full repository with kind (issue or pr), n, at, stage and detail. This grants no publication rights. The panel refreshes up to 200 assigned issues and 200 open PRs per extra repository every three minutes, marking partial results. Each projects entry reports the default branch, assigned issues and the viewer's PRs. PR follow-up is informational.
+
+A review may provide author and progress.logFile for an active run. Use the exact basename run-...-NUMBER.log from the configured watcher runs directory. A single active full repository, number and commit target must own the file. No number-only lookup is used on catalog rows.
+
+Setup reports managedPrimary when primaryRepo is configured. Starter actions that would change the primary controller are then refused. Additional work requiring a design tool stays visible with a hold.
+
+### Assigned builds
+
+Local config projectBuildTargets maps owner/name to an integration branch. Only advertise entries supported by your installed adapter. With projectDrafts enabled, local Setup can switch those entries to build mode. The projects record includes base. The project worker requires a controller-supplied publish callback. It receives a job, folder, verified result and current() guard. The controller must verify identity, branch, claims, checks, assignment and no existing work again before pushing a new branch or creating a PR. Return a confirmed PR number. No merge is requested. A local-only result cannot be promoted automatically.
+
+Project adapters can use core/project-routing.mjs to validate paginated discussions and select independent routes for each stage. Supply eligible routes only, recheck controls inside the guard and report model, reason and coverage in the work detail. Keep prompts and discussions outside dashboard state.

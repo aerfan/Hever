@@ -1,6 +1,6 @@
 # core: provider routing and usage
 
-The shared router picks a provider and model for a job, using its required tools, model tier and available capacity. Claude accounts, Codex, OpenRouter and any locally configured CLI are peers: any suitable provider can build, review, handle quick tasks or take live work.
+The shared router picks a provider and model for a job, using its required tools, model tier and available capacity. Claude accounts and capable local CLIs such as Codex compete per job. The example OpenRouter entry is restricted to [short, non-sensitive tasks](#short-tasks-and-local-decisions).
 
 - `providers.mjs` reads local provider definitions and prepares safe runner arguments.
 - `meter.mjs` reads Claude subscription usage; other providers can use a local meter file or report unknown room.
@@ -51,6 +51,23 @@ You can instead fix a role to a locally configured pair:
 A fixed role uses the model you chose regardless of Auto's tier table, but waits if it lacks room, required tools or kind/size eligibility. `fallbackToAuto` is off by default; turn it on only if you want Auto to choose another eligible pair when the fixed pick cannot run. Settings > Who does what offers the same choices, with the fallback switch visible only for a fixed pick. Overview summarizes the roles. A role applies only to jobs the brain routes; choosing Live does not start an interactive session.
 
 The panel selects from locally defined pairs. It cannot add providers, models, tools, executable paths, meter paths or commands. Role overrides are kept separately in `route-settings.json` in the Pitwall data folder and validated again when read.
+
+## Short tasks and local decisions
+
+The Quick preview uses synthetic check counts. Approval, merge readiness and folding a branch are local decisions, not model roles. The starter keeps its existing controls for those actions. A separately opted-in held-change job uses the Builder role, never Quick.
+
+The example OpenRouter entry is for bounded legwork only. A CLI named `openrouter` has this restriction automatically; set `"legworkOnly": true` on aliases and similar services. Its tools must be empty, and it cannot perform or require a pre-push check. Even a fixed role cannot give it a build or a PR review.
+
+A trusted brain may preflight one task:
+
+```js
+import { quickPrompt } from "./providers.mjs";
+const job = { kind: "quick", task: "summarize-counts", source: "synthetic",
+  counts: { passed: 4, failed: 2, pending: 1 } };
+const prompt = quickPrompt(job);
+```
+
+The brain, not the model, must establish that the source is public or synthetic. The helper returns a single text prompt or `null`. It accepts only those three integer counts (0–9999 each), no extra fields, free text, identifiers or paths. The starter does not send it anywhere. The ordinary CLI runner refuses legwork-only providers: use only the validated string in a separately isolated read-only adapter with no checkout, tools or ambient credentials. Do not pass the original job, a diff or a prompt file. A summary is not a verdict or authorization.
 
 ## Requirements and Auto
 
@@ -119,6 +136,8 @@ A local file meter contains one reading:
 ```
 
 Usage values are fractions from 0 to 1, reset times are epoch milliseconds, and `at` is required. Your meter writes this file; Pitwall does not invent an allowance for a provider. Custom brains can also supply `usage.providers[providerId]`. A stale, failed or unreadable configured meter makes that provider unavailable. It is not silently treated as unmetered. Explicit `meter: "unknown"` allows routing with unknown room.
+
+A routed builder with explicit providers remembers an actual quota rejection until one minute past the reported reset, even if the cached meter says there is room. The other providers remain eligible. A fixed pick still waits unless fallback is enabled, and a queued check waits for its named checker. A legacy pause without an account holds all Claude accounts, not the CLI peers. Manual pauses, GitHub limits and router-off behavior stay separate.
 
 `caps` sets percentage limits (`fiveHour`, `week`, optional `byModel`), and `reserve` can preserve room on an account for your own sessions. `staleMinutes` limits reading age. Weekly pacing spreads remaining allowance toward a target at reset and can prefer a provider whose allowance would expire unused. It does not change the job's required tier or tools.
 

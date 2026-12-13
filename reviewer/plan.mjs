@@ -30,16 +30,17 @@ export function reviewMode(st, head, deltaOk = true) {
   return { mode: "full", since: null };
 }
 
-// Codex as a second look. The one weekly cap is the only limit for light and screens; words never get it;
-// the critical lane gets it past the cap. weekUsedPct is the whole Codex week in percent, or null when it cannot be read.
-export function codexDecision({ lane, cfg, weekUsedPct }) {
+// Optional Codex second look: a lane can request it but neither require it nor override its quota cap.
+export function codexDecision({ lane, cfg, weekUsedPct, primaryBuilder = "claude" }) {
   const c = cfg.codex ?? {};
   if (!c.enabled) return { use: false, why: "Codex is off" };
-  if ((c.alwaysLanes ?? ["critical"]).includes(lane)) return { use: true, why: `${lane} lane always gets the second look` };
-  if (!(c.lanes ?? ["light", "screens"]).includes(lane)) return { use: false, why: `the ${lane} lane gets no second look` };
-  if (weekUsedPct == null) return { use: false, why: "the Codex week could not be read, so no second look outside the critical lane" };
-  if (weekUsedPct >= c.weekCap) return { use: false, why: `Codex week at ${Math.round(weekUsedPct)}%, over the ${c.weekCap}% cap` };
-  return { use: true, why: `Codex week at ${Math.round(weekUsedPct)}%, under the ${c.weekCap}% cap` };
+  if (primaryBuilder !== "claude") return { use: false, why: "No independently identified second reviewer for this CLI primary; primary review continues" };
+  if (!(c.alwaysLanes ?? ["critical"]).includes(lane) && !(c.lanes ?? ["light", "screens"]).includes(lane)) return { use: false, why: `the ${lane} lane gets no second look` };
+  if (!Number.isFinite(weekUsedPct) || weekUsedPct < 0 || weekUsedPct > 100) return { use: false, why: "the Codex week could not be read; primary review continues" };
+  const cap = c.weekCap ?? 60;
+  if (!Number.isFinite(cap) || cap < 0 || cap > 100 || weekUsedPct >= cap)
+    return { use: false, why: `Codex week at ${Math.round(weekUsedPct)}%, no room under the ${cap}% cap; primary review continues` };
+  return { use: true, why: `Codex week at ${Math.round(weekUsedPct)}%, under the ${cap}% cap` };
 }
 
 // The PR map from a cheap model: off by default, needs a key and a model, and stops at the weekly dollar cap.
@@ -89,15 +90,31 @@ export function composeReview({ head, mode, lane, model, body, second }) {
 
 // Dry run by default: the review is saved to a file and nothing is posted unless cfg.post is true.
 // Even then it is a plain comment, never an approval or a change request. ghFn runs a gh command (injected, so tests need no network).
-export function publishReview({ cfg, repo, number, file, ghFn, verdict }) {
+export function publishReview({ cfg, repo, number, head, file, ghFn, verdict }) {
   if (cfg.post !== true) return { posted: false, why: "post is off (dry run): the review is saved to a file only" };
-  const base = ["pr", "review", String(number), "-R", repo];
-  if (cfg.approve === true && verdict === "LOOKS_GOOD") {
-    try { ghFn([...base, "--approve", "--body-file", file]); return { posted: true, approved: true, why: "posted as an approval" }; }
+  if (!/^[a-f0-9]{40}$/.test(head)) throw new Error("Missing reviewed commit");
+  const current = JSON.parse(ghFn(["pr", "view", String(number), "-R", repo, "--json", "headRefOid,state,isDraft"]));
+  if (current.state !== "OPEN" || current.isDraft !== false || current.headRefOid !== head)
+    return { posted: false, why: "PR moved, closed or became a draft" };
+  const endpoint = `repos/${repo}/pulls/${number}/reviews`;
+  const me = ghFn(["api", "user", "--jq", ".login"]).trim();
+  if (!me) throw new Error("Cannot verify the posting identity");
+  const pages = JSON.parse(ghFn(["api", endpoint+"?per_page=100", "--paginate", "--slurp"]));
+  const prior = pages.flat().find(r => r.user?.login === me && r.commit_id === head && ["COMMENTED", "APPROVED"].includes(r.state) && r.body?.includes(MARK));
+  if (prior) return { posted: true, approved: prior.state === "APPROVED", why: "already posted for this commit" };
+  const send = (event) => JSON.parse(ghFn(["api", endpoint, "-f", `event=${event}`, "-f", `commit_id=${head}`, "-F", `body=@${file}`]));
+  const want = cfg.approve === true && verdict === "LOOKS_GOOD";
+  let posted = null;
+  if (want) {
+    try { posted = send("APPROVE"); }
     catch (e) { if (!/own pull request/i.test(String(e?.message ?? e))) throw e; }
-    ghFn([...base, "--comment", "--body-file", file]);
-    return { posted: true, why: "posted as a comment: GitHub does not let you approve your own pull request" };
+    if (posted) {
+      if (!posted.id || posted.commit_id !== head || posted.state !== "APPROVED") throw new Error("Review delivery is unconfirmed");
+      return { posted: true, approved: true, why: "posted as an approval" };
+    }
   }
-  ghFn([...base, "--comment", "--body-file", file]);
+  posted = send("COMMENT");
+  if (!posted.id || posted.commit_id !== head || posted.state !== "COMMENTED") throw new Error("Review delivery is unconfirmed");
+  if (want) return { posted: true, why: "posted as a comment: GitHub does not let you approve your own pull request" };
   return { posted: true, why: "posted as a comment" };
 }

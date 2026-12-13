@@ -14,41 +14,7 @@ const nodes = new Map();
 const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false }); return nodes.get(id); };
 
 {
-  const ctx = { S: null, $: el, V: el, esc, qh: () => "", isLocal: () => false, document: { activeElement: null }, limitsHidden: false };
-  ctx.hidesLimits = () => ctx.limitsHidden;
-  const settings = runInNewContext(`${cut("function settings()", "\nfunction render()")}\nsettings`, ctx);
-  const draw = (s, hidden = false) => { ctx.S = s; ctx.limitsHidden = hidden; el("settings").hidden = false; el("settings").html = "stale"; settings(); return el("settings"); };
-  const selects = (h) => (h.match(/<select /g) ?? []).length;
-  for (const [name, s] of [["no settings", {}], ["empty settings", { settings: {} }], ["other keys only", { settings: { "rule.x": 1 } }]]) {
-    const c = draw(s);
-    assert.equal(c.hidden, true, `${name}: the card is not drawn`);
-    assert.equal(c.html, "", `${name}: no rows with made-up values`);
-  }
-  assert.equal(draw({ settings: { "review.model": "opus" } }, true).hidden, true, "the Jobs at once card needs review.slots");
-  let c = draw({ settings: { "review.slots": 3 } }, true);
-  assert.equal(c.hidden, false);
-  assert.match(c.html, /Jobs at once/);
-  assert.equal(selects(c.html), 1);
-  assert.match(c.html, /<option selected>3<\/option>/);
-  c = draw({ settings: structuredClone(demo.state().settings), modelChoices: demo.state().modelChoices });
-  assert.match(c.html, /Models and jobs at once/);
-  assert.equal(selects(c.html), 5);
-  assert.match(c.html, /data-set="review\.model"><option >fable<\/option><option selected>opus<\/option>/, "the brain's review model is the selected one");
-  assert.match(c.html, /data-set="review\.slots"><option >1<\/option><option selected>2<\/option>/);
-  c = draw({ settings: { "review.model": "opus" } });
-  assert.equal(selects(c.html), 1, "only the rows the brain sent");
-  assert.ok(!/Reviews side by side/.test(c.html));
-  c = draw({ settings: { "review.slots": 1 } });
-  assert.match(c.html, /Jobs at once/);
-  assert.ok(!/Models and jobs at once/.test(c.html));
-  c = draw({ settings: { "review.model": "opus-max" } });
-  assert.match(c.html, /<option selected>opus-max<\/option>/, "a value outside the list shows as itself");
-  c = draw({ settings: { "review.model": "<b>x</b>" }, modelChoices: ["<i>m</i>"] });
-  assert.ok(!c.html.includes("<b>x</b>") && !c.html.includes("<i>m</i>"), "values and model choices are escaped");
-}
-
-{
-  const ctx = { V: el, esc, dayKey: (t) => String(t).slice(0, 10), dayName: (k) => k, hm: (t) => String(t).slice(11, 16), tidy: (s) => s, filter: "all", actDays: 2, olderRows: null };
+  const ctx = { UI: { links: {} }, S: {}, V: el, esc, dayKey: (t) => String(t).slice(0, 10), dayName: (k) => k, hm: (t) => String(t).slice(11, 16), tidy: (s) => s, filter: "all", actDays: 2, olderRows: null };
   const activity = runInNewContext(`${cut("function collapseRepeats(rows)", "let setView")}\nactivity`, ctx);
   const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();
   const long = "a long line " + "x".repeat(240);
@@ -185,7 +151,7 @@ try {
   }
   const asked = readFileSync(brainCalls, "utf8").split("\n").filter((x) => x.startsWith("log "));
   assert.deepEqual(asked, ["log watcher x", "log events x"], "the brain is asked only for a missing log with a safe kind and id");
-  console.log("panel selftest: ok (settings card only with the brain's keys, activity fallback, activityAll, missing logs ask the brain)");
+  console.log("panel selftest: ok (activity fallback, activityAll, missing logs ask the brain)");
 } finally {
   if (server) { server.kill("SIGTERM"); await new Promise((r) => { server.once("exit", r); setTimeout(r, 3000); }); }
   rmSync(base, { recursive: true, force: true });

@@ -9,20 +9,24 @@
 //
 //   node tick.mjs [--config file] [--repo owner/name] [--assignee login]
 //   node tick.mjs --dry     read GitHub, print what it would start and why each item is skipped, start nothing
+import { observeClaude, providerReset } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { HERE, appendLog, gh, ghJson, isTrusted, jobState, killTree, loadConfig, now, paths, pidUp, readJson, slash, tailText, trustedLogins, writeJsonAtomic } from "./common.mjs";
+import { firstAvailable } from "../core/pr-continuity.mjs";
+import { buildLane } from "../core/build-work-selection.mjs";
 import { routeNow } from "../core/route.mjs";
 import { readUsage } from "../core/meter.mjs";
 import { sizeFromLabels } from "../core/other-builder.mjs";
 import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
-import { missingToolsPrompt } from "../core/providers.mjs";
+import { missingToolsPrompt, localDecision } from "../core/providers.mjs";
 import { archiveOld, ingestLessons, lessonsSection } from "./lessons.mjs";
 import { classifyEnd, backoffMin, MAX_RETRYABLE_IN_ROW, assemblePrompt, buildReceipt, withoutNoPush } from "./jobkit.mjs";
 import { recordDecision } from "../core/route.mjs";
 import { activeLimit, clearLimit, hhmm, isLimitError, noteLimit } from "../core/ghlimit.mjs";
+import { runReviewDelivery } from "./review-delivery-queue.mjs";
 import { METHOD_WORD, isCiPhrase, normMethod, startCi } from "../core/citrigger.mjs";
 
 // A scheduler (cron) starts us with a minimal PATH, where gh, git and claude are not found. Add the usual folders.
@@ -54,6 +58,18 @@ const switched = !!saved.repo && saved.repo !== cfg.repo;
 const state = switched ? {} : saved;
 state.repo = cfg.repo;
 state.job ??= null; state.checks ??= []; state.retry ??= {}; state.prs ??= {}; state.issues ??= {}; state.history ??= []; state.rounds ??= {}; state.starts ??= []; state.alerts ??= {};
+// A real provider rejection takes precedence over the cached usage reading. Older pauses didn't name an account.
+const routeConfig = cfg.router ? loadRouteConfig() : null;
+const peers = Array.isArray(routeConfig?.providers) || routeConfig?.otherBuilder?.enabled;
+if (peers && Date.parse(state.pausedUntil) > Date.now()) {
+  state.providerPauses ??= {};
+  const ids = routeConfig.providers?.filter(p => p.kind === "claude").map(p => p.id) ?? routeConfig.accounts.map(a => a.key);
+  for (const id of ids) {
+    if (!(Date.parse(state.providerPauses[id]) >= Date.parse(state.pausedUntil))) state.providerPauses[id] = state.pausedUntil;
+  }
+  delete state.pausedUntil;
+}
+for (const [id, at] of Object.entries(state.providerPauses ?? {})) if (!(Date.parse(at) > Date.now())) delete state.providerPauses[id];
 // Keeps state.json small: old finished PRs (14 days), old alerts (last 50), issues and fix rounds not seen for 30 days.
 function pruneState() {
   const age = (t) => (t ? Date.now() - Date.parse(t) : 0);
@@ -105,10 +121,30 @@ function finishJob(code) {
   const j = state.job.kind === "check" ? { ...state.job, kind: state.job.checkOf, checked: state.job.madeBy } : state.job;
   const result = readJson(join(j.runDir, "result.json"), null);
   const tail = tailText(j.log, 20000);
+  const advice = readJson(join(j.runDir, "guidance.json"), null);
+  if (advice && ["received","skipped","failed","timeout","oversize"].includes(advice.state))
+    log("Guidance for " + (j.target ?? j.number) + " from " + oneLine(String(advice.provider)) + " " + oneLine(String(advice.model)) + " " + advice.state);
+  observeClaude(routeConfig, j.provider, tail);
   const limit = tail.match(/usage_limit_reached[\s\S]*?"resetsAt":(\d+)|"resetsAt":(\d+)[\s\S]*?usage_limit_reached/);
-  if (limit && !result && !["other", "cli"].includes(j.builder)) {
-    state.pausedUntil = new Date(Number(limit[1] ?? limit[2]) * 1000 + 60_000).toISOString();
-    log(`${j.kind} ${j.target} hit the Claude usage limit: paused until ${state.pausedUntil}, not counted as a try [retryable: Claude usage limit]`);
+  const provider = peers && (j.provider || j.account);
+  const cli = ["other", "cli"].includes(j.builder);
+  // Only a structured CLI quota error with its own reset can suppress target-level retries.
+  const cliReset = cli && provider && tail.split(/\r?\n/).reduce((found, line) => {
+    if (!line.includes("usage_limit_reached")) return found;
+    try {
+      const value = JSON.parse(line);
+      const err = value.error === "usage_limit_reached" ? value : value.error;
+      return err?.code === "usage_limit_reached" || err?.type === "usage_limit_reached" || err === value
+        ? (err.resetsAt ?? err.resets_at ?? found) : found;
+    } catch { return found; }
+  }, null);
+  const reset = cli ? cliReset : Number(limit?.[1] ?? limit?.[2]);
+  const managedReset = routeConfig?.autoDir && providerReset(tail);
+  if (!result && (managedReset || (Number.isFinite(reset) && reset * 1000 > Date.now() && reset < 1e10))) {
+    const until = new Date(managedReset || reset * 1000 + 60_000).toISOString();
+    if (provider) (state.providerPauses ??= {})[provider] = until;
+    else state.pausedUntil = until;
+    log(`${j.kind} ${j.target}: ${provider || "Claude"} paused until ${until}, not counted as a try [retryable: Claude usage limit]`);
     undoStart(j);
     state.job = null; return;
   }
@@ -197,7 +233,12 @@ const control = readControl();
 const ctrlState = control.state ?? "on"; // brain.mjs: pause / resume / stop write control.json
 if (!DRY) {
   if (ctrlState !== "on") { state.waiting = `switched ${ctrlState} from the panel`; save(); process.exit(0); }
-  if (state.pausedUntil && Date.parse(state.pausedUntil) > Date.now()) { state.waiting = `paused until ${state.pausedUntil} (Claude usage limit)`; save(); process.exit(0); }
+  if (!state.job && !activeLimit()) {
+    const delivery = runReviewDelivery({ root: join(cfg.dataDir, "review-delivery"), expectedRepo: cfg.repo, operatorEnabled: true, mode: "normal" });
+    if (delivery.status === "opened-for-review") { log(`issue ${delivery.issue}: opened for review ${delivery.url}`); save(); process.exit(0); }
+    if (delivery.status === "held") log(`issue ${delivery.issue}: review delivery held: ${delivery.reason}`);
+  }
+
 }
 
 // ---- 2. what needs doing ------------------------------------------------------------------------------------------
@@ -286,7 +327,7 @@ function realChecks(all) {
 // The repository's default branch, read once when first needed (the PR checks run before the job setup below).
 let mainBranchName = null;
 const mainBranch = () => { if (mainBranchName) return mainBranchName; try { mainBranchName = ghJson(["repo", "view", cfg.repo, "--json", "defaultBranchRef"]).defaultBranchRef.name; } catch { return "main"; } return mainBranchName; };
-const PRF = "number,title,state,isDraft,headRefOid,headRefName,baseRefName,reviewDecision,mergeable,mergedAt,closedAt,statusCheckRollup,reviews,comments,labels";
+const PRF = "number,title,state,isDraft,headRefOid,headRefName,baseRefName,reviewDecision,mergeable,mergeStateStatus,mergedAt,closedAt,statusCheckRollup,reviews,comments,labels";
 const outOfTries = (p, key) => p.triesKey === key && (p.tries?.n ?? 0) >= MAX_TRIES;
 function fixCapped(n, p, need) {
   const recent = (state.rounds[n] ?? []).filter((r) => Date.now() - Date.parse(r.at) < DAY_MS);
@@ -340,6 +381,20 @@ function prNeeds(n, p) {
   const pending = checks.filter((c) => c.state === "pending").length;
   // Stacks are folded separately below; ordinary merges still need a current-head approval.
   const stacked = pr.baseRefName && pr.baseRefName !== mainBranch();
+  if (cfg.merge.enabled && !stacked && approved && allGreen && !conflict && openThreads.length === 0) {
+    if (pr.reviewDecision === "REVIEW_REQUIRED" || pr.mergeStateStatus !== "CLEAN" || pr.mergeable !== "MERGEABLE") {
+      p.wait = "GitHub has not cleared this merge. Check required approvals and branch rules.";
+      return null;
+    }
+    if (threadPage.pageInfo?.hasNextPage || threads.some(t => !t.isResolved)) {
+      p.wait = "Waiting for all review threads to be verified and resolved";
+      return null;
+    }
+    if ((pr.labels ?? []).some(l => cfg.blockedLabels.some(b => b.toLowerCase() === l.name.toLowerCase()))) {
+      p.wait = "Blocked label on this PR";
+      return null;
+    }
+  }
   if (cfg.merge.enabled && !stacked && approved && allGreen && !conflict && openThreads.length === 0 && p.mergeFailedHead !== head)
     return { kind: "merge", target: String(n), title: pr.title, head, branch: pr.headRefName, why: "approved on this commit, every check green, no open thread" };
   // When a merge is held (merge.whenHeld, 2.12): someone else approved THIS head, every check is green, no conflict,
@@ -413,6 +468,7 @@ function assignedIssues() {
   return out;
 }
 
+const eligibleBuilds = [];
 function nextIssue(report) {
   const first = (control.buildFirst ?? []).map(Number);
   const issues = assignedIssues();
@@ -437,8 +493,9 @@ function nextIssue(report) {
       : (rec.tries ?? 0) >= MAX_TRIES && unchanged ? `failed ${rec.tries} times; waits for an issue update`
       : null;
     report.push({ issue: n, title: i.title, pick: !reason, reason: reason ?? "eligible" });
-    if (!reason) picks.push({ kind: "build", target: String(n), title: i.title, size: sizeFromLabels(i.labels, cfg.sizeLabels), issueUpdatedAt: i.updatedAt, why: `assigned to ${cfg.assignee}${cfg.label ? ` with the label "${cfg.label}"` : ""}, no open PR` });
+    if (!reason) picks.push({ kind: "build", target: String(n), title: i.title, size: sizeFromLabels(i.labels, cfg.sizeLabels) ?? (cfg.inferBuildLane === true ? buildLane(i) ?? undefined : undefined), issueUpdatedAt: i.updatedAt, why: `assigned to ${cfg.assignee}${cfg.label ? ` with the label "${cfg.label}"` : ""}, no open PR` });
   }
+  eligibleBuilds.push(...picks);
   return picks[0] ?? null;
 }
 
@@ -511,6 +568,7 @@ function completeFold(m) {
 }
 
 let job = null;
+const followUps = [];
 const report = [];
 // A used-up GitHub limit pauses the GitHub check until it refills, logged once (core/ghlimit.mjs).
 {
@@ -537,9 +595,9 @@ try {
     if (bo) { p.wait = "retry back-off after a retryable end (" + bo.reason + ", try " + bo.n + "); waits until " + bo.until; need = null; }
     report.push({ pr: Number(n), need: need ? `${need.kind}: ${need.why}` : p.wait ?? "nothing to do" });
     if (["merge", "fold"].includes(need?.kind)) { if (!DRY) { if (need.kind === "fold") doFold(need); else doMerge(need); } else job ??= need; }
-    else if (need && !job) job = need;
+    else if (need && !job) followUps.push(need);
   }
-  if (!job) job = nextIssue(report);
+  if (!job) job = followUps[0] ?? nextIssue(report);
 } catch (e) {
   if (isLimitError(e) && !DRY) {
     const lim = noteLimit(e, "builder");
@@ -553,13 +611,20 @@ try {
 state.checkedAt = now();
 state.lastReport = report;
 if (!DRY) { const was = clearLimit(); if (was) log(`GitHub limit over: checks running again (paused since ${hhmm(was.since)})`); }
+if (!DRY && state.pausedUntil && Date.parse(state.pausedUntil) > Date.now()) { state.waiting = `paused until ${state.pausedUntil} (Claude usage limit)`; save(); process.exit(0); }
 state.waiting = job ? null : "nothing to start";
-// Optional usage router ("router": true, settings in core/route.config.json): the model and the Claude account come from
-// what is left of each account's limits. Without it the config's "model" and the default login are used, as always.
+// Local merge checks use no model, including in a dry run. Recheck a queued checker's room without replacing it.
 let routed = null;
-if (job?.kind === "check") routed = { ...job.checkBy, kind: "check", hold: false, why: `checks ${job.madeBy}'s work` };
-else if (cfg.router && job) {
-  try { routed = await routeNow({ kind: job.kind, size: job.size }, { running: 0 }); if (!DRY && routed?.candidates) recordDecision(routed, job.target); }
+if (job?.kind === "check" && !peers) routed = { ...job.checkBy, kind: "check", hold: false, why: `checks ${job.madeBy}'s work` };
+else if (cfg.router && job && !localDecision(job.kind)) {
+  try {
+    const config = job.kind === "check" ? { ...routeConfig, roles: { ...routeConfig.roles, builder: { provider: job.checkBy.provider, model: job.checkBy.model } } } : routeConfig;
+    const selected = await firstAvailable(job.kind === "check" ? [job] : followUps.length ? followUps : eligibleBuilds.length ? eligibleBuilds : [job],
+      candidate => routeNow({ kind: candidate.checkOf ?? candidate.kind, size: candidate.size }, { config, providerPauses: state.providerPauses }));
+    job = selected.job;
+    routed = selected.route;
+    if (!DRY && routed?.candidates) recordDecision(routed, job.target);
+  }
   catch (e) { routed = { hold: true, why: `provider routing failed: ${oneLine(String(e.message))}`, waitUntil: null }; }
 }
 if (cfg.router && !job && !DRY) await readUsage().catch(() => null);
@@ -630,10 +695,13 @@ const commonText = read(join(here, "prompts", "common.md")), kindText = read(joi
 if (PROVIDER) header += `\n${missingToolsPrompt(loadRouteConfig(), { ...routed, provider: PROVIDER }, [commonText, kindText, rulesText, lessons, header].join("\n"))}\n`;
 const assembled = assemblePrompt({ common: commonText, prompt: kindText, rules: rulesText, lessons, header });
 writeFileSync(promptFile, assembled.text);
+if (routed?.advisor) writeJsonAtomic(join(runDir, "advice-request.json"), {
+  advisor: routed.advisor, context: [job.kind, job.size, job.title, job.why].join(" ")
+});
 try {
   let head = job.head ?? null;
   if (!head) try { head = execFileSync("git", ["-C", cfg.checkout, "rev-parse", "HEAD"], { encoding: "utf8", windowsHide: true, timeout: 20_000 }).trim(); } catch {}
-  writeJsonAtomic(join(runDir, "receipt.json"), { ...buildReceipt({ common: commonText, prompt: kindText, rules: rulesText, lessons, header, text: assembled.text, job, model: MODEL, account: routed?.account ?? null, slot: slash(cfg.checkout), head, runDir }), provider: PROVIDER || null, builder: BUILDER });
+  writeJsonAtomic(join(runDir, "receipt.json"), { ...buildReceipt({ common: commonText, prompt: kindText, rules: rulesText, lessons, header, text: assembled.text, job, model: MODEL, account: routed?.account ?? null, slot: slash(cfg.checkout), head, runDir }), provider: PROVIDER || null, builder: BUILDER, advisor: routed?.advisor ?? null });
 } catch (e) { log("receipt not written: " + oneLine(String(e.message).split(/\r?\n/)[0])); }
 // The runner holds claude's pipes and streams them into run.log; detached so this tick can end while the job runs.
 const child = spawn(process.execPath, [join(here, "runner.mjs"), promptFile, join(runDir, "run.log"), MODEL, cfg.checkout, BUILDER, job.kind, job.size ?? "", PROVIDER, CHECK_BY ? "nopush" : ""], { cwd: here, detached: true, stdio: "ignore", windowsHide: true, env: jobEnv });

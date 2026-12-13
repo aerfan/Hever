@@ -101,11 +101,22 @@ if (verb && verb !== "--json") {
     appendLog(cfg, `panel: ${verb} reviews`);
     say(true, verb === "stop" ? "Reviewer stopped; running reviews were ended." : verb === "pause" ? "Reviewer paused: running reviews finish, nothing new starts." : "Reviewer is back on.");
   }
-  if (verb === "review") {
-    const n = Number(arg);
-    if (!Number.isInteger(n) || n <= 0) say(false, "review needs a PR number");
-    saveControl({ ...control, reviewFirst: [n, ...picks.filter((x) => x !== n)].slice(0, MAX_PICKS) });
-    say(true, `PR ${n} goes first on the next tick (it must be open, not a draft, and from a trusted author).`);
+  if (verb === "review" || verb === "review-stop") {
+    const stop = verb === "review-stop";
+    const targets = new Set([
+      ...(state.jobs ?? []).map(j => `${j.repo}#${j.number}@${j.head}`),
+      ...(state.lastReport ?? []).filter(r => r.ok && r.head).map(r => `${r.key}@${r.head}`),
+    ]);
+    let target = arg;
+    if (/^[1-9]\d{0,8}$/.test(arg) && cfg.repos.length === 1) {
+      target = [...targets].find(x => x.startsWith(`${cfg.repos[0]}#${arg}@`)) ?? Number(arg);
+    }
+    if (!(typeof target === "number" && !stop) &&
+        (!targets.has(target) || !cfg.repos.includes(target.split("#")[0]) || !/@[0-9a-f]{40}$/.test(target)))
+      say(false, "Choose a current PR row with its repository and commit.");
+    const key = stop ? "stopPr" : "reviewFirst";
+    saveControl({ ...control, [key]: [...new Set([target, ...(control[key] ?? [])])] });
+    say(true, `${String(target).split("@")[0]}: ${stop ? "stop or skip requested for this commit" : "requested first on the next tick"}.`);
   }
   if (verb === "order") {
     if (arg !== "review") say(false, `this brain orders reviews only, not "${String(arg ?? "").slice(0, 20)}"`);
@@ -118,14 +129,6 @@ if (verb && verb !== "--json") {
     saveControl({ ...control, reviewFirst: nums });
     appendLog(cfg, `panel: order reviews ${nums.join(",") || "none"}`);
     say(true, nums.length ? `Up next order saved: PR ${nums.join(", PR ")}.` : "Up next cleared: no PR is picked.");
-  }
-  if (verb === "review-stop") {
-    const n = Number(arg);
-    if (!Number.isInteger(n) || n <= 0) say(false, "review-stop needs a PR number");
-    const ran = (state.jobs ?? []).find((j) => Number(j.number) === n);
-    if (ran && !(ran.pid && pidUp(ran.pid)) && ran.runDir && (() => { const d = readJson(`${ran.runDir}/done.json`, null); return (d?.primary ?? d?.claude)?.reason === "ok"; })()) say(true, `PR ${n}: its review already ended, so there is nothing to stop. It is recorded on the next tick.`);
-    saveControl({ ...control, stopPr: [...new Set([...(control.stopPr ?? []).map(Number), n])] });
-    say(true, `PR ${n}: its running review ends, or it is skipped until its next push.`);
   }
   if (verb === "set") setRule(arg, arg2 ?? "");
   if (verb === "defaults") resetRules();
@@ -162,7 +165,6 @@ const ended = jobs.filter((j) => !j.up);
 const ctl = control.state ?? "on";
 const checkedMin = min(state.checkedAt);
 const history = state.history ?? [];
-const eventOf = { LOOKS_GOOD: "APPROVE", BLOCKERS: "REQUEST_CHANGES" }; // the panel's words for the review's own verdict; the reviewer only ever comments
 
 const logLines = tailLines(P.log, 256 * 1024);
 const activity = logLines.map((l) => /^(\S+Z) (.*)$/.exec(l)).filter((m) => m && Date.parse(m[1]) > Date.now() - 2 * 864e5).map((m) => ({ t: m[1], src: "reviews", text: m[2].slice(0, 200) })).reverse();
@@ -212,15 +214,15 @@ const values = Object.fromEntries(CATALOG.map((r) => [r.key, r.key.replace(/^rev
 const codexWeek = cfg.codex?.enabled ? readCodexWeek() : null;
 const out = {
   ...(codexWeek ? { usage: { codex: { week: codexWeek.weekUsedPct / 100, weekResets: codexWeek.resetsAt } } } : {}),
-  ...(cfg.router ? { providerRouting: routingState() } : {}),
-  control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: picks },
+  ...(cfg.router ? { providerRouting: routingState({ usage: { ...readCache(), providerPauses: state.providerPauses } }) } : {}),
+  control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {
     headline: ctl !== "on" ? `Reviewer ${ctl}` : headline,
     checkedMin, held: 0,
-    saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, event: eventOf[h.verdict] ?? "COMMENT", saved: true, posted: false })),
+    saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, event: "SAVED", saved: true, posted: false })),
   },
-  watcher: { prs: jobs.map(watchRow) },
-  upNext: { review: upNextReview },
+  watcher: { prs: running.map((j) => ({ n: j.number, repo: j.repo, target: `${j.repo}#${j.number}@${j.head}`, title: j.title, status: "active", step: step(j), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
+  upNext: { review: queued.slice(0, 8).map((r) => ({ repo: r.key.split("#")[0], target: r.head ? `${r.key}@${r.head}` : null, n: Number(String(r.key).split("#")[1]), title: r.title ?? "", why: r.wait ?? "Starts on the next tick.", stuck: false })) },
   health: [
     { name: "Reviewer tick", color: checkedMin == null ? "a" : checkedMin > 30 ? "r" : "g", text: checkedMin == null ? "no tick yet" : `${checkedMin} min ago` },
     { name: "Posting", color: cfg.post ? "g" : "a", text: cfg.post ? "on: comments are posted" : "dry run: nothing is posted" },
@@ -231,7 +233,7 @@ const out = {
   rules: { reset: true, catalog: CATALOG, values },
   settings: {},
   extra: {
-    verdicts: posted.map((h) => ({ t: h.at, repo: h.repo, n: h.number, event: eventOf[h.verdict] ?? "COMMENT" })),
+    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.posted ? "COMMENT" : "SAVED" })),
     activity,
   },
 };

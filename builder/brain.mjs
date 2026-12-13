@@ -22,6 +22,11 @@ import { limitCard } from "../core/ghlimit.mjs";
 import { appendLog, killTree, loadConfig, loadState, now, paths, pidUp, readJson, tailText, writeJsonAtomic } from "./common.mjs";
 
 const cfg = loadConfig();
+function builderRouting(usage) {
+  const info = routingState({usage});
+  if (cfg.setupRoute && info.roles) info.roles = {builder:info.roles.builder};
+  return info;
+}
 const P = paths(cfg);
 // --config, --repo and --assignee take a value: drop both the flag and its value (or the --flag=value form).
 const REST = process.argv.slice(2).filter((a, i, all) => !/^--(config|repo|assignee)(=|$)/.test(a) && !/^--(config|repo|assignee)$/.test(all[i - 1] ?? ""));
@@ -293,7 +298,7 @@ const meterAccounts = () => {
 const accounts = meterAccounts();
 
 const out = {
-  ...(cfg.router ? { providerRouting: routingState() } : {}),
+  ...(cfg.router ? { providerRouting: builderRouting({ ...readCache(), providerPauses: state.providerPauses }) } : {}),
   control: { builder: { state: ctl, since: control.since ?? null } },
   builder: { state: ctl, eligible, checkedMin, buildFirst: (control.buildFirst ?? []).map(Number), pausedUntil: state.pausedUntil && Date.parse(state.pausedUntil) > Date.now() ? state.pausedUntil : null, waiting: state.waiting ?? null },
   builderDetail: {
