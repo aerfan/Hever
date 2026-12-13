@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- Show elapsed review time, recent activity and a history-based estimate on active review cards when the controller provides measurements.
+
 ## [2.23.0] - 2026-12-13
 
 - Keep failed submissions editable, prevent duplicate requests and check for changed reviews, issues and sync suggestions before acting. Confirm builder schedule changes and cloning. Stop bulk closes on failure and show progress.

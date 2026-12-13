@@ -415,3 +415,7 @@ For snapshot verification, pass an argument-based git runner bound to the isolat
 ### Review card text
 
 Controllers may send label (current step), why (short summary), detail (list of plain-text facts) and blocked (required checks incomplete) on review rows. Only active jobs belong in Running now. A reset is a capacity estimate and must not imply a review will be published. Review status messages are display-only. A priority review can try a different checker once when new evidence is available, subject to the existing authorization, capacity, pause and publication checks.
+
+### Optional review progress
+
+Active review catalog rows can include `progress` in the catalog, watcher and priority lists. Send `startedAt` (ISO timestamp), `elapsedSec` (measured by the controller), optional `quietSec` since the latest output and a short `lastStep` label. Avoid sending raw logs. For estimates supply `typicalMin` and `samples` from at least five successful runs in that repository. These are estimates of total duration, never completion percentages. The optional local adapter in `core/review-progress.mjs` reads bounded log tails. Compute it once per refresh.

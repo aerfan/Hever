@@ -257,6 +257,9 @@ svg.chart{display:block;width:100%;height:auto}svg.chart text{fill:var(--dim);fo
 .list .meta{display:flex;align-items:center;gap:10px;justify-content:flex-end}
 .prog{height:4px;background:var(--line2);border-radius:2px;margin-top:8px;overflow:hidden;max-width:520px}.prog i{display:block;height:100%;background:var(--accent);border-radius:2px}
 .prog.over i{background:var(--warn)}
+.runningReview i{width:32%;animation:reviewBusy 1.8s ease-in-out infinite alternate}
+@keyframes reviewBusy{to{transform:translateX(212%)}}
+@media(prefers-reduced-motion:reduce){.runningReview i{animation:none;width:100%}}
 .empty{color:var(--dim);font-size:13px;padding:4px 0}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{text-align:left;font-weight:600;font-size:13px;color:var(--dim);padding:6px 12px 8px 0;border-bottom:1px solid var(--line)}
@@ -802,10 +805,14 @@ function put(el, html) {
   if (typeof el === "string") el = $(el);
   if (el._h === html) return;
   const f = document.activeElement, keep = f && f !== document.body && el.contains(f) ? focusKey(f) : null;
+  const expanded = new Set(Array.from(el.querySelectorAll("details[data-review-key][open]"), d => d.dataset.reviewKey));
   el._h = html; el.innerHTML = html;
+  if (expanded.size) for (const d of el.querySelectorAll("details[data-review-key]")) {
+    if (expanded.has(d.dataset.reviewKey)) d.open = true;
+  }
   if (keep) el.querySelector(keep)?.focus({ preventScroll: true });
 }
-const focusKey = (e) => { if (e.id) return "#" + CSS.escape(e.id); for (const a of ["data-do", "data-set2", "data-dn", "data-unpos", "data-un", "data-act", "data-f", "data-log", "data-go", "data-days", "data-meter"]) if (e.hasAttribute(a)) return `[${a}="${CSS.escape(e.getAttribute(a))}"]`; return null; };
+const focusKey = (e) => { if (e.id) return "#" + CSS.escape(e.id); for (const a of ["data-review-summary", "data-do", "data-set2", "data-dn", "data-unpos", "data-un", "data-act", "data-f", "data-log", "data-go", "data-days", "data-meter"]) if (e.hasAttribute(a)) return `[${a}="${CSS.escape(e.getAttribute(a))}"]`; return null; };
 const V = (id) => ({ set html(h) { put(id, h); } }); // V("id").html = "..." is put("id", "...")
 const num = (d, k) => Number(d?.[k]) || 0;
 const plural = (n, one, many = one + "s") => `${n} ${+n === 1 ? one : many}`; // "1 issue", "2 issues"
@@ -1099,14 +1106,39 @@ function reviewSelector() {
   $("revPr").placeholder = catalog ? "PR number or GitHub URL" : "PR number";
   $("revHint").textContent = catalog ? "Adds this PR to Up next. Reviews start when a slot is free." : "Enter a PR number from the default repository.";
 }
+function reviewTiming(p) {
+  if (p.status !== "active") return "";
+  if (notLive()) return '<div class="sub">Updates paused. Waiting for fresh data.</div>';
+  const t = p.progress ?? {};
+  const duration = sec => sec < 60 ? "under 1 min" : Math.floor(sec/60) + " min";
+  const measured = Number.isFinite(t.elapsedSec) && t.elapsedSec >= 0;
+  const parts = [measured ? "Running for " + duration(t.elapsedSec) : "Timing unavailable"];
+  if (measured && Number.isFinite(t.typicalMin) && t.typicalMin > 0 && Number.isInteger(t.samples) && t.samples >= 5) {
+    const left = Math.ceil(Math.round(t.typicalMin * 60 - t.elapsedSec)/60);
+    parts.push(left >= 1 ? "About " + left + " min left" : "Taking longer than usual");
+  } else parts.push("No estimate yet");
+  const last = [];
+  if (t.lastStep) last.push("Last step: " + t.lastStep);
+  if (Number.isFinite(t.quietSec) && t.quietSec >= 0) last.push("Last update " + (t.quietSec < 60 ? "just now" : duration(t.quietSec) + " ago"));
+  const quiet = t.quietSec >= 300;
+  return '<div class="reviewTiming"><div class="sub">' + esc(parts.join(" · ")) + '</div>' +
+    (last.length ? '<div class="sub">' + esc(last.join(" · ")) + '</div>' : "") +
+    (quiet ? '<div class="sub">No recent output. The review may still be running.</div>' :
+      '<div class="prog runningReview" role="progressbar" aria-label="Review in progress"><i></i></div>') + '</div>';
+}
 function reviewRow(p) {
   if(S.reviewCatalog && p.target) {
     const active=p.status==="active";
     const label=p.label || (p.verifying?"Checking":p.preparing?"Preparing":p.provider?"Drafting":p.status);
     const info=[...(Array.isArray(p.detail)?p.detail:[]),...(p.verifying?[p.why]:[]),"Commit "+p.head.slice(0,8)];
-    const details='<details class="more"><summary>Details</summary>'+info.map(t=>'<div class="sub">'+esc(t)+'</div>').join("")+'</details>';
+    const t = p.progress;
+    if (active && t && !notLive()) {
+      if (Number.isFinite(Date.parse(t.startedAt))) info.unshift("Started " + new Date(t.startedAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) + " (your time)");
+      if (Number.isInteger(t.samples) && t.samples >= 5 && Number.isFinite(t.typicalMin)) info.unshift("Estimate based on the median of " + t.samples + " completed reviews in this repository (" + Math.round(t.typicalMin) + " min).");
+    }
+    const details='<details class="more" data-review-key="'+esc(p.target)+'"><summary data-review-summary="'+esc(p.target)+'">Details</summary>'+info.map(t=>'<div class="sub">'+esc(t)+'</div>').join("")+'</details>';
     const prioritize=active||p.priority?'':'<button class="small go" data-do="review:'+esc(p.target)+'">Prioritize</button>';
-    return '<div class="item" style="flex-wrap:wrap"><span class="pill '+(active?'ok':p.blocked?'warn':'mute')+'">'+esc(label)+'</span><div style="min-width:0;flex:1 1 220px;overflow-wrap:anywhere"><div class="title2">'+lk("https://github.com/"+p.repo+"/pull/"+p.n,p.repo.split("/").pop()+" #"+p.n)+' '+esc(p.title)+'</div><div class="sub">'+esc(p.verifying&&p.why?.endsWith(' · reading the PR')?'Checking the draft with '+p.why.split(' · ').at(-2)+'. Nothing posted yet.':p.why)+'</div>'+details+'</div><div class="meta">'+prioritize+'<button class="small ghost" data-do="review-stop:'+esc(p.target)+'">'+(active?'Stop':'Skip this version')+'</button></div></div>';
+    return '<div class="item" style="flex-wrap:wrap"><span class="pill '+(active?'ok':p.blocked?'warn':'mute')+'">'+esc(label)+'</span><div style="min-width:0;flex:1 1 220px;overflow-wrap:anywhere"><div class="title2">'+lk("https://github.com/"+p.repo+"/pull/"+p.n,p.repo.split("/").pop()+" #"+p.n)+' '+esc(p.title)+'</div><div class="sub">'+esc(p.verifying&&p.why?.endsWith(' · reading the PR')?'Checking the draft with '+p.why.split(' · ').at(-2)+'. Nothing posted yet.':p.why)+'</div>'+reviewTiming(p)+details+'</div><div class="meta">'+prioritize+'<button class="small ghost" data-do="review-stop:'+esc(p.target)+'">'+(active?'Stop':'Skip this version')+'</button></div></div>';
   }
   const rs = S.settings ?? {}, model = p.model ?? (/critical|design/.test(p.lane ?? "") ? rs["review.criticalModel"] : rs["review.model"]), w = runBy(model, p.account);
   const pc = p.typical && p.elapsed != null ? Math.min(100, Math.round((p.elapsed / p.typical) * 100)) : null, act = p.status === "active";
