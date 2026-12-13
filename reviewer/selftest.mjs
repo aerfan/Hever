@@ -1,11 +1,12 @@
 // node reviewer/selftest.mjs: checks of the reviewer's decisions on fixtures. Calls no GitHub, Claude, Codex or OpenRouter.
 // Exits 1 on any failure.
+import { parseAgyUsage } from "./agymeter.mjs";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../builder/common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { parseCodexWeek } from "./codexmeter.mjs";
@@ -81,15 +82,23 @@ const cliPrimary = codexDecision({lane:"critical", cfg:cfg({codex:{enabled:true,
 check("28a an external primary cannot get a second look from a potentially identical reviewer", !cliPrimary.use && /independent/i.test(cliPrimary.why));
 check("28b invalid second look meter fails closed without blocking the primary", !cx("critical", NaN).use && !cx("light",-1).use);
 { const prov = { id: "codex", label: "Codex", kind: "cli", tools: ["read"], models: [{ id: "m-light", kinds: ["review"] }, { id: "m-crit", kinds: ["review"] }] };
-  const fcfg = (over = {}) => cfg({ caps: { weekPct: 50 }, codex: { models: { light: "m-light", critical: "m-crit", words: "m-light" } }, fallback: { enabled: true, provider: "codex", weekCap: 90, fivePct: 95, claudeFivePct: 95, ...over } });
-  const fd = (o = {}) => fallbackDecision({ cfg: fcfg(o.cfg), lane: o.lane ?? "light", claudeWeekPct: o.week ?? 60, claudeFivePct: o.five ?? 10, provider: "provider" in o ? o.provider : prov, status: "status" in o ? o.status : { five: 0.2, week: 0.3, blocked: null }, pausedUntil: o.paused });
-  check("29b fallback is off by default", !fallbackDecision({ cfg: C, lane: "light", claudeWeekPct: 99, claudeFivePct: 99, provider: prov, status: { five: 0, week: 0 } }).use);
+  const agy = { id: "agy", label: "Antigravity", kind: "cli", tools: ["read"], models: [{ id: "g-med", kinds: ["review"] }, { id: "g-high", kinds: ["review"] }] };
+  const fcfg = (over = {}) => cfg({ caps: { weekPct: 50 }, codex: { models: { light: "m-light", critical: "m-crit", words: "m-light" } }, fallback: { enabled: true, providers: ["codex", "agy"], models: { agy: { light: "g-med", critical: "g-high" } }, weekCap: 90, fivePct: 95, claudeFivePct: 95, ...over } });
+  const room = { five: 0.2, week: 0.3, blocked: null };
+  const opts = (o) => [{ id: "codex", provider: "provider" in o ? o.provider : prov, status: "status" in o ? o.status : room, pausedUntil: o.paused }, { id: "agy", provider: "agy" in o ? o.agy : agy, status: "agyStatus" in o ? o.agyStatus : room }];
+  const fd = (o = {}) => fallbackDecision({ cfg: fcfg(o.cfg), lane: o.lane ?? "light", claudeWeekPct: o.week ?? 60, claudeFivePct: o.five ?? 10, options: opts(o) });
+  check("29b fallback is off by default", !fallbackDecision({ cfg: C, lane: "light", claudeWeekPct: 99, claudeFivePct: 99, options: opts({}) }).use);
   check("29c Claude with room keeps the review on Claude", !fd({ week: 40 }).use && !fd({ week: 40 }).full);
-  check("29d Claude over the week cap falls back with the lane's model, read-only CLI", fd().use && fd().route.builder === "cli" && fd().route.model === "m-light" && fd({ lane: "critical" }).route.model === "m-crit");
+  check("29d Claude over the week cap goes to the first provider with the lane's model, as a CLI", fd().use && fd().route.provider === "codex" && fd().route.builder === "cli" && fd().route.model === "m-light" && fd({ lane: "critical" }).route.model === "m-crit");
   check("29e a nearly full Claude 5 h falls back too", fd({ week: 10, five: 96 }).use);
-  check("29f the fallback waits when it has no room or no reading", !fd({ status: { five: 0.96, week: 0.1 } }).use && !fd({ status: { five: 0.1, week: 0.91 } }).use && !fd({ status: null }).use && !fd({ status: { blocked: "workspace_member_credits_depleted" } }).use && fd({ status: null }).full);
-  check("29g screens never fall back to a provider that cannot open design files", !fd({ lane: "screens" }).use);
-  check("29h a paused or missing provider waits", !fd({ paused: new Date(Date.now() + 6e5).toISOString() }).use && !fd({ provider: null }).use); }
+  check("29f a full or unreadable first provider passes to the next one", fd({ status: { five: 0.96, week: 0.1 } }).route?.provider === "agy" && fd({ status: null }).route?.model === "g-med" && fd({ status: { blocked: "workspace_member_credits_depleted" }, lane: "critical" }).route?.model === "g-high" && /Codex 5 h at 96%/.test(fd({ status: { five: 0.96, week: 0.1 } }).why));
+  check("29g with every provider full the review waits", !fd({ status: { five: 0.1, week: 0.91 }, agyStatus: { five: 0.97, week: 0 } }).use && fd({ status: null, agyStatus: null }).full && /waits$/.test(fd({ status: null, agyStatus: null }).why));
+  check("29h screens never fall back to a provider that cannot open design files", !fd({ lane: "screens" }).use);
+  check("29i a paused or missing provider is skipped", fd({ paused: new Date(Date.now() + 6e5).toISOString() }).route?.provider === "agy" && fd({ provider: null }).route?.provider === "agy" && !fd({ provider: null, agy: null }).use);
+  check("29j the old single provider setting still works", fallbackIds({ provider: "codex" }).join() === "codex" && fallbackIds({ providers: ["codex", "agy"] }).join() === "codex,agy"); }
+{ const now = Date.parse("2026-12-13T17:00:00Z"), u = (f, w) => JSON.stringify({ command: { data: { groups: [{ buckets: [{ window: "weekly", remaining_fraction: w, reset_time: "2026-12-15T18:46:06Z" }, { window: "5h", remaining_fraction: f, reset_time: "2026-12-13T22:00:00Z" }] }] } } });
+  const a = parseAgyUsage(u(0.25, 0.9), now);
+  check("29k the Antigravity usage reading becomes used shares", Math.round(a.five * 100) === 75 && Math.round(a.week * 100) === 10 && parseAgyUsage("not json", now) === null && parseAgyUsage(u(0.5, 0.5), Date.parse("2026-12-14T00:00:00Z")).five === 0); }
 check("29 words get no look by default", !cx("words", 0).use);
 check("29a the docs-only switch gives words a look under the cap only", cx("words", 30, { words: true }).use && !cx("words", 60, { words: true }).use && !cx("words", 30, { words: "yes" }).use);
 check("30 an unreadable Codex week gives no second look outside critical", !cx("light", null).use && /could not be read/.test(cx("light", null).why));

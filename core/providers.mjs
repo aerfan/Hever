@@ -1,4 +1,5 @@
 // Local provider catalog and executable contract. No panel data defines a command or path.
+import { readFileSync } from 'node:fs';
 import { otherConfig } from './other-builder.mjs';
 
 export const ROLES = ['builder', 'reviewer', 'quick', 'live'];
@@ -64,7 +65,7 @@ export function providersFor(config) {
       out.input ??= 'stdin'; out.timeoutSeconds ??= 5400;
       if (!Array.isArray(p.command) || !p.command.length || !p.command.every((a) => typeof a === 'string' && !a.includes('\0')) || !p.command[0].trim()
         || /[{}]/.test(p.command[0]) || /\.(cmd|bat)$/i.test(p.command[0]) || !['stdin', 'file'].includes(out.input)
-        || (out.input === 'file' && !p.command.includes('{promptFile}')) || !Number.isFinite(out.timeoutSeconds) || out.timeoutSeconds < 1 || out.timeoutSeconds > 36000)
+        || (out.input === 'file' && !p.command.includes('{promptFile}') && !p.command.includes('{prompt}')) || !Number.isFinite(out.timeoutSeconds) || out.timeoutSeconds < 1 || out.timeoutSeconds > 36000)
         throw new Error(`provider config: invalid local command, input or timeout for ${p.id}`);
     }
     if (p.checkedBy !== undefined) out.checkedBy = [p.checkedBy].flat();
@@ -89,7 +90,8 @@ export function providerInvocation(config, route, { promptFile, runDir, cwd }) {
   if (p?.legworkOnly) throw new Error('legwork cannot run with a repository prompt; use quickPrompt with an isolated, read-only adapter');
   const m = p?.models.find((m) => m.id === route.model);
   if (!p || p.kind !== 'cli' || route.builder !== 'cli' || !m || (m.kinds && !m.kinds.includes(route.kind) && !(route.kind === 'check' && m.kinds.some((k) => ['build', 'fix', 'finish'].includes(k)))) || (m.sizes && !m.sizes.includes(route.size))) throw new Error('selected CLI provider/model is no longer configured for this job; route again');
-  const values = { promptFile, runDir, cwd, outFile: `${runDir}/primary.md`, kind: route.kind, size: route.size ?? '', model: route.model, provider: p.id };
+  const wantsPrompt = p?.command?.includes('{prompt}');
+  const values = { promptFile, runDir, cwd, outFile: `${runDir}/primary.md`, ...(wantsPrompt ? { prompt: readFileSync(promptFile, 'utf8') } : {}), kind: route.kind, size: route.size ?? '', model: route.model, provider: p.id };
   const [file, ...args] = p.command.map((a) => /^\{\w+\}$/.test(a) ? (Object.hasOwn(values, a.slice(1, -1)) ? String(values[a.slice(1, -1)]) : (() => { throw new Error(`unknown provider command placeholder ${a}`); })()) : a);
   if (config.autoDir && p.adapter === 'codex') {
     const exec = args.indexOf('exec');

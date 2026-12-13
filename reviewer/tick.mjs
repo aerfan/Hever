@@ -15,10 +15,11 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
+import { readAgyStatus } from "./agymeter.mjs";
 import { spentThisWeek, startMap } from "./prmap.mjs";
 import { routeNow } from "../core/route.mjs";
 import { readUsage } from "../core/meter.mjs";
@@ -203,6 +204,20 @@ candidates.sort((a, b) => (picked(b) ? 1 : 0) - (picked(a) ? 1 : 0) || Date.pars
 // ---- 3. prepare and start ---------------------------------------------------------------------------------------------
 // Everything a run needs, decided here: the diff (full, or only what changed since the last reviewed head), the lane,
 // the model, whether Codex and the PR map take part.
+const fallbackSeen = new Map();
+function fallbackOptions() {
+  let providers = [];
+  try { providers = providersFor(loadRouteConfig()); } catch {}
+  return fallbackIds(cfg.fallback).map((id) => {
+    const provider = providers.find((x) => x.id === id) ?? null;
+    if (!fallbackSeen.has(id)) {
+      const bin = String(provider?.command?.[0] ?? "").split(/[\\/]/).pop();
+      fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: provider.command[0] }) : null);
+    }
+    return { id, provider, status: fallbackSeen.get(id), pausedUntil: state.providerPauses?.[id] };
+  });
+}
+
 async function prepare({ repo, pr, st }) {
   const files = ghJson(["pr", "view", String(pr.number), "-R", repo, "--json", "files"]).files.map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions }));
   let { mode, since } = reviewMode(st, pr.headRefOid, true);
@@ -221,7 +236,7 @@ async function prepare({ repo, pr, st }) {
   if (t.huge && mode === "delta") risky = riskyFiles(deltaFiles.filter((f) => !matcher(cfg.triage.ignorePaths)(f.path)), cfg.triage);
   let useDiff = t.huge ? filterDiff(diff, risky) : diff;
   if (useDiff.length > MAX_DIFF_CHARS) useDiff = `${useDiff.slice(0, MAX_DIFF_CHARS)}\n\n[the diff was cut here at ${MAX_DIFF_CHARS} characters]\n`;
-  const fb = !cfg.router && claudeFull ? fallbackDecision({ cfg, lane: t.lane, claudeWeekPct: weekUsed, claudeFivePct: fiveUsed, provider: (() => { try { return providersFor(loadRouteConfig()).find((x) => x.id === cfg.fallback.provider); } catch { return null; } })(), status: readCodexStatus(), pausedUntil: state.providerPauses?.[cfg.fallback.provider] }) : null;
+  const fb = !cfg.router && claudeFull ? fallbackDecision({ cfg, lane: t.lane, claudeWeekPct: weekUsed, claudeFivePct: fiveUsed, options: fallbackOptions() }) : null;
   const route = fb ? (fb.use ? fb.route : { hold: true, why: fb.why, waitUntil: null }) : cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
   const model = route?.model || modelFor(cfg, t.lane);
   const week = cfg.codex.enabled ? readCodexWeek() : null;
