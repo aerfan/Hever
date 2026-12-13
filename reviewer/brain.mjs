@@ -189,7 +189,9 @@ if (verb && verb !== "--json") {
       say(false, "Choose a current PR row with its repository and commit.");
     const key = stop ? "stopPr" : "reviewFirst";
     saveControl({ ...control, [key]: [...new Set([target, ...(control[key] ?? [])])] });
-    say(true, `${String(target).split("@")[0]}: ${stop ? "stop or skip requested for this commit" : "requested first on the next tick"}.`);
+    const live = stop ? (state.jobs ?? []).find((j) => `${j.repo}#${j.number}@${j.head}` === target && j.pid && pidUp(j.pid)) : null;
+    if (live) { killTree(live.pid); appendLog(cfg, `panel: stopped the running review of ${live.repo}#${live.number}`); say(true, `${live.repo}#${live.number}: review stopped. It runs again on the next push.`); }
+    say(true, `${String(target).split("@")[0]}: ${stop ? "skipped for this commit" : "requested first on the next tick"}.`);
   }
   if (verb === "order") {
     if (arg !== "review") say(false, `this brain orders reviews only, not "${String(arg ?? "").slice(0, 20)}"`);
