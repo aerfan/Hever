@@ -287,3 +287,5 @@ assert.match(progressUi({progress:{stage:"repair",at:"2020-01-01T00:00:00Z"}}), 
 }
 
 await import("../core/independent-check.selftest.mjs");
+
+await import("../core/controller-policy.selftest.mjs");

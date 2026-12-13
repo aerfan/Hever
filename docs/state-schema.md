@@ -405,3 +405,9 @@ Optional reviewCatalog contains repos (trusted owner/repository names) and rows 
 ### Independent checks
 
 A review row can set verifying to true while the independent checker runs. The why field describes its progress or the hold. Optional builderChecks lists prepared issues with n, by, checker and phase. Display values are advisory. Controllers retain exclusive responsibility for tests, evidence, permissions and publication.
+
+### Controller policy
+
+Controllers can import the pure helpers in core/controller-policy.mjs. The optional reviews.headline reports waiting and held counts and ordered preferences. Jobs still report the model actually used. Only trusted local configuration supplies ordered strong and max tiers. The first eligible model wins, subject to fixed selections, explicit fallback and per-model or provider cooldowns. Review jobs inherit the configured effort.
+
+For snapshot verification, pass an argument-based git runner bound to the isolated checkout and trusted origin. It must throw on failure. Supply the original head, current checkout, clean flag, branch, reported base and any previously pinned tip. Pin the returned tip for subsequent checks. A lagging base must be an ancestor with the same unique merge base. Recheck before publication. This check grants no publication rights.
