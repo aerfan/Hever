@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Pitwall</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2/src/regular/style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <script>/* theme before first paint, so a saved Light never flashes dark */try{const q=new URLSearchParams(location.search).get("look");if(/^(dark|light|auto)$/.test(q??""))localStorage.setItem("pw-theme",q);const t=localStorage.getItem("pw-theme");if(t)document.documentElement.dataset.theme=t;const mq=matchMedia("(prefers-color-scheme: light)"),bar=()=>{const v=document.documentElement.dataset.theme||"dark";document.querySelector('meta[name="theme-color"]').content=(v==="light"||(v==="auto"&&mq.matches))?"#f4f6f8":"#16191d";};bar();mq.addEventListener("change",bar);window.pwThemeBar=bar;}catch{}</script>
 <style>
 /* v3: one calm screen per question. Needs you first, healthy checks fold away, dangerous
@@ -269,7 +270,7 @@ td.t{font:12px var(--mono);color:var(--dim);white-space:nowrap}
 tr.dayrow td{font-weight:600;font-size:13px;color:var(--fg);padding-top:16px;border-bottom:1px solid var(--line)}
 tbody tr:not(.dayrow):hover td{background:var(--hover,oklch(1 0 0 / .02))}
 .tablewrap{overflow-x:auto}
-#actTable{table-layout:fixed}#actTable col.c1{width:56px}#actTable col.c2{width:100px}
+#actTable{table-layout:fixed}#actTable col.c1{width:96px}#actTable col.c2{width:110px}
 
 /* part switches (reviews, builder, base, docker) */
 .part .ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
@@ -588,6 +589,88 @@ nav a i.ph{font-size:18px}nav a.cur i.ph{color:var(--accent)}
 .loopback i.ph{font-size:18px;color:var(--dim)}
 .setnav i.ph{font-size:16px}
 @media (max-width:600px){nav a i.ph{font-size:20px}}
+
+/* Mintlify layer: neutral surfaces, thin borders, roomy spacing, green accent. Styling only; no behaviour depends on it. */
+:root{
+  --bg:oklch(0.165 0.003 155);--nav:oklch(0.165 0.003 155);--panel:oklch(0.195 0.003 155);--raise:oklch(0.235 0.004 155);
+  --line:oklch(0.3 0.004 155);--line2:oklch(0.245 0.004 155);--fg:oklch(0.96 0.002 155);--dim:oklch(0.69 0.006 155);
+  --accent:oklch(0.76 0.14 155);--on-accent:oklch(0.18 0.02 155);
+  --ok:oklch(0.77 0.15 155);--warn:oklch(0.82 0.13 75);--bad:oklch(0.72 0.16 25);--info:oklch(0.76 0.11 280);
+  --ok-bg:oklch(0.77 0.15 155 / .12);--warn-bg:oklch(0.82 0.13 75 / .12);--bad-bg:oklch(0.72 0.16 25 / .12);--info-bg:oklch(0.76 0.11 280 / .12);
+  --sans:Inter,"Segoe UI",system-ui,sans-serif;--r:12px}
+:root[data-theme=light]{--bg:oklch(0.995 0 0);--nav:oklch(0.985 0.002 155);--panel:oklch(1 0 0);--raise:oklch(0.968 0.002 155);
+  --line:oklch(0.88 0.003 155);--line2:oklch(0.925 0.002 155);--fg:oklch(0.22 0.005 155);--dim:oklch(0.5 0.008 155);
+  --accent:oklch(0.55 0.14 155);--on-accent:oklch(0.99 0 0);
+  --ok:oklch(0.55 0.14 155);--warn:oklch(0.58 0.13 65);--bad:oklch(0.55 0.19 25);--info:oklch(0.52 0.15 280);
+  --ok-bg:oklch(0.55 0.14 155 / .1);--warn-bg:oklch(0.7 0.13 75 / .15);--bad-bg:oklch(0.55 0.19 25 / .09);--info-bg:oklch(0.52 0.15 280 / .09);
+  --hover:oklch(0 0 0 / .03);--shadow:oklch(0.2 0.01 155 / .08);color-scheme:light}
+@media (prefers-color-scheme:light){:root[data-theme=auto]{--bg:oklch(0.995 0 0);--nav:oklch(0.985 0.002 155);--panel:oklch(1 0 0);--raise:oklch(0.968 0.002 155);
+  --line:oklch(0.88 0.003 155);--line2:oklch(0.925 0.002 155);--fg:oklch(0.22 0.005 155);--dim:oklch(0.5 0.008 155);
+  --accent:oklch(0.55 0.14 155);--on-accent:oklch(0.99 0 0);
+  --ok:oklch(0.55 0.14 155);--warn:oklch(0.58 0.13 65);--bad:oklch(0.55 0.19 25);--info:oklch(0.52 0.15 280);
+  --ok-bg:oklch(0.55 0.14 155 / .1);--warn-bg:oklch(0.7 0.13 75 / .15);--bad-bg:oklch(0.55 0.19 25 / .09);--info-bg:oklch(0.52 0.15 280 / .09);
+  --hover:oklch(0 0 0 / .03);--shadow:oklch(0.2 0.01 155 / .08);color-scheme:light}}
+body{font:14px/1.55 var(--sans);letter-spacing:-.003em}
+nav{padding:18px 12px;gap:2px;border-right:1px solid var(--line2)}
+.brand{padding:2px 10px 20px;font:600 15px var(--sans)}
+nav a{padding:7px 10px;border-radius:8px;font-size:13.5px;color:var(--dim)}
+nav a:hover{background:var(--raise)}
+nav a.cur{background:var(--raise);color:var(--fg);font-weight:600}
+nav a.cur i.ph{color:var(--accent)}
+nav .sep{margin:12px 8px}
+.top{padding:12px 40px;min-height:52px;border-bottom:1px solid var(--line2)}
+.top h1{font:500 14px var(--sans);letter-spacing:0}
+.top h1::before{content:"Pitwall";color:var(--dim);font-weight:400;margin-right:8px}
+.top h1::after{content:"";display:none}
+.tl{align-items:center}
+.top .tl h1{display:inline-flex;align-items:center}
+.top h1::before,.top .tl h1::before{content:none}
+.crumbs{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;flex-direction:row;overflow:visible;font-size:14px}
+.crumbs>span,.crumbs h1>span[aria-hidden]{color:var(--dim)}
+.crumbs a{color:var(--dim);font-weight:400;padding:0;border-radius:0;display:inline}
+.crumbs a:hover{color:var(--fg);text-decoration:none;background:none}
+.crumbs h1{display:inline-flex;align-items:center;gap:8px}
+.crumbs h1 a{color:var(--dim)}
+.setcrumb:empty{display:none}
+.setmain{flex:999 1 400px}
+@media (max-width:600px){
+  .setnav{flex:1 1 100%;max-width:none;position:static;flex-direction:row;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+  .setnav .sng{flex-direction:row;gap:6px}.setnav .sngl{display:none}
+  .setnav a{white-space:nowrap;border:1px solid var(--line2);min-height:34px}
+  nav a{font-size:10.5px;letter-spacing:-.01em}
+  .page{padding:20px 16px 96px}
+  .top{padding:10px 16px}
+}
+.page{padding:36px 40px 72px;gap:28px;max-width:1120px;margin:0 auto;width:100%}
+#p-help{max-width:1120px}
+.card{border:1px solid var(--line2);border-radius:var(--r);padding:20px 22px;background:var(--panel);box-shadow:0 1px 2px var(--shadow,transparent)}
+.sh{margin-bottom:14px}
+h2{font:600 15px var(--sans)}
+.sh .note{font-size:13px}
+.grid2{gap:20px}
+button,.btn{border-radius:8px;padding:6px 12px;font:500 13px var(--sans);background:var(--panel);border:1px solid var(--line);box-shadow:0 1px 2px var(--shadow,transparent)}
+button:hover,.btn:hover{background:var(--raise);border-color:var(--line)}
+button.primary,a.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button.ghost,button.lnk,button.mreset{box-shadow:none}
+button.stop{color:var(--bad);border-color:var(--line)}button.go{color:var(--ok);border-color:var(--line)}
+input,select{border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:6px 10px}
+.pill{font:500 12px var(--sans);padding:2px 9px;border-radius:99px}
+.seg{background:var(--raise);border-radius:9px;padding:2px;gap:2px}
+.seg button{border:0;border-radius:7px!important;margin-left:0!important;background:transparent;box-shadow:none;color:var(--dim);padding:4px 12px}
+.seg button.sel{background:var(--panel);color:var(--fg);box-shadow:0 1px 2px var(--shadow,oklch(0 0 0 / .3)),0 0 0 1px var(--line2);font-weight:600}
+.seg.sw button.sel.on{background:var(--ok-bg);color:var(--ok);box-shadow:0 0 0 1px oklch(0.77 0.15 155 / .35)}
+.seg.sw button.sel.paused{background:var(--warn-bg);color:var(--warn);box-shadow:0 0 0 1px oklch(0.82 0.13 75 / .35)}
+.seg.sw button.sel.stopped{background:var(--bad-bg);color:var(--bad);box-shadow:0 0 0 1px oklch(0.72 0.16 25 / .35)}
+table{font-size:13px}
+th{background:var(--raise);font-weight:500;font-size:12.5px;padding:9px 14px;border-bottom:1px solid var(--line2)}
+th:first-child{border-top-left-radius:8px}th:last-child{border-top-right-radius:8px}
+td{padding:11px 14px;border-bottom:1px solid var(--line2)}
+.need{border-radius:10px;padding:14px 16px}
+.mrow a{border-radius:10px;border:1px solid var(--line2);background:var(--panel)}
+details.more>summary,.md .toc a{font-size:13px}
+.md .toc a{border-radius:8px;background:var(--panel)}
+.setmain{max-width:none}
+.mcard{border:1px solid var(--line2);background:var(--panel);box-shadow:0 1px 2px var(--shadow,transparent)}
 </style>
 </head>
 <body>
@@ -611,7 +694,7 @@ nav a i.ph{font-size:18px}nav a.cur i.ph{color:var(--accent)}
   <div id="banner" role="status" hidden></div>
   <header class="top">
     <div class="tl">
-      <h1 id="ptitle">Overview</h1>
+      <div class="crumbs" role="navigation" aria-label="Breadcrumb"><a href="#overview">Pitwall</a><span aria-hidden="true">›</span><h1 id="ptitle">Overview</h1></div>
       <span class="pill info" id="demoPill" hidden title="Made-up data: nothing here is real and the buttons change only this demo">Demo data</span>
       <span class="live"><span class="dot" id="liveDot"></span><span id="upd">Loading…</span></span>
     </div>
@@ -1385,7 +1468,7 @@ const OR_LABELS = { tag: "provider", intro: "Available for eligible tasks.", sho
 function orCard(u, p, v) {
   const L = { ...OR_LABELS, ...(v?.labels ?? {}) }, lab = (k) => [esc(L[k]?.[0] ?? OR_LABELS[k][0]), esc(L[k]?.[1] ?? OR_LABELS[k][1])];
   const head = `<div class="row"><h2>OpenRouter</h2>${qh("accounts-and-limits", "limits")}<span class="pill ${p?.on === "off" ? "warn" : "mute"}">${p?.on === "off" ? "off" : esc(L.tag)}</span></div>`;
-  const left = `<div style="font:600 26px 'Segoe UI Variable Display','Segoe UI';margin-top:6px;font-variant-numeric:tabular-nums">$${u.openrouter?.remainingUsd?.toFixed(2) ?? "?"} <span class="small dim" style="font-weight:400">credit left</span></div>`;
+  const left = `<div style="font:600 26px Inter,system-ui,sans-serif;margin-top:6px;font-variant-numeric:tabular-nums">$${u.openrouter?.remainingUsd?.toFixed(2) ?? "?"} <span class="small dim" style="font-weight:400">credit left</span></div>`;
   if (hidesLimits()) return `<div class="card acct">${head}${left}<div class="small dim">Choose its roles in <a href="#settings">Who does what</a>.</div></div>`;
   if (!p || !v) return `<div class="card acct">${head}<div class="small dim">${esc(L.short)}</div>${left}</div>`;
   const tog = (k, label, sub) => `<div class="set"><div><span>${label}</span><div class="sub">${sub}</div></div><div class="seg sw" role="radiogroup" aria-label="${label}">${["on", "off"].map((o) => `<button class="${p[k] === o ? "sel " + (o === "on" ? "on" : "stopped") : ""}" role="radio" aria-checked="${p[k] === o}" data-set2="route.openrouter.${k}:${o}">${o === "on" ? "On" : "Off"}</button>`).join("")}</div></div>`;
@@ -1574,7 +1657,7 @@ const secName = (r) => r.section ?? r.group;
 function settingsNav() {
   const cur = setSub(), page = SET_ALL.find(([id]) => id === cur);
   V("setnav").html = SET_PAGES.map(([g, items]) => `<div class="sng"><div class="sngl">${esc(g)}</div>${items.map(([id, label, icon]) => `<a href="#settings/${id}" class="${id === cur ? "cur" : ""}"${id === cur ? ' aria-current="page"' : ""}><i class="ph ph-${icon}" aria-hidden="true"></i>${esc(label)}</a>`).join("")}</div>`).join("");
-  V("setcrumb").html = `<span>Settings</span><span aria-hidden="true">›</span><b>${esc(page[1])}</b>`;
+  V("setcrumb").html = "";
   document.querySelectorAll("#p-settings [data-sp]").forEach((b) => { b.hidden = b.dataset.sp !== cur; });
   $("rules").hidden = !Array.isArray(page[3]) && page[3] !== "*";
   const R = S?.rules, anyChanged = (R?.catalog ?? []).some((r) => r.key && ruleChanged(r));
@@ -1839,11 +1922,15 @@ async function loadHelp() {
   if (!helpState.loaded) $("retryHelp").onclick = loadHelp;
   helpScroll();
 }
+function crumbs(p) {
+  const sub = p === "settings" ? SET_ALL.find(([id]) => id === setSub()) : null;
+  $("ptitle").innerHTML = sub ? `<a href="#settings">${esc(PAGES[p])}</a><span aria-hidden="true">›</span><span>${esc(sub[1])}</span>` : esc(PAGES[p]);
+}
 function show(keepScroll) {
   const p = route().p;
   document.querySelectorAll(".page").forEach((s) => s.classList.toggle("on", s.id === "p-" + p));
   document.querySelectorAll("nav a").forEach((a) => { a.classList.toggle("cur", a.dataset.p === p); if (a.dataset.p === p) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-  $("ptitle").textContent = PAGES[p]; setTitle();
+  crumbs(p); setTitle();
   if (p === "setup") { $("navSetup").hidden = false; if (!keepScroll) setTimeout(() => loadSetup(false)); } // on arrival only (render calls show(true) on every push), after the script has run
   if (p === "help" && !keepScroll) setTimeout(loadHelp); // after the script has run, like Setup
   if (!keepScroll) { $("scroll").scrollTop = 0; scrollTo(0, 0); if (p === "help" && helpState.loaded) helpScroll(); }
