@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Pitwall">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Pitwall</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2/src/regular/style.css">
 <script>/* theme before first paint, so a saved Light never flashes dark */try{const q=new URLSearchParams(location.search).get("look");if(/^(dark|light|auto)$/.test(q??""))localStorage.setItem("pw-theme",q);const t=localStorage.getItem("pw-theme");if(t)document.documentElement.dataset.theme=t;const mq=matchMedia("(prefers-color-scheme: light)"),bar=()=>{const v=document.documentElement.dataset.theme||"dark";document.querySelector('meta[name="theme-color"]').content=(v==="light"||(v==="auto"&&mq.matches))?"#f4f6f8":"#16191d";};bar();mq.addEventListener("change",bar);window.pwThemeBar=bar;}catch{}</script>
 <style>
 /* v3: one calm screen per question. Needs you first, healthy checks fold away, dangerous
@@ -577,22 +578,32 @@ a.qh{width:24px;height:24px}
 .capbar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
 .capbar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--fg)}
 .mstack{display:flex;flex-direction:column;gap:16px}
+.ph{line-height:1;flex:none;display:inline-block}
+nav a i.ph{font-size:18px}nav a.cur i.ph{color:var(--accent)}
+.lookq i.ph{font-size:16px}
+.need .ic i.ph{font-size:20px;display:block;margin-top:1px}.need.warn .ic i.ph{color:var(--warn)}.need.bad .ic i.ph{color:var(--bad)}
+.allgood i.ph{font-size:18px;color:var(--ok)}.lline .allgood.bad i.ph{color:var(--bad)}.lline .allgood.stale i.ph{color:var(--warn)}.lline .allgood.mute i.ph{color:var(--dim)}
+.gico i.ph{font-size:17px;color:var(--accent)}
+.flow .ic i.ph{font-size:19px;color:var(--accent)}
+.loopback i.ph{font-size:18px;color:var(--dim)}
+.setnav i.ph{font-size:16px}
+@media (max-width:600px){nav a i.ph{font-size:20px}}
 </style>
 </head>
 <body>
 <div class="app">
 <nav aria-label="Pages">
   <div class="brand"><span class="lamp" id="lamp"></span><span id="brandName">Pitwall</span></div>
-  <a href="#overview" data-p="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="full">Overview</span><span class="short">Overview</span><span class="cnt" id="navNeeds" role="img" hidden></span></a>
-  <a href="#reviews" data-p="reviews"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span class="full">Reviews</span><span class="short">Reviews</span></a>
-  <a href="#builder" data-p="builder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span class="full">Builder</span><span class="short">Builder</span></a>
-  <a href="#follow-up" data-p="follow-up" aria-label="PR follow-up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h8m5-1 2 2 3-4"/></svg><span class="full">PR follow-up</span><span class="short">PRs</span></a>
-  <a href="#accounts" data-p="accounts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="full">Accounts and limits</span><span class="short">Limits</span></a>
-  <a href="#activity" data-p="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="full">Activity</span><span class="short">Activity</span></a>
-  <a href="#setup" data-p="setup" id="navSetup" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><circle cx="12" cy="12" r="9"/></svg><span class="full">Setup</span><span class="short">Setup</span></a>
+  <a href="#overview" data-p="overview"><i class="ph ph-squares-four" aria-hidden="true"></i><span class="full">Overview</span><span class="short">Overview</span><span class="cnt" id="navNeeds" role="img" hidden></span></a>
+  <a href="#reviews" data-p="reviews"><i class="ph ph-check-square" aria-hidden="true"></i><span class="full">Reviews</span><span class="short">Reviews</span></a>
+  <a href="#builder" data-p="builder"><i class="ph ph-wrench" aria-hidden="true"></i><span class="full">Builder</span><span class="short">Builder</span></a>
+  <a href="#follow-up" data-p="follow-up" aria-label="PR follow-up"><i class="ph ph-git-pull-request" aria-hidden="true"></i><span class="full">PR follow-up</span><span class="short">PRs</span></a>
+  <a href="#accounts" data-p="accounts"><i class="ph ph-chart-bar" aria-hidden="true"></i><span class="full">Accounts and limits</span><span class="short">Limits</span></a>
+  <a href="#activity" data-p="activity"><i class="ph ph-pulse" aria-hidden="true"></i><span class="full">Activity</span><span class="short">Activity</span></a>
+  <a href="#setup" data-p="setup" id="navSetup" hidden><i class="ph ph-sliders-horizontal" aria-hidden="true"></i><span class="full">Setup</span><span class="short">Setup</span></a>
   <div class="sep"></div>
-  <a href="#settings" data-p="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="full">Settings</span><span class="short">Settings</span></a>
-  <a href="#help" data-p="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.01"/></svg><span class="full">How it works</span><span class="short">Help</span></a>
+  <a href="#settings" data-p="settings"><i class="ph ph-gear-six" aria-hidden="true"></i><span class="full">Settings</span><span class="short">Settings</span></a>
+  <a href="#help" data-p="help"><i class="ph ph-question" aria-hidden="true"></i><span class="full">How it works</span><span class="short">Help</span></a>
   <button type="button" class="lookq" id="lookq" data-theme-cycle></button>
   <div class="foot" id="foot"></div>
 </nav>
@@ -699,15 +710,15 @@ a.qh{width:24px;height:24px}
         <h1>How Pitwall works</h1>
         <p>Follow a task from issue to merge. Required checks can pause a step while other work continues.</p>
         <ol class="flow" aria-label="One round, from issue to merge">
-          <li style="--i:0"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h0"/></svg></span><div class="t"><b>Issue</b><span>An issue assigned to you, not Blocked.</span></div><span class="who gh">GitHub</span></li>
-          <li style="--i:1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M14 6l4 4-9 9H5v-4z"/><path d="M12 8l4 4"/></svg></span><div class="t"><b>Build</b><span>Writes the code and runs the tests it touched.</span></div><span class="who bot">Builder bot</span></li>
-          <li style="--i:2"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-3"/></svg></span><div class="t"><b>Draft PR</b><span>Opened as a draft, so nobody is asked yet.</span></div><span class="who bot">Builder bot</span></li>
-          <li style="--i:3"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></span><div class="t"><b>Self-review</b><span>Reads its own diff and fixes what it finds.</span></div><span class="who bot">Builder bot</span></li>
-          <li style="--i:4"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div class="t"><b>Ready for review</b><span>The draft is opened for people and bots.</span></div><span class="who gh">GitHub</span></li>
-          <li style="--i:5"><span class="ic"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><div class="t"><b>Review watcher</b><span>Checks eligible changes. Posts only when required checks pass.</span></div><span class="who bot">Reviewer bot</span></li>
-          <li style="--i:6"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 8v8M8 6c6 0 8 2 8 4"/></svg></span><div class="t"><b>Merge</b><span>Merge when approvals, checks and permissions allow.</span></div><span class="who you">You or builder</span></li>
+          <li style="--i:0"><span class="ic"><i class="ph ph-info" aria-hidden="true"></i></span></span><div class="t"><b>Issue</b><span>An issue assigned to you, not Blocked.</span></div><span class="who gh">GitHub</span></li>
+          <li style="--i:1"><span class="ic"><i class="ph ph-pencil-simple" aria-hidden="true"></i></span></span><div class="t"><b>Build</b><span>Writes the code and runs the tests it touched.</span></div><span class="who bot">Builder bot</span></li>
+          <li style="--i:2"><span class="ic"><i class="ph ph-git-branch" aria-hidden="true"></i></span></span><div class="t"><b>Draft PR</b><span>Opened as a draft, so nobody is asked yet.</span></div><span class="who bot">Builder bot</span></li>
+          <li style="--i:3"><span class="ic"><i class="ph ph-magnifying-glass" aria-hidden="true"></i></span></span><div class="t"><b>Self-review</b><span>Reads its own diff and fixes what it finds.</span></div><span class="who bot">Builder bot</span></li>
+          <li style="--i:4"><span class="ic"><i class="ph ph-check-circle" aria-hidden="true"></i></span></span><div class="t"><b>Ready for review</b><span>The draft is opened for people and bots.</span></div><span class="who gh">GitHub</span></li>
+          <li style="--i:5"><span class="ic"><i class="ph ph-eye" aria-hidden="true"></i></span></span><div class="t"><b>Review watcher</b><span>Checks eligible changes. Posts only when required checks pass.</span></div><span class="who bot">Reviewer bot</span></li>
+          <li style="--i:6"><span class="ic"><i class="ph ph-git-merge" aria-hidden="true"></i></span></span><div class="t"><b>Merge</b><span>Merge when approvals, checks and permissions allow.</span></div><span class="who you">You or builder</span></li>
         </ol>
-        <div class="loopback"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>Change requested? The builder fixes the PR and the review runs again, until it is approved.</div>
+        <div class="loopback"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>Change requested? The builder fixes the PR and the review runs again, until it is approved.</div>
       </div>
 
       <div class="card">
@@ -886,9 +897,9 @@ function toast(t, kind = "", undo = null) {
 const qh = (id, label) => `<a class="qh" href="#help/${id}" aria-label="How ${label} works" title="How ${label} works">?</a>`;
 const dot = (c) => `<span class="dot ${c}" aria-hidden="true"></span>`;
 const ICON = {
-  warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5M12 17.5v.01"/></svg>',
-  bad: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>',
-  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>',
+  warn: '<i class="ph ph-warning" aria-hidden="true"></i>',
+  bad: '<i class="ph ph-warning-circle" aria-hidden="true"></i>',
+  ok: '<i class="ph ph-check" aria-hidden="true"></i>',
 };
 const PART = { reviews: "Reviews", builder: "Builder", base: "Review base", docker: "Docker auto-start", all: "Everything" };
 // Extra words for a state that is not "on" (the switch itself shows which state it is).
@@ -1510,16 +1521,8 @@ function activity(x) {
 let setView = "all";
 const subOpen = new Set(); // long help lines you opened
 const advOpen = new Map(); // group -> open or closed, as you left it (a state push redraws the page every few seconds)
-const GROUP_ICON = {
-  builder: '<path d="M14 6l4 4-9 9H5v-4z"/><path d="M12 8l4 4"/>',
-  review: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-  usage: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/>',
-  account: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/>',
-  scan: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
-  sync: '<path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/>',
-  pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
-};
-const groupIcon = (g) => { const k = Object.keys(GROUP_ICON).find((x) => g.toLowerCase().includes(x)); return `<span class="gico" aria-hidden="true"><svg viewBox="0 0 24 24">${GROUP_ICON[k] ?? '<circle cx="12" cy="12" r="4"/>'}</svg></span>`; };
+const GROUP_ICON = { builder: "wrench", review: "eye", usage: "gauge", account: "gauge", scan: "magnifying-glass", sync: "arrows-clockwise", pc: "desktop" };
+const groupIcon = (g) => { const k = Object.keys(GROUP_ICON).find((x) => g.toLowerCase().includes(x)); return `<span class="gico" aria-hidden="true"><i class="ph ph-${GROUP_ICON[k] ?? "circle"}"></i></span>`; };
 const ruleVal = (r) => { const v = S.rules?.values?.[r.key]; return v === undefined ? r.default : v; };
 const ruleChanged = (r) => !r.readOnly && String(ruleVal(r) ?? "") !== String(r.default ?? "");
 const ruleParent = (r) => r.showWhen?.key ? (S.rules?.catalog ?? []).find((p) => p.key === r.showWhen.key) : null;
@@ -1557,10 +1560,10 @@ function rowsWithSections(list, group) {
   return h;
 }
 const SET_PAGES = [
-  ["Reviews", [["posting", "Posting", "M4 12l16-8-6 16-3-7-7-1z", ["Reviewer", "Reviewer lanes", "Reviewer caps"]], ["models", "Models", "M12 3l8 4.5v9L12 21l-8-4.5v-9z", ["Reviewer models"]], ["fallback", "Fallback", "M7 7h10l-3-3M17 17H7l3 3", ["Reviewer second look", "Reviewer fallback"]]]],
-  ["Usage", [["limits", "AI limits", "M4 20V10M10 20V4M16 20v-7M22 20H2", ["Claude limits", "Codex limits", "Antigravity limits", "OpenRouter limits (PR map)", "Reviewer PR map"]], ["providers", "Providers", "M4 6h16M4 12h16M4 18h16", null]]],
-  ["Builder", [["builder", "Builder", "M14 6l4 4-9 9H5v-4z", "*"]]],
-  ["General", [["appearance", "Appearance", "M12 3a9 9 0 100 18 4 4 0 010-8 4 4 0 000-10z", null], ["setup", "Setup", "M4 6h16M4 12h10M4 18h7", null]]],
+  ["Reviews", [["posting", "Posting", "paper-plane-tilt", ["Reviewer", "Reviewer lanes", "Reviewer caps"]], ["models", "Models", "cube", ["Reviewer models"]], ["fallback", "Fallback", "arrows-left-right", ["Reviewer second look", "Reviewer fallback"]]]],
+  ["Usage", [["limits", "AI limits", "chart-bar", ["Claude limits", "Codex limits", "Antigravity limits", "OpenRouter limits (PR map)", "Reviewer PR map"]], ["providers", "Providers", "stack", null]]],
+  ["Builder", [["builder", "Builder", "wrench", "*"]]],
+  ["General", [["appearance", "Appearance", "palette", null], ["setup", "Setup", "sliders-horizontal", null]]],
 ];
 const SET_ALL = SET_PAGES.flatMap(([, it]) => it);
 const SEC_TITLE = { "Reviewer": "Posting", "Reviewer lanes": "PR sizes", "Reviewer caps": "Volume and time", "Reviewer models": "Models by PR type", "Reviewer second look": "Second look", "Reviewer fallback": "When Claude is full", "Claude limits": "Claude", "Codex limits": "Codex", "Antigravity limits": "Antigravity", "OpenRouter limits (PR map)": "OpenRouter", "Reviewer PR map": "PR map" };
@@ -1570,7 +1573,7 @@ const setSub = () => { const sec = route().sec; return SET_ALL.some(([id]) => id
 const secName = (r) => r.section ?? r.group;
 function settingsNav() {
   const cur = setSub(), page = SET_ALL.find(([id]) => id === cur);
-  V("setnav").html = SET_PAGES.map(([g, items]) => `<div class="sng"><div class="sngl">${esc(g)}</div>${items.map(([id, label, icon]) => `<a href="#settings/${id}" class="${id === cur ? "cur" : ""}"${id === cur ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${esc(label)}</a>`).join("")}</div>`).join("");
+  V("setnav").html = SET_PAGES.map(([g, items]) => `<div class="sng"><div class="sngl">${esc(g)}</div>${items.map(([id, label, icon]) => `<a href="#settings/${id}" class="${id === cur ? "cur" : ""}"${id === cur ? ' aria-current="page"' : ""}><i class="ph ph-${icon}" aria-hidden="true"></i>${esc(label)}</a>`).join("")}</div>`).join("");
   V("setcrumb").html = `<span>Settings</span><span aria-hidden="true">›</span><b>${esc(page[1])}</b>`;
   document.querySelectorAll("#p-settings [data-sp]").forEach((b) => { b.hidden = b.dataset.sp !== cur; });
   $("rules").hidden = !Array.isArray(page[3]) && page[3] !== "*";
@@ -1632,10 +1635,10 @@ function setTheme(t) {
   lookCard(); lookBtn();
 }
 // The quick switch under the page list: one click goes Dark -> Light -> Match system.
-const LOOK_ICON = { dark: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', auto: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>' };
+const LOOK_ICON = { dark: "moon", light: "sun", auto: "circle-half" };
 function lookBtn() {
   const cur = document.documentElement.dataset.theme || "dark", b = $("lookq"); if (!b) return;
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${LOOK_ICON[cur]}</svg><span>${THEMES[cur]}</span>`;
+  b.innerHTML = `<i class="ph ph-${LOOK_ICON[cur]}" aria-hidden="true"></i><span>${THEMES[cur]}</span>`;
   b.setAttribute("aria-label", `Colours: ${THEMES[cur]}. Change`); b.title = "Change colours (also in Settings)";
 }
 function lookCard() {
