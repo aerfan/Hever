@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../builder/common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { parseCodexWeek } from "./codexmeter.mjs";
@@ -466,6 +466,7 @@ rmSync(dir, { recursive: true, force: true });
   check("long lines: an added line alone is cut", ls[6].length < 4100 && /more characters/.test(ls[6]), ls[6].length);
   check("long lines: short diffs are untouched", shrinkLongLines("-a\n+b") === "-a\n+b", null);
 }
+check("second look: a Fix before merge heading holds the approval", secondBlocks("**Fix before merge**\n\n1. **Q?** a.js:1") && !secondBlocks("**Worth a look, not blocking**\n\n1. x") && !secondBlocks(null), null);
 let failed = 0;
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);

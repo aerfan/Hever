@@ -103,6 +103,8 @@ export function splitVerdict(text) {
   return { verdict: m ? m[1].toUpperCase() : "UNKNOWN", body: m ? String(text).slice(m[0].length).trim() : String(text ?? "").trim() };
 }
 
+export const secondBlocks = (t) => /^\s*(\*\*|#+\s*)?Fix before merge\b/im.test(String(t ?? ""));
+
 export const MARK = "<!-- pitwall-reviewer -->";
 const MAX_POST = 60_000; // GitHub rejects a comment over 65 536 characters
 
@@ -110,7 +112,7 @@ const MAX_POST = 60_000; // GitHub rejects a comment over 65 536 characters
 export function composeReview({ head, mode, lane, model, body, second }) {
   const title = `Automated review of ${String(head).slice(0, 7)} (${mode === "delta" ? "changes since the last review" : "whole PR"}, ${lane} lane, ${model})`;
   const parts = [`**${title}**`, "", body.trim()];
-  if (second) parts.push("", "## Second look", "", second.trim());
+  if (second && !/^\s*Nothing further\.?\s*$/i.test(second)) parts.push("", "### Second look (Codex)", "", second.trim());
   parts.push("", MARK);
   let text = parts.join("\n");
   if (text.length > MAX_POST) text = `${text.slice(0, MAX_POST - 80)}\n\n(cut at ${MAX_POST} characters)\n\n${MARK}`;

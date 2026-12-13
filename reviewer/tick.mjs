@@ -16,7 +16,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, secondBlocks, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
@@ -98,10 +98,12 @@ function finish(j, done) {
   const primary = done.primary ?? done.claude;
   const ok = primary?.reason === "ok" && parsed.result && !parsed.error;
   if (ok) {
-    const { verdict, body } = splitVerdict(parsed.result);
+    const { verdict: first, body } = splitVerdict(parsed.result);
     let second = null;
     if (done.codex?.reason === "ok") { const t = readText(join(j.runDir, "codex.md")).trim(); if (t && !/^nothing further\.?$/i.test(t)) second = t; }
     else if (j.codex) log(`${key}: the Codex second look did not finish (${done.codex?.reason ?? "not run"}); the review stands without it`);
+    const verdict = first === "LOOKS_GOOD" && secondBlocks(second) ? "CONCERNS" : first;
+    if (verdict !== first) log(`${key}: the Codex second look found something to fix before merge, so the review is posted as CONCERNS, not approved`);
     const text = composeReview({ head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second });
     const file = join(j.runDir, "review.md");
     writeFileSync(file, text);
