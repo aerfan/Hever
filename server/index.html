@@ -615,7 +615,7 @@ a.qh{width:24px;height:24px}
         <div class="sh"><h2>Issue sync</h2><a class="qh" href="#help/issue-sync" aria-label="How Issue sync works" title="How Issue sync works">?</a><span class="note" id="syncNote"></span></div>
         <div class="synctop"><span id="syncPill"></span><span class="small dim" id="syncWhen"></span><button type="button" id="syncBtn" data-sync="start">Sync now</button></div>
         <div class="skline" id="syncLine"></div>
-        <div class="small dim" id="syncHelp" style="margin-top:4px"></div>
+        <div class="small dim" id="syncHelp" style="margin-top:4px"></div><div id="syncReport" aria-live="polite"></div>
         <details class="skg" id="syncDet" hidden><summary><b>What it found</b><span class="gd" id="syncSum"></span></summary><div class="skbody" id="syncItems"></div></details>
       </div>
       <div class="card"><div class="sh"><h2>Working on</h2></div><div class="list" id="bldJob"></div><div class="list" id="bldProgress"></div>
@@ -1980,9 +1980,23 @@ function issueSync() {
   const btn = $("syncBtn"); btn.disabled = running; btn.textContent = running ? "Running…" : "Sync now";
   V("syncLine").html = running ? workMeter(y.progress ?? y) + (y.previous?.line ? `<span class="dim">Last time: ${esc(y.previous.line)}</span>` : "") : y.status === "failed" ? `<span class="sy-bad">${esc(y.error ?? "The last run stopped before it finished.")}</span>` : y.line ? esc(y.line) + (y.dry ? ' <span class="dim">(trial run: nothing was posted)</span>' : "") : '<span class="dim">It has not run yet. Press Sync now, or it runs by itself at ' + esc(y.at) + ".</span>";
   $("syncHelp").textContent = "Checks every open issue you created, are assigned to or are involved in against the newest docs and development. " + (y.post ? "It comments when it is sure." : "It only proposes: each change waits for your Okay.") + (y.rewrite === false ? "" : " When a docs line under one of your own issues changed, it rewrites the issue to the new line (the old wording stays in a collapsed block).") + " It never closes an issue by itself and never builds.";
+  if (y.scope) {
+    $("syncHelp").textContent = "AI checks " + y.scope + ". Other issues are monitored without AI. " +
+      (y.post ? "Verified updates are on." : "Updates need approval.") + " " +
+      (y.discover ? y.create && y.post ? "New issues need independent verification." : "New issues are suggested only." : "Gap discovery is off.") +
+      " Sync never closes issues or starts builds.";
+  }
+  const report = y.discovery;
+  V("syncReport").html = !y.scope ? "" : [
+    y.scopeCounts ? '<div class="sub">' + esc(y.scopeCounts.focus + " in scope · " + y.scopeCounts.monitor + " monitored · " + y.scopeCounts.selected + " selected for AI") + '</div>' : "",
+    y.models?.length ? '<div class="sub">Models used · ' + esc(y.models.join(", ")) + '</div>' : "",
+    report ? '<div class="sub">Missing issues · ' + esc(report.status) + (report.pending ? " · " + esc(report.pending) + " files pending" : "") + '</div>' : "",
+    report?.proposal ? '<div>' + esc(report.proposal) + '</div>' : "",
+    ...(report?.created ?? []).map(i=>'<div>'+lk(i.url,esc(i.title))+'</div>')
+  ].join("");
   const items = y.items ?? [], det = $("syncDet");
   det.hidden = !items.length;
-  const sig = JSON.stringify(items.map((i) => [i.id, i.verdict, i.action, i.carried, i.kind]));
+  const sig = JSON.stringify(items);
   if (sig === syncSig) return;
   syncSig = sig;
   $("syncSum").textContent = `${items.length} issue${items.length === 1 ? "" : "s"}`;

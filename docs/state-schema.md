@@ -427,3 +427,9 @@ Controllers can use `verificationSteps` to report independent assessment, compar
 ### Confirmed review history
 
 For local controllers without their own verdict history, append one JSON object per confirmed GitHub review to `review-receipts.jsonl` in the configured watcher directory. Include `repo` (repository folder prefix), `n` (PR number), `id` (review ID), `head` (40 character commit), `state` (APPROVED, CHANGES_REQUESTED or COMMENTED) and `t` (GitHub submission time in ISO format). Never log a pending request as a receipt. Duplicate IDs count once. Do not include review text or credentials.
+
+### Scoped issue sync
+
+Controllers may supply `issueSync.scope` as a short description, `scopeCounts` with focus, monitor and selected counts, `models` as display names, `progress` with completed and total, booleans `discover` and `create`, and a `discovery` object with status, pending file count, optional proposal and created entries (title and URL). Omit scope to use the original card. The dashboard never receives credentials or chooses a command.
+
+The optional core/sync-policy.mjs functions classify issues using controller-supplied labels and patterns, distribute a finite budget, validate exact batch membership and check evidence. No function grants write access. Controllers must enforce their own permissions, freshness, independent checks, deduplication and safe retries. Discovery and creation require explicit controller configuration.

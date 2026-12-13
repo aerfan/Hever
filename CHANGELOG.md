@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- Show issue sync scope, selected work, model use and new issue discovery. Add optional controller policies for bounded review, evidence checks and duplicate detection.
+
 - Link identified Activity entries to their PRs and issues. Count confirmed GitHub review receipts in the 14-day chart and distinguish unverified submissions.
 
 - Add an optional independent review recovery step. A different model can locate missing evidence for the original checker to verify.

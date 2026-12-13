@@ -24,6 +24,8 @@ jobs:
         run: node core/ghlimit.selftest.mjs
       - name: Review timing and log privacy
         run: node core/review-progress.selftest.mjs
+      - name: Issue sync policy
+        run: node core/sync-policy.selftest.mjs
       - name: Router selftest
         run: node core/route.selftest.mjs
       - name: Provider peer routing selftest
