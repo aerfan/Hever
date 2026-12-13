@@ -28,3 +28,8 @@ try {
   assert.equal(timing("docs 40",{startedAt}).lastStep,undefined);
 } finally { rmSync(dir,{recursive:true,force:true}); }
 console.log("Review progress tests passed");
+
+import { verificationSteps } from "./review-progress.mjs";
+assert.deepEqual(verificationSteps("evidence"),{completed:0,total:4});
+assert.deepEqual(verificationSteps("publishing"),{completed:3,total:4});
+assert.deepEqual(verificationSteps("held"),{});

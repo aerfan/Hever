@@ -4,6 +4,10 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- Add an optional independent review recovery step. A different model can locate missing evidence for the original checker to verify.
+
+- Pin active reviews above the queue. Show measured step counts or a clearly labeled time comparison, using successful job history instead of a fixed builder timer.
+
 - Show elapsed review time, recent activity and a history-based estimate on active review cards when the controller provides measurements.
 
 ## [2.23.0] - 2026-12-13

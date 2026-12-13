@@ -257,9 +257,9 @@ svg.chart{display:block;width:100%;height:auto}svg.chart text{fill:var(--dim);fo
 .list .meta{display:flex;align-items:center;gap:10px;justify-content:flex-end}
 .prog{height:4px;background:var(--line2);border-radius:2px;margin-top:8px;overflow:hidden;max-width:520px}.prog i{display:block;height:100%;background:var(--accent);border-radius:2px}
 .prog.over i{background:var(--warn)}
-.runningReview i{width:32%;animation:reviewBusy 1.8s ease-in-out infinite alternate}
-@keyframes reviewBusy{to{transform:translateX(212%)}}
-@media(prefers-reduced-motion:reduce){.runningReview i{animation:none;width:100%}}
+.workMeter{margin-top:6px;max-width:520px;font-size:13px;color:var(--fg)}
+.workMeter .prog{height:7px;margin-top:4px}
+#revRunning{max-height:42vh;overflow:auto}
 .empty{color:var(--dim);font-size:13px;padding:4px 0}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{text-align:left;font-weight:600;font-size:13px;color:var(--dim);padding:6px 12px 8px 0;border-bottom:1px solid var(--line)}
@@ -600,6 +600,7 @@ a.qh{width:24px;height:24px}
     </section>
 
     <section class="page" id="p-reviews">
+      <div class="card"><div class="sh"><h2>Running now</h2><span class="note" id="revRunningCount"></span></div><div id="revRunning" class="list"></div></div>
       <div class="card"><div class="sh"><h2><label for="revPr">Review a pull request</label></h2></div><p id="revReadOnly" class="dim" hidden>Monitoring only. Open the dashboard connected to your review controller to request a review.</p><form class="row addf" id="reviewForm" style="flex-wrap:wrap" onsubmit="return false"><select aria-label="Review repository" id="revRepo" style="max-width:100%" hidden></select><input id="revPr" type="text" style="flex:1 1 180px;min-width:0;width:100%" placeholder="PR number" autocomplete="off"><button type="submit" data-act="review">Queue review</button><span class="dim small" id="revHint" aria-live="polite"></span></form></div>
       <div class="card part"><div class="ph"><h2>Auto reviews</h2><a class="qh" href="#help/auto-reviews" aria-label="How Auto reviews works" title="How Auto reviews works">?</a><span id="revState"></span><span class="dim small" id="revHead"></span></div><div id="revCtl"></div></div>
       <div class="card"><div class="sh"><h2>Up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a><span class="note">Priority doesn’t skip required checks</span></div><div id="revUp"></div></div>
@@ -693,7 +694,7 @@ a.qh{width:24px;height:24px}
             <div class="mrowx"><b>PR 1203</b><span class="pill info">review</span><span class="dim">opus · step: reading the files</span></div>
             <div class="mrowx"><span class="co">1</span><div class="mbar"><i style="--a:35%;--b:70%;background:var(--accent)"></i></div><span class="dim">14 of ~25 min</span></div>
           </div>
-          <dl class="wwh"><dt>What</dt><dd>Every job running now: which model, which step, and how long against the usual time <span class="co">1</span>.</dd><dt>When</dt><dd>Live. A job quiet for 20 minutes gets a "may be stuck" warning.</dd><dt>Switch</dt><dd>Stop on each row. Pause all at the top.</dd></dl>
+          <dl class="wwh"><dt>Steps</dt><dd>Completed steps divided by all reported steps. This can change if the plan changes.</dd><dt>Time</dt><dd>Without a checklist, the bar compares elapsed time with typical duration. A full time bar does not mean the work is finished.</dd><dt>Activity</dt><dd>Last update shows when Pitwall last saw output. A quiet job may still be running.</dd></dl>
           <a class="more" href="#help/full-running-now">Full details</a></div>
 
         <div class="pcard" id="hv-auto-reviews"><h2>Auto reviews</h2>
@@ -1067,7 +1068,7 @@ function overview(x) {
   let r = "";
   for (const p of (S.watcher?.prs ?? [])) if(p.status==="active") r += reviewRow(p);
   const j = S.builderDetail?.job ?? S.builder?.job;
-  r += j ? jobRow(j) : localWork(S) ? `<div class="item"><span class="pill info">local</span><div>${esc(localWork(S))}</div></div>` : `<div class="item"><span class="pill ${S.builder?.capped ? "warn" : "mute"}">builder</span><div>${S.builder?.capped ? `Daily limit reached (${S.builder.capped.starts} job starts in 24 h). The next can start at ${esc(S.builder.capped.freesAt)}.` : `Idle${S.builder?.eligible ? `, ${plural(S.builder.eligible, "issue")} can be built` : ", no active build reported"}`}</div><div class="meta stamp">checked ${ago(S.builder?.checkedMin)}</div></div>`;
+  r += j ? jobRow(j) : localWork(S) ? `<div class="item"><span class="pill info">local</span><div>${esc(localWork(S))}${S.builderDetail.localWork.state==="running" ? jobMeter({...S.builderDetail.localWork,kind:"build"}) : ""}</div></div>` : `<div class="item"><span class="pill ${S.builder?.capped ? "warn" : "mute"}">builder</span><div>${S.builder?.capped ? `Daily limit reached (${S.builder.capped.starts} job starts in 24 h). The next can start at ${esc(S.builder.capped.freesAt)}.` : `Idle${S.builder?.eligible ? `, ${plural(S.builder.eligible, "issue")} can be built` : ", no active build reported"}`}</div><div class="meta stamp">checked ${ago(S.builder?.checkedMin)}</div></div>`;
   if (!(S.watcher?.prs ?? []).some(p=>p.status==="active")) r = `<div class="item"><span class="pill mute">reviews</span><div>No review running. <a href="#reviews">View queue</a></div><div class="meta stamp">checked ${ago(S.reviews?.checkedMin)}</div></div>` + r;
   V("running").html = r + progressSummary();
 }
@@ -1106,6 +1107,35 @@ function reviewSelector() {
   $("revPr").placeholder = catalog ? "PR number or GitHub URL" : "PR number";
   $("revHint").textContent = catalog ? "Adds this PR to Up next. Reviews start when a slot is free." : "Enter a PR number from the default repository.";
 }
+// Prefer observed counts. Never present elapsed time as completed work.
+function workMeter(t, elapsed, typical) {
+  if (notLive()) return "";
+  const done = t?.completed, total = t?.total;
+  const measured = Number.isSafeInteger(total) && total > 0 && Number.isSafeInteger(done) && done >= 0 && done <= total;
+  const clock = Number.isFinite(elapsed) && elapsed >= 0 && Number.isFinite(typical) && typical > 0;
+  if (!measured && !clock) return "";
+  const pct = measured ? Math.floor(100 * done / total) : Math.floor(100 * elapsed / typical);
+  if (!Number.isFinite(pct)) return "";
+  const width = Math.min(100,pct);
+  const caption = measured ? pct + "% of steps done · " + done + " of " + total :
+    pct + "% of usual time · " + Math.floor(elapsed / 60) + " of ~" + Math.max(1,Math.round(typical / 60)) + " min";
+  return '<div class="workMeter">' + caption + '<div class="prog' + (pct > 100 ? ' over' : '') +
+    '" role="' + (measured ? 'progressbar' : 'meter') + '" aria-label="' + (measured ? 'Completed steps' : 'Time used') +
+    '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + width + '" aria-valuetext="' + caption +
+    '"><i style="width:' + width + '%"></i></div></div>';
+}
+function jobMeter(j) {
+  if (notLive()) return '<div class="sub">Waiting for fresh data.</div>';
+  const t = j.progress ?? {};
+  const times = (S.extra?.builds ?? []).filter(b => b.kind === j.kind &&
+    ["pr","fixed","merged","folded","success"].includes(b.outcome) && Number.isFinite(b.minutes) && b.minutes > 0)
+    .map(b => b.minutes).sort((a,b) => a-b);
+  const mid = Math.floor(times.length/2);
+  const typical = t.samples >= 5 && Number.isFinite(t.typicalMin) ? t.typicalMin :
+    times.length >= 5 ? (times[mid] + times[Math.floor((times.length-1)/2)]) / 2 : null;
+  const elapsed = Number.isFinite(t.elapsedSec) ? t.elapsedSec : Number.isFinite(j.elapsed) ? j.elapsed*60 : null;
+  return workMeter(t, elapsed, typical ? typical*60 : null) || '<div class="sub">No estimate yet</div>';
+}
 function reviewTiming(p) {
   if (p.status !== "active") return "";
   if (notLive()) return '<div class="sub">Updates paused. Waiting for fresh data.</div>';
@@ -1124,7 +1154,7 @@ function reviewTiming(p) {
   return '<div class="reviewTiming"><div class="sub">' + esc(parts.join(" · ")) + '</div>' +
     (last.length ? '<div class="sub">' + esc(last.join(" · ")) + '</div>' : "") +
     (quiet ? '<div class="sub">No recent output. The review may still be running.</div>' :
-      '<div class="prog runningReview" role="progressbar" aria-label="Review in progress"><i></i></div>') + '</div>';
+      workMeter(t,t.elapsedSec,Number.isInteger(t.samples) && t.samples >= 5 && Number.isFinite(t.typicalMin) ? t.typicalMin*60 : null)) + '</div>';
 }
 function reviewRow(p) {
   if(S.reviewCatalog && p.target) {
@@ -1141,13 +1171,13 @@ function reviewRow(p) {
     return '<div class="item" style="flex-wrap:wrap"><span class="pill '+(active?'ok':p.blocked?'warn':'mute')+'">'+esc(label)+'</span><div style="min-width:0;flex:1 1 220px;overflow-wrap:anywhere"><div class="title2">'+lk("https://github.com/"+p.repo+"/pull/"+p.n,p.repo.split("/").pop()+" #"+p.n)+' '+esc(p.title)+'</div><div class="sub">'+esc(p.verifying&&p.why?.endsWith(' · reading the PR')?'Checking the draft with '+p.why.split(' · ').at(-2)+'. Nothing posted yet.':p.why)+'</div>'+reviewTiming(p)+details+'</div><div class="meta">'+prioritize+'<button class="small ghost" data-do="review-stop:'+esc(p.target)+'">'+(active?'Stop':'Skip this version')+'</button></div></div>';
   }
   const rs = S.settings ?? {}, model = p.model ?? (/critical|design/.test(p.lane ?? "") ? rs["review.criticalModel"] : rs["review.model"]), w = runBy(model, p.account);
-  const pc = p.typical && p.elapsed != null ? Math.min(100, Math.round((p.elapsed / p.typical) * 100)) : null, act = p.status === "active";
-  return `<div class="item"><span class="pill ${act ? "ok" : "mute"}">${act ? (S.monitoring ? "CI running" : "reviewing") : esc(p.status)}</span><div><div class="title2" title="${esc(p.title ?? "")}">${prL(p.n, p.repo)} ${esc(p.title ?? "")}</div><div class="sub">${esc(p.step ?? "")}${p.lane ? " · " + esc(p.lane) + " size" : ""} · <b class="who">${esc(w || "?")}</b> · <button type="button" class="lnk" data-log="review:${+p.n}" data-who="${esc(w)}">log</button></div>${pc != null && act ? `<div class="prog ${p.over ? "over" : ""}" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100" aria-label="Review progress"><i style="width:${pc}%"></i></div>` : ""}</div><div class="meta"><span class="stamp">${p.elapsed != null ? p.elapsed + " min" : ""}${p.by ? " · done by ~" + esc(p.by) : ""}</span>${doNextBtn("review", p)}<button class="small ${act ? "stop ghost" : ""}" data-do="review-stop:${esc(p.target ?? +p.n)}" aria-label="${act ? "Stop the review of" : "Skip"} PR ${+p.n}" title="${act ? "Stop this review now. A new push reviews it again." : "Skip this PR until its next push"}">${act ? "Stop" : "Skip"}</button></div></div>`;
+  const act = p.status === "active";
+  return `<div class="item"><span class="pill ${act ? "ok" : "mute"}">${act ? (S.monitoring ? "CI running" : "reviewing") : esc(p.status)}</span><div><div class="title2" title="${esc(p.title ?? "")}">${prL(p.n, p.repo)} ${esc(p.title ?? "")}</div><div class="sub">${esc(p.step ?? "")}${p.lane ? " · " + esc(p.lane) + " size" : ""} · <b class="who">${esc(w || "?")}</b> · <button type="button" class="lnk" data-log="review:${+p.n}" data-who="${esc(w)}">log</button></div>${act ? workMeter(p.progress, Number.isFinite(p.elapsed) ? p.elapsed*60 : null, Number.isFinite(p.typical) ? p.typical*60 : null) : ""}</div><div class="meta"><span class="stamp">${p.elapsed != null ? p.elapsed + " min" : ""}${p.by ? " · done by ~" + esc(p.by) : ""}</span>${doNextBtn("review", p)}<button class="small ${act ? "stop ghost" : ""}" data-do="review-stop:${esc(p.target ?? +p.n)}" aria-label="${act ? "Stop the review of" : "Skip"} PR ${+p.n}" title="${act ? "Stop this review now. A new push reviews it again." : "Skip this PR until its next push"}">${act ? "Stop" : "Skip"}</button></div></div>`;
 }
 function jobRow(j) {
   const target = ["fix", "merge", "finish", "held"].includes(j.kind) ? prL(j.target) : isL(j.target);
-  const pc = Math.min(100, Math.round(((j.elapsed ?? 0) / 40) * 100)), jw = runBy(j.model ?? j.receipt?.model, j.account);
-  return `<div class="item"><span class="pill info">${esc(j.kind)}</span><div><div class="title2" title="${esc(j.title ?? "")}">${target} ${esc(j.title ?? "")}</div><div class="sub">${jw ? `<b class="who">${esc(jw)}</b> · ` : ""}${esc(j.step ?? "")}${j.quietMin >= 20 ? ` · <span style="color:var(--warn)">quiet for ${j.quietMin} min, may be stuck</span>` : ""}${j.receipt ? ` · Given: ${j.receipt.chars != null ? Math.round(j.receipt.chars / 1000) + "k chars" : "?"}, ${j.receipt.lessons} lesson${j.receipt.lessons === 1 ? "" : "s"}` : ""}${j.notes ? ` · ${j.notes} note${j.notes === 1 ? "" : "s"} sent` : ""}${j.runDir ? ` · <button type="button" class="lnk" data-log="run:${esc(String(j.runDir).split(/[\\/]/).pop())}" data-who="${esc(jw)}">log</button>` : ""}</div><div class="prog ${j.elapsed > 40 ? "over" : ""}" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100" aria-label="Job progress"><i style="width:${pc}%"></i></div></div><div class="meta stamp">${j.elapsed ?? "?"} min · usually 30 to 40</div></div>`;
+  const jw = runBy(j.model ?? j.receipt?.model, j.account);
+  return `<div class="item"><span class="pill info">${esc(j.kind)}</span><div><div class="title2" title="${esc(j.title ?? "")}">${target} ${esc(j.title ?? "")}</div><div class="sub">${jw ? `<b class="who">${esc(jw)}</b> · ` : ""}${esc(j.step ?? "")}${j.quietMin >= 20 ? ` · <span style="color:var(--warn)">quiet for ${j.quietMin} min, may be stuck</span>` : ""}${j.receipt ? ` · Given: ${j.receipt.chars != null ? Math.round(j.receipt.chars / 1000) + "k chars" : "?"}, ${j.receipt.lessons} lesson${j.receipt.lessons === 1 ? "" : "s"}` : ""}${j.notes ? ` · ${j.notes} note${j.notes === 1 ? "" : "s"} sent` : ""}${j.runDir ? ` · <button type="button" class="lnk" data-log="run:${esc(String(j.runDir).split(/[\\/]/).pop())}" data-who="${esc(jw)}">log</button>` : ""}</div>${jobMeter(j)}</div><div class="meta stamp">${Number.isFinite(j.elapsed) ? j.elapsed + " min" : ""}</div></div>`;
 }
 function reviews(x) {
   reviewSelector();
@@ -1157,7 +1187,10 @@ function reviews(x) {
   const prefs=(S.reviews?.headline??"").split(" | Codex preferences: ")[1];
   V("revCtl").html = ctl("reviews") + (prefs?'<details class="more"><summary>Preferred Codex models</summary>'+esc(prefs)+'</details>':"");
   const prs = S.watcher?.prs ?? [];
-  V("revList").html = prs.filter(p=>!S.reviewCatalog || !p.priority).map(reviewRow).join("") || `<div class="empty">${prs.length?"Priority reviews appear in Up next.":"No reviews in the latest queue."}</div>`;
+  const running = prs.filter(p=>p.status==="active");
+  $("revRunningCount").textContent = running.length ? String(running.length) : "";
+  V("revRunning").html = running.map(reviewRow).join("") || '<div class="empty">No review running.</div>';
+  V("revList").html = prs.filter(p=>p.status!=="active" && (!S.reviewCatalog || !p.priority)).map(reviewRow).join("") || '<div class="empty">No other reviews waiting.</div>';
   upNext("review");
   let t = "", last = "";
   for (const v of x.verdicts ?? []) {
@@ -1187,7 +1220,7 @@ function progressNote(p, compact = false) {
   const meta = [x.provider, x.model, x.passed ? plural(x.passed, "test") + " passed" : "", elapsed == null ? "" : ago(elapsed)].filter(Boolean);
   const link = compact ? '<a href="#follow-up">PR #' + p.n + '</a> · ' : "";
   return '<div class="progress-note">' + link + '<b>' + esc(title) + '</b><div class="sub">' +
-    esc(meta.join(" · ")) + '</div>' + esc(x.detail) + '</div>';
+    esc(meta.join(" · ")) + '</div>' + esc(x.detail) + (!old && ["analysis","repair"].includes(x.stage) ? workMeter(x) : "") + '</div>';
 }
 function progressSummary() {
   const rows = (S.prFollowUp?.rows ?? []).filter(p => p.progress)
@@ -1235,7 +1268,7 @@ function builder(x) {
   $("bldHead").textContent = `${work}${b.pausedUntil && !c.quotaLimited ? " · New jobs paused until " + b.pausedUntil + " " + UI.tzLabel : ""}${b.capped ? `, ${b.capped.starts} of ${b.capped.max} job starts used in 24 h: the next can start at ${b.capped.freesAt}` : ""} · ${b.eligible == null ? "Eligibility not checked" : plural(b.eligible, "eligible issue")}`;
   V("bldCtl").html = ctl("builder") + (S.builderChecks?.length ? '<h3>Local changes awaiting publication</h3><div class="list" aria-label="Prepared changes">'+S.builderChecks.map(x=>'<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><strong>Issue #'+esc(x.n)+'</strong><div class="sub">'+esc(x.phase)+'</div>'+(x.by?'<details class="more"><summary>Models</summary>'+esc([x.by,x.checker].filter(Boolean).join(" → "))+'</details>':"")+'</div></div>').join("")+'</div>' : "");
   $("bldNoteRow").hidden = !d.job;
-  V("bldJob").html = isPrWork(job) ? '<div class="empty">Working on an open pull request. <a href="#follow-up">See PR follow-up</a>.</div>' : job ? jobRow(job) : local ? `<div class="empty">${esc(local)}</div>` : c.state === "paused" ? `<div class="empty">No active job. New starts are paused.</div>` : `<div class="empty">No active issue build. Check PR follow-up for work on existing changes.</div>`;
+  V("bldJob").html = isPrWork(job) ? '<div class="empty">Working on an open pull request. <a href="#follow-up">See PR follow-up</a>.</div>' : job ? jobRow(job) : local ? `<div class="empty">${esc(local)}${d.localWork.state==="running" ? jobMeter({...d.localWork,kind:"build"}) : ""}</div>` : c.state === "paused" ? `<div class="empty">No active job. New starts are paused.</div>` : `<div class="empty">No active issue build. Check PR follow-up for work on existing changes.</div>`;
   V("bldProgress").html = progressSummary();
   V("bldQueue").html = S.upNext ? "" : b.buildFirst?.length ? "Picked first: " + b.buildFirst.map((n) => isL(n)).join(", ") : "";
   // The builder's own order from its last check.
@@ -1798,7 +1831,8 @@ function upNext(kind) {
   if (!S?.upNext) return;
   const L = unList(kind), last = L.length - 1;
   if(kind==="review" && S.reviewCatalog){
-    put(box,L.length?L.map(reviewRow).join(""):'<div class="skempty">No priority reviews. Choose Do next or enter a PR above.</div>');
+    const waiting = L.filter(p=>p.status!=="active" && !S.watcher?.prs?.some(r=>r.status==="active" && r.target===p.target));
+    put(box,waiting.length?waiting.map(reviewRow).join(""):'<div class="skempty">No priority reviews waiting. Enter a PR above to queue one.</div>');
     return;
   }
   if (kind === "review" && L.some(u => u.target)) {
@@ -1907,7 +1941,7 @@ function issueSync() {
   $("syncWhen").textContent = running ? `started ${y.startedAt ? when(y.startedAt) : "just now"}${y.phase ? " · " + y.phase : ""}` : y.finishedAt ? `last run ${when(y.finishedAt)} · ${next}` : next;
   $("syncNote").textContent = y.docsSha ? `docs ${y.docsSha} · development ${y.devSha ?? "?"}` : "";
   const btn = $("syncBtn"); btn.disabled = running; btn.textContent = running ? "Running…" : "Sync now";
-  V("syncLine").html = running ? (y.previous?.line ? `<span class="dim">Last time: ${esc(y.previous.line)}</span>` : "") : y.status === "failed" ? `<span class="sy-bad">${esc(y.error ?? "The last run stopped before it finished.")}</span>` : y.line ? esc(y.line) + (y.dry ? ' <span class="dim">(trial run: nothing was posted)</span>' : "") : '<span class="dim">It has not run yet. Press Sync now, or it runs by itself at ' + esc(y.at) + ".</span>";
+  V("syncLine").html = running ? workMeter(y.progress ?? y) + (y.previous?.line ? `<span class="dim">Last time: ${esc(y.previous.line)}</span>` : "") : y.status === "failed" ? `<span class="sy-bad">${esc(y.error ?? "The last run stopped before it finished.")}</span>` : y.line ? esc(y.line) + (y.dry ? ' <span class="dim">(trial run: nothing was posted)</span>' : "") : '<span class="dim">It has not run yet. Press Sync now, or it runs by itself at ' + esc(y.at) + ".</span>";
   $("syncHelp").textContent = "Checks every open issue you created, are assigned to or are involved in against the newest docs and development. " + (y.post ? "It comments when it is sure." : "It only proposes: each change waits for your Okay.") + (y.rewrite === false ? "" : " When a docs line under one of your own issues changed, it rewrites the issue to the new line (the old wording stays in a collapsed block).") + " It never closes an issue by itself and never builds.";
   const items = y.items ?? [], det = $("syncDet");
   det.hidden = !items.length;

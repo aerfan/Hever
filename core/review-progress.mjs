@@ -79,3 +79,11 @@ export function reviewProgress(dir, now = Date.now()) {
     return result;
   };
 }
+
+// Milestones reflect completed phases, not elapsed time. A recovery attempt
+// stays in the independent assessment phase until the checker accepts it.
+export function verificationSteps(phase) {
+  const completed = {independent:0, evidence:0, rechecking:0, comparison:1, validating:2, publishing:3};
+  if (Object.hasOwn(completed, phase)) return {completed:completed[phase], total:4};
+  return {};
+}

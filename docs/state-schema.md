@@ -419,3 +419,7 @@ Controllers may send label (current step), why (short summary), detail (list of 
 ### Optional review progress
 
 Active review catalog rows can include `progress` in the catalog, watcher and priority lists. Send `startedAt` (ISO timestamp), `elapsedSec` (measured by the controller), optional `quietSec` since the latest output and a short `lastStep` label. Avoid sending raw logs. For estimates supply `typicalMin` and `samples` from at least five successful runs in that repository. These are estimates of total duration, never completion percentages. The optional local adapter in `core/review-progress.mjs` reads bounded log tails. Compute it once per refresh.
+
+Active reviews, builder jobs and sync tasks may report integer `progress.completed` and `progress.total` for their current checklist. Active PR follow-up rows may report those counts alongside the stage in `progress`. The dashboard prefers these counts over duration comparisons. Time bars compare elapsed time to typical duration and can exceed 100%. They do not determine job status.
+
+Controllers can use `verificationSteps` to report independent assessment, comparison, validation and submission. A helper collecting evidence does not count as a completed check. The optional `recoverEvidence` adapter in core/independent-check.mjs requires a read-only model runner, an eligibility guard and fresh context. It preserves the original checker and does not authorize publication.
