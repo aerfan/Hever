@@ -654,7 +654,7 @@ a.qh{width:24px;height:24px}
       <div class="card" id="routingCard"><div class="sh"><h2>Model selection examples</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a></div><div id="routing"></div>
         <div class="row addf" id="readRow"><span class="dim small" id="readAge"></span><span class="sp"></span><button id="meterBtn" data-meter="1">Read limits now</button><span class="dim small">at most once per 5 min</span></div></div>
       <div class="card" id="wiwCard" hidden><div class="sh"><h2>Usage by task</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><span class="note" id="wiwNote">which jobs used each limit</span></div><div id="wiw"></div></div>
-      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
+      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span><span class="sp"></span><button id="useRefresh" title="Read the limits again and reload the usage views">Refresh</button></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
     </section>
 
     <section class="page" id="p-activity">
@@ -957,7 +957,8 @@ function lines(hist) {
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Week used per account, last 7 days">`;
   for (const v of [0, .25, .5, .75, 1]) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--line2")}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`;
   for (let i = 0; i <= 7; i++) { if (ph && ![0, 2, 4, 7].includes(i)) continue; const t = from + i * 864e5, d = bdD(t); s += `<text x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === 7 ? "end" : "middle"}">${i === 7 ? "now" : WD[d.getUTCDay()] + " " + d.getUTCDate()}</text>`; }
-  const series = [["primary", (r) => r.primary?.week, "--accent", "Claude primary"], ["review", (r) => r.review?.week, "--info", "Claude review"], ["codex", (r) => r.codex, "--warn", "Codex"]], now2 = [];
+  const fromA = (r, review) => (r.a ? (review ? r.a.review : r.a[Object.keys(r.a).find((k) => k !== "review")])?.w : undefined);
+  const series = [["primary", (r) => r.primary?.week ?? fromA(r, false), "--accent", "Claude primary"], ["review", (r) => r.review?.week ?? fromA(r, true), "--info", "Claude review"], ["codex", (r) => r.codex, "--warn", "Codex"]], now2 = [];
   for (const [name, get, col, label] of series) {
     const pts = hist.map((r) => [Date.parse(r.at), get(r)]).filter(([t, v]) => v != null && t >= from);
     if (!pts.length) continue;
@@ -1353,6 +1354,7 @@ function orCard(u, p, v) {
 function accounts(x) {
   const u = S.usage, rt = S.routing ?? {}, pf = rt.prefs ?? {};
   const col = (v, cap) => v == null ? "var(--dim)" : v > .85 || (cap < 100 && v >= cap / 100) ? "var(--bad)" : v >= .6 ? "var(--warn)" : "var(--ok)";
+  const cxCredits = (c) => { if (!c) return ""; const out = c.blocked === "workspace_member_credits_depleted" || (c.hasCredits === false && !c.unlimited); const amt = c.unlimited ? "Unlimited" : c.balance != null ? c.balance.toLocaleString() : out ? "0" : "?"; return `<div style="font:600 26px 'Segoe UI Variable Display','Segoe UI';margin-top:6px;font-variant-numeric:tabular-nums">${esc(amt)} <span class="small dim" style="font-weight:400">credits left</span></div>${out ? '<div class="small" style="color:var(--bad)">Out of credits: Codex second looks fail until the workspace is topped up.</div>' : ""}${c.plan ? `<div class="small dim">Plan: ${esc(c.plan)}</div>` : ""}`; };
   const lbar = (label, v, cap, resets) => { const p = v == null ? 0 : Math.round(v * 100), c = col(v, cap); return `<div class="lb"><span class="small dim">${label}</span><div class="track" role="img" aria-label="${label}: ${v == null ? "not read" : p + "% used"}"><i style="width:${p}%;background:${c}"></i>${cap < 100 ? `<u style="left:calc(${cap}% - 1px)" title="cap ${cap}%"></u>` : ""}</div><div class="lbt">${v == null ? "not read" : `<b style="color:${c}">${p}% used</b>`}${cap < 100 ? ` · cap ${cap}%` : ""} · resets ${resets ? when(resets) : "?"}</div></div>`; };
   const step = (key, val, lo, hi, label) => `<div class="step"><span class="small dim" style="width:86px">${label}</span><button data-set2="${key}:${Math.max(lo, val - 5)}" ${val <= lo ? "disabled" : ""} aria-label="Lower ${label} by 5">−</button><b>${val}%</b><button data-set2="${key}:${Math.min(hi, val + 5)}" ${val >= hi ? "disabled" : ""} aria-label="Raise ${label} by 5">+</button></div>`;
   const HELP = { auto: "Pitwall chooses automatically.", prefer: "Prefer this account when available.", avoid: "Use only if other accounts are unavailable.", off: "Never used." };
@@ -1371,7 +1373,7 @@ function accounts(x) {
   };
   const cxCap = pf.codex?.weekCap ?? 60;
   if (document.activeElement?.matches?.("select") && $("accts").contains(document.activeElement)) { /* a menu is open: do not redraw under it */ } else V("accts").html = u || S.accounts?.length ? (S.accounts ?? []).map(acct).join("")
-    + (u ? (u.codex == null ? "" : `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">provider</span></div><div class="small dim">${hidesLimits() ? 'Choose its roles in <a href="#settings">Who does what</a>.' : "Available for eligible tasks."}</div>${lbar("Week", u.codex?.week, cxCap, u.codex?.weekResets)}${hidesLimits() ? "" : `<div style="margin-top:8px">${step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`)
+    + (u ? (u.codex == null ? "" : `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">provider</span></div><div class="small dim">${hidesLimits() ? 'Choose its roles in <a href="#settings">Who does what</a>.' : "Available for eligible tasks."}</div>${cxCredits(u.codex?.credits)}${lbar("Week", u.codex?.week, cxCap, u.codex?.weekResets)}${hidesLimits() ? "" : `<div style="margin-top:8px">${step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`)
     + orCard(u, pf.openrouter, S.openrouter) : "")
     : `<div class="empty">No provider usage has been reported yet.</div>`;
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
@@ -2730,11 +2732,15 @@ async function loadUsage(force) {
   if(route().p==="accounts" && !document.hidden && Date.now()-effAt>60000) loadEfficiency();
   if (route().p !== "accounts" || document.hidden || (!force && Date.now() - wiwAt < 60_000)) return;
   wiwAt = Date.now();
-  let d; try { d = await (await fetch("/api/usage")).json(); } catch { wiwAt = Date.now() - 50_000; return; }
+  let d; try { d = await (await fetch(force ? "/api/usage?fresh=1" : "/api/usage")).json(); } catch { wiwAt = Date.now() - 50_000; return; }
   if (d?.usageBreakdown) wiwData = d.usageBreakdown; else if (d?.error === "Not read yet.") wiwAt = Date.now() - 50_000; // the server is still asking: try again in 10 s
   renderWiw();
 }
 document.addEventListener("click", (ev) => { const t = ev.target.closest("[data-wiw]"); if (!t) return; ev.preventDefault(); const id = t.dataset.wiw; if (wiwOpen.has(id)) wiwOpen.delete(id); else wiwOpen.add(id); renderWiw(); });
+$("useRefresh").onclick = async (e) => {
+  const b = e.currentTarget; b.disabled = true; b.textContent = "Refreshing (1 to 3 min)…";
+  try { await act("meter", []); } finally { effAt = 0; await loadUsage(true); b.disabled = false; b.textContent = "Refresh"; }
+};
 addEventListener("hashchange", () => loadUsage()); setInterval(() => loadUsage(), 10_000); document.addEventListener("visibilitychange", () => loadUsage()); loadUsage();
 loadLadder(); setInterval(() => { if (!document.hidden) loadLadder(); }, 30_000); document.addEventListener("visibilitychange", () => { if (!document.hidden) loadLadder(); });
 const es = new EventSource("/api/events");

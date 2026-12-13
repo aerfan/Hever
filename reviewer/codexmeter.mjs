@@ -26,6 +26,18 @@ export function parseCodexWeek(text, nowMs = Date.now()) {
   return null;
 }
 
+export function parseCodexCredits(text) {
+  const lines = String(text).split("\n").filter((l) => l.includes('"rate_limits"'));
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let rl; try { rl = findKey(JSON.parse(lines[i]), "rate_limits"); } catch { continue; }
+    if (!rl || typeof rl !== "object") continue;
+    const c = rl.credits && typeof rl.credits === "object" ? rl.credits : {};
+    const n = Number(c.balance);
+    return { hasCredits: typeof c.has_credits === "boolean" ? c.has_credits : null, unlimited: c.unlimited === true, balance: c.balance != null && Number.isFinite(n) ? n : null, blocked: typeof rl.rate_limit_reached_type === "string" ? rl.rate_limit_reached_type : null, plan: typeof rl.plan_type === "string" ? rl.plan_type : null };
+  }
+  return null;
+}
+
 // The newest few session files, newest first.
 function recentSessions(root, max = 6) {
   const out = [];
@@ -46,6 +58,17 @@ export function readCodexWeek({ codexHome = process.env.CODEX_HOME || join(homed
   if (!existsSync(root)) return null;
   for (const f of recentSessions(root)) {
     const r = parseCodexWeek(tailText(f, 400_000), nowMs);
+    if (r) return r;
+  }
+  return null;
+}
+
+
+export function readCodexCredits({ codexHome = process.env.CODEX_HOME || join(homedir(), ".codex") } = {}) {
+  const root = join(codexHome, "sessions");
+  if (!existsSync(root)) return null;
+  for (const f of recentSessions(root)) {
+    const r = parseCodexCredits(tailText(f, 400_000));
     if (r) return r;
   }
   return null;
