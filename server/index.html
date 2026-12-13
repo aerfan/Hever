@@ -718,6 +718,22 @@ body.loading .page .card>*{visibility:hidden}
 body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius:12px;background:linear-gradient(90deg,var(--panel),var(--raise),var(--panel));background-size:200% 100%;animation:sk 1.2s infinite linear}
 #p-overview #providerSummary{display:none!important}
 
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.fcard{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid var(--line2);border-radius:12px;background:var(--panel)}
+.fch{display:flex;align-items:center;margin-bottom:6px}.fcard b{font-size:14px}
+.fcard:not(.on) .aic i.ph{color:var(--dim)}
+.fset{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:var(--dim);align-self:flex-start}.fset:hover{color:var(--fg);text-decoration:none}
+.mtop{display:flex;align-items:center;gap:12px;margin-bottom:12px;font-size:13px}
+.mtable th[scope=row]{background:none;font-weight:500;white-space:nowrap}
+.mtable td{padding:8px 10px}.mtable select{width:100%;min-width:130px}
+.dscrim{position:fixed;inset:0;background:oklch(0.1 0.005 155 / .45);z-index:40}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line);box-shadow:-12px 0 40px var(--shadow,oklch(0 0 0 / .5));z-index:41;animation:dslide .18s var(--ease)}
+@keyframes dslide{from{transform:translateX(24px);opacity:0}}
+.dhead{display:flex;align-items:center;padding:18px 22px;border-bottom:1px solid var(--line2)}.dhead b{font-size:15px}
+.dx{color:var(--dim);display:flex;padding:4px}.dx:hover{color:var(--fg)}.dx i.ph{font-size:18px}
+.dbody{flex:1;overflow:auto;padding:20px 22px;display:flex;flex-direction:column;gap:8px}
+.dfoot{padding:14px 22px;border-top:1px solid var(--line2);display:flex;justify-content:flex-end}
+.dfoot a.btn:hover{text-decoration:none}
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .tile{display:flex;flex-direction:column;gap:4px;padding:16px 18px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--fg)}
 .tile:hover{text-decoration:none;border-color:var(--line)}
@@ -766,8 +782,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
   <div class="brand"><span class="lamp" id="lamp"></span><span id="brandName">Pitwall</span></div>
   <a href="#overview" data-p="overview"><i class="ph ph-house" aria-hidden="true"></i><span class="full">Home</span><span class="short">Home</span><span class="cnt" id="navNeeds" role="img" hidden></span></a>
   <a href="#work" data-p="work"><i class="ph ph-list-checks" aria-hidden="true"></i><span class="full">Work</span><span class="short">Work</span></a>
-  <a href="#reviews" data-p="reviews"><i class="ph ph-check-square" aria-hidden="true"></i><span class="full">Reviews</span><span class="short">Reviews</span></a>
-  <a href="#builder" data-p="builder"><i class="ph ph-wrench" aria-hidden="true"></i><span class="full">Builder</span><span class="short">Builder</span></a>
+  <a href="#agents" data-p="agents"><i class="ph ph-robot" aria-hidden="true"></i><span class="full">Agents</span><span class="short">Agents</span></a>
   <a href="#accounts" data-p="accounts"><i class="ph ph-chart-bar" aria-hidden="true"></i><span class="full">Accounts and limits</span><span class="short">Limits</span></a>
   <a href="#setup" data-p="setup" id="navSetup" hidden><i class="ph ph-sliders-horizontal" aria-hidden="true"></i><span class="full">Setup</span><span class="short">Setup</span></a>
   <div class="sep"></div>
@@ -849,11 +864,15 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
     </section>
 
 
-    <section class="page" id="p-reviews">
+    <section class="page" id="p-agents">
+      <div class="whead"><span class="seg wtabs" role="tablist" aria-label="Agents"><a role="tab" href="#agents/reviewer" data-at="reviewer">Reviewer</a><a role="tab" href="#agents/builder" data-at="builder">Builder</a></span></div>
+      <div class="wtab" data-atab="reviewer">
       <div class="card part"><div class="ph"><h2>Auto reviews</h2><a class="qh" href="#help/auto-reviews" aria-label="How Auto reviews works" title="How Auto reviews works">?</a><span id="revState"></span><span class="dim small" id="revHead"></span></div><div id="revCtl"></div></div>
-    </section>
-
-    <section class="page" id="p-builder">
+      <div><div class="sh"><h2>Features</h2></div><div class="fgrid" id="featR"></div></div>
+      <div class="card"><div class="sh"><h2>Models by PR type</h2></div><div id="modelsR"></div></div>
+      <div id="rulesR"></div>
+      </div>
+      <div class="wtab" data-atab="builder">
       <div class="card part"><div class="ph"><h2>Issue builder</h2><a class="qh" href="#help/issue-builder" aria-label="How the Issue builder works" title="How the Issue builder works">?</a><span id="bldState"></span><span class="dim small" id="bldHead"></span></div><div id="bldCtl"></div></div>
       <div class="card" id="projectCard" hidden><div class="sh"><h2>Additional repositories</h2><a href="#setup">Manage</a></div><div id="projectRows"></div></div>
       <div class="card" id="syncCard" hidden>
@@ -866,6 +885,8 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
       <div class="grid2">
         <div class="card part"><div class="ph"><h2>Review base</h2><span id="baseState"></span><span class="dim small" id="baseLine"></span></div><div class="swhelp" style="margin:-6px 0 10px">Code used for comparison.</div><div id="baseCtl"></div></div>
         <div class="card part"><div class="ph"><h2>Docker auto-start</h2><span id="dockState"></span></div><div id="dockCtl"></div></div>
+      </div>
+      <div id="rulesB"></div>
       </div>
     </section>
 
@@ -1004,6 +1025,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 </main>
 </div>
 <div id="toast" hidden></div>
+<div class="dscrim" id="dscrim" hidden></div><aside class="drawer" id="drawer" hidden aria-labelledby="drawerT" role="dialog"><div class="dhead"><b id="drawerT"></b><span class="sp"></span><a class="dx" id="drawerX" href="#" aria-label="Close"><i class="ph ph-x" aria-hidden="true"></i></a></div><div class="dbody" id="drawerB"></div><div class="dfoot"><a class="btn primary" id="drawerOk" href="#">Done</a></div></aside>
 <div id="toastLive" class="sr" role="status" aria-live="polite"></div>
 <dialog id="dlg" aria-labelledby="dlgTitle"><div class="row"><b id="dlgTitle">Log</b><span class="sp"></span><button id="dlgClose">Close</button></div><pre id="dlgBody" tabindex="0"></pre></dialog>
 <dialog id="cfm" aria-labelledby="cfmTitle" aria-describedby="cfmText"><b id="cfmTitle"></b><p id="cfmText"></p><ul id="cfmList" hidden></ul><div id="cfmComment" hidden><label class="small dim" for="cfmBody" id="cfmLabel"></label><textarea id="cfmBody" maxlength="500"></textarea></div><div class="err" id="cfmErr" role="alert"></div><div class="row" style="justify-content:flex-end"><button id="cfmNo" autofocus></button><button id="cfmYes"></button></div></dialog>
@@ -1011,7 +1033,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 <script>
 // Title, links and time zone come from the server (config.json "ui"); these are the neutral defaults.
 let UI = { title: "Pitwall", tzOffsetHours: 0, tzLabel: "UTC", tzName: "UTC", links: {} };
-const PAGES = { overview: "Home", work: "Work", reviews: "Reviews", builder: "Builder", accounts: "Accounts and limits", settings: "Settings", help: "How it works", setup: "Setup" };
+const PAGES = { overview: "Home", work: "Work", agents: "Agents", accounts: "Accounts and limits", settings: "Settings", help: "How it works", setup: "Setup" };
 // The address is "#page", or "#help/section" for a part of the How it works page. Anything else is the Overview.
 const route = () => { const [p, sec] = location.hash.slice(1).split("/"); return { p: Object.hasOwn(PAGES,p) ? p : "overview", sec: /^[a-z0-9-]{1,60}$/.test(sec ?? "") ? sec : "" }; };
 // Setup was opened by the page (brain not answering), not by you: kept across reloads, since the app window reopens its last address.
@@ -1748,16 +1770,14 @@ function rowsWithSections(list, group) {
   return h;
 }
 const SET_PAGES = [
-  ["Reviews", [["posting", "Posting", "paper-plane-tilt", ["Reviewer", "Reviewer lanes", "Reviewer caps"]], ["models", "Models", "cube", ["Reviewer models"]], ["fallback", "Fallback", "arrows-left-right", ["Reviewer second look", "Reviewer fallback"]]]],
   ["Usage", [["limits", "AI limits", "chart-bar", ["Claude limits", "Codex limits", "Antigravity limits", "OpenRouter limits (PR map)", "Reviewer PR map"]], ["providers", "Providers", "stack", null]]],
-  ["Builder", [["builder", "Builder", "wrench", "*"]]],
   ["General", [["appearance", "Appearance", "palette", null], ["setup", "Setup", "sliders-horizontal", null]]],
 ];
 const SET_ALL = SET_PAGES.flatMap(([, it]) => it);
 const SEC_TITLE = { "Reviewer": "Posting", "Reviewer lanes": "PR sizes", "Reviewer caps": "Volume and time", "Reviewer models": "Models by PR type", "Reviewer second look": "Second look", "Reviewer fallback": "When Claude is full", "Claude limits": "Claude", "Codex limits": "Codex", "Antigravity limits": "Antigravity", "OpenRouter limits (PR map)": "OpenRouter", "Reviewer PR map": "PR map" };
 const SEC_DESC = { "Reviewer": "What reviews do on GitHub.", "Reviewer lanes": "How PRs are sorted by size.", "Reviewer caps": "How much the reviewer runs, and for how long.", "Reviewer models": "Which model reviews each kind of PR.", "Reviewer second look": "Codex checks Claude's review.", "Reviewer fallback": "Who reviews when Claude has no room.", "Claude limits": "New work on Claude stops at these caps.", "Codex limits": "Second looks and fallback reviews stop at these caps.", "Antigravity limits": "Fallback reviews stop at these caps.", "OpenRouter limits (PR map)": "Spending on the PR map.", "Reviewer PR map": "A cheap model maps each diff first." };
 const SEC_USE = { "reviewer.caps.weekPct": ["c", "week"], "reviewer.claudeBuildWeek": ["c", "week"], "reviewer.claudeBuildFive": ["c", "five"], "reviewer.fallback.claudeFivePct": ["c", "five"], "reviewer.codex.weekCap": ["x", "week"], "reviewer.fallback.codexWeekCap": ["x", "week"], "reviewer.fallback.codexFivePct": ["x", "five"], "reviewer.fallback.agyWeekCap": ["a", "week"], "reviewer.fallback.agyFivePct": ["a", "five"] };
-const setSub = () => { const sec = route().sec; return SET_ALL.some(([id]) => id === sec) ? sec : "posting"; };
+const setSub = () => { const sec = route().sec; return SET_ALL.some(([id]) => id === sec) ? sec : SET_ALL[0][0]; };
 const secName = (r) => r.section ?? r.group;
 function settingsNav() {
   const cur = setSub(), page = SET_ALL.find(([id]) => id === cur);
@@ -1965,7 +1985,7 @@ function render() {
   setTitle();
   $("foot").innerHTML = `Phone: ${esc(S.phone?.url ?? "off")}<br>PC: 127.0.0.1:${esc(x.port ?? 47800)}`;
   const views = {
-    overview: [overview, providerRoutingView, agentCards], reviews: [reviews], builder: [builder],
+    overview: [overview, providerRoutingView, agentCards], agents: [reviews, builder, agentsPage],
     work: [reviews, builder, followUp, activity, workDone], accounts: [accounts, providerRoutingView],
     settings: [settingsNav, providerRoutingView, settings, rulesPage, lookCard],
   };
@@ -1980,6 +2000,55 @@ function banner(text, key) {
   b.innerHTML = `<i class="ph ph-warning" aria-hidden="true"></i><span>${esc(text)}</span><button type="button" class="x" aria-label="Dismiss"><i class="ph ph-x" aria-hidden="true"></i></button>`;
   b.querySelector(".x").onclick = () => { bannerShut = key; b.hidden = true; };
 }
+const FEATURES = [
+  ["post", "reviewer.post", "Post to GitHub", "paper-plane-tilt", "Reviews go to the PR.", ["reviewer.maxParallel", "reviewer.caps.startsPer24h", "reviewer.caps.quietDeadMinutes"]],
+  ["approve", "reviewer.approve", "Approve", "seal-check", "Approves PRs that look good.", []],
+  ["second", "reviewer.codex.enabled", "Second look", "eyes", "Codex checks Claude's draft.", ["reviewer.codex.secondLanes", "reviewer.codex.effort", "reviewer.codex.weekCap"]],
+  ["docs", "reviewer.codex.words", "Codex on docs PRs", "file-text", "Codex reviews docs-only PRs.", []],
+  ["fallback", "reviewer.fallback.enabled", "Fallback", "arrows-left-right", "Codex, then Antigravity, when Claude is full.", ["reviewer.fallback.order", "reviewer.fallback.approve", "reviewer.fallback.claudeFivePct", "reviewer.fallback.codexWeekCap", "reviewer.fallback.codexFivePct", "reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct"]],
+  ["prmap", "reviewer.prmap.enabled", "PR map", "tree-structure", "A cheap model maps the PR first.", ["reviewer.prmap.weekCapUsd"]],
+];
+const LANES = [["words", "Docs only"], ["light", "Small code"], ["screens", "Screens"], ["critical", "Big or risky"]];
+const ruleByKey = (k) => (S.rules?.catalog ?? []).find((r) => r.key === k);
+function ruleSelect(k, label) {
+  const r = ruleByKey(k); if (!r) return '<span class="dim">—</span>';
+  const v = ruleVal(r);
+  return `<select class="rsel" data-rule-choice="${esc(k)}" aria-label="${esc(label ?? r.label)}">${(r.choices ?? []).map((c) => `<option value="${esc(c)}"${String(c) === String(v) ? " selected" : ""}>${esc(r.choiceLabels?.[c] ?? (c === "" ? "Default" : c))}</option>`).join("")}</select>`;
+}
+function agentRules(box, secs) {
+  const cat = (S.rules?.catalog ?? []).filter((r) => r.key);
+  V(box).html = secs.map(([n, title, desc, extra]) => {
+    const rows = [...(extra ?? []).map(ruleByKey).filter(Boolean), ...cat.filter((r) => secName(r) === n && !isDep(r) && ruleVis(r))];
+    return rows.length ? `<section class="msec"><div class="ml"><h3>${esc(title)}</h3>${desc ? `<p>${esc(desc)}</p>` : ""}</div><div class="mr">${rows.map((r) => mCardDeps(r)).join("")}</div></section>` : "";
+  }).join("");
+}
+function agentsPage() {
+  if (!S.rules?.catalog) return;
+  if (document.activeElement?.matches?.("input,select,textarea") && document.activeElement.closest("#p-agents")) return;
+  V("featR").html = FEATURES.map(([id, k, title, icon, sub, rel]) => {
+    const r = ruleByKey(k); if (!r) return "";
+    const v = !!ruleVal(r);
+    return `<div class="fcard${v ? " on" : ""}"><div class="fch"><span class="aic"><i class="ph ph-${icon}" aria-hidden="true"></i></span><span class="sp"></span><button class="tsw" role="switch" aria-checked="${v}" aria-label="${esc(title)}" data-set2="rule.${esc(k)}:${!v}"><span class="knob"></span></button></div><b>${esc(title)}</b><div class="msub">${esc(sub)}</div>${rel.length ? `<a class="fset" href="#agents/reviewer/${id}"><i class="ph ph-gear-six" aria-hidden="true"></i>Settings</a>` : ""}</div>`;
+  }).join("");
+  const has = (k) => !!ruleByKey(k);
+  V("modelsR").html = `<div class="mtop"><span class="dim">Claude effort</span>${ruleSelect("reviewer.effort", "Claude effort")}</div><div class="tablewrap"><table class="mtable"><thead><tr><th>PR type</th><th>Claude</th><th>Codex</th><th>Codex effort</th><th>Antigravity</th></tr></thead><tbody>${LANES.map(([l, name]) => `<tr><th scope="row">${name}</th><td>${ruleSelect("reviewer.claudeModel." + l, "Claude for " + name)}</td><td>${ruleSelect("reviewer.codex.laneModel." + l, "Codex for " + name)}</td><td>${ruleSelect("reviewer.codex.laneEffort." + l, "Codex effort for " + name)}</td><td>${has("reviewer.fallback.agyModel." + l) ? ruleSelect("reviewer.fallback.agyModel." + l, "Antigravity for " + name) : '<span class="dim">—</span>'}</td></tr>`).join("")}</tbody></table></div>`;
+  agentRules("rulesR", [["Reviewer caps", "Volume and time", "How much it runs, and for how long."], ["Reviewer lanes", "PR sizes", "How PRs are sorted by size."]]);
+  const bsecs = [...new Set((S.rules.catalog ?? []).filter((r) => r.key?.startsWith("builder.")).map(secName))];
+  agentRules("rulesB", bsecs.map((n) => [n, SEC_TITLE[n] ?? n, SEC_DESC[n] ?? ""]));
+  drawerSync();
+}
+function drawerSync() {
+  const parts = location.hash.slice(1).split("/"), f = route().p === "agents" ? FEATURES.find((x) => x[0] === parts[2]) : null;
+  const d = $("drawer"); if (!d) return;
+  d.hidden = !f; $("dscrim").hidden = !f;
+  if (!f || !S?.rules) return;
+  if (document.activeElement?.matches?.("input,select,textarea") && d.contains(document.activeElement)) return;
+  $("drawerT").textContent = f[2];
+  $("drawerX").href = $("drawerOk").href = "#agents/" + agentTab();
+  V("drawerB").html = f[5].map(ruleByKey).filter((r) => r && ruleVis(r)).map((r) => mCardDeps(r)).join("") || '<div class="empty">Nothing to set</div>';
+}
+$("dscrim").onclick = () => { location.hash = "#agents/" + agentTab(); };
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("drawer").hidden) location.hash = "#agents/" + agentTab(); });
 function agentCards() {
   const one = (part, name, icon, cur, checked) => {
     const c = S.control?.[part]; if (!c) return "";
@@ -2110,16 +2179,22 @@ async function loadHelp() {
   helpScroll();
 }
 function crumbs(p) {
-  const sub = p === "settings" ? SET_ALL.find(([id]) => id === setSub()) : p === "work" ? [workTab(), WORK_TABS[workTab()]] : null;
+  const sub = p === "settings" ? SET_ALL.find(([id]) => id === setSub()) : p === "work" ? [workTab(), WORK_TABS[workTab()]] : p === "agents" ? [agentTab(), AGENT_TABS[agentTab()]] : null;
   $("ptitle").innerHTML = sub ? `<a href="#${p}">${esc(PAGES[p])}</a><span aria-hidden="true">›</span><span>${esc(sub[1])}</span>` : esc(PAGES[p]);
 }
-const OLD_PAGES = { "follow-up": "work/upnext", activity: "work/done" };
+const OLD_PAGES = { "follow-up": "work/upnext", activity: "work/done", reviews: "agents/reviewer", builder: "agents/builder" };
 const WORK_TABS = { running: "Running", upnext: "Up next", done: "Done" };
+const AGENT_TABS = { reviewer: "Reviewer", builder: "Builder" };
+const agentTab = () => Object.hasOwn(AGENT_TABS, route().sec) ? route().sec : "reviewer";
 const workTab = () => Object.hasOwn(WORK_TABS, route().sec) ? route().sec : "running";
 function show(keepScroll) {
-  const old = OLD_PAGES[location.hash.slice(1).split("/")[0]];
+  const hp = location.hash.slice(1).split("/"), moved = hp[0] === "settings" && { posting: "agents/reviewer", models: "agents/reviewer", fallback: "agents/reviewer", builder: "agents/builder" }[hp[1]];
+  if (moved) { location.replace("#" + moved); return; }
+  const old = OLD_PAGES[hp[0]];
   if (old) { location.replace("#" + old); return; }
   const p = route().p;
+  if (p === "agents") { const at = agentTab(); document.querySelectorAll("[data-atab]").forEach((e) => { e.hidden = e.dataset.atab !== at; }); document.querySelectorAll("[data-at]").forEach((a) => { a.classList.toggle("sel", a.dataset.at === at); a.setAttribute("aria-selected", a.dataset.at === at); }); }
+  drawerSync();
   if (p === "work") { const wt = workTab(); document.querySelectorAll("[data-wtab]").forEach((e) => { e.hidden = e.dataset.wtab !== wt; }); document.querySelectorAll("[data-wt]").forEach((a) => { a.classList.toggle("sel", a.dataset.wt === wt); a.setAttribute("aria-selected", a.dataset.wt === wt); }); }
   document.querySelectorAll(".page").forEach((s) => s.classList.toggle("on", s.id === "p-" + p));
   document.querySelectorAll("nav a").forEach((a) => { a.classList.toggle("cur", a.dataset.p === p); if (a.dataset.p === p) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
@@ -2751,7 +2826,7 @@ document.addEventListener("click", (ev) => {
   const sub = ev.target.closest(".tg .sub.long"); if (sub) { const o = sub.classList.toggle("open"); sub.setAttribute("aria-expanded", String(o)); if (o) subOpen.add(sub.dataset.k); else subOpen.delete(sub.dataset.k); return; }
   if (ev.target.closest("[data-theme-cycle]")) { const order = ["dark", "light", "auto"], cur = document.documentElement.dataset.theme || "dark"; return setTheme(order[(order.indexOf(cur) + 1) % 3]); }
   const stp = ev.target.closest("[data-stp]");
-  if (stp) { const i = stp.dataset.stp.lastIndexOf(":"), key = stp.dataset.stp.slice(0, i), d = Number(stp.dataset.stp.slice(i + 1)), inp = [...document.querySelectorAll("#rules input[data-rule]")].find((x) => x.dataset.rule === key); if (inp) { const lo = Number(inp.min), hi = Number(inp.max), n = Math.min(hi, Math.max(lo, (Number(inp.value) || 0) + d)); if (String(n) !== inp.value) { inp.value = String(n); inp.dispatchEvent(new Event("change", { bubbles: true })); } } return; }
+  if (stp) { const i = stp.dataset.stp.lastIndexOf(":"), key = stp.dataset.stp.slice(0, i), d = Number(stp.dataset.stp.slice(i + 1)), inp = stp.closest(".mstep")?.querySelector("input[data-rule]"); if (inp) { const lo = Number(inp.min), hi = Number(inp.max), n = Math.min(hi, Math.max(lo, (Number(inp.value) || 0) + d)); if (String(n) !== inp.value) { inp.value = String(n); inp.dispatchEvent(new Event("change", { bubbles: true })); } } return; }
   const t = ev.target.closest("[data-sview],[data-sreset],[data-theme-set],[data-clock-set]"); if (!t) return;
   if (t.dataset.clockSet) { try { localStorage.setItem("pitwall-clock", t.dataset.clockSet); } catch {} lookCard(); render(); return; }
   if (t.dataset.sview) { setView = t.dataset.sview; return rulesPage(); }
