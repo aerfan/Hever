@@ -4,6 +4,7 @@
 //   2. optionally one `codex exec` second look (read-only sandbox), answer in codex.md, log in codex.log
 // Each step has a hard time limit and is killed after `silenceMinutes` without any output. A heartbeat file is
 // written every 20 seconds. At the end it writes done.json; the next tick reads it.
+import { recordRun } from "../core/efficiency.mjs";
 import { guidance } from '../core/guidance.mjs';
 import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -110,6 +111,7 @@ async function primaryReview() {
   }
 }
 const primary = await primaryReview();
+recordRun({repo:job.repo,kind:"review",model:job.model,logFile,ok:primary.code===0,assisted:!!job.assisted});
 result.primary = primary;
 if (!cli) result.claude = primary;
 if (primary.reason === "ok" && job.codex) {

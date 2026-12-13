@@ -447,3 +447,28 @@ Setup reports managedPrimary when primaryRepo is configured. Starter actions tha
 Local config projectBuildTargets maps owner/name to an integration branch. Only advertise entries supported by your installed adapter. With projectDrafts enabled, local Setup can switch those entries to build mode. The projects record includes base. The project worker requires a controller-supplied publish callback. It receives a job, folder, verified result and current() guard. The controller must verify identity, branch, claims, checks, assignment and no existing work again before pushing a new branch or creating a PR. Return a confirmed PR number. No merge is requested. A local-only result cannot be promoted automatically.
 
 Project adapters can use core/project-routing.mjs to validate paginated discussions and select independent routes for each stage. Supply eligible routes only, recheck controls inside the guard and report model, reason and coverage in the work detail. Keep prompts and discussions outside dashboard state.
+
+### Local AI efficiency
+
+GET /api/efficiency returns mode, runs, assisted, at (last log time in milliseconds),
+tokens (input including cached input plus output), cache (read tokens), metered,
+cost (reported USD), priced, byModel counts and groups by repo and kind. Groups report run and
+tool counts, repeated failure sequences, model labels, check hints and optional
+tool candidates. Completed means the runner reported a successful model result.
+Review approval and publication are tracked separately. No savings are inferred.
+
+POST /api/efficiency takes exactly {"mode":"assist"}, {"mode":"observe"} or
+{"mode":"off"} with the same origin and JSON requirements as other controls.
+The demo uses memory. Assist is the default. Observe only collects summaries.
+Off preserves existing summaries and suppresses new recording and hints.
+In-flight prompts are unchanged. The mode is stored in efficiency-mode.json.
+
+Runners can import hint(repo, kind) and recordRun({repo,kind,model,logFile,ok,assisted})
+from core/efficiency.mjs. Use a unique final log per job. Pass a trusted repository
+slug and job kind. The starter jobs include guidance before recording the prompt, for both
+file and stdin providers. Claude stream-json and Codex JSONL usage are supported. Unreported usage
+stays unknown. Logs above 8 MiB are skipped. Up to 200 summaries from the last
+30 days are used in PITWALL_DATA/efficiency-runs. Older entries are removed on
+the next recording. Only fixed check names repeated across three successful runs
+without a failure in the latest 30 qualify. Ten completed runs offering an unused
+optional tool allow a suggestion. No tools, settings or job permissions change.

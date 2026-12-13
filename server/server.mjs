@@ -27,6 +27,15 @@ const DATA = process.env.PITWALL_DATA || (DEMO ? join(tmpdir(), "pitwall-demo") 
 if (!DEMO) try { mkdirSync(DATA, { recursive: true }); } catch {} // first run: the folder does not exist yet
 const readConfig = () => { try { return JSON.parse(readFileSync(join(DATA, "config.json"), "utf8")); } catch { return {}; } };
 const CFG = readConfig();
+import { summary as efficiency, setMode } from "../core/efficiency.mjs";
+let demoMode="assist", efficiencyCache;
+function efficiencyState() {
+  if (DEMO) return {mode:demoMode,runs:12,assisted:6,metered:12,priced:12,tokens:120500,cache:80300,cost:1.24,at:Date.now(),
+    groups:[{repo:"example/shop",kind:"review",runs:12,completed:11,calls:110,errors:5,loops:1,models:["example"],facts:["pnpm test"],unused:["NotebookEdit"]}]};
+  if (!efficiencyCache || Date.now()-efficiencyCache.time>30000)
+    efficiencyCache={time:Date.now(),value:efficiency(DATA)};
+  return efficiencyCache.value;
+}
 const extraProjects=portfolio(DATA);
 const C = join(homedir(), ".claude");
 const P = CFG.paths ?? {};
@@ -460,6 +469,20 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname === "/api/help") { let md = null; try { md = cachedFile(HELP, "utf8"); } catch {} return send(res, 200, { md }); }
     if (req.method === "GET" && url.pathname === "/api/ping") return send(res, 200, { ok: true, port: PORT });
+    if (url.pathname === "/api/efficiency") {
+      if (req.method === "GET") return send(res,200,efficiencyState());
+      if (req.method !== "POST") return send(res,405,{error:"Unsupported method"});
+      if (!originOk(req)) return send(res,403,{error:"Invalid origin"});
+      if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")) return send(res,415,{error:"JSON only"});
+      let raw="";
+      for await (const chunk of req) { raw+=chunk; if(raw.length>100) return send(res,413,{error:"Too large"}); }
+      let body;
+      try { body=JSON.parse(raw); } catch {}
+      if (!setMode(body,DATA,DEMO)) return send(res,400,{error:"Choose Assist, Observe or Off"});
+      if (DEMO) demoMode=body.mode;
+      efficiencyCache=null;
+      return send(res,200,efficiencyState());
+    }
     if (req.method === "GET" && url.pathname === "/api/state") { if (!cache.data) await refresh(); return send(res, 200, payload()); }
     if (req.method === "GET" && url.pathname === "/api/events") {
       res.writeHead(200, { ...SECURITY, "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
