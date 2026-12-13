@@ -774,6 +774,48 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 .tile span:last-child:not(.tl){font-size:12px;color:var(--dim)}.tile .up{color:var(--ok)!important}.tile .dn{color:var(--bad)!important}
 @media (max-width:820px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .acards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#p-overview{gap:20px}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:1100px){.hgrid{grid-template-columns:1fr}}
+.hcol{display:flex;flex-direction:column;gap:16px;min-width:0}
+.hch{display:flex;align-items:center;gap:8px;margin-bottom:12px}.hch h2{margin:0;font-size:15px}.hch .note{color:var(--dim);font-size:12.5px}
+.hqf{display:flex;gap:8px;margin-bottom:6px}.hqf .hin{flex:1;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);min-width:0}.hqf .hin i{color:var(--dim)}#homeRevForm .hin input{flex:1;border:0;border-radius:0;background:transparent;padding:7px 0;min-width:0;outline:none;box-shadow:none}.hqf .hin:focus-within{border-color:var(--accent)}
+.hqf[hidden]{display:none}
+.hsec{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);font-weight:650;margin:16px 0 4px}
+.hrow{position:relative;display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px;margin:0 -8px;border-radius:8px}
+.hrow:hover{background:var(--raise)}
+.hrow .n{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}.hrow .n a{color:var(--dim)}.hrow .n svg{width:16px;height:16px}
+.hrow .tt{min-width:0}.hrow .tt b{display:block;font-weight:520;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hrow .tt>span{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hrow .tt .plogo{width:12px;height:12px}
+.hrow .acts{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;gap:4px;padding-left:16px;background:linear-gradient(90deg,transparent,var(--raise) 14px);opacity:0;pointer-events:none;transition:opacity .12s}.hrow .acts:empty{display:none}.hrow:hover .acts,.hrow:focus-within .acts{opacity:1;pointer-events:auto}
+@media (hover:none){.hrow .acts{position:static;transform:none;background:none;padding:0;opacity:1;pointer-events:auto}}
+@media (max-width:640px){.hrow{grid-template-columns:44px minmax(0,1fr) auto}.hrow .acts{position:static;transform:none;background:none;padding:0;opacity:1;pointer-events:auto;grid-column:2/-1;grid-row:2}}
+.hnone{color:var(--dim);font-size:13px;padding:6px 0}
+.hmore{display:inline-block;font-size:12.5px;color:var(--dim);margin-top:4px}
+.hidle{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px dashed var(--line);border-radius:10px;color:var(--dim);font-size:13.5px}.hidle>i{font-size:19px}.hidle>div{min-width:0}
+.hlive{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line2);border-radius:10px;background:var(--bg)}
+.hlt{display:flex;align-items:center;gap:8px;min-width:0}.hln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.hlm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--dim)}.hlm .plogo{width:14px;height:14px}
+.hla{display:flex;align-items:center;gap:6px}
+.hlive .wmeter,.hlive .meter{margin:0}
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line2);border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.kp a{background:var(--panel);padding:12px 14px;color:var(--fg);min-width:0}.kp a:hover{background:var(--raise);text-decoration:none}
+.kp small{display:block;font-size:12px;color:var(--dim)}.kp small.up{color:var(--ok)}.kp small.dn{color:var(--warn)}
+.kp b{display:block;font-size:24px;font-weight:650;line-height:1.25;font-variant-numeric:tabular-nums}
+.kp svg{display:block;width:100%;height:22px;margin-top:6px}
+.lims{display:flex;flex-direction:column;gap:6px}
+.lr{display:flex;flex-direction:column;gap:6px;padding:8px;margin:0 -8px;border-radius:8px;color:var(--fg)}.lr:hover{background:var(--raise);text-decoration:none}
+.lr .lt{display:flex;align-items:center;gap:8px;min-width:0}.lr .lt b{font-weight:600}.lr .lt .pill{font-size:11px}
+.lr .pc{font-size:12.5px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}.lr .pc b{color:var(--fg);font-weight:600}
+.lr .lb{display:flex;flex-direction:column;align-items:stretch;gap:4px}.lr .lb .hbar{width:100%}
+.hbar{position:relative;display:block;height:5px;border-radius:3px;background:var(--line2)}.hbar i{position:absolute;inset:0 auto 0 0;border-radius:3px}.hbar em{position:absolute;top:-3px;width:2px;height:11px;border-radius:1px;background:var(--fg);opacity:.55}
+.lr .lm{font-size:12px;color:var(--dim)}
+.hfoot{font-size:12.5px;color:var(--dim);border-top:1px solid var(--line2);padding-top:10px;margin-top:8px}.hfoot[hidden]{display:none}
+.hchip{position:relative}.hchip>summary{list-style:none;display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--dim);cursor:pointer;white-space:nowrap}.hchip>summary::-webkit-details-marker{display:none}.hchip>summary:hover{color:var(--fg)}.hchip>summary .t{opacity:.7}.hchip>summary i{font-size:12px}
+.hpop{position:absolute;top:calc(100% + 8px);left:0;z-index:70;min-width:320px;max-width:min(520px,90vw);padding:12px 14px;background:var(--raise);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0/.25)}
+.hpoph{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:8px}
+.hpop .chips{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+@media (max-width:720px){.hchip>summary .t{display:none}.hpop{left:auto;right:-60px}}
+
 @media (max-width:820px){.acards{grid-template-columns:1fr}}
 .acard{display:flex;flex-direction:column;gap:10px}
 .ach{display:flex;align-items:center;gap:10px}.ach b{font-size:15px}
@@ -1055,6 +1097,7 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
       <div class="crumbs" role="navigation" aria-label="Breadcrumb"><a href="#overview">Pitwall</a><span aria-hidden="true">›</span><h1 id="ptitle">Home</h1></div>
       <span class="pill info" id="demoPill" hidden title="Made-up data: nothing here is real and the buttons change only this demo">Demo data</span>
       <span class="live"><span class="dot" id="liveDot"></span><span id="upd">Loading…</span></span>
+      <details class="hchip" id="hchip" hidden><summary id="hchipSum" aria-label="Health checks"></summary><div class="hpop"><div class="hpoph">Health<a class="qh" href="#help/health" aria-label="How Health works" title="How Health works">?</a></div><div id="health"></div></div></details>
       <a class="pill warn supill" id="setupPill" href="#setup" hidden></a>
     </div>
     <div class="ctl">
@@ -1079,13 +1122,23 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
     <div class="control-note" id="controlNote" role="status" hidden></div>
     <div class="card" id="loadErr" hidden style="margin:20px 24px 0"><b>The panel could not load its data.</b><p class="dim" style="margin:6px 0 10px">The panel server did not answer. It keeps trying every 5 seconds.</p><button id="retryBtn">Retry now</button></div>
     <section class="page" id="p-overview">
-      <div><div class="sh"><h2>Needs you</h2><a class="qh" href="#help/needs-you" aria-label="How Needs you works" title="How Needs you works">?</a><span class="note" id="needsNote"></span></div><div class="needs" id="needs" aria-live="polite"></div>
+      <div id="needsWrap" hidden><div class="sh"><h2>Needs you</h2><a class="qh" href="#help/needs-you" aria-label="How Needs you works" title="How Needs you works">?</a><span class="note" id="needsNote"></span></div><div class="needs" id="needs" aria-live="polite"></div>
         <details class="more" id="needsMore" hidden><summary id="needsMoreSum"></summary><div class="needs" id="needsQuiet"></div></details></div>
       <div class="acards" id="agentCards"></div>
-      <div class="tiles" id="kpis"></div>
+      <div class="hgrid">
+        <div class="card hq">
+          <div class="hch"><h2>Review queue</h2><span class="sp"></span><a class="note" href="#work/upnext">Open Work →</a></div>
+          <form class="hqf" id="homeRevForm" onsubmit="return false"><label class="sr" for="homePr">Review a PR</label><span class="hin"><i class="ph ph-git-pull-request" aria-hidden="true"></i><input id="homePr" type="text" placeholder="Review a PR: number or link" autocomplete="off"></span><button type="submit" class="primary" data-act="homereview">Queue review</button></form>
+          <div class="hsec">Up next<span id="homeUpN"></span></div><div id="homeUp"></div>
+          <div class="hsec">Latest results</div><div id="homeDone"></div>
+          <div class="hsec" id="prLineH" hidden>Your open PRs</div><div id="prLine" hidden></div>
+        </div>
+        <div class="hcol">
+          <div class="card"><div class="hch"><h2>Today</h2><span class="note">vs your 7-day average</span></div><div class="kp" id="kpis"></div></div>
+          <div class="card"><div class="hch"><h2>Limits</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><span class="sp"></span><a class="note" href="#usage">Usage →</a></div><div class="lims" id="meters"></div><div class="lline" id="limitLine" aria-live="polite" hidden></div><div class="hfoot" id="limFoot" hidden></div></div>
+        </div>
+      </div>
       <div id="providerSummary" hidden></div>
-      <div><div class="sh"><h2>Limits</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><a class="note" href="#usage">Usage by account</a></div><div class="mrow" id="meters"></div><div class="lline" id="limitLine" aria-live="polite" hidden></div><div class="lline" id="prLine" hidden></div></div>
-      <div><div class="sh"><h2>Health</h2><a class="qh" href="#help/health" aria-label="How Health works" title="How Health works">?</a></div><div id="health"></div></div>
       <div class="card" id="placesCard" hidden><div class="sh"><h2>Open the apps</h2><span class="note">Local and remote links</span></div><div id="places"></div></div>
     </section>
     <section class="page" id="p-work">
@@ -1603,11 +1656,11 @@ function prLine() {
     changes ? `${changes} with changes requested` : "", review ? `${review} waiting for review` : "", drafts ? `${drafts} draft${drafts > 1 ? "s" : ""}` : ""].filter(Boolean);
   const repo = (ps[0]?.url ?? "").match(/github\.com\/([^/]+\/[^/]+)\//)?.[1];
   const link = new Set(ps.map(p=>p.url?.split("/pull/")[0])).size>1?'<a href="#work/upnext">View all repositories</a>':repo ? `<a href="https://github.com/${esc(repo)}/pulls/@me" target="_blank" rel="noopener">open on GitHub</a>` : "";
-  el.innerHTML = `<div class="allgood ${other > 0 ? "stale" : ""}">${ICON[other > 0 ? "warn" : "ok"]}<span>${esc(`Your open PRs: ${ps.length}. ${parts.join(", ")}.`)}</span>${link}</div>`;
+  el.innerHTML = `<div class="hrow"><span class="n">${ICON[other > 0 ? "warn" : "ok"]}</span><span class="tt"><b>${esc(`${ps.length} open: ${parts.join(", ")}.`)}</b></span><span></span><span>${link}</span></div>`;
   el.hidden = false;
 }
 function overview(x) {
-  try { prLine(); } catch {}
+  try { prLine(); $("prLineH").hidden = $("prLine").hidden; } catch {}
   const all = S.needsYou ?? [], nl = all.filter((n) => !quiet(n)), qt = all.filter(quiet), nolive = notLive();
   // Each card: who is on it (fixing itself / waiting on someone / needs you), the status line, and safe buttons.
   const OWN = { auto: ["info", "Fixing itself"], waiting: ["mute", "Waiting on someone"], you: ["warn", "Needs you"] };
@@ -1622,20 +1675,17 @@ function overview(x) {
   const card = (n) => { const [cls, lbl] = OWN[n.owner] ?? OWN.you, sev = n.severity === "high" ? "bad" : "warn", text = String(n.text ?? "Something needs a look"); return `<div class="need ${sev}"><span class="ic">${ICON[sev]}</span><div><b title="${esc(text)}">${esc(tidy(text))}</b>
       <p><span class="pill ${cls}">${lbl}</span> ${esc(tidy(n.status ?? n.fix ?? ""))}</p>${handoffLine(n.handoff, ext)}${(n.actions ?? []).length ? `<div class="row">${n.actions.map(btn).join("")}</div>` : safeUrl(n.link) ? `<div class="row">${ext(n.link, "Open")}</div>` : ""}</div><span class="since">${n.since ? "since " + when(n.since) : ""}</span></div>`; };
   $("needsNote").textContent = nl.length ? `${nl.length} open` : "";
-  V("needs").html = nl.length ? nl.map(card).join("")
-    : nolive ? `<div class="allgood stale">${ICON.warn}<span>Can't tell right now: the page is not live.</span></div>`
-    : `<div class="allgood">${ICON.ok}<span>All clear</span><span class="dim">checked ${hm(x.at ?? S.servedAt)}</span></div>`;
+  const capRow = (S.health ?? []).find((c) => /^Reviews started/.test(c.name ?? "")), capM = String(capRow?.text ?? "").match(/(\d+) of (\d+)/), waitingN = unList("review").filter((u) => u.status !== "active").length;
+  const capHit = capM && +capM[1] >= +capM[2] && waitingN;
+  const capCard = capHit ? `<div class="need warn"><span class="ic">${ICON.warn}</span><div><b>Review starts are at the daily cap: ${esc(capM[1])} of ${esc(capM[2])} in 24 h.</b><p>${waitingN} PR${waitingN === 1 ? "" : "s"} wait${waitingN === 1 ? "s" : ""} until a start frees up. Raise the cap or let ${waitingN === 1 ? "it" : "them"} wait.</p><div class="row"><a class="btn" href="#agents/reviewer/post">Change cap</a></div></div><span class="since"></span></div>` : "";
+  V("needs").html = capCard + nl.map(card).join("");
+  $("needsWrap").hidden = !nl.length && !capHit && !qt.length;
   $("needsMore").hidden = !qt.length;
   $("needsMoreSum").textContent = `${qt.length} more: fixing itself or waiting`;
   V("needsQuiet").html = qt.map(card).join("");
 
-  // Limits: one compact tile per account, from the same reading as the Limits page.
-  const ac = S.accounts ?? [], cx = S.usage?.codex;
-  const tile = (name, parts, m) => `<a href="#usage"><b class="ptitle">${plogo(provOf(name))}${esc(name)}</b><span>${parts}</span><span class="m">${esc(m)}</span></a>`;
-  V("meters").html = ac.map((a) => a.usageError ? tile("Claude " + a.key, '<span class="pill mute">not read</span>', "usage could not be read")
-      : tile("Claude " + a.key, `<span class="pill ${tone(a.fiveHour)}">5 h ${pc(a.fiveHour)}</span> <span class="pill ${tone(a.week)}">week ${pc(a.week)}</span>`, `5 h resets ${a.fiveResets ? hm(a.fiveResets) : "?"} · week resets ${a.weekResets ? when(a.weekResets) : "?"}`)).join("")
-    + (cx ? tile("Codex", `<span class="pill ${tone(cx.week)}">week ${pc(cx.week)}</span>`, `week resets ${cx.weekResets ? when(cx.weekResets) : "?"}`) : "")
-    || '<div class="empty">No reading yet</div>';
+  homeLimits();
+  homeQueue(x);
 
   const h = [], st = S.stack, k = x.keeper, ph = S.phone;
   if (!S.demo && !S.setup) h.push(["Brain", S.stale ? "r" : x.at ? "g" : "a", S.stale ? "not answering" : x.at ? "answered " + hm(x.at) : "waiting"]);
@@ -1657,11 +1707,10 @@ function overview(x) {
   // Problems first; when every check is fine they fold into one line (open state survives the refresh).
   const rank = { r: 0, a: 1 }, sorted = [...h].sort((p, q) => (rank[p[1]] ?? 2) - (rank[q[1]] ?? 2));
   const chips = `<div class="chips">${sorted.map(([n, c, t, url]) => { const w = safeUrl(url); return w && !pcOnly(w) ? `<a class="chip" href="${esc(w)}" target="_blank" rel="noopener" style="color:var(--fg)">${dot(c)}${esc(n)} <span class="t">${esc(t)} ↗</span></a>` : `<span class="chip">${dot(c)}${esc(n)} <span class="t">${esc(t)}${w ? " (PC only)" : ""}</span></span>`; }).join("")}</div>`;
-  const wasOpen = $("health").querySelector("details")?.open;
-  // Never a green all-clear while the page is not live: the checks are old news.
-  V("health").html = !h.length ? `<div class="empty">No checks yet</div>`
-    : h.every((c) => c[1] === "g") ? `<details class="hz"${wasOpen ? " open" : ""}><summary class="chip">${dot(nolive ? "a" : "g")}${nolive ? `Last known: all ${h.length} checks were OK` : `All ${h.length} checks OK`}<span class="t"></span></summary>${chips}</details>`
-    : chips;
+  const hBad = h.filter((c) => c[1] === "r").length, hWarn = h.filter((c) => c[1] === "a").length;
+  $("hchip").hidden = route().p !== "overview";
+  V("hchipSum").html = `${dot(nolive ? "a" : hBad ? "r" : hWarn ? "a" : "g")}<span>${!h.length ? "No checks yet" : nolive ? "Not live: last known checks" : hBad ? `${hBad} check${hBad === 1 ? "" : "s"} failing` : hWarn ? `${hWarn} check${hWarn === 1 ? "" : "s"} to look at` : `All clear · ${h.length} checks OK`}</span><span class="t">${esc(hm(x.at ?? S.servedAt))}</span><i class="ph ph-caret-down" aria-hidden="true"></i>`;
+  V("health").html = !h.length ? `<div class="empty">No checks yet</div>` : chips;
 
   // What runs where: the controller lists each app with its link; a down one is shown but not clickable.
   const pl = Array.isArray(S.places) ? S.places : [];
@@ -1676,10 +1725,14 @@ function overview(x) {
   const waiting = (S.builderDetail?.openPrs ?? []).length;
   const td = (x.stats ?? []).at(-1) ?? {}, prev = (x.stats ?? []).slice(-8, -1);
   const avg = (k) => prev.length ? prev.reduce((a, d) => a + num(d, k), 0) / prev.length : null;
-  const tl = (label, keys, href) => { const n = keys.reduce((a, k) => a + num(td, k), 0), av = prev.length ? keys.reduce((a, k) => a + avg(k), 0) : null;
-    const d = av == null || !x.stats?.length ? "" : n > av ? `<span class="up">↑ ${(n - av).toFixed(1).replace(/\.0$/, "")} vs 7-day avg</span>` : n < av ? `<span class="dn">↓ ${(av - n).toFixed(1).replace(/\.0$/, "")} vs 7-day avg</span>` : '<span>same as 7-day avg</span>';
-    return `<a class="tile" href="${href}"><span class="tl">${esc(label)}</span><b>${x.stats?.length ? n : "–"}</b>${d}</a>`; };
-  V("kpis").html = tl("Reviews today", ["approve", "changes", "comment"], "#work/done") + tl("Approved", ["approve"], "#work/done") + tl("Changes requested", ["changes"], "#work/done") + tl("Builds", ["ok", "failed"], "#work/done");
+  const days7 = (x.stats ?? []).slice(-7), spark = (keys) => { const v = days7.map((d) => keys.reduce((a, k) => a + num(d, k), 0)), m = Math.max(1, ...v); return v.length > 1 && v.some(Boolean) ? `<svg viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--ok)" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round" points="${v.map((n, i) => `${(i / (v.length - 1) * 100).toFixed(1)},${(20 - n / m * 18).toFixed(1)}`).join(" ")}"/></svg>` : ""; };
+  const cmp = (keys) => { const n = keys.reduce((a, k) => a + num(td, k), 0), av = prev.length ? keys.reduce((a, k) => a + avg(k), 0) : null; if (av == null) return ""; const d = Math.round(n - av); return d > 0 ? `<small class="up">↑ ${d} more than usual</small>` : d < 0 ? `<small class="dn">↓ ${-d} fewer than usual</small>` : "<small>about usual</small>"; };
+  const tdN = (keys) => keys.reduce((a, k) => a + num(td, k), 0), revT = tdN(["approve", "changes", "comment"]), w7 = (keys) => days7.reduce((a, d) => a + keys.reduce((b, k) => b + num(d, k), 0), 0), b14 = (x.stats ?? []).slice(-14).reduce((a, d) => a + num(d, "ok") + num(d, "failed"), 0);
+  const kt = (label, n, sub, keys) => `<a href="#work/done"><small>${esc(label)}</small><b>${x.stats?.length ? n : "–"}</b>${sub}${keys ? spark(keys) : ""}</a>`;
+  V("kpis").html = kt("Reviews", revT, cmp(["approve", "changes", "comment"]), ["approve", "changes", "comment"])
+    + kt("Approved", tdN(["approve"]), revT ? `<small>${Math.round(tdN(["approve"]) / revT * 100)}% of today's reviews</small>` : "<small>none yet today</small>", ["approve"])
+    + kt("Changes requested", tdN(["changes"]), w7(["changes"]) ? `<small>${w7(["changes"])} this week</small>` : "<small>none this week</small>", w7(["changes"]) ? ["changes"] : null)
+    + kt("Builds", tdN(["ok", "failed"]), b14 ? `<small>${tdN(["failed"])} failed today</small>` : "<small>none in 14 days</small>", b14 ? ["ok", "failed"] : null);
 
   if (x.stats) {
     const sr = x.stats.slice(-URANGE), rs = (k) => sr.reduce((a, d) => a + num(d, k), 0);
@@ -2603,17 +2656,74 @@ document.addEventListener("keydown", (ev) => {
   if (Date.now() - gKey < 1200) { const h = { h: "#overview", w: "#work", a: "#agents", u: "#usage", s: "#settings" }[ev.key.toLowerCase()]; gKey = 0; if (h) { ev.preventDefault(); location.hash = h; } }
 });
 function agentCards() {
-  const one = (part, name, icon, cur, checked) => {
+  const one = (part, name, icon, body) => {
     const c = S.control?.[part]; if (!c) return "";
     const st = c.state ?? "?", tone = st === "on" ? "ok" : st === "paused" ? "warn" : st === "stopped" ? "bad" : "mute";
     const btn = metered(c) ? '<span class="pill warn">Quota pause</span>' : st === "on" ? `<button class="small" data-do="pause:${part}"><i class="ph ph-pause" aria-hidden="true"></i>Pause</button>` : `<button class="small go" data-do="resume:${part}"><i class="ph ph-play" aria-hidden="true"></i>Resume</button>`;
-    return `<div class="card acard"><div class="ach"><span class="aic"><i class="ph ${icon}" aria-hidden="true"></i></span><b>${name}</b><span class="pill ${tone}">${st === "on" ? "Running" : esc(st[0].toUpperCase() + st.slice(1))}</span><span class="sp"></span>${btn}</div><div class="acur">${cur}</div><div class="ameta">${checked != null ? "Checked " + ago(checked) + " · " : ""}<a href="#work/running">Work</a></div></div>`;
+    return `<div class="card acard"><div class="ach"><span class="aic"><i class="ph ${icon}" aria-hidden="true"></i></span><b>${name}</b><span class="pill ${tone}">${st === "on" ? "On" : esc(st[0].toUpperCase() + st.slice(1))}</span><span class="sp"></span>${btn}</div>${body}</div>`;
   };
-  const prs = (S.watcher?.prs ?? []).filter((p) => p.status === "active");
-  const rv = prs.length ? prs.map((p) => `${p.repo ? lk("https://github.com/" + p.repo + "/pull/" + p.n, esc(p.repo.split("/").pop() + " #" + p.n)) : prL(p.n)} <span class="dim">${esc(tidy(p.title ?? ""))}</span>`).join("<br>") : '<span class="dim">Idle</span>';
+  const checked = (m) => m != null ? `Checked ${ago(m)}` : "";
+  const idle = (icon, text, sub, action) => `<div class="hidle"><i class="ph ph-${icon}" aria-hidden="true"></i><div><div>${text}</div>${sub ? `<div class="small dim">${sub}</div>` : ""}</div><span class="sp"></span>${action}</div>`;
+  const live = (pill, title, meta, meter, acts) => `<div class="hlive"><div class="hlt"><span class="pill info">${esc(pill)}</span><span class="hln">${title}</span></div>${meta ? `<div class="hlm">${meta}</div>` : ""}${meter}<div class="hla">${acts}</div></div>`;
+  const ids = new Set(), act = [...(S.watcher?.prs ?? []), ...unList("review")].filter((p) => p.status === "active" && !ids.has(p.target ?? p.n) && ids.add(p.target ?? p.n));
+  const waiting = unList("review").filter((u) => u.status !== "active"), capRow = (S.health ?? []).find((c) => /^Reviews started/.test(c.name ?? "")), capM = String(capRow?.text ?? "").match(/(\d+) of (\d+)/);
+  const rv = act.length ? act.map((p) => {
+    const rs = S.settings ?? {}, model = p.model ?? (/critical|design/.test(p.lane ?? "") ? rs["review.criticalModel"] : rs["review.model"]), who = p.provider ?? runBy(model, p.account), t = p.progress ?? {};
+    const el = Number.isFinite(t.elapsedSec) ? t.elapsedSec : Number.isFinite(p.elapsed) ? p.elapsed * 60 : null, ty = Number.isInteger(t.samples) && t.samples >= 5 && Number.isFinite(t.typicalMin) ? t.typicalMin * 60 : Number.isFinite(p.typical) ? p.typical * 60 : null;
+    const title = `${p.repo?.includes("/") ? lk("https://github.com/" + p.repo + "/pull/" + p.n, "#" + esc(p.n)) : prL(p.n, p.repo)} ${esc(tidy(p.title ?? ""))}`;
+    const meta = [who ? `${plogo(provOf(who))}${esc(who)}` : "", esc(p.label ?? t.lastStep ?? p.step ?? ""), el != null ? esc(Math.max(1, Math.round(el / 60)) + " min") : ""].filter(Boolean).join(" · ");
+    const log = t.logFile ? `review:${t.logFile}` : `review:${+p.n}`;
+    return live("Reviewing", title, meta, notLive() ? "" : workMeter(t, el, ty), `<button class="small" data-log="${esc(log)}" data-who="${esc((p.repo ?? "") + " #" + p.n)}"><i class="ph ph-terminal-window" aria-hidden="true"></i>Live log</button>${S.monitoring ? "" : `<button class="small stop" data-do="review-stop:${esc(p.target ?? +p.n)}" data-confirm="Stop the review of PR ${+p.n} now?"><i class="ph ph-stop" aria-hidden="true"></i>Stop</button>`}<span class="sp"></span><span class="small dim">${waiting.length ? `then ${waiting.length} waiting` : checked(S.reviews?.checkedMin)}</span>`);
+  }).join("")
+    : waiting.length ? idle("hourglass-medium", capM && +capM[1] >= +capM[2] ? `Waiting: the daily start cap is used (${esc(capM[1])} of ${esc(capM[2])}).` : `${waiting.length} waiting to start.`, [esc(tidy(waiting[0].why ?? "")), checked(S.reviews?.checkedMin)].filter(Boolean).join(" · "), "")
+    : idle("moon", "Idle. Nothing to review.", checked(S.reviews?.checkedMin), S.monitoring ? "" : '<button class="small" data-homego="queue"><i class="ph ph-plus" aria-hidden="true"></i>Review a PR</button>');
   const j = S.builderDetail?.job ?? S.builder?.job, lw = localWork(S);
-  const bd = j ? `${esc(j.kind)} ${j.repo ? esc(j.repo.split("/").pop()) + " " : ""}#${esc(j.target)} <span class="dim">${esc(tidy(j.title ?? j.step ?? ""))}</span>` : lw ? esc(lw) : S.builder?.capped ? '<span class="dim">Daily cap reached</span>' : '<span class="dim">Idle</span>';
-  V("agentCards").html = one("reviews", "Reviewer", "ph-check-square", rv, S.reviews?.checkedMin) + one("builder", "Builder", "ph-wrench", bd, S.builder?.checkedMin);
+  const lwText = j ? "" : lw ? esc(lw) : "";
+  const bd = j ? live(String(j.kind ?? "Building").replace(/^./, (c) => c.toUpperCase()), `${j.repo ? esc(j.repo.split("/").pop()) + " " : ""}#${esc(j.target)} ${esc(tidy(j.title ?? ""))}`, [esc(runBy(j.model ?? j.receipt?.model, j.account)), esc(tidy(j.step ?? "")), j.elapsed != null ? esc(j.elapsed + " min") : ""].filter(Boolean).join(" · "), jobMeter(j), `<a class="btn small" href="#work/running"><i class="ph ph-terminal-window" aria-hidden="true"></i>Open in Work</a><span class="sp"></span><span class="small dim">${checked(S.builder?.checkedMin)}</span>`)
+    : lw ? idle("laptop", lwText, checked(S.builder?.checkedMin), "")
+    : S.builder?.capped ? idle("hourglass-medium", "Daily build cap reached.", checked(S.builder?.checkedMin), "")
+    : idle("moon", "Idle. No issues waiting to build.", checked(S.builder?.checkedMin), S.monitoring ? "" : '<button class="small" data-homego="build"><i class="ph ph-plus" aria-hidden="true"></i>Build an issue</button>');
+  V("agentCards").html = one("reviews", "Reviewer", "ph-check-square", rv) + one("builder", "Builder", "ph-wrench", bd);
+}
+function homeQueue(x) {
+  if (!$("homeUp")) return;
+  $("homeRevForm").hidden = !!S.monitoring;
+  const up = unList("review").filter((u) => u.status !== "active");
+  $("homeUpN").textContent = up.length ? ` · ${up.length}` : "";
+  const row = (n, title, sub, acts, pill) => `<div class="hrow"><span class="n">${n}</span><span class="tt"><b>${title}</b>${sub ? `<span>${sub}</span>` : ""}</span><span class="acts">${acts}</span>${pill}</div>`;
+  V("homeUp").html = up.length ? up.slice(0, 4).map((u) => row(u.repo?.includes("/") ? lk("https://github.com/" + u.repo + "/pull/" + u.n, "#" + esc(u.n)) : prL(u.n, u.repo), esc(tidy(u.title ?? "")) || "PR " + esc(u.n), [u.repo ? esc(String(u.repo).split("/").pop()) : "", esc(tidy(u.why ?? ""))].filter(Boolean).join(" · "),
+      S.monitoring ? "" : (u.target ? `<button class="small" data-do="review:${esc(u.target)}">Review now</button><button class="small ghost" data-do="review-stop:${esc(u.target)}" aria-label="Skip PR ${+u.n}" title="Skip until its next push"><i class="ph ph-x" aria-hidden="true"></i></button>` : doNextBtn("review", u)),
+      `<span class="pill ${u.blocked || isStuck(u) ? "warn" : "mute"}">${u.blocked ? "Blocked" : "Waiting"}</span>`)).join("") + (up.length > 4 ? `<a class="hmore" href="#work/upnext">${up.length - 4} more in Work</a>` : "")
+    : '<div class="hnone">Nothing queued.</div>';
+  const vs = new Map((x.verdicts ?? []).map((v) => ["r" + v.t + v.n, v]));
+  const done = doneRows(x).filter((r) => r.agent === "Reviewer").slice(0, 5), known = new Map();
+  for (const q of [...unList("review"), ...(S.watcher?.prs ?? []), ...(Array.isArray(S.prs) ? S.prs : []), ...(S.reviewCatalog?.rows ?? S.reviewCatalog?.prs ?? [])]) if (q?.title && (q.n ?? q.number)) known.set(String(q.repo ?? "").split("/").pop() + "#" + (q.n ?? q.number), q.title);
+  V("homeDone").html = done.length ? done.map((r) => { const v = vs.get(r.key) ?? {}, who = v.provider ?? v.by ?? (v.model ? runBy(v.model, v.account) : ""), pub = v.publication === "unverified" || v.saved ? "saved, not posted" : v.posted === false ? "not posted" : "posted";
+      return row(r.url ? lk(r.url, "#" + esc(v.n ?? "")) : esc(v.n ?? ""), esc(tidy(v.title ?? known.get(String(v.repo ?? "").split("/").pop() + "#" + v.n) ?? "")) || `${esc(String(v.repo ?? "").split("/").pop())} PR #${esc(v.n ?? "")}`, [who ? `${plogo(provOf(who))}${esc(who)}` : "", esc(when(r.t)), pub].filter(Boolean).join(" · "),
+        `${r.again ? `<button class="small" data-do="review:${esc(r.again)}">Review again</button>` : ""}${r.log ? `<button class="small ghost" data-log="${esc(r.log)}" aria-label="Log" title="Full log"><i class="ph ph-file-text" aria-hidden="true"></i></button>` : ""}${r.url ? `<a class="btn small ghost" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="Open on GitHub" title="Open on GitHub"><i class="ph ph-arrow-square-out" aria-hidden="true"></i></a>` : ""}`,
+        `<span class="pill ${r.tone}">${esc(r.word)}</span>`); }).join("") + `<a class="hmore" href="#work/done">All results in Work</a>`
+    : '<div class="hnone">No reviews in this period yet.</div>';
+}
+function homeLimits() {
+  if (!$("meters")) return;
+  const u = S.usage ?? {}, ac = S.accounts ?? [], rv = S.rules?.values ?? {}, rows = [];
+  const capV = (k, d) => { const v = Number(rv[k]); return Number.isFinite(v) ? (v > 1 ? v / 100 : v) : d; };
+  const bar = (v, col, cap) => v == null ? "" : `<span class="hbar"><i style="width:${Math.max(0, Math.min(100, v * 100)).toFixed(1)}%;background:var(${col})"></i>${cap != null && cap < 1 ? `<em style="left:${(cap * 100).toFixed(1)}%" title="Cap ${Math.round(cap * 100)}%"></em>` : ""}</span>`;
+  const p = (v) => v == null ? "?" : Math.round(v * 100) + "%";
+  const acts = [...(S.watcher?.prs ?? []), ...unList("review")].filter((q) => q.status === "active").map((q) => provOf(q.provider ?? runBy(q.model, q.account) ?? ""));
+  const row = (pid, name, role, five, week, cap, sub, blocked) => rows.push(`<a class="lr" href="#usage"><span class="lt">${plogo(pid)}<b>${esc(name)}</b>${acts.includes(pid) ? '<span class="pill info">reviewing</span>' : role ? `<span class="dim small">${esc(role)}</span>` : ""}<span class="sp"></span><span class="pc">${blocked ? `<span class="pill warn">${esc(blocked)}</span>` : `${five != null ? `5 h <b>${p(five)}</b>` : ""}${five != null && week != null ? " · " : ""}${week != null ? `week <b>${p(week)}</b>` : ""}`}</span></span><span class="lb">${bar(five, "--c-" + pid)}${bar(week, "--c-" + pid, cap)}</span>${sub ? `<span class="lm">${sub}</span>` : ""}</a>`);
+  ac.forEach((a) => a.usageError ? row("claude", "Claude " + a.key, a.role ?? "", null, null, null, "usage could not be read", "not read")
+    : row("claude", ac.length > 1 ? "Claude " + a.key : "Claude", a.role === "builder" ? "main" : a.role ?? "", a.fiveHour, a.week, capV(a.role === "builder" ? "reviewer.claudeBuildWeek" : "reviewer.caps.weekPct", null), [a.fiveResets ? "5 h resets " + hm(a.fiveResets) : "", a.weekResets ? "week resets " + when(a.weekResets) : ""].filter(Boolean).join(" · ")));
+  if (u.codex) row("codex", "Codex", "second look", u.codex.five, u.codex.week, capV("reviewer.codex.weekCap", null), u.codex.weekResets ? "week resets " + when(u.codex.weekResets) : "", /credits_depleted/.test(u.codex.blocked ?? "") ? "out of credits" : "");
+  if (u.agy) row("agy", "Antigravity", "fallback", u.agy.five, u.agy.week, capV("reviewer.fallback.agyWeekCap", null), u.agy.weekResets ? "week resets " + when(u.agy.weekResets) : "", u.agy.blocked ? "blocked" : "");
+  const o = u.openrouter;
+  if (o?.free) rows.push(`<a class="lr" href="#usage"><span class="lt">${plogo("or")}<b>OpenRouter</b><span class="dim small">free fallback</span><span class="sp"></span><span class="pc">${o.blocked ? '<span class="pill warn">day used up</span>' : `<b>${esc(o.requestsToday ?? 0)}</b> of ${esc(o.requestLimit ?? 50)} requests`}</span></span><span class="lb">${bar(Math.min(1, (o.requestsToday ?? 0) / (o.requestLimit || 50)), "--c-or")}</span><span class="lm">${esc(o.reviewsToday ?? 0)} of ${esc(o.reviewCap ?? 10)} reviews today${o.dayResets ? " · resets " + hm(o.dayResets) : ""}</span></a>`);
+  V("meters").html = rows.join("") || '<div class="empty">No reading yet</div>';
+  const ord = rv["reviewer.fallback.order"], NM = { codex: "Codex", agy: "Antigravity", opencode: "OpenRouter", openrouter: "OpenRouter" };
+  const list = (Array.isArray(ord) ? ord : typeof ord === "string" ? ord.split(/[,\s]+/) : []).filter(Boolean).map((k) => NM[k] ?? k);
+  const on = rv["reviewer.fallback.enabled"] !== false && list.length, wk = capV("reviewer.caps.weekPct", null);
+  $("limFoot").hidden = !on;
+  $("limFoot").textContent = on ? `Claude reviews${wk != null ? ` until its week hits ${Math.round(wk * 100)}%` : ""}, then ${list.join(", then ")}.` : "";
 }
 const WF = { agent: "all", status: "all", repo: "all", days: "7" }, wOpen = new Set(), wLog = new Map();
 const W_STATUS = { all: "All", approved: "Approved", changes: "Changes requested", comment: "Comment", finished: "Finished", failed: "Failed" };
@@ -2759,7 +2869,9 @@ function show(keepScroll) {
   if (p === "help" && !keepScroll) setTimeout(loadHelp); // after the script has run, like Setup
   if (!keepScroll) { $("scroll").scrollTop = 0; scrollTo(0, 0); if (p === "help" && helpState.loaded) helpScroll(); }
 }
-addEventListener("hashchange", () => { show(); if (S) render(); }); show();
+addEventListener("hashchange", () => { show(); if ($("hchip")) $("hchip").hidden = route().p !== "overview"; if (S) render(); }); show();
+document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-homego]"); if (!b) return; if (b.dataset.homego === "queue") { $("homePr")?.focus(); return; } location.hash = "#work/upnext"; setTimeout(() => { const q = $("qmenu"); if (q) { q.open = true; $("bldIssue")?.focus(); } }, 80); });
+document.addEventListener("click", (ev) => { const c = $("hchip"); if (c?.open && !c.contains(ev.target)) c.open = false; });
 function railSet(on) {
   document.querySelector(".app").classList.toggle("rail", on);
   const b = $("railBtn"); b.setAttribute("aria-label", on ? "Expand sidebar" : "Collapse sidebar"); b.title = on ? "Expand sidebar" : "Collapse sidebar";
@@ -3332,6 +3444,12 @@ document.addEventListener("click", async (ev) => {
     $("dlgBody").scrollTop = 1e9; return;
   }
   if (t.dataset.act === "note") { const n = $("bldNote").value.trim(); if (!n) { $("bldNote").focus(); return toast("Type a note first."); } return submitInput($("bldNote"), "note", [n]); }
+  if (t.dataset.act==="homereview") {
+    ev.preventDefault();
+    const input=$("homePr");
+    try { const target=reviewTarget(input.value,$("revRepo")?.value ?? "",S.reviewCatalog); return submitInput(input,"review",[target]); }
+    catch(err){input.focus();return toast(err.message,"bad");}
+  }
   if (t.dataset.act==="review") {
     ev.preventDefault();
     const input=$("revPr");
