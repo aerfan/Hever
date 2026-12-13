@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import {agreement,candidates,parse} from "./independent-check.mjs";
+const pool=[{tool:"codex",model:"one"},{tool:"codex",model:"two"},{tool:"second",model:"three"}];
+assert.deepEqual(candidates(pool,"codex one"),[pool[2],pool[1]]);
+assert.deepEqual(candidates(pool.slice(0,1),"codex one"),[]);
+assert.deepEqual(candidates(pool,"unknown author"),[]);
+const ok={complete:true,missing:[],event:"REQUEST_CHANGES",comments:[{path:"a",line:5}],agree:true};
+assert(agreement(ok,ok,ok));
+for(const patch of [{missing:["tests"]},{event:"COMMENT"},{comments:[{path:"a",line:6}]},{agree:false},{complete:false}])assert(!agreement(ok,ok,{...ok,...patch}));
+const approve={...ok,event:"APPROVE"};
+assert(!agreement(approve,approve,approve));
+assert.throws(()=>parse("ok"));
+console.log("peer checks passed");

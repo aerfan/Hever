@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- Show independent review progress and pending builder checks. Add a shared model selection and review agreement check for controllers.
+
 - Keep the manual review form and priority reviews above long queues.
 
 - Review now supports repository selection, PR links, commit-specific controls and draft progress when the controller supplies a review catalog.

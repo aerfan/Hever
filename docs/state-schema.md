@@ -401,3 +401,7 @@ The optional local builder setting `inferBuildLane` defaults to false. Explicit 
 ### Review catalog
 
 Optional reviewCatalog contains repos (trusted owner/repository names) and rows with repo, n, head, title and target (owner/repository#number@40-character-lowercase-commit). The controller rechecks repository, PR status and commit before acting. Ambiguous numbers require a repository. watcher.prs and upNext.review carry status, why and optional draft provider. A draft is local evidence only. No model or command can be supplied by the form. Without a catalog the number-only form is retained.
+
+### Independent checks
+
+A review row can set verifying to true while the independent checker runs. The why field describes its progress or the hold. Optional builderChecks lists prepared issues with n, by, checker and phase. Display values are advisory. Controllers retain exclusive responsibility for tests, evidence, permissions and publication.

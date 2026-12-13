@@ -1102,7 +1102,7 @@ function reviewSelector() {
 function reviewRow(p) {
   if(S.reviewCatalog && p.target) {
     const active=p.status==="active";
-    return '<div class="item" style="flex-wrap:wrap"><span class="pill '+(active?'ok':'mute')+'">'+esc(p.preparing?'preparing':p.provider?'drafting':p.status)+'</span><div style="min-width:0;flex:1 1 220px;overflow-wrap:anywhere"><div class="title2">'+lk("https://github.com/"+p.repo+"/pull/"+p.n,p.repo.split("/").pop()+" #"+p.n)+' '+esc(p.title)+'</div><div class="sub">'+esc(p.why)+' · '+esc(p.head.slice(0,8))+'</div></div><div class="meta">'+(active?'':'<button class="small go" data-do="review:'+esc(p.target)+'">Do next</button>')+'<button class="small ghost" data-do="review-stop:'+esc(p.target)+'">'+(active?'Stop':'Skip')+'</button></div></div>';
+    return '<div class="item" style="flex-wrap:wrap"><span class="pill '+(active?'ok':'mute')+'">'+esc(p.verifying?'verifying':p.preparing?'preparing':p.provider?'drafting':p.status)+'</span><div style="min-width:0;flex:1 1 220px;overflow-wrap:anywhere"><div class="title2">'+lk("https://github.com/"+p.repo+"/pull/"+p.n,p.repo.split("/").pop()+" #"+p.n)+' '+esc(p.title)+'</div><div class="sub">'+esc(p.why)+' · '+esc(p.head.slice(0,8))+'</div></div><div class="meta">'+(active?'':'<button class="small go" data-do="review:'+esc(p.target)+'">Do next</button>')+'<button class="small ghost" data-do="review-stop:'+esc(p.target)+'">'+(active?'Stop':'Skip')+'</button></div></div>';
   }
   const rs = S.settings ?? {}, model = p.model ?? (/critical|design/.test(p.lane ?? "") ? rs["review.criticalModel"] : rs["review.model"]), w = runBy(model, p.account);
   const pc = p.typical && p.elapsed != null ? Math.min(100, Math.round((p.elapsed / p.typical) * 100)) : null, act = p.status === "active";
@@ -1196,7 +1196,7 @@ function builder(x) {
   const badge = c.state === "paused" ? '<span class="pill warn">New starts paused</span>' : statePill(c.state);
   V("bldState").html = badge + (c.light && c.state === "on" ? ' <span class="pill warn">' + (c.quotaLimited ? "Provider limits" : "Limited mode") + '</span>' : "") + (b.capped ? ' <span class="pill warn">daily limit</span>' : "");
   $("bldHead").textContent = `${work}${b.pausedUntil && !c.quotaLimited ? " · New jobs paused until " + b.pausedUntil + " " + UI.tzLabel : ""}${b.capped ? `, ${b.capped.starts} of ${b.capped.max} job starts used in 24 h: the next can start at ${b.capped.freesAt}` : ""} · ${b.eligible == null ? "Eligibility not checked" : plural(b.eligible, "eligible issue")}`;
-  V("bldCtl").html = ctl("builder");
+  V("bldCtl").html = ctl("builder") + (S.builderChecks?.length ? '<div class="list" aria-label="Prepared changes">'+S.builderChecks.map(x=>'<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><strong>Issue #'+esc(x.n)+'</strong><div class="sub">'+esc([x.by,x.checker].filter(Boolean).join(" → "))+'</div><div class="sub">'+esc(x.phase)+'</div></div></div>').join("")+'</div>' : "");
   $("bldNoteRow").hidden = !d.job;
   V("bldJob").html = isPrWork(job) ? '<div class="empty">Worker is handling an open PR. <a href="#follow-up">See PR follow-up</a>.</div>' : job ? jobRow(job) : local ? `<div class="empty">${esc(local)}</div>` : c.state === "paused" ? `<div class="empty">No active job. New starts are paused.</div>` : `<div class="empty">No active issue build. Check PR follow-up for work on existing changes.</div>`;
   V("bldProgress").html = progressSummary();
