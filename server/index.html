@@ -972,6 +972,23 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 .sbg .smenu.none>summary{pointer-events:auto}.sbg .smenu.none>summary i.ph{display:block}
 @media (max-width:820px){.sbg .allstate .pill{font-size:0;gap:0}.sbg .allstate .pill .dot{font-size:13px}.sbg .sbact span{display:none}.sbg .sbact{border-left:0;padding-left:0}.sbg .sbmain{padding:0 10px;gap:8px}.sbg{height:36px}}
 .sbg .smenu>summary{min-height:0!important}
+
+.provider-role{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,340px);gap:6px 24px;align-items:start}
+.prpick{display:flex;flex-direction:column;gap:6px;min-width:0}.prpick select{width:100%;max-width:none}
+.prauto{font-size:12.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:6px}
+.prov{border:1px solid var(--line2);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.provh{display:flex;flex-direction:column;gap:6px}.provh b{font-weight:600}
+.provtools{display:flex;flex-wrap:wrap;gap:4px}
+.provtools span{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--dim);border:1px solid var(--line2);border-radius:6px;padding:1px 6px}
+.provtools i.ph{font-size:12px}
+.prov ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.prov li{display:flex;align-items:center;gap:10px;font-size:13.5px}
+.prov .pmn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tier{display:inline-flex;gap:2px;flex:none}.tier i{width:5px;height:12px;border-radius:2px;background:var(--line)}.tier i.on{background:var(--accent)}
+.provroom{margin-top:auto;padding-top:8px;border-top:1px solid var(--line2);font-size:12px;color:var(--dim)}
+@media(max-width:820px){.provider-role{grid-template-columns:minmax(0,1fr)}}
+.provider-role>.btn{justify-self:start}
 </style>
 </head>
 <body class="loading">
@@ -2151,15 +2168,16 @@ function providerRoutingView() {
     const r = roles[role] ?? {}, pick = r.pick ?? "auto", fixed = pick !== "auto", key = `route.roles.${role}`, opts = [{ value: "auto", label: "Auto (default)" }, ...choicesFor(role)];
     if (ro) return roles[role] ? `<div class="set provider-role"><div><div class="lb2">${label}</div><div class="sub">${help}. Pitwall chooses for each job.</div>${r.auto?.why ? `<div class="sub">${esc(r.auto.why)}</div>` : ""}</div><span class="pill mute">${esc(autoShort(r.auto))}</span></div>` : "";
     if (!roles[role]) return "";
-    if (role === "reviewer" && S.reviews?.router === false) return `<div class="set provider-role"><div><div class="lb2">${label}</div><div class="sub">${help}. Reviews use the lane models in Settings, Reviewer models, and fall back in the Reviewer fallback order when Claude is full.</div></div><a class="pill mute" href="#settings">Reviewer models</a></div>`;
+    if (role === "reviewer" && S.reviews?.router === false) return `<div class="set provider-role"><div><div class="lb2">${label}</div><div class="sub">${help}. Reviews use Models by PR type on Agents, and the fallback order above.</div></div><a class="btn small" href="#agents/reviewer">Models by PR type</a></div>`;
     if (fixed && !opts.some((o) => o.value === pick)) opts.push({ value: pick, label: `Unavailable: ${providerPickText(pick)}`, disabled: true });
-    return `<div class="set provider-role"><div><label for="provider-${role}">${label}</label><div class="sub">${help}. ${fixed ? "Use this provider and model." : "Auto checks tools, model capabilities and usage limits."}</div><div class="sub" id="provider-${role}-auto" title="${esc(r.auto?.why ?? "")}">${esc(providerRoleExample(role, r, data))}</div></div><select id="provider-${role}" data-set="${key}.pick" aria-describedby="provider-${role}-auto"${providers.length ? "" : " disabled"}>${opts.map((o) => `<option value="${esc(o.value)}"${pick === o.value ? " selected" : ""}${o.disabled ? " disabled" : ""}>${esc(o.label)}</option>`).join("")}</select></div>`
+    return `<div class="set provider-role"><div><label for="provider-${role}">${label}</label><div class="sub">${help}</div></div><div class="prpick"><select id="provider-${role}" data-set="${key}.pick" aria-describedby="provider-${role}-auto"${providers.length ? "" : " disabled"}>${opts.map((o) => `<option value="${esc(o.value)}"${pick === o.value ? " selected" : ""}${o.disabled ? " disabled" : ""}>${esc(o.label)}</option>`).join("")}</select><div class="prauto" id="provider-${role}-auto" title="${esc(r.auto?.why ?? "")}">${esc(providerRoleExample(role, r, data))}</div></div></div>`
       + (fixed ? `<div class="provider-fallback"><div><span>Fall back to Auto</span><div class="sub">${r.fallbackToAuto ? "On: Auto can choose another provider if this choice is unavailable." : "Off: wait if this provider or model is unavailable."}</div></div><button class="tsw" role="switch" aria-label="${label}: fall back to Auto" aria-checked="${!!r.fallbackToAuto}" data-set2="${key}.fallbackToAuto:${r.fallbackToAuto ? "off" : "on"}"><span class="knob"></span></button></div>` : "");
   }).join("");
-  const inventory = providers.length ? `<table class="provider-table"><caption class="sr">Configured providers, model tiers and available room</caption><thead><tr><th scope="col">Provider</th><th scope="col">Models and tiers</th><th scope="col">Room</th></tr></thead><tbody>${providers.map((p) => `<tr><th scope="row">${esc(p.label ?? p.id)}<div class="sub">${(p.tools ?? []).length ? "Tools: " + esc(p.tools.join(", ")) : "No extra tools"}</div></th><td>${(p.models ?? []).map((m) => `<span class="provider-model">${esc(m.id)} <span class="pill mute">Tier ${esc(m.tier)}</span></span>`).join("")}</td><td>${esc(p.room ?? "Unknown")}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">No providers</div>';
+  const TOOL_IC = { read: "book-open", edit: "pencil-simple", shell: "terminal-window", pen: "pen-nib", browser: "globe" };
+  const inventory = providers.length ? `<div class="prov-grid">${providers.map((p) => `<div class="prov"><div class="provh"><b>${esc(p.label ?? p.id)}</b><span class="provtools">${(p.tools ?? []).map((t) => `<span title="${esc(t)}"><i class="ph ph-${TOOL_IC[t] ?? "wrench"}" aria-hidden="true"></i>${esc(t)}</span>`).join("") || '<span class="dim">no tools</span>'}</span></div><ul>${(p.models ?? []).map((m) => `<li><span class="pmn" title="${esc(m.id)}">${esc(typeof mpName === "function" ? mpName(m.id) : m.id)}</span><span class="tier" title="Tier ${esc(m.tier)} of 4: higher is stronger"><span class="sr">Tier ${esc(m.tier)}</span>${[1, 2, 3, 4].map((n) => `<i class="${n <= +m.tier ? "on" : ""}"></i>`).join("")}</span></li>`).join("")}</ul><div class="provroom">${esc(p.room ?? "Room unknown")}</div></div>`).join("")}</div>` : '<div class="empty">No providers</div>';
   const why = data.decisions ? `<div class="sh" style="margin-top:20px"><h3>How Pitwall chooses models</h3><span class="note">Select a task to compare providers</span></div>${decisionsBlock(data.decisions, false)}` : "";
   const intro = ro ? "Pitwall chooses a model based on task requirements and remaining capacity." : "Auto considers every configured provider. Fixed choices wait unless you turn on fallback.";
-  V("providerSettings").html = `<div class="sh"><h2>Who does what</h2><span class="note">${ro ? "selected automatically" : "takes effect on the next job"}</span></div><div class="small dim">${intro}</div>${data.error ? `<div class="rerr" role="status">${esc(data.error)}</div>` : ""}${rows}${why}<div class="sh" style="margin-top:20px"><h3>Configured providers</h3><span class="note">read only</span></div><div class="small dim"></div>${inventory}`;
+  V("providerSettings").html = `<div class="sh"><h2>Who does what</h2><span class="note">${ro ? "selected automatically" : "takes effect on the next job"}</span></div><div class="small dim">${intro}</div>${data.error ? `<div class="rerr" role="status">${esc(data.error)}</div>` : ""}${rows}${why}<div class="sh" style="margin-top:24px"><h3>Models available</h3><span class="note">from your provider list · bars show strength</span></div>${inventory}`;
 }
 function settings() {
   if (document.activeElement?.matches?.("input,textarea,select") && document.activeElement.closest("#settings")) return;
