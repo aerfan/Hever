@@ -718,6 +718,15 @@ body.loading .page .card>*{visibility:hidden}
 body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius:12px;background:linear-gradient(90deg,var(--panel),var(--raise),var(--panel));background-size:200% 100%;animation:sk 1.2s infinite linear}
 #p-overview #providerSummary{display:none!important}
 
+.forow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line2)}.forow:first-of-type{border-top:0}
+.forow.off b{color:var(--dim)}.fon{width:22px;height:22px;border-radius:50%;background:var(--raise);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.forow button.small{display:inline-flex;align-items:center;padding:4px 8px}.fsp{width:34px}
+.caprange{-webkit-appearance:none;appearance:none;width:100%;height:18px;margin:-6px 0 0;background:transparent;position:relative;z-index:1;cursor:pointer}
+.caprange::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(90deg,transparent calc(25% - 1px),var(--line) calc(25% - 1px) 25%,transparent 25% calc(50% - 1px),var(--line) calc(50% - 1px) 50%,transparent 50% calc(75% - 1px),var(--line) calc(75% - 1px) 75%,transparent 75% calc(90% - 1px),var(--line) calc(90% - 1px) 90%,transparent 90%)}
+.caprange::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-4px;border-radius:50%;background:var(--fg);border:2px solid var(--bg);box-shadow:0 1px 3px oklch(0 0 0 / .4)}
+.caprange::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--fg);border:2px solid var(--bg)}
+.capwrap{position:relative;padding-top:6px}.capwrap .capbar{position:absolute;left:0;right:0;top:12px}
+.capmarks{position:relative;height:14px;font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums;margin:0 7px}.capmarks span{position:absolute;transform:translateX(-50%)}.capmarks span:last-child{transform:translateX(-100%)}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .fcard{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid var(--line2);border-radius:12px;background:var(--panel)}
 .fch{display:flex;align-items:center;margin-bottom:6px}.fcard b{font-size:14px}
@@ -783,7 +792,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
   <a href="#overview" data-p="overview"><i class="ph ph-house" aria-hidden="true"></i><span class="full">Home</span><span class="short">Home</span><span class="cnt" id="navNeeds" role="img" hidden></span></a>
   <a href="#work" data-p="work"><i class="ph ph-list-checks" aria-hidden="true"></i><span class="full">Work</span><span class="short">Work</span></a>
   <a href="#agents" data-p="agents"><i class="ph ph-robot" aria-hidden="true"></i><span class="full">Agents</span><span class="short">Agents</span></a>
-  <a href="#accounts" data-p="accounts"><i class="ph ph-chart-bar" aria-hidden="true"></i><span class="full">Accounts and limits</span><span class="short">Limits</span></a>
+  <a href="#usage" data-p="usage"><i class="ph ph-chart-bar" aria-hidden="true"></i><span class="full">Usage</span><span class="short">Usage</span></a>
   <a href="#setup" data-p="setup" id="navSetup" hidden><i class="ph ph-sliders-horizontal" aria-hidden="true"></i><span class="full">Setup</span><span class="short">Setup</span></a>
   <div class="sep"></div>
   <a href="#settings" data-p="settings"><i class="ph ph-gear-six" aria-hidden="true"></i><span class="full">Settings</span><span class="short">Settings</span></a>
@@ -821,13 +830,9 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
       <div hidden><div class="list" id="running"></div></div>
       <div class="tiles" id="kpis"></div>
       <div id="providerSummary" hidden></div>
-      <div><div class="sh"><h2>Limits</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><a class="note" href="#accounts">Usage by account</a></div><div class="mrow" id="meters"></div><div class="lline" id="limitLine" aria-live="polite" hidden></div><div class="lline" id="prLine" hidden></div></div>
+      <div><div class="sh"><h2>Limits</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><a class="note" href="#usage">Usage by account</a></div><div class="mrow" id="meters"></div><div class="lline" id="limitLine" aria-live="polite" hidden></div><div class="lline" id="prLine" hidden></div></div>
       <div><div class="sh"><h2>Health</h2><a class="qh" href="#help/health" aria-label="How Health works" title="How Health works">?</a></div><div id="health"></div></div>
       <div class="card" id="placesCard" hidden><div class="sh"><h2>Open the apps</h2><span class="note">Local and remote links</span></div><div id="places"></div></div>
-      <div class="grid2">
-        <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note">posted · last 14 days</span></div><div class="legend"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes requested</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div><div class="chsum" id="chRevSum"></div></div>
-        <div class="card"><div class="sh"><h2>Builder jobs per day</h2><span class="note">last 14 days</span></div><div class="legend"><span><i style="background:var(--ok)"></i>finished</span><span><i style="background:var(--bad)"></i>failed</span></div><div id="chBuild"></div><div class="chsum" id="chBuildSum"></div></div>
-      </div>
     </section>
     <section class="page" id="p-work">
       <div class="whead"><span class="seg wtabs" role="tablist" aria-label="Work"><a role="tab" href="#work/running" data-wt="running">Running<span class="wct" id="wctRun"></span></a><a role="tab" href="#work/upnext" data-wt="upnext">Up next<span class="wct" id="wctUp"></span></a><a role="tab" href="#work/done" data-wt="done">Done</a></span><span class="sp"></span>
@@ -890,8 +895,24 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
       </div>
     </section>
 
-    <section class="page" id="p-accounts">
+    <section class="page" id="p-usage">
+      <div class="whead"><span class="seg wtabs" role="tablist" aria-label="Usage"><a role="tab" href="#usage/providers" data-ut="providers">Providers</a><a role="tab" href="#usage/insights" data-ut="insights">Insights</a></span><span class="sp"></span><button data-refresh-usage="1"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>Refresh</button></div>
+      <div class="wtab" data-utab="providers">
       <div class="grid2" id="accts"></div>
+      <div class="card"><div class="sh"><h2>Fallback order</h2><span class="note">When Claude is full</span></div><div id="forder"></div></div>
+      <div id="rulesU"></div>
+      <div class="card" id="providerSettings" hidden></div>
+      <div class="card" id="limitDecisions" hidden></div>
+      <div class="card" id="ladderCard" hidden><div class="sh"><h2>If limits run low</h2><a class="qh" href="#help/if-limits-run-low" aria-label="How If limits run low works" title="How If limits run low works">?</a><span class="note" id="ladderNote"></span></div><div class="lpace" id="ladderPace"></div><ol class="lsteps" id="ladderSteps"></ol></div>
+      </div>
+      <div class="wtab" data-utab="insights">
+      <div class="whead"><span class="seg" role="radiogroup" aria-label="Date range" id="urange"></span></div>
+      <div class="tiles" id="utiles"></div>
+      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span><span><i style="background:var(--ok)"></i>Antigravity</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
+      <div class="grid2">
+        <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note" data-urn="posted">posted</span></div><div class="legend"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes requested</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div><div class="chsum" id="chRevSum"></div></div>
+        <div class="card"><div class="sh"><h2>Builder jobs per day</h2></div><div class="legend"><span><i style="background:var(--ok)"></i>finished</span><span><i style="background:var(--bad)"></i>failed</span></div><div id="chBuild"></div><div class="chsum" id="chBuildSum"></div></div>
+      </div>
       <div class="card" id="effCard">
         <div class="sh"><h2>AI efficiency</h2><span id="effAge" class="note"></span></div>
         <div class="row"><label for="effMode">New jobs</label>
@@ -900,12 +921,10 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
         <p class="sub" id="effStatus" role="status">Reading local history…</p>
         <div id="effBody"></div>
       </div>
-      <div class="card" id="limitDecisions" hidden></div>
-      <div class="card" id="ladderCard" hidden><div class="sh"><h2>If limits run low</h2><a class="qh" href="#help/if-limits-run-low" aria-label="How If limits run low works" title="How If limits run low works">?</a><span class="note" id="ladderNote"></span></div><div class="lpace" id="ladderPace"></div><ol class="lsteps" id="ladderSteps"></ol></div>
+      <div class="card" id="wiwCard" hidden><div class="sh"><h2>Usage by task</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><span class="note" id="wiwNote">which jobs used each limit</span></div><div id="wiw"></div></div>
       <div class="card" id="routingCard"><div class="sh"><h2>Model selection examples</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a></div><div id="routing"></div>
         <div class="row addf" id="readRow"><span class="dim small" id="readAge"></span><span class="sp"></span><button id="meterBtn" data-meter="1">Read limits now</button><span class="dim small">at most once per 5 min</span></div></div>
-      <div class="card" id="wiwCard" hidden><div class="sh"><h2>Usage by task</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><span class="note" id="wiwNote">which jobs used each limit</span></div><div id="wiw"></div></div>
-      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span><span class="sp"></span><button data-refresh-usage="1" title="Read Claude, Codex and Antigravity again and reload the usage views">Refresh</button></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span><span><i style="background:var(--ok)"></i>Antigravity</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
+      </div>
     </section>
 
 
@@ -1015,7 +1034,6 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
         <div class="setmain">
           <div class="setcrumb" id="setcrumb"></div>
           <div id="rules"></div>
-          <div data-sp="providers"><div class="card" id="providerSettings" hidden></div></div>
           <div data-sp="appearance"><div class="card" id="look"></div></div>
           <div data-sp="setup" class="mstack"><div class="card" id="settings"></div><div class="card"><div class="sh"><h2>Where this runs</h2></div><div id="where" class="small"></div></div><div class="card" id="resetCard"></div></div>
         </div>
@@ -1033,7 +1051,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 <script>
 // Title, links and time zone come from the server (config.json "ui"); these are the neutral defaults.
 let UI = { title: "Pitwall", tzOffsetHours: 0, tzLabel: "UTC", tzName: "UTC", links: {} };
-const PAGES = { overview: "Home", work: "Work", agents: "Agents", accounts: "Accounts and limits", settings: "Settings", help: "How it works", setup: "Setup" };
+const PAGES = { overview: "Home", work: "Work", agents: "Agents", usage: "Usage", settings: "Settings", help: "How it works", setup: "Setup" };
 // The address is "#page", or "#help/section" for a part of the How it works page. Anything else is the Overview.
 const route = () => { const [p, sec] = location.hash.slice(1).split("/"); return { p: Object.hasOwn(PAGES,p) ? p : "overview", sec: /^[a-z0-9-]{1,60}$/.test(sec ?? "") ? sec : "" }; };
 // Setup was opened by the page (brain not answering), not by you: kept across reloads, since the app window reopens its last address.
@@ -1137,7 +1155,7 @@ const helpFor = (part, state) => part === "builder" && state === "on" && S?.cont
 function ctl(part, stop = true) {
   const st = S?.control?.[part]?.state ?? "?", run = runningNow(part);
   const opt = (state, verb, label) => `<button class="${state === st ? "sel " + state : ""}" role="radio" aria-checked="${state === st}" data-do="${verb}:${part}" ${state === "on" && metered(S.control?.[part]) ? "disabled" : ""} title="${esc(helpFor(part, state))}">${label}</button>`;
-  return `<div class="row" style="gap:10px 14px"><span class="seg sw" role="radiogroup" aria-label="${PART[part] ?? part} state">${opt("on", "resume", "On")}${opt("paused", "pause", "Paused")}${stop ? opt("stopped", "stop", "Stopped") : ""}</span><span class="swhelp">${metered(S.control?.[part]) ? 'Quota pause for new jobs. Current work can finish. Check <a href="#accounts">Limits</a>.' : esc(helpFor(part, st) ?? "")}${run.length ? " Running now: " + esc(run.join(", ")) + "." : ""}</span></div>`;
+  return `<div class="row" style="gap:10px 14px"><span class="seg sw" role="radiogroup" aria-label="${PART[part] ?? part} state">${opt("on", "resume", "On")}${opt("paused", "pause", "Paused")}${stop ? opt("stopped", "stop", "Stopped") : ""}</span><span class="swhelp">${metered(S.control?.[part]) ? 'Quota pause for new jobs. Current work can finish. Check <a href="#usage">Limits</a>.' : esc(helpFor(part, st) ?? "")}${run.length ? " Running now: " + esc(run.join(", ")) + "." : ""}</span></div>`;
 }
 const switchParts = s => ["reviews", "builder", "base", "docker"].filter(p => s?.control?.[p]);
 const switchLabel = (p, state) => p === "builder" && state === "paused" ? "Builder queue" : PART[p];
@@ -1162,7 +1180,7 @@ function controlNotes(s) {
   }
   if (s.builder?.pausedUntil && !s.control?.builder?.quotaLimited && !metered(s.control?.builder)) notes.push("Builder queue: quota pause until " + s.builder.pausedUntil);
   if (s.builder?.capped) notes.push("Builder: daily cap reached");
-  for (const a of s.accounts ?? []) if (s.routing?.prefs?.[a.key]?.mode === "off") notes.push(`Claude ${a.key}: off in Limits`);
+  for (const a of s.accounts ?? []) if (s.routing?.prefs?.[a.key]?.mode === "off") notes.push(`Claude ${a.key}: off in Usage`);
   const work = localWork(s);
   if (work) notes.push(work);
   return notes;
@@ -1178,7 +1196,7 @@ function topControls() {
     : parts.length ? '<span class="pill ok"><span class="dot g" aria-hidden="true"></span>All running</span>' : "";
   const notes = controlNotes(S);
   $("controlNote").hidden = !notes.length;
-  V("controlNote").html = notes.length ? `<div>${notes.map(n => `<div>${esc(n)}</div>`).join("")}</div><a href="#accounts">Limits</a>` : "";
+  V("controlNote").html = notes.length ? `<div>${notes.map(n => `<div>${esc(n)}</div>`).join("")}</div><a href="#usage">Usage</a>` : "";
   const set = (id, ok, why) => { const b = $(id); b.hidden = !ok; b.title = why; };
   const manual = notOn.filter(p => !metered(S.control[p]));
   set("bResumeAll", manual.length > 0, "Turn on: " + manual.map((p) => PART[p]).join(", "));
@@ -1278,7 +1296,7 @@ function overview(x) {
 
   // Limits: one compact tile per account, from the same reading as the Limits page.
   const ac = S.accounts ?? [], cx = S.usage?.codex;
-  const tile = (name, parts, m) => `<a href="#accounts"><b>${esc(name)}</b><span>${parts}</span><span class="m">${esc(m)}</span></a>`;
+  const tile = (name, parts, m) => `<a href="#usage"><b>${esc(name)}</b><span>${parts}</span><span class="m">${esc(m)}</span></a>`;
   V("meters").html = ac.map((a) => a.usageError ? tile("Claude " + a.key, '<span class="pill mute">not read</span>', "usage could not be read")
       : tile("Claude " + a.key, `<span class="pill ${tone(a.fiveHour)}">5 h ${pc(a.fiveHour)}</span> <span class="pill ${tone(a.week)}">week ${pc(a.week)}</span>`, `5 h resets ${a.fiveResets ? hm(a.fiveResets) : "?"} · week resets ${a.weekResets ? when(a.weekResets) : "?"}`)).join("")
     + (cx ? tile("Codex", `<span class="pill ${tone(cx.week)}">week ${pc(cx.week)}</span>`, `week resets ${cx.weekResets ? when(cx.weekResets) : "?"}`) : "")
@@ -1329,8 +1347,8 @@ function overview(x) {
   V("kpis").html = tl("Reviews today", ["approve", "changes", "comment"], "#work/done") + tl("Approved", ["approve"], "#work/done") + tl("Changes requested", ["changes"], "#work/done") + tl("Builds", ["ok", "failed"], "#work/done");
 
   if (x.stats) {
-    V("chRev").html = bars(x.stats, ["approve", "changes", "comment"], [css("--ok"), css("--warn"), css("--info")]);
-    V("chBuild").html = bars(x.stats, ["ok", "failed"], [css("--ok"), css("--bad")]);
+    V("chRev").html = bars(x.stats.slice(-URANGE), ["approve", "changes", "comment"], [css("--ok"), css("--warn"), css("--info")]);
+    V("chBuild").html = bars(x.stats.slice(-URANGE), ["ok", "failed"], [css("--ok"), css("--bad")]);
     const total = x.stats.reduce((n,d)=>n+num(d,"approve")+num(d,"comment")+num(d,"changes"),0);
     const unverified = (x.verdicts ?? []).some(v=>v.publication==="unverified");
     $("chRevSum").textContent = !total && unverified ? "No confirmed posts in this period. Saved drafts are excluded." :
@@ -1770,8 +1788,7 @@ function rowsWithSections(list, group) {
   return h;
 }
 const SET_PAGES = [
-  ["Usage", [["limits", "AI limits", "chart-bar", ["Claude limits", "Codex limits", "Antigravity limits", "OpenRouter limits (PR map)", "Reviewer PR map"]], ["providers", "Providers", "stack", null]]],
-  ["General", [["appearance", "Appearance", "palette", null], ["setup", "Setup", "sliders-horizontal", null]]],
+  ["General", [["appearance", "Appearance", "palette", null], ["setup", "Advanced", "sliders-horizontal", null]]],
 ];
 const SET_ALL = SET_PAGES.flatMap(([, it]) => it);
 const SEC_TITLE = { "Reviewer": "Posting", "Reviewer lanes": "PR sizes", "Reviewer caps": "Volume and time", "Reviewer models": "Models by PR type", "Reviewer second look": "Second look", "Reviewer fallback": "When Claude is full", "Claude limits": "Claude", "Codex limits": "Codex", "Antigravity limits": "Antigravity", "OpenRouter limits (PR map)": "OpenRouter", "Reviewer PR map": "PR map" };
@@ -1805,7 +1822,8 @@ function mCard(r) {
   else if (r.type === "text") ctrl = `<input class="rtext" id="${id}" type="${r.textKind === "url" ? "url" : "text"}" maxlength="${r.textKind === "url" ? 400 : 80}" size="24" value="${esc(v)}" data-rule="${k}" data-text="${esc(r.textKind ?? "name")}" placeholder="${esc(r.placeholder ?? "none")}" aria-label="${esc(r.label)}">`;
   else { const st = ["%", "min"].includes(r.unit) ? 5 : 1; ctrl = `<span class="mstep"><button type="button" data-stp="${k}:-${st}" aria-label="Lower ${esc(r.label)}">−</button><input id="${id}" type="number" inputmode="numeric" min="${r.min ?? 0}" max="${r.max ?? 99999}" value="${esc(v)}" data-rule="${k}" aria-label="${esc(r.label)}"><button type="button" data-stp="${k}:${st}" aria-label="Raise ${esc(r.label)}">+</button><span class="u">${esc(r.unit ?? "")}</span></span>`; }
   const used = useOf(r.key), cap = Number(v);
-  const bar = used == null ? "" : `<div class="capbar"><i style="width:${Math.min(100, used)}%;background:var(${used >= cap ? "--bad" : "--ok"})"></i><u style="left:calc(${Math.min(100, cap)}% - 1px)"></u></div>`;
+  const slide = used != null && r.unit === "%" && !r.readOnly && r.type === "num";
+  const bar = used == null ? "" : slide ? `<div class="capwrap"><div class="capbar"><i style="width:${Math.min(100, used)}%;background:var(${used >= cap ? "--bad" : "--ok"})"></i></div><input class="caprange" type="range" min="0" max="100" step="5" value="${esc(v)}" data-caprule="${k}" data-lo="${r.min ?? 0}" data-hi="${r.max ?? 100}" aria-label="${esc(r.label)} slider"><div class="capmarks">${[25, 50, 75, 90, 100].map((m) => `<span style="left:${m}%">${m}</span>`).join("")}</div></div>` : `<div class="capbar"><i style="width:${Math.min(100, used)}%;background:var(${used >= cap ? "--bad" : "--ok"})"></i><u style="left:calc(${Math.min(100, cap)}% - 1px)"></u></div>`;
   const usedTxt = used == null ? "" : `<b style="color:var(${used >= cap ? "--bad" : "--ok"});font-weight:600">${used}% used</b> · `;
   return `<div class="mcard${isDep(r) ? " dep" : ""}"><div class="mrow"><div class="mtxt"><label for="${id}">${esc(r.label)}</label><div class="msub" title="${esc(help)}">${usedTxt}${esc(sub)}</div></div>${changed ? `<button class="mreset" data-set2="rule.${k}:${esc(dv)}" title="Back to the default: ${esc(ruleShow(r, r.default))}">Reset</button>` : ""}${ctrl}</div>${bar}</div>`;
 }
@@ -1986,7 +2004,7 @@ function render() {
   $("foot").innerHTML = `Phone: ${esc(S.phone?.url ?? "off")}<br>PC: 127.0.0.1:${esc(x.port ?? 47800)}`;
   const views = {
     overview: [overview, providerRoutingView, agentCards], agents: [reviews, builder, agentsPage],
-    work: [reviews, builder, followUp, activity, workDone], accounts: [accounts, providerRoutingView],
+    work: [reviews, builder, followUp, activity, workDone], usage: [overview, accounts, providerRoutingView, usagePage],
     settings: [settingsNav, providerRoutingView, settings, rulesPage, lookCard],
   };
   for (const f of views[route().p] ?? []) { try { f(x); } catch (e) { console.error(f.name, e); } }
@@ -2049,6 +2067,31 @@ function drawerSync() {
 }
 $("dscrim").onclick = () => { location.hash = "#agents/" + agentTab(); };
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("drawer").hidden) location.hash = "#agents/" + agentTab(); });
+let URANGE = 14;
+const FB_NAME = { codex: "Codex", agy: "Antigravity" };
+function usagePage(x) {
+  V("urange").html = [[7, "7 days"], [14, "14 days"]].map(([d, l]) => `<button class="${URANGE === d ? "sel" : ""}" role="radio" aria-checked="${URANGE === d}" data-urange="${d}">${l}</button>`).join("");
+  const st = (x.stats ?? []).slice(-URANGE), sm = (k) => st.reduce((a, d) => a + num(d, k), 0);
+  const t = (label, n) => `<div class="tile"><span class="tl">${esc(label)}</span><b>${st.length ? n : "—"}</b><span>last ${URANGE} days</span></div>`;
+  V("utiles").html = t("Reviews", sm("approve") + sm("changes") + sm("comment")) + t("Approved", sm("approve")) + t("Builds finished", sm("ok")) + t("Builds failed", sm("failed"));
+  if (!S.rules?.catalog) return;
+  if (document.activeElement?.matches?.("input,select,textarea") && document.activeElement.closest("#p-usage")) return;
+  agentRules("rulesU", [["Claude limits", "Claude caps", "Reviews and builds stop at these."], ["Codex limits", "Codex caps", ""], ["Antigravity limits", "Antigravity caps", ""], ["OpenRouter limits (PR map)", "OpenRouter caps", ""]]);
+  const r = ruleByKey("reviewer.fallback.order");
+  if (!r) { $("forder").closest(".card").hidden = true; return; }
+  const cur = String(ruleVal(r) ?? "").split(",").filter(Boolean), all = [...cur, ...Object.keys(FB_NAME).filter((k) => !cur.includes(k))], ok = new Set(r.choices ?? []);
+  const fb = ruleByKey("reviewer.fallback.enabled"), on = fb ? !!ruleVal(fb) : true;
+  const mk = (arr) => arr.join(","), btn = (val, icon, label) => ok.has(val) ? `<button class="small ghost" data-set2="rule.reviewer.fallback.order:${esc(val)}" aria-label="${esc(label)}" title="${esc(label)}"><i class="ph ph-${icon}" aria-hidden="true"></i></button>` : `<button class="small ghost" disabled aria-label="${esc(label)}"><i class="ph ph-${icon}" aria-hidden="true"></i></button>`;
+  V("forder").html = (on ? "" : '<div class="msub" style="margin-bottom:8px">Fallback is off. <a href="#agents/reviewer/fallback">Turn on</a></div>') + all.map((k, i) => {
+    const used = cur.includes(k), pos = cur.indexOf(k);
+    const up = used && pos > 0 ? (() => { const a = [...cur]; [a[pos - 1], a[pos]] = [a[pos], a[pos - 1]]; return mk(a); })() : null;
+    const dn = used && pos < cur.length - 1 ? (() => { const a = [...cur]; [a[pos + 1], a[pos]] = [a[pos], a[pos + 1]]; return mk(a); })() : null;
+    const tog = used ? mk(cur.filter((c) => c !== k)) : mk([...cur, k]);
+    return `<div class="forow${used ? "" : " off"}"><span class="fon">${used ? pos + 1 : "–"}</span><b>${FB_NAME[k] ?? esc(k)}</b><span class="sp"></span>${up ? btn(up, "arrow-up", "Move " + (FB_NAME[k] ?? k) + " up") : '<span class="fsp"></span>'}${dn ? btn(dn, "arrow-down", "Move " + (FB_NAME[k] ?? k) + " down") : '<span class="fsp"></span>'}${ok.has(tog) ? `<button class="tsw" role="switch" aria-checked="${used}" aria-label="Use ${FB_NAME[k] ?? esc(k)}" data-set2="rule.reviewer.fallback.order:${esc(tog)}"><span class="knob"></span></button>` : `<button class="tsw" role="switch" aria-checked="${used}" aria-label="Use ${FB_NAME[k] ?? esc(k)}" disabled title="Keep at least one"><span class="knob"></span></button>`}</div>`;
+  }).join("");
+}
+document.addEventListener("change", (ev) => { const k = ev.target.dataset?.caprule; if (!k) return; const v = Math.min(+ev.target.dataset.hi, Math.max(+ev.target.dataset.lo, Math.round(+ev.target.value))); ev.target.value = v; ev.target.blur(); act("set", ["rule." + k, String(v)]); });
+document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-urange]"); if (b) { URANGE = +b.dataset.urange; render(); } });
 function agentCards() {
   const one = (part, name, icon, cur, checked) => {
     const c = S.control?.[part]; if (!c) return "";
@@ -2179,22 +2222,25 @@ async function loadHelp() {
   helpScroll();
 }
 function crumbs(p) {
-  const sub = p === "settings" ? SET_ALL.find(([id]) => id === setSub()) : p === "work" ? [workTab(), WORK_TABS[workTab()]] : p === "agents" ? [agentTab(), AGENT_TABS[agentTab()]] : null;
+  const sub = p === "settings" ? SET_ALL.find(([id]) => id === setSub()) : p === "work" ? [workTab(), WORK_TABS[workTab()]] : p === "agents" ? [agentTab(), AGENT_TABS[agentTab()]] : p === "usage" ? [usageTab(), USAGE_TABS[usageTab()]] : null;
   $("ptitle").innerHTML = sub ? `<a href="#${p}">${esc(PAGES[p])}</a><span aria-hidden="true">›</span><span>${esc(sub[1])}</span>` : esc(PAGES[p]);
 }
-const OLD_PAGES = { "follow-up": "work/upnext", activity: "work/done", reviews: "agents/reviewer", builder: "agents/builder" };
+const OLD_PAGES = { "follow-up": "work/upnext", activity: "work/done", reviews: "agents/reviewer", builder: "agents/builder", accounts: "usage/providers" };
 const WORK_TABS = { running: "Running", upnext: "Up next", done: "Done" };
+const USAGE_TABS = { providers: "Providers", insights: "Insights" };
+const usageTab = () => Object.hasOwn(USAGE_TABS, route().sec) ? route().sec : "providers";
 const AGENT_TABS = { reviewer: "Reviewer", builder: "Builder" };
 const agentTab = () => Object.hasOwn(AGENT_TABS, route().sec) ? route().sec : "reviewer";
 const workTab = () => Object.hasOwn(WORK_TABS, route().sec) ? route().sec : "running";
 function show(keepScroll) {
-  const hp = location.hash.slice(1).split("/"), moved = hp[0] === "settings" && { posting: "agents/reviewer", models: "agents/reviewer", fallback: "agents/reviewer", builder: "agents/builder" }[hp[1]];
+  const hp = location.hash.slice(1).split("/"), moved = hp[0] === "settings" && { posting: "agents/reviewer", models: "agents/reviewer", fallback: "agents/reviewer", builder: "agents/builder", limits: "usage/providers", providers: "usage/providers" }[hp[1]];
   if (moved) { location.replace("#" + moved); return; }
   const old = OLD_PAGES[hp[0]];
   if (old) { location.replace("#" + old); return; }
   const p = route().p;
   if (p === "agents") { const at = agentTab(); document.querySelectorAll("[data-atab]").forEach((e) => { e.hidden = e.dataset.atab !== at; }); document.querySelectorAll("[data-at]").forEach((a) => { a.classList.toggle("sel", a.dataset.at === at); a.setAttribute("aria-selected", a.dataset.at === at); }); }
   drawerSync();
+  if (p === "usage") { const ut = usageTab(); document.querySelectorAll("[data-utab]").forEach((e) => { e.hidden = e.dataset.utab !== ut; }); document.querySelectorAll("[data-ut]").forEach((a) => { a.classList.toggle("sel", a.dataset.ut === ut); a.setAttribute("aria-selected", a.dataset.ut === ut); }); }
   if (p === "work") { const wt = workTab(); document.querySelectorAll("[data-wtab]").forEach((e) => { e.hidden = e.dataset.wtab !== wt; }); document.querySelectorAll("[data-wt]").forEach((a) => { a.classList.toggle("sel", a.dataset.wt === wt); a.setAttribute("aria-selected", a.dataset.wt === wt); }); }
   document.querySelectorAll(".page").forEach((s) => s.classList.toggle("on", s.id === "p-" + p));
   document.querySelectorAll("nav a").forEach((a) => { a.classList.toggle("cur", a.dataset.p === p); if (a.dataset.p === p) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
@@ -3051,7 +3097,7 @@ function loadLadderView(d) {
   const paceTail = (f) => `At the recent pace it ${f.limit < 1 ? `reaches its ${pc(f.limit)} cap` : "runs out"} ${f.runsOutAt <= Date.now() + 60e3 ? "now" : "about " + when(f.runsOutAt)}, before the reset.`;
   const paceLine = (f) => `${f.name ?? nm(f.account)} ${wnd(f.window)} is at ${pc(f.used)} and resets ${when(f.resetsAt)}. ${paceTail(f)}`;
   const line = (cls, icon, text, link) => `<div class="allgood ${cls}">${ICON[icon]}<span>${esc(text)}</span>${link ?? ""}</div>`;
-  const more = '<a href="#accounts">details</a>';
+  const more = '<a href="#usage">details</a>';
   // Pacing (2.13.0): each paid week against its goal. A brain without `pacing` gets no lines.
   const pw = Array.isArray(d.pacing?.windows) ? d.pacing.windows : [];
   const perDay = (x) => x == null ? "?" : Math.round(x * 2400) + "%";
@@ -3079,7 +3125,7 @@ function loadLadderView(d) {
     for (const w of pw) if (w.state === "behind" || w.state === "out") ov.push(line(w.state === "out" ? "bad" : "stale", w.state === "out" ? "bad" : "warn", pacingText(w), more));
     if (bad.length) ov.push(line("mute", "warn", `${bad.length} kind${bad.length > 1 ? "s" : ""} of job could not be checked.`, more));
   }
-  const extra = ov.length > 3 ? `<a class="small" href="#accounts">${ov.length - 3} more on Accounts and limits</a>` : "";
+  const extra = ov.length > 3 ? `<a class="small" href="#usage">${ov.length - 3} more on Accounts and limits</a>` : "";
   V("limitLine").html = ov.length ? ov.slice(0, 3).join("") + extra : line("", "ok", "Limits fine: every job runs normally.", "");
   $("limitLine").hidden = false;
 
@@ -3188,8 +3234,8 @@ async function loadEfficiency(mode) {
 $("effMode").onchange=e=>loadEfficiency(e.target.value);
 $("effRefresh").onclick=()=>loadEfficiency();
 async function loadUsage(force) {
-  if(route().p==="accounts" && !document.hidden && Date.now()-effAt>60000) loadEfficiency();
-  if (route().p !== "accounts" || document.hidden || (!force && Date.now() - wiwAt < 60_000)) return;
+  if(route().p==="usage" && !document.hidden && Date.now()-effAt>60000) loadEfficiency();
+  if (route().p !== "usage" || document.hidden || (!force && Date.now() - wiwAt < 60_000)) return;
   wiwAt = Date.now();
   let d; try { d = await (await fetch(force ? "/api/usage?fresh=1" : "/api/usage")).json(); } catch { wiwAt = Date.now() - 50_000; return; }
   if (d?.usageBreakdown) wiwData = d.usageBreakdown; else if (d?.error === "Not read yet.") wiwAt = Date.now() - 50_000; // the server is still asking: try again in 10 s

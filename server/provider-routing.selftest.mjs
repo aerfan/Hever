@@ -140,7 +140,7 @@ assert.match(element("controlNote").html, /Builder.*quota.*&lt;100%&gt;/i);
 assert.match(element("controlNote").html, /reviews.*manually paused/i);
 assert.match(element("controlNote").html, /review.*off/i);
 assert.match(element("controlNote").html, /Local Codex.*33.*running/i);
-assert.match(element("controlNote").html, /href="#accounts"/);
+assert.match(element("controlNote").html, /href="#usage"/);
 assert.equal(element("bResumeAll").hidden, false);
 answer = { http: false, error: "bad origin" };
 await controlsUI.act("resume", ["all"]);
