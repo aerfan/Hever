@@ -123,6 +123,9 @@ async function check(browser, width) {
     const pr = {repo:"demo/docs", n:7, head:"a".repeat(40), target:"demo/docs#7", status:"active", why:"Reviewing"};
     const progress = {elapsedSec:120, typicalMin:8, samples:10, quietSec:12, lastStep:"Tests <private>"};
     const row = progress => reviewRow({...pr,progress});
+    const scoped = reviewRow({...pr,author:"test-user",progress:{...progress,logFile:"run-now-docs-7.log"}});
+    if (!scoped.includes("by test-user") || !scoped.includes('data-log="review:run-now-docs-7.log"')) throw Error("Missing review author or exact log");
+    if (!row(progress).includes("data-review-activity=")) throw Error("Missing review activity");
     const box = document.createElement("div");
     put(box, row(progress));
     box.querySelector("details").open = true;

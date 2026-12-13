@@ -1,3 +1,4 @@
+import {portfolio,reviewFile} from "./projects.mjs";
 // Pitwall server. Plain node, no npm. 127.0.0.1 only (plus an optional Tailscale door).
 // A "brain" command is the one source of truth: this server reads `<brain> --json` and runs whitelisted
 // `<brain> <verb> ...` calls (contract: docs/state-schema.md). It never writes the brain's own files.
@@ -26,6 +27,7 @@ const DATA = process.env.PITWALL_DATA || (DEMO ? join(tmpdir(), "pitwall-demo") 
 if (!DEMO) try { mkdirSync(DATA, { recursive: true }); } catch {} // first run: the folder does not exist yet
 const readConfig = () => { try { return JSON.parse(readFileSync(join(DATA, "config.json"), "utf8")); } catch { return {}; } };
 const CFG = readConfig();
+const extraProjects=portfolio(DATA);
 const C = join(homedir(), ".claude");
 const P = CFG.paths ?? {};
 // Log folders come from config.json "paths". Without them these point at an empty folder in DATA, so the log
@@ -247,6 +249,11 @@ async function build() {
     const vs = own.verdicts ?? allVerdicts(), bs = own.builds ?? builds();
     const extra = { verdicts: vs.slice(0, 40), builds: bs.slice(0, 40), stats: own.stats ?? stats(vs, bs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? activity(), keeper: own.keeper ?? k,
       at: new Date().toISOString(), port: PORT };
+    if(!DEMO){
+      ap.projects=extraProjects.view();
+      const more=ap.projects.flatMap(x=>x.prs??[]);
+      if(more.length)ap.prs=[...(ap.prs??[]),...more.filter(x=>!ap.prs?.some(p=>p.url===x.url))];
+    }
     cache = { at: Date.now(), data: { ...ap, prFollowUp: projectFollowUp(ap), needsYou: DEMO ? ap.needsYou : stampNeeds(ap.needsYou), extra }, error: null };
   }
   else cache = { ...cache, error: `the brain's --json gave no data: ${r.output.slice(0, 200)}` };
@@ -336,6 +343,7 @@ function argsFor(verb, args) {
 
 // ---- logs: only from known folders ------------------------------------------------------------
 function logFile(kind, id) {
+  if(kind==="review" && reviewFile(cache.data?.watcher?.prs??[],id))return join(WATCHER,"runs",id);
   if (kind === "builder") return join(BUILDER, "builder.log");
   if (kind === "watcher") return join(WATCHER, "watcher.log");
   if (kind === "events") return join(AP, "events.jsonl");
@@ -511,6 +519,7 @@ const server = http.createServer(async (req, res) => {
       if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "bad body" });
       const pick = {}; for (const k of ["repo", "assignee", "label", "checkout", "model", "branchPrefix", "trustedAuthors"]) if (typeof body[k] === "string") pick[k] = body[k].slice(0, 300);
       const r = await setup.handle(String(body.step ?? ""), pick);
+      if(r.body?.ok && String(body.step).endsWith("Project"))void extraProjects.refresh();
       return send(res, r.code, r.body);
     }
     if (req.method === "POST" && url.pathname === "/api/do") {
@@ -590,6 +599,7 @@ function listen(port) {
   });
 }
 listen(BASE_PORT);
+if(!DEMO){void extraProjects.refresh();setInterval(extraProjects.refresh,180000).unref()}
 
 // Phone door: same handler on the Tailscale address (door.mjs): port 80 (http://<name>), else 47800, back to 80 when it frees.
 // The state goes into the payload, and into door.json so ap.mjs --json can raise a needsYou entry.

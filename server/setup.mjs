@@ -1,3 +1,4 @@
+import {validRepo,projects,change} from "./projects.mjs";
 // First-run setup for the starter builder: check the tools, save builder.config.json, run a dry tick, then turn
 // the builder on (a 5-minute schedule plus "brain" in config.json). The server calls this only for requests from
 // 127.0.0.1, never over the phone door. Every command runs with an argument array; no shell string is ever built
@@ -201,6 +202,7 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain }) {
       if (!r.ok || !push.ok || !origins.every(remote => ["https://github.com/","git@github.com:","ssh://git@github.com/"].some(prefix => remote === prefix + v.repo.toLowerCase()))) errors.checkout = `Could not verify origin for ${v.repo}.`;
     }
     if (Object.keys(errors).length) return { ok: false, errors, output: "Not saved. Fix the marked fields." };
+    if(projects(DATA).some(p=>p.repo.toLowerCase()===v.repo.toLowerCase()))return {ok:false,output:"Remove this additional repository before making it primary."};
     const old = readJson(BCFG, {});
     if (old.router && !old.setupRoute && !existsSync(configured)) return {ok:false, output:"Restore the existing local router configuration before changing this project."};
     const t = await tools(true);
@@ -363,13 +365,30 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain }) {
     const d = readJson(SAVED, {}).dry ?? null;
     const dryState = !d ? "need" : d.revision !== digest() || d.configAt !== mtime(BCFG) ? "old" : d.ok ? "ok" : "fail";
     const s = await schedule();
-    return { tools: t, watching:watching(), project: p, dry: d && { ...d, state: dryState }, schedule: s, brainOn: brainOn(), on: brainOn() && s.exists,
+    return { projects:projects(DATA),primary:readConfig().primaryRepo||p.values.repo,adapter:readConfig().projectDrafts===true,tools: t, watching:watching(), project: p, dry: d && { ...d, state: dryState }, schedule: s, brainOn: brainOn(), on: brainOn() && s.exists,
       platform: process.platform, data: DATA, models: MODELS };
   }
 
   let busy = null;
   async function handle(step, body) {
-    const steps = { unwatch, watch: () => watch(body), check: () => status(true), save: () => save(body), clone: () => clone(body), dry, enable, disable };
+    async function projectAction(action){
+      try{
+        let repo=String(body.repo??"").trim();
+        if(!validRepo(repo))throw Error("Enter a GitHub repository as owner/name.");
+        const cfg=readConfig(),primary=cfg.primaryRepo||readJson(BCFG,{}).repo;
+        if(action==="add"){
+          const result=await tool("gh",["repo","view",repo,"--json","nameWithOwner"]);
+          if(!result.ok)throw Error("Could not verify repository access.");
+          const verified=JSON.parse(result.out).nameWithOwner;
+          if(verified?.toLowerCase()!==repo.toLowerCase())throw Error("Use the exact current repository name.");
+          repo=verified;
+        }
+        mkdirSync(DATA,{recursive:true});
+        change(DATA,repo,action,primary,cfg.projectDrafts===true);
+        return {ok:true,output:"Repository list updated."};
+      }catch(e){return {ok:false,output:e.message}}
+    }
+    const steps = { addProject:()=>projectAction("add"),removeProject:()=>projectAction("remove"),monitorProject:()=>projectAction("monitor"),draftProject:()=>projectAction("draft"),unwatch, watch: () => watch(body), check: () => status(true), save: () => save(body), clone: () => clone(body), dry, enable, disable };
     if (!Object.hasOwn(steps,step)) return { code: 400, body: { ok: false, output: "unknown setup step" } };
     if (busy) return { code: 409, body: { ok: false, output: `Still busy with "${busy}". Wait for it to finish.` } };
     busy = step;

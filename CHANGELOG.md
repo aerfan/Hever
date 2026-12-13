@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- Connect additional repositories in local Setup. Track assigned issues and PRs by repository. Show review authors and exact run logs or activity on Overview and Reviews.
+
 - Show issue sync scope, selected work, model use and new issue discovery. Add optional controller policies for bounded review, evidence checks and duplicate detection.
 
 - Link identified Activity entries to their PRs and issues. Count confirmed GitHub review receipts in the 14-day chart and distinguish unverified submissions.

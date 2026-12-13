@@ -30,7 +30,7 @@ export function projectFollowUp(ap, now = Date.now()) {
     const proof = snapshot
       ? prReadiness({ ...p, open: p.open ?? true, stale: ap.stale || p.stale }, { now })
       : { state:"unknown", reason:"Local record only", blockers:[], unknowns:["Open status not checked"] };
-    rows.push({ n:p.n, title:p.title, url:p.url, base:p.base, head:p.head, localNote, progress,
+    rows.push({ ...(p.repo?{repo:p.repo,author:p.author}:{}), n:p.n, title:p.title, url:p.url, base:p.base, head:p.head, localNote, progress,
       source:snapshot ? "brain" : "local", checkedAt:p.checkedAt, ...proof });
   }
   return { available: snapshot !== null || local !== null, localOnly: !snapshot && !!local, rows };
