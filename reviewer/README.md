@@ -53,7 +53,8 @@ To show it on the panel, set `"brain": ["node", "/path/to/pitwall/reviewer/brain
 | `router`, `models` | Use shared provider routing, or the legacy lane-to-Claude-model table when routing is off. |
 | `triage` | `wordsPaths`, `screensPaths`, `criticalPaths`, `ignorePaths` (glob lists: `**` any folders, `*` inside one folder), `criticalMinLines`, `hugeLines`, `hugeFiles`. |
 | `caps` | `minutes` per lane, `silenceMinutes`, `quietDeadMinutes` (no heartbeat for this long: the run is ended, default 10), `startsPer24h`. |
-| `codex` | `enabled`, `weekCap` (percent), `lanes`, `alwaysLanes`, `command`, `model`, `effort`, `minutes`. |
+| `codex` | `enabled`, `weekCap` (percent), `lanes`, `words` (docs-only PRs too), `alwaysLanes`, `command`, `model`, `models` and `efforts` per lane, `effort`, `minutes`. |
+| `fallback` | Off by default. `enabled`: when Claude is over `caps.weekPct` or its 5 h is at `claudeFivePct` (95), the review runs on `provider` (`codex`), a read-only `cli` provider from the route config, instead of waiting. The lane's model comes from `models` or `codex.models`. It waits when the provider's week reaches `weekCap` (90) or its 5 h reaches `fivePct` (95). Fallback reviews get no second look and post as comments unless `approve` is true. |
 | `prmap` | `enabled`, `model`, `keyEnv` (the environment variable that holds the key), `weekCapUsd`, `maxDiffChars`. |
 
 Settings changed on the panel are saved in `<dataDir>/settings.json` and win over the file.

@@ -15,15 +15,15 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
-import { readCodexWeek } from "./codexmeter.mjs";
+import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
 import { spentThisWeek, startMap } from "./prmap.mjs";
 import { routeNow } from "../core/route.mjs";
 import { readUsage } from "../core/meter.mjs";
 import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
-import { missingToolsPrompt } from "../core/providers.mjs";
+import { missingToolsPrompt, providersFor } from "../core/providers.mjs";
 import { activeLimit, clearLimit, hhmm, isLimitError, noteLimit } from "../core/ghlimit.mjs";
 
 // A scheduler (cron) starts us with a minimal PATH. Add the usual folders so gh, git and claude are found.
@@ -104,7 +104,7 @@ function finish(j, done) {
     const file = join(j.runDir, "review.md");
     writeFileSync(file, text);
     let pub;
-    try { pub = publishReview({ cfg, repo: j.repo, number: j.number, head: j.head, file, ghFn: gh, verdict }); }
+    try { pub = publishReview({ cfg: j.fallback && !cfg.fallback.approve ? { ...cfg, approve: false } : cfg, repo: j.repo, number: j.number, head: j.head, file, ghFn: gh, verdict }); }
     catch (e) {
       if (isLimitError(e)) { noteLimit(e, "reviewer"); log(`review ${key} is finished but GitHub's limit is used up: posting waits until it refills`); return "defer"; }
       return failed(j, st, "post failed", oneLine(e.message), ms);
@@ -221,7 +221,8 @@ async function prepare({ repo, pr, st }) {
   if (t.huge && mode === "delta") risky = riskyFiles(deltaFiles.filter((f) => !matcher(cfg.triage.ignorePaths)(f.path)), cfg.triage);
   let useDiff = t.huge ? filterDiff(diff, risky) : diff;
   if (useDiff.length > MAX_DIFF_CHARS) useDiff = `${useDiff.slice(0, MAX_DIFF_CHARS)}\n\n[the diff was cut here at ${MAX_DIFF_CHARS} characters]\n`;
-  const route = cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
+  const fb = !cfg.router && claudeFull ? fallbackDecision({ cfg, lane: t.lane, claudeWeekPct: weekUsed, claudeFivePct: fiveUsed, provider: (() => { try { return providersFor(loadRouteConfig()).find((x) => x.id === cfg.fallback.provider); } catch { return null; } })(), status: readCodexStatus(), pausedUntil: state.providerPauses?.[cfg.fallback.provider] }) : null;
+  const route = fb ? (fb.use ? fb.route : { hold: true, why: fb.why, waitUntil: null }) : cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
   const model = route?.model || modelFor(cfg, t.lane);
   const week = cfg.codex.enabled ? readCodexWeek() : null;
   const cx = codexDecision({ lane: t.lane, cfg, weekUsedPct: week?.weekUsedPct ?? null, primaryBuilder: route?.builder ?? "claude" });
@@ -269,7 +270,7 @@ function startJob(p) {
   if (p.route?.tokenEnv && process.env[p.route.tokenEnv]) env.CLAUDE_CODE_OAUTH_TOKEN = process.env[p.route.tokenEnv];
   const child = spawn(process.execPath, [join(HERE, "runner.mjs"), runDir], { detached: true, stdio: "ignore", windowsHide: true, env });
   child.unref();
-  state.jobs.push({ repo, number: pr.number, title: pr.title, head: pr.headRefOid, lane: tri.lane, mode: p.mode, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), checkout: Boolean(co), log: `${runDir}/run.log` });
+  state.jobs.push({ repo, number: pr.number, title: pr.title, head: pr.headRefOid, fallback: Boolean(p.route?.fallback), lane: tri.lane, mode: p.mode, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), checkout: Boolean(co), log: `${runDir}/run.log` });
   state.starts.push(now());
   log(`started review ${key} (${p.mode}, ${tri.lane} lane: ${tri.reasons.join("; ")}) with ${p.model}${p.route?.account ? ` on ${p.route.account}` : ""}; Codex: ${p.codex.why}; map: ${p.map.why} -> ${runDir}`);
 }
@@ -279,12 +280,15 @@ const paused = (control.state ?? "on") !== "on";
 state.waiting = null;
 let slots = cfg.maxParallel - state.jobs.length;
 const weekCap = Number(cfg.caps.weekPct ?? 100);
-const weekUsed = weekCap < 100 && !paused && candidates.length ? Math.max(-1, ...Object.values((await readUsage().catch(() => null))?.accounts ?? {}).map((a) => (typeof a.week === "number" ? a.week * 100 : -1))) : -1;
+const claudeAccounts = (weekCap < 100 || cfg.fallback.enabled) && !paused && candidates.length ? Object.values((await readUsage().catch(() => null))?.accounts ?? {}) : [];
+const weekUsed = weekCap < 100 ? Math.max(-1, ...claudeAccounts.map((a) => (typeof a.week === "number" ? a.week * 100 : -1))) : -1;
+const fiveUsed = cfg.fallback.enabled ? Math.max(-1, ...claudeAccounts.map((a) => (typeof a.fiveHour === "number" ? a.fiveHour * 100 : -1))) : -1;
+const claudeFull = weekUsed >= weekCap || (cfg.fallback.enabled && fiveUsed >= Number(cfg.fallback.claudeFivePct ?? 95));
 const plans = [];
 if (paused && !PLAN) state.waiting = control.state === "stopped" ? "stopped from the panel" : "paused from the panel";
 else for (const c of candidates) {
   if (slots <= 0) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "waits for a free slot"; continue; }
-  if (weekUsed >= weekCap) { state.waiting = `Claude week at ${Math.round(weekUsed)}%, the reviewer cap is ${weekCap}%: waits`; break; }
+  if (weekUsed >= weekCap && !cfg.fallback.enabled) { state.waiting = `Claude week at ${Math.round(weekUsed)}%, the reviewer cap is ${weekCap}%: waits`; break; }
   if (state.starts.length >= cfg.caps.startsPer24h) { state.waiting = `${cfg.caps.startsPer24h} reviews started in 24 hours: waits`; break; }
   if (cfg.checkouts[c.repo] && state.jobs.some((j) => j.repo === c.repo && j.checkout)) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "the checkout is busy with another review"; continue; }
   let p;

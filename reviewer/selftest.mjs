@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../builder/common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { parseCodexWeek } from "./codexmeter.mjs";
@@ -80,6 +80,16 @@ check("28 critical gets an optional look only with fresh room", cx("critical", 5
 const cliPrimary = codexDecision({lane:"critical", cfg:cfg({codex:{enabled:true,weekCap:60}}),weekUsedPct:15,primaryBuilder:"cli"});
 check("28a an external primary cannot get a second look from a potentially identical reviewer", !cliPrimary.use && /independent/i.test(cliPrimary.why));
 check("28b invalid second look meter fails closed without blocking the primary", !cx("critical", NaN).use && !cx("light",-1).use);
+{ const prov = { id: "codex", label: "Codex", kind: "cli", tools: ["read"], models: [{ id: "m-light", kinds: ["review"] }, { id: "m-crit", kinds: ["review"] }] };
+  const fcfg = (over = {}) => cfg({ caps: { weekPct: 50 }, codex: { models: { light: "m-light", critical: "m-crit", words: "m-light" } }, fallback: { enabled: true, provider: "codex", weekCap: 90, fivePct: 95, claudeFivePct: 95, ...over } });
+  const fd = (o = {}) => fallbackDecision({ cfg: fcfg(o.cfg), lane: o.lane ?? "light", claudeWeekPct: o.week ?? 60, claudeFivePct: o.five ?? 10, provider: "provider" in o ? o.provider : prov, status: "status" in o ? o.status : { five: 0.2, week: 0.3, blocked: null }, pausedUntil: o.paused });
+  check("29b fallback is off by default", !fallbackDecision({ cfg: C, lane: "light", claudeWeekPct: 99, claudeFivePct: 99, provider: prov, status: { five: 0, week: 0 } }).use);
+  check("29c Claude with room keeps the review on Claude", !fd({ week: 40 }).use && !fd({ week: 40 }).full);
+  check("29d Claude over the week cap falls back with the lane's model, read-only CLI", fd().use && fd().route.builder === "cli" && fd().route.model === "m-light" && fd({ lane: "critical" }).route.model === "m-crit");
+  check("29e a nearly full Claude 5 h falls back too", fd({ week: 10, five: 96 }).use);
+  check("29f the fallback waits when it has no room or no reading", !fd({ status: { five: 0.96, week: 0.1 } }).use && !fd({ status: { five: 0.1, week: 0.91 } }).use && !fd({ status: null }).use && !fd({ status: { blocked: "workspace_member_credits_depleted" } }).use && fd({ status: null }).full);
+  check("29g screens never fall back to a provider that cannot open design files", !fd({ lane: "screens" }).use);
+  check("29h a paused or missing provider waits", !fd({ paused: new Date(Date.now() + 6e5).toISOString() }).use && !fd({ provider: null }).use); }
 check("29 words get no look by default", !cx("words", 0).use);
 check("29a the docs-only switch gives words a look under the cap only", cx("words", 30, { words: true }).use && !cx("words", 60, { words: true }).use && !cx("words", 30, { words: "yes" }).use);
 check("30 an unreadable Codex week gives no second look outside critical", !cx("light", null).use && /could not be read/.test(cx("light", null).why));

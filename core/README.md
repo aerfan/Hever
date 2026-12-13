@@ -145,7 +145,7 @@ A routed builder with explicit providers remembers an actual quota rejection unt
 
 `command` is a local argument list, for example `["node", "/path/to/agent.mjs", "--model", "{model}", "--prompt", "{promptFile}"]`. With `input: "file"`, a whole `{promptFile}` argument is required. `input: "stdin"` sends the prompt on standard input instead.
 
-Only whole arguments are substituted: `{model}`, `{promptFile}`, `{cwd}`, `{runDir}`, `{kind}`, `{size}` and `{provider}`. `--model={model}` stays literal. The runner resolves the provider from local config again, uses no shell, and enforces `timeoutSeconds` (default 5400, range 1–36000) plus the job's own cap. On Windows use a native executable or `node` with a CLI script; `.cmd` and `.bat` shims are refused, including when found through PATH.
+Only whole arguments are substituted: `{model}`, `{promptFile}`, `{cwd}`, `{runDir}`, `{outFile}` (the review answer file, `<runDir>/primary.md`), `{kind}`, `{size}` and `{provider}`. `--model={model}` stays literal. The runner resolves the provider from local config again, uses no shell, and enforces `timeoutSeconds` (default 5400, range 1–36000) plus the job's own cap. On Windows use a native executable or `node` with a CLI script; `.cmd` and `.bat` shims are refused, including when found through PATH.
 
 The provider must implement the job's result contract and have the tools, credentials and folder access the job needs. Prompts describe unavailable tools without assuming every provider shares another provider's tools or skills. Declaring `tools` describes access you have configured; it does not install or enable tools or grant credentials. The builder's existing `allowedTools` and `claudeArgs` configure Claude execution.
 

@@ -89,7 +89,7 @@ export function providerInvocation(config, route, { promptFile, runDir, cwd }) {
   if (p?.legworkOnly) throw new Error('legwork cannot run with a repository prompt; use quickPrompt with an isolated, read-only adapter');
   const m = p?.models.find((m) => m.id === route.model);
   if (!p || p.kind !== 'cli' || route.builder !== 'cli' || !m || (m.kinds && !m.kinds.includes(route.kind) && !(route.kind === 'check' && m.kinds.some((k) => ['build', 'fix', 'finish'].includes(k)))) || (m.sizes && !m.sizes.includes(route.size))) throw new Error('selected CLI provider/model is no longer configured for this job; route again');
-  const values = { promptFile, runDir, cwd, kind: route.kind, size: route.size ?? '', model: route.model, provider: p.id };
+  const values = { promptFile, runDir, cwd, outFile: `${runDir}/primary.md`, kind: route.kind, size: route.size ?? '', model: route.model, provider: p.id };
   const [file, ...args] = p.command.map((a) => /^\{\w+\}$/.test(a) ? (Object.hasOwn(values, a.slice(1, -1)) ? String(values[a.slice(1, -1)]) : (() => { throw new Error(`unknown provider command placeholder ${a}`); })()) : a);
   if (config.autoDir && p.adapter === 'codex') {
     const exec = args.indexOf('exec');

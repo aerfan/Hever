@@ -30,6 +30,28 @@ export function reviewMode(st, head, deltaOk = true) {
   return { mode: "full", since: null };
 }
 
+export function fallbackDecision({ cfg, lane, claudeWeekPct, claudeFivePct, provider, status, pausedUntil, nowMs = Date.now() }) {
+  const fb = cfg.fallback ?? {};
+  if (fb.enabled !== true) return { use: false, why: "fallback is off" };
+  const weekCap = Number(cfg.caps?.weekPct ?? 100), fiveCap = Number(fb.claudeFivePct ?? 95);
+  const weekFull = Number.isFinite(claudeWeekPct) && claudeWeekPct >= weekCap, fiveFull = Number.isFinite(claudeFivePct) && claudeFivePct >= fiveCap;
+  if (!weekFull && !fiveFull) return { use: false, why: "Claude has room" };
+  const claude = weekFull ? `Claude week at ${Math.round(claudeWeekPct)}%, the reviewer cap is ${weekCap}%` : `Claude 5 h at ${Math.round(claudeFivePct)}%, the fallback starts at ${fiveCap}%`;
+  const no = (why) => ({ use: false, full: true, why: `${claude}; ${why}: waits` });
+  if (!provider || provider.kind !== "cli") return no(`the fallback provider "${fb.provider}" is not in the route config`);
+  const model = fb.models?.[lane] || cfg.codex?.models?.[lane] || cfg.codex?.model;
+  const m = provider.models?.find((x) => x.id === model);
+  if (!m || (m.kinds && !m.kinds.includes("review"))) return no(`${provider.label ?? provider.id} has no review model for the ${lane} lane`);
+  if (lane === "screens" && !(provider.tools ?? []).includes("pen")) return no(`${provider.label ?? provider.id} cannot open design files`);
+  if (Date.parse(pausedUntil) > nowMs) return no(`${provider.label ?? provider.id} is waiting for its quota reset`);
+  if (!status) return no(`${provider.label ?? provider.id} usage could not be read`);
+  if (status.blocked) return no(`${provider.label ?? provider.id} is out of room (${String(status.blocked).replace(/_/g, " ")})`);
+  const five = status.five, week = status.week, fCap = Number(fb.fivePct ?? 95), wCap = Number(fb.weekCap ?? 90);
+  if (typeof five === "number" && five * 100 >= fCap) return no(`${provider.label ?? provider.id} 5 h at ${Math.round(five * 100)}%`);
+  if (typeof week === "number" && week * 100 >= wCap) return no(`${provider.label ?? provider.id} week at ${Math.round(week * 100)}%`);
+  return { use: true, full: true, why: `${claude}; ${provider.label ?? provider.id} reviews instead`, route: { kind: "review", size: lane, provider: provider.id, account: provider.id, builder: "cli", model, fallback: true } };
+}
+
 // Optional Codex second look: a lane can request it but neither require it nor override its quota cap.
 export function codexDecision({ lane, cfg, weekUsedPct, primaryBuilder = "claude" }) {
   const c = cfg.codex ?? {};
