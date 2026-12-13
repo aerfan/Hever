@@ -42,7 +42,7 @@ export const DEFAULTS = {
   },
   caps: { minutes: { words: 10, light: 20, screens: 30, critical: 45 }, silenceMinutes: 15, quietDeadMinutes: 10, startsPer24h: 40, weekPct: 100 },
   codex: { enabled: false, command: "codex", model: "", effort: "high", models: {}, efforts: {}, weekCap: 60, lanes: ["light", "screens"], words: false, alwaysLanes: ["critical"], minutes: 20 },
-  fallback: { enabled: false, provider: "codex", models: {}, weekCap: 90, fivePct: 95, claudeFivePct: 95, approve: false, noShell: ["agy", "opencode"] },
+  fallback: { enabled: false, provider: "codex", models: {}, weekCap: 90, fivePct: 95, claudeFivePct: 95, approve: false, second: true, noShell: ["agy", "opencode"] },
   prmap: { enabled: false, model: "", keyEnv: "OPENROUTER_API_KEY", weekCapUsd: 1, maxDiffChars: 60000 },
 };
 

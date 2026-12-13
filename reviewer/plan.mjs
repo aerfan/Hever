@@ -37,8 +37,15 @@ export function fallbackDecision({ cfg, lane, claudeWeekPct, claudeFivePct, opti
   const weekFull = Number.isFinite(claudeWeekPct) && claudeWeekPct >= weekCap, fiveFull = Number.isFinite(claudeFivePct) && claudeFivePct >= fiveCap;
   if (!weekFull && !fiveFull) return { use: false, why: "Claude has room" };
   const claude = weekFull ? `Claude week at ${Math.round(claudeWeekPct)}%, the reviewer cap is ${weekCap}%` : `Claude 5 h at ${Math.round(claudeFivePct)}%, the fallback starts at ${fiveCap}%`;
-  const reasons = [];
+  const { pick, reasons } = pickFallback({ cfg, lane, options, nowMs });
+  if (pick) return { use: true, full: true, why: `${claude}; ${[...reasons, `${pick.name} reviews instead`].join("; ")}`, route: { kind: "review", size: lane, provider: pick.provider.id, account: pick.provider.id, builder: "cli", model: pick.model, fallback: true } };
+  return { use: false, full: true, why: `${claude}; ${reasons.length ? reasons.join("; ") : "no fallback provider is set"}: waits` };
+}
+
+export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), exclude = [] }) {
+  const fb = cfg.fallback ?? {}, reasons = [];
   for (const { id, provider, status, pausedUntil } of options) {
+    if (exclude.includes(id)) continue;
     const name = provider?.label ?? id;
     const skip = (why) => { reasons.push(why); };
     if (!provider || provider.kind !== "cli") { skip(`the fallback provider "${id}" is not in the route config`); continue; }
@@ -52,9 +59,17 @@ export function fallbackDecision({ cfg, lane, claudeWeekPct, claudeFivePct, opti
     const caps = fb.caps?.[id] ?? {}, fCap = Number(caps.fivePct ?? fb.fivePct ?? 95), wCap = Number(caps.weekCap ?? fb.weekCap ?? 90);
     if (typeof status.five === "number" && status.five * 100 >= fCap) { skip(`${name} 5 h at ${Math.round(status.five * 100)}%`); continue; }
     if (typeof status.week === "number" && status.week * 100 >= wCap) { skip(`${name} week at ${Math.round(status.week * 100)}%`); continue; }
-    return { use: true, full: true, why: `${claude}; ${[...reasons, `${name} reviews instead`].join("; ")}`, route: { kind: "review", size: lane, provider: provider.id, account: provider.id, builder: "cli", model, fallback: true } };
+    return { pick: { id, provider, model, name }, reasons };
   }
-  return { use: false, full: true, why: `${claude}; ${reasons.length ? reasons.join("; ") : "no fallback provider is set"}: waits` };
+  return { pick: null, reasons };
+}
+
+export function fallbackSecond({ cfg, lane, primary, options = [], nowMs = Date.now() }) {
+  if (cfg.fallback?.second === false) return { use: false, why: "the fallback second look is off" };
+  if (lane === "words" && cfg.codex?.words !== true) return { use: false, why: "docs PRs get no second look" };
+  const { pick, reasons } = pickFallback({ cfg, lane, options, nowMs, exclude: [primary] });
+  if (!pick) return { use: false, why: `no other fallback has room for a second look${reasons.length ? ` (${reasons.join("; ")})` : ""}` };
+  return { use: true, provider: pick.provider.id, model: pick.model, name: pick.name, why: `${pick.name} gives the second look` };
 }
 
 export const fallbackIds = (fb) => [...new Set((Array.isArray(fb?.providers) && fb.providers.length ? fb.providers : [fb?.provider ?? "codex"]).map(String))];
@@ -109,10 +124,10 @@ export const MARK = "<!-- pitwall-reviewer -->";
 const MAX_POST = 60_000; // GitHub rejects a comment over 65 536 characters
 
 // The text of the file the review is saved as (and, when post is on, the comment).
-export function composeReview({ head, mode, lane, model, body, second }) {
+export function composeReview({ head, mode, lane, model, body, second, secondBy = "Codex" }) {
   const title = `Automated review of ${String(head).slice(0, 7)} (${mode === "delta" ? "changes since the last review" : "whole PR"}, ${lane} lane, ${model})`;
   const parts = [`**${title}**`, "", body.trim()];
-  if (second && !/^\s*Nothing further\.?\s*$/i.test(second)) parts.push("", "### Second look (Codex)", "", second.trim());
+  if (second && !/^\s*Nothing further\.?\s*$/i.test(second)) parts.push("", `### Second look (${secondBy})`, "", second.trim());
   parts.push("", MARK);
   let text = parts.join("\n");
   if (text.length > MAX_POST) text = `${text.slice(0, MAX_POST - 80)}\n\n(cut at ${MAX_POST} characters)\n\n${MARK}`;

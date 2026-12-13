@@ -119,6 +119,23 @@ if (primary.reason === "ok" && job.codex) {
   const args = ["exec", ...(c.model ? ["-m", c.model] : []), ...(c.effort ? ["-c", `model_reasoning_effort=${c.effort}`] : []), "-s", "read-only", "-C", job.cwd, "--skip-git-repo-check", "-o", join(runDir, "codex.md"), "-"];
   result.codex = await step({ name: "codex", command: c.command, args, logFile: join(runDir, "codex.log"), minutes: c.minutes, silenceMinutes: job.silenceMinutes, stdin: readFileSync(join(runDir, "codex-prompt.md"), "utf8") });
 }
+if (primary.reason === "ok" && job.second && !job.codex) {
+  try {
+    const s = job.second, dir = join(runDir, "second"), config = loadRouteConfig(), promptFile = join(dir, "prompt.md");
+    const invocation = providerInvocation(config, { kind: "review", size: s.size, provider: s.provider, account: s.provider, model: s.model, builder: "cli" }, { promptFile, runDir: dir, cwd: job.cwd });
+    let output = "";
+    result.second = await step({ name: s.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: join(runDir, "second.log"), minutes: Math.min(s.minutes, invocation.timeoutMs / 60_000), silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
+    let answer = "";
+    if (result.second.reason === "ok") {
+      try { const f = join(dir, "primary.md"); if (statSync(f).size <= 400_000) answer = readFileSync(f, "utf8").trim(); } catch {}
+      answer ||= parseRun(output).result || output.trim();
+      if (answer) writeFileSync(join(runDir, "second.md"), answer); else result.second.reason = "error";
+    }
+  } catch (e) {
+    note(join(runDir, "second.log"), { type: "runner_error", step: "second", message: String(e.message) });
+    result.second = { code: 127, reason: "error" };
+  }
+}
 clearInterval(hb);
 result.endedAt = new Date().toISOString();
 note(join(runDir, "run.log"), { type: "runner_exit", code: primary.code });

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../builder/common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { parseCodexWeek } from "./codexmeter.mjs";
@@ -94,6 +94,11 @@ check("28b invalid second look meter fails closed without blocking the primary",
   check("29e a nearly full Claude 5 h falls back too", fd({ week: 10, five: 96 }).use);
   check("29f a full or unreadable first provider passes to the next one", fd({ status: { five: 0.96, week: 0.1 } }).route?.provider === "agy" && fd({ status: null }).route?.model === "g-med" && fd({ status: { blocked: "workspace_member_credits_depleted" }, lane: "critical" }).route?.model === "g-high" && /Codex 5 h at 96%/.test(fd({ status: { five: 0.96, week: 0.1 } }).why));
   check("29g with every provider full the review waits", !fd({ status: { five: 0.1, week: 0.91 }, agyStatus: { five: 0.97, week: 0 } }).use && fd({ status: null, agyStatus: null }).full && /waits$/.test(fd({ status: null, agyStatus: null }).why));
+  const fs2 = (o = {}) => fallbackSecond({ cfg: fcfg(o.cfg), lane: o.lane ?? "light", primary: o.primary ?? "codex", options: opts(o) });
+  check("29g1 a Codex fallback review gets its second look from the next provider with room", fs2().use && fs2().provider === "agy" && fs2().model === "g-med" && /Antigravity/.test(fs2().name));
+  check("29g2 the second look never uses the primary and waits for room", !fs2({ agyStatus: { five: 0.98, week: 0 } }).use && fs2({ primary: "agy" }).provider === "codex");
+  check("29g3 the fallback second look can be turned off, and docs PRs follow the docs switch", !fs2({ cfg: { second: false } }).use && !fs2({ lane: "words" }).use);
+  check("29g4 a second look under a Codex fallback names who wrote it", composeReview({ head: "abcdef1", mode: "full", lane: "light", model: "m", body: "VERDICT: LOOKS_GOOD", second: "1. X", secondBy: "Antigravity" }).includes("### Second look (Antigravity)"));
   check("29h screens never fall back to a provider that cannot open design files", !fd({ lane: "screens" }).use);
   check("29i a paused or missing provider is skipped", fd({ paused: new Date(Date.now() + 6e5).toISOString() }).route?.provider === "agy" && fd({ provider: null }).route?.provider === "agy" && !fd({ provider: null, agy: null }).use);
   check("29j the old single provider setting still works", fallbackIds({ provider: "codex" }).join() === "codex" && fallbackIds({ providers: ["codex", "agy"] }).join() === "codex,agy"); }
