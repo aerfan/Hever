@@ -35,7 +35,7 @@ export function codexDecision({ lane, cfg, weekUsedPct, primaryBuilder = "claude
   const c = cfg.codex ?? {};
   if (!c.enabled) return { use: false, why: "Codex is off" };
   if (primaryBuilder !== "claude") return { use: false, why: "No independently identified second reviewer for this CLI primary; primary review continues" };
-  if (!(c.alwaysLanes ?? ["critical"]).includes(lane) && !(c.lanes ?? ["light", "screens"]).includes(lane)) return { use: false, why: `the ${lane} lane gets no second look` };
+  if (!(c.alwaysLanes ?? ["critical"]).includes(lane) && ![...(c.lanes ?? ["light", "screens"]), ...(c.words === true ? ["words"] : [])].includes(lane)) return { use: false, why: `the ${lane} lane gets no second look` };
   if (!Number.isFinite(weekUsedPct) || weekUsedPct < 0 || weekUsedPct > 100) return { use: false, why: "the Codex week could not be read; primary review continues" };
   const cap = c.weekCap ?? 60;
   if (!Number.isFinite(cap) || cap < 0 || cap > 100 || weekUsedPct >= cap)

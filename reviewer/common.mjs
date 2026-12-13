@@ -41,7 +41,7 @@ export const DEFAULTS = {
     hugeFiles: 15,
   },
   caps: { minutes: { words: 10, light: 20, screens: 30, critical: 45 }, silenceMinutes: 15, quietDeadMinutes: 10, startsPer24h: 40, weekPct: 100 },
-  codex: { enabled: false, command: "codex", model: "", effort: "high", models: {}, efforts: {}, weekCap: 60, lanes: ["light", "screens"], alwaysLanes: ["critical"], minutes: 20 },
+  codex: { enabled: false, command: "codex", model: "", effort: "high", models: {}, efforts: {}, weekCap: 60, lanes: ["light", "screens"], words: false, alwaysLanes: ["critical"], minutes: 20 },
   prmap: { enabled: false, model: "", keyEnv: "OPENROUTER_API_KEY", weekCapUsd: 1, maxDiffChars: 60000 },
 };
 
@@ -71,6 +71,7 @@ export function loadConfig(file) {
   c.trustedAuthors = (Array.isArray(c.trustedAuthors) ? c.trustedAuthors : []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
   c.repos = (Array.isArray(c.repos) ? c.repos : []).map(String).filter((r) => /^[\w.-]+\/[\w.-]+$/.test(r));
   c.approve = c.approve === true;
+  c.codex = { ...c.codex, words: c.codex?.words === true };
   c.post = c.post === true; // anything but a real true keeps the dry run
   return c;
 }

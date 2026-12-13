@@ -78,7 +78,8 @@ check("28 critical gets an optional look only with fresh room", cx("critical", 5
 const cliPrimary = codexDecision({lane:"critical", cfg:cfg({codex:{enabled:true,weekCap:60}}),weekUsedPct:15,primaryBuilder:"cli"});
 check("28a an external primary cannot get a second look from a potentially identical reviewer", !cliPrimary.use && /independent/i.test(cliPrimary.why));
 check("28b invalid second look meter fails closed without blocking the primary", !cx("critical", NaN).use && !cx("light",-1).use);
-check("29 words never get it", !cx("words", 0).use);
+check("29 words get no look by default", !cx("words", 0).use);
+check("29a the docs-only switch gives words a look under the cap only", cx("words", 30, { words: true }).use && !cx("words", 60, { words: true }).use && !cx("words", 30, { words: "yes" }).use);
 check("30 an unreadable Codex week gives no second look outside critical", !cx("light", null).use && /could not be read/.test(cx("light", null).why));
 check("31 the cap is the one setting: raising it lets the same week through", !cx("light", 70).use && cx("light", 70, { weekCap: 80 }).use);
 const rl = (used, reset) => JSON.stringify({ type: "event_msg", payload: { type: "token_count", rate_limits: { primary: { used_percent: 12, window_minutes: 300, resets_at: 2000000000 }, secondary: { used_percent: used, window_minutes: 10080, resets_at: reset } } } });
