@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- Review now supports repository selection, PR links, commit-specific controls and draft progress when the controller supplies a review catalog.
+
 - Builder checks later eligible issues when the first needs an unavailable tool. Automatic routing saves short-window capacity for checks and complex work. Optional title classification is off by default.
 
 ## 2.22.0

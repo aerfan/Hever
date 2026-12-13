@@ -599,8 +599,8 @@ a.qh{width:24px;height:24px}
     <section class="page" id="p-reviews">
       <div class="card part"><div class="ph"><h2>Auto reviews</h2><a class="qh" href="#help/auto-reviews" aria-label="How Auto reviews works" title="How Auto reviews works">?</a><span id="revState"></span><span class="dim small" id="revHead"></span></div><div id="revCtl"></div></div>
       <div class="card"><div class="sh"><h2>Running and waiting</h2></div><div class="list" id="revList"></div>
-        <form class="row addf" onsubmit="return false"><label class="sr" for="revPr">PR number</label><input id="revPr" type="number" inputmode="numeric" min="1" placeholder="PR number"><button type="button" data-act="review">Review now</button><span class="dim small">Skips the queue.</span></form></div>
-      <div class="card"><div class="sh"><h2>Up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a><span class="note">reviews you picked, in your order</span></div><div id="revUp"></div></div>
+        <form class="row addf" id="reviewForm" style="flex-wrap:wrap" onsubmit="return false"><select aria-label="Review repository" id="revRepo" style="max-width:100%" hidden></select><label class="sr" for="revPr">PR number or GitHub URL</label><input id="revPr" type="text" style="flex:1 1 180px;min-width:0;width:100%" placeholder="PR number" autocomplete="off"><button type="submit" data-act="review">Review now</button><span class="dim small" id="revHint" aria-live="polite"></span></form></div>
+      <div class="card"><div class="sh"><h2>Up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a><span class="note">reviews you prioritized</span></div><div id="revUp"></div></div>
       <div class="card"><div class="sh"><h2>Review history</h2><span class="note" id="verdictsNote">newest first</span></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>PR</th><th>Verdict</th></tr></thead><tbody id="verdicts"></tbody></table></div></div>
     </section>
 
@@ -1065,7 +1065,43 @@ function overview(x) {
 }
 // Which model on which account runs a job (2026-12-03).
 const runBy = (model, account) => [model ? model[0].toUpperCase() + model.slice(1) : null, account ? account + " account" : null].filter(Boolean).join(" on the ");
+function reviewTarget(value, repo, catalog) {
+  const input = value.trim();
+  const link = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d{0,8})\/?(?:[?#].*)?$/i.exec(input);
+  const n = link?.[2] ?? input.replace(/^#/,"");
+  if (!/^[1-9]\d{0,8}$/.test(n)) throw Error("Enter a pull request number or GitHub PR URL.");
+  if (!catalog) {
+    if (link) throw Error("This controller only supports PR numbers.");
+    return n;
+  }
+  const selected = link?.[1] ?? repo;
+  if (link && repo && repo !== selected) throw Error("The link and selected repository differ.");
+  if (selected && !catalog.repos.includes(selected)) throw Error("That repository is not connected.");
+  const matches = catalog.rows.filter(p => String(p.n) === n && (!selected || p.repo === selected));
+  if (!matches.length) throw Error("No eligible PR in the current list. Check the repository, draft status and latest scan.");
+  if (matches.length > 1) throw Error("Multiple repositories have this PR number. Choose a repository.");
+  const p = matches[0];
+  if (!catalog.repos.includes(p.repo) || !/^[\w.-]+\/[\w.-]+$/.test(p.repo) || p.target !== p.repo+"#"+n+"@"+p.head || !/^[a-f0-9]{40}$/.test(p.head)) throw Error("Refresh the queue to verify the commit.");
+  return p.target;
+}
+function reviewSelector() {
+  const select = $("revRepo"), catalog = S.reviewCatalog;
+  select.hidden = !catalog;
+  const repos = catalog?.repos ?? [], signature = JSON.stringify(repos);
+  if (select.dataset.signature !== signature) {
+    const prior = select.value;
+    select.replaceChildren(new Option("Auto-detect repository",""), ...repos.map(r=>new Option(r.split("/").pop(),r)));
+    if (repos.includes(prior)) select.value = prior;
+    select.dataset.signature = signature;
+  }
+  $("revPr").placeholder = catalog ? "PR number or GitHub URL" : "PR number";
+  $("revHint").textContent = catalog ? "Prioritizes the selected commit. Required checks still apply." : "Prioritizes a PR in the default repository.";
+}
 function reviewRow(p) {
+  if(S.reviewCatalog && p.target) {
+    const active=p.status==="active";
+    return '<div class="item" style="flex-wrap:wrap"><span class="pill '+(active?'ok':'mute')+'">'+esc(p.preparing?'preparing':p.provider?'drafting':p.status)+'</span><div style="min-width:0;flex:1 1 220px;overflow-wrap:anywhere"><div class="title2">'+lk("https://github.com/"+p.repo+"/pull/"+p.n,p.repo.split("/").pop()+" #"+p.n)+' '+esc(p.title)+'</div><div class="sub">'+esc(p.why)+' · '+esc(p.head.slice(0,8))+'</div></div><div class="meta">'+(active?'':'<button class="small go" data-do="review:'+esc(p.target)+'">Do next</button>')+'<button class="small ghost" data-do="review-stop:'+esc(p.target)+'">'+(active?'Stop':'Skip')+'</button></div></div>';
+  }
   const rs = S.settings ?? {}, model = p.model ?? (/critical|design/.test(p.lane ?? "") ? rs["review.criticalModel"] : rs["review.model"]), w = runBy(model, p.account);
   const pc = p.typical && p.elapsed != null ? Math.min(100, Math.round((p.elapsed / p.typical) * 100)) : null, act = p.status === "active";
   return `<div class="item"><span class="pill ${act ? "ok" : "mute"}">${act ? (S.monitoring ? "CI running" : "reviewing") : esc(p.status)}</span><div><div class="title2" title="${esc(p.title ?? "")}">${prL(p.n, p.repo)} ${esc(p.title ?? "")}</div><div class="sub">${esc(p.step ?? "")}${p.lane ? " · " + esc(p.lane) + " size" : ""} · <b class="who">${esc(w || "?")}</b> · <button type="button" class="lnk" data-log="review:${+p.n}" data-who="${esc(w)}">log</button></div>${pc != null && act ? `<div class="prog ${p.over ? "over" : ""}" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100" aria-label="Review progress"><i style="width:${pc}%"></i></div>` : ""}</div><div class="meta"><span class="stamp">${p.elapsed != null ? p.elapsed + " min" : ""}${p.by ? " · done by ~" + esc(p.by) : ""}</span>${doNextBtn("review", p)}<button class="small ${act ? "stop ghost" : ""}" data-do="review-stop:${esc(p.target ?? +p.n)}" aria-label="${act ? "Stop the review of" : "Skip"} PR ${+p.n}" title="${act ? "Stop this review now. A new push reviews it again." : "Skip this PR until its next push"}">${act ? "Stop" : "Skip"}</button></div></div>`;
@@ -1076,12 +1112,13 @@ function jobRow(j) {
   return `<div class="item"><span class="pill info">${esc(j.kind)}</span><div><div class="title2" title="${esc(j.title ?? "")}">${target} ${esc(j.title ?? "")}</div><div class="sub">${jw ? `<b class="who">${esc(jw)}</b> · ` : ""}${esc(j.step ?? "")}${j.quietMin >= 20 ? ` · <span style="color:var(--warn)">quiet for ${j.quietMin} min, may be stuck</span>` : ""}${j.receipt ? ` · Given: ${j.receipt.chars != null ? Math.round(j.receipt.chars / 1000) + "k chars" : "?"}, ${j.receipt.lessons} lesson${j.receipt.lessons === 1 ? "" : "s"}` : ""}${j.notes ? ` · ${j.notes} note${j.notes === 1 ? "" : "s"} sent` : ""}${j.runDir ? ` · <button type="button" class="lnk" data-log="run:${esc(String(j.runDir).split(/[\\/]/).pop())}" data-who="${esc(jw)}">log</button>` : ""}</div><div class="prog ${j.elapsed > 40 ? "over" : ""}" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100" aria-label="Job progress"><i style="width:${pc}%"></i></div></div><div class="meta stamp">${j.elapsed ?? "?"} min · usually 30 to 40</div></div>`;
 }
 function reviews(x) {
+  reviewSelector();
   const c = S.control?.reviews ?? {};
   V("revState").html = statePill(c.state) + (c.light && c.state === "on" ? ' <span class="pill warn">Limited mode</span>' : "");
   $("revHead").textContent = (S.reviews?.headline ?? "") + (S.reviews?.held ? `, ${S.reviews.held} waiting` : "");
   V("revCtl").html = ctl("reviews");
   const prs = S.watcher?.prs ?? [];
-  V("revList").html = prs.map(reviewRow).join("") || `<div class="empty">No reviews in the latest queue.</div>`;
+  V("revList").html = prs.filter(p=>!S.reviewCatalog || !p.priority).map(reviewRow).join("") || `<div class="empty">${prs.length?"Priority reviews appear in Up next.":"No reviews in the latest queue."}</div>`;
   upNext("review");
   let t = "", last = "";
   for (const v of x.verdicts ?? []) {
@@ -1595,7 +1632,7 @@ const who = (a) => (PART[a[0]] ?? a[0]).toLowerCase();
 const ACT_TEXT = { handoff: (a) => a[0] === "copy" ? "Building the context pack…" : "Sending this card with its logs, code and settings…", defaults: () => "Putting every setting back to its default…", build: (a) => `Asking the builder to build issue ${a[0]}…`, review: (a) => `Asking for a review of PR ${a[0]}…`, "review-stop": (a) => `Stopping the review of PR ${a[0]}…`, fix: (a) => `Starting the ${a[0]} repair…`, note: () => "Sending your note to the running job…", meter: () => "Reading the limits (1 to 3 minutes; the page keeps updating)…", pause: (a) => `Pausing ${who(a)}…`, resume: (a) => `Turning ${who(a)} on…`, stop: (a) => `Stopping ${who(a)}…` };
 const UNDO = { pause: "resume", resume: "pause" };
 // What a finished action says when the controller sent no words (or only a raw prefix).
-const DONE = { defaults: "Every setting is back to its default.", pause: "Paused.", resume: "Turned on.", stop: "Stopped.", build: "Asked the builder to build it next.", review: "Review asked for.", "review-stop": "Review stopped.", set: "Saved.", note: "Note sent.", meter: "Limits read.", order: "Order saved.", sync: "Sync started.", close: "Issue closed.", hide: "Hidden.", unhide: "Unhidden.", okay: "Done.", tell: "Saved." };
+const DONE = { defaults: "Every setting is back to its default.", pause: "Paused.", resume: "Turned on.", stop: "Stopped.", build: "Asked the builder to build it next.", review: "Review prioritized. Check Up next for progress.", "review-stop": "Review stopped.", set: "Saved.", note: "Note sent.", meter: "Limits read.", order: "Order saved.", sync: "Sync started.", close: "Issue closed.", hide: "Hidden.", unhide: "Unhidden.", okay: "Done.", tell: "Saved." };
 const doneText = (verb, out) => { const t = tidy(String(out ?? "")).replace(/^\s*(?:\[[^\]]*\]|(?:ok|done|success)\b[:\s-]*)\s*/i, "").trim(); return t || DONE[verb] || "Done."; };
 // One call to the panel server. Reading the limits takes minutes, everything else answers in seconds.
 async function callDo(verb, args) {
@@ -1709,6 +1746,10 @@ function upNext(kind) {
   box.closest(".card").hidden = !S?.upNext;
   if (!S?.upNext) return;
   const L = unList(kind), last = L.length - 1;
+  if(kind==="review" && S.reviewCatalog){
+    put(box,L.length?L.map(reviewRow).join(""):'<div class="skempty">No priority reviews. Choose Do next or enter a PR above.</div>');
+    return;
+  }
   if (kind === "review" && L.some(u => u.target)) {
     put(box, L.map(u => `<div class="skrow"><div class="skmain">${prL(u.n,u.repo)} ${esc(u.repo)} · ${esc(u.title)}</div>
       <div class="skact"><button data-do="review:${esc(u.target)}">Do next</button><button data-do="review-stop:${esc(u.target)}">Skip</button></div></div>`).join(""));
@@ -2070,6 +2111,12 @@ document.addEventListener("click", async (ev) => {
     $("dlgBody").scrollTop = 1e9; return;
   }
   if (t.dataset.act === "note") { const n = $("bldNote").value.trim(); if (!n) { $("bldNote").focus(); return toast("Type a note first."); } $("bldNote").value = ""; return act("note", [n]); }
+  if (t.dataset.act==="review") {
+    ev.preventDefault();
+    const input=$("revPr");
+    try { const target=reviewTarget(input.value,$("revRepo").value,S.reviewCatalog); input.value=""; return act("review",[target]); }
+    catch(err){input.focus();return toast(err.message,"bad");}
+  }
   if (t.dataset.act) { const inp = $(t.dataset.act === "review" ? "revPr" : "bldIssue"), n = inp.value.trim(); if (!/^[1-9]\d*$/.test(n) || !Number.isSafeInteger(Number(n))) { inp.focus(); return toast(`Type ${t.dataset.act === "review" ? "a PR" : "an issue"} number first.`); } inp.value = ""; return act(t.dataset.act, [n]); }
   const [verb, part] = t.dataset.do.split(":");
   if (verb === "proc-stop" && !(await ask({ title: "Stop this program?", danger: true, yes: "Stop it", no: "Keep it", body: "It ends at once and anything it was doing is lost. Windows parts are never stopped from here." }))) return;
@@ -2080,7 +2127,7 @@ document.addEventListener("click", async (ev) => {
   }
   if (verb === "review-stop") { // Stop or Skip one PR's review: asks first, like stopping a part
     const live = (S?.watcher?.prs ?? []).find((q) => String(q.target ?? q.n) === part)?.status === "active";
-    if (!(await ask({ title: live ? `Stop the review of PR ${part}?` : `Skip PR ${part}?`, danger: live, yes: live ? "Stop review" : "Skip it", no: "Keep it",
+    if (!(await ask({ title: live ? `Stop the review of PR ${part.split("@")[0]}?` : `Skip PR ${part.split("@")[0]}?`, danger: live, yes: live ? "Stop review" : "Skip it", no: "Keep it",
       body: live ? "This ends the review now and the work in progress is lost. A new push to the PR reviews it again." : "It will not be reviewed until its next push." }))) return;
   }
   // A card button may carry its own question (a hand-off to a model that may change files, for one): ask it first.

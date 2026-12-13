@@ -227,7 +227,7 @@ assert.match(element("prLine").innerHTML, /1 with green CI/);
 const skipped = runInNewContext(page.slice(page.indexOf("const SKG ="), page.indexOf("function skips(")) + "\nskRow", { ...ctx, isL: String });
 assert.match(skipped({ issue: 42, actions: ["hide"] }), /aria-label="Hide issue 42"/);
 const tab = runInNewContext(page.slice(page.indexOf("function reviews(x)"), page.indexOf("const isPrWork =")) + "\nreviews", {
-  ...ctx, reviewRow: () => "", statePill: () => "", ctl: () => "", upNext() {}, dayKey: String, dayName: String, hm: String, prL: String, repoOf: String,
+  ...ctx, reviewSelector() {}, reviewRow: () => "", statePill: () => "", ctl: () => "", upNext() {}, dayKey: String, dayName: String, hm: String, prL: String, repoOf: String,
   S: { control: { reviews: { state: "on" } } },
 });
 tab({ verdicts: [{ t: 1, n: 21, posted: false, verdict: "LOOKS_GOOD", event: "SAVED" }, { t: 2, n: 22, posted: true, verdict: "BLOCKERS", event: "COMMENT" }] });
@@ -261,3 +261,22 @@ assert.match(line,/45 tests passed/);
 assert.match(line,/&lt;script&gt;/);
 assert.doesNotMatch(line,/<script>|approved|merged/);
 assert.match(progressUi({progress:{stage:"repair",at:"2020-01-01T00:00:00Z"}}), /Last reported/);
+
+// Resolve a manual review to one specific open PR and revision.
+{
+ const resolve = runInNewContext(page.slice(page.indexOf("function reviewTarget("), page.indexOf("function reviewSelector(")) + "\nreviewTarget");
+ const row = repo => ({repo, n:12, head:"a".repeat(40), target:repo+"#12@"+"a".repeat(40)});
+ const docs = row("example/docs"), app = row("example/app");
+ const catalog = {repos:[docs.repo, app.repo], rows:[docs,app]};
+ assert.equal(resolve(" #12 ", docs.repo, catalog), docs.target);
+ assert.equal(resolve("https://github.com/example/app/pull/12#files","",catalog),app.target);
+ assert.throws(()=>resolve("12","",catalog), /Multiple/);
+ assert.throws(()=>resolve("13","",catalog), /eligible/);
+ assert.throws(()=>resolve("https://github.com/example/app/pull/12",docs.repo,catalog), /differ/);
+ assert.throws(()=>resolve("https://example.com/example/docs/pull/12","",catalog));
+ assert.throws(()=>resolve("12","other/repo",catalog));
+ assert.equal(resolve("12",""),"12");
+ assert.equal(resolve("12","",{...catalog,rows:[docs]}),docs.target);
+ assert.throws(()=>resolve("12","",{...catalog,rows:[{...docs,head:"b".repeat(40)}]}));
+ assert.throws(()=>resolve("12","",{...catalog,rows:[{...docs,head:"bad",target:docs.repo+"#12@bad"}]}));
+}
