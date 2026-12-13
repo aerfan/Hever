@@ -13,14 +13,14 @@ export function eligibility(pr, st, cfg, nowMs = Date.now(), { picked = false } 
   if (pr.isDraft) return { ok: false, why: "draft" };
   if (!cfg.trustedAuthors.includes(author)) return { ok: false, why: `author ${author || "unknown"} is not in trustedAuthors` };
   if ((cfg.skipLabels ?? []).some((l) => labels.includes(String(l).toLowerCase()))) return { ok: false, why: "has a skip label" };
-  if (st?.lastHead === pr.headRefOid) return { ok: false, why: "this head was already reviewed" };
+  if (st?.lastHead === pr.headRefOid && !picked) return { ok: false, why: "this head was already reviewed" };
   if (st?.skipHead === pr.headRefOid) return { ok: false, why: "skipped from the panel until the next push" };
   const r = st?.retry;
   if (r?.head === pr.headRefOid && !picked) {
     if (r.n >= MAX_RETRIES) return { ok: false, why: `${r.n} runs failed on this head; waits for a new push` };
     if (Date.parse(r.until) > nowMs) return { ok: false, why: `retry back-off until ${r.until}` };
   }
-  return { ok: true, why: st?.lastHead ? "new push since the last review" : "not reviewed yet" };
+  return { ok: true, why: st?.lastHead === pr.headRefOid ? "asked to review again" : st?.lastHead ? "new push since the last review" : "not reviewed yet" };
 }
 
 // A re-review looks only at the change since the head it last reviewed. Without a known last head (or when GitHub

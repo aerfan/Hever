@@ -296,6 +296,7 @@ function argsFor(verb, args) {
   if (["pause", "resume"].includes(verb)) return a.length === 1 && ["reviews", "builder", "base", "docker", "all"].includes(a[0]) ? a : null;
   if (verb === "stop") return a.length === 1 && ["reviews", "builder", "base", "all"].includes(a[0]) ? a : null;
   if (["review", "review-stop"].includes(verb) && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}@[a-f0-9]{40}$/.test(a[0])) return a;
+  if (verb === "review" && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}$/.test(a[0])) return a;
   if (["review", "review-stop", "build"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
   // Held merges (2.12): the Merge and track and Hold buttons of a held-merge card take one PR number. The brain acts only
   // on the commit the card was raised for, and its tick re-checks approval, green checks and open threads first.

@@ -1215,13 +1215,14 @@ function reviews(x) {
   V("revList").html = prs.filter(p=>p.status!=="active" && (!S.reviewCatalog || !p.priority)).map(reviewRow).join("") || '<div class="empty">No other reviews waiting.</div>';
   upNext("review");
   let t = "", last = "";
+  const again = new Set();
   for (const v of x.verdicts ?? []) {
     const k = dayKey(v.t); if (k !== last) { t += `<tr class="dayrow"><td colspan="3">${dayName(k)}</td></tr>`; last = k; }
     const ev = String(v.event ?? "comment"), cls = ev === "APPROVE" ? "ok" : ev === "REQUEST_CHANGES" ? "warn" : "info";
     const status = v.publication === "unverified" ? "GitHub status not verified" : v.posted === false ? "saved locally" : v.posted === true && ev === "COMMENT" ? "comment posted" : null;
     const text = status ? [v.verdict?.toLowerCase().replaceAll("_", " "), status].filter(Boolean).join(" · ")
       : ev === "REQUEST_CHANGES" ? "changes requested" : ev === "APPROVE" ? "approved" : ev.toLowerCase();
-    t += `<tr><td class="t">${hm(v.t)}</td><td>${prL(v.n, v.repo)}${repoOf(v.repo) !== repoOf(null) ? ` <span class="dim small">${esc(repoOf(v.repo))}</span>` : ""}</td><td><span class="pill ${cls}">${esc(text)}</span></td></tr>`;
+    t += `<tr><td class="t">${hm(v.t)}</td><td>${prL(v.n, v.repo)}${repoOf(v.repo) !== repoOf(null) ? ` <span class="dim small">${esc(repoOf(v.repo))}</span>` : ""}</td><td><span class="pill ${cls}">${esc(text)}</span>${!S.monitoring && /^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") && Number.isInteger(v.n) && !again.has(v.repo + "#" + v.n) && again.add(v.repo + "#" + v.n) ? ` <button class="small" data-do="review:${esc(v.repo + "#" + v.n)}" title="Review this PR again, even if its latest commit was already reviewed">Review again</button>` : ""}</td></tr>`;
   }
   V("verdicts").html = t || `<tr><td colspan="3" class="empty">No review history yet.</td></tr>`;
 }
@@ -1376,7 +1377,7 @@ function accounts(x) {
     + (u ? (u.codex == null ? "" : (() => { const x = u.codex, out = /credits_depleted/.test(x.blocked ?? ""); return `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">reviews</span><span class="sp"></span>${dot(out ? "r" : "g")}<span class="small dim">${out ? "out of credits" : "signed in"}</span>${refreshBtn()}</div>
       <div class="small dim">${x.plan ? esc(x.plan[0].toUpperCase() + x.plan.slice(1)) + " plan · " : ""}${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cxCap, x.weekResets)}${cxExtra(x)}
-      ${hidesLimits() ? '<div class="small dim" style="margin-top:12px">Choose its roles in <a href="#settings">Who does what</a>.</div>' : `<div style="margin-top:12px">${step(Number.isFinite(cxRule) ? "rule.reviewer.codex.weekCap" : "route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`; })())
+      ${hidesLimits() ? "" : `<div style="margin-top:12px">${Number.isFinite(cxRule) ? step("rule.reviewer.codex.weekCap", cxCap, 0, 100, "Weekly cap") : step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}${hidesLimits() ? '<div class="small dim" style="margin-top:12px">Choose its roles in <a href="#settings">Who does what</a>.</div>' : ""}</div>`; })())
     + orCard(u, pf.openrouter, S.openrouter) : "")
     : `<div class="empty">No provider usage has been reported yet.</div>`;
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);

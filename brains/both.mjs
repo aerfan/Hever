@@ -81,7 +81,7 @@ function showBuilderLog(args) {
     }
     const merged = mergeStates(states.builder, states.reviewer);
     merged.needsYou = [...problems, ...merged.needsYou];
-    console.log(JSON.stringify(merged));
+    await new Promise((done) => process.stdout.write(JSON.stringify(merged) + "\n", done));
     process.exit(0);
   }
   const plan = route(verb, args);

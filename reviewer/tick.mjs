@@ -54,7 +54,7 @@ const alert = (key, text) => { if (state.alerts[key]) return; state.alerts[key] 
 const control = readJson(P.control, {});
 const stops = control.stopPr ?? [], first = control.reviewFirst ?? [];
 const consumed = new Set(), completedRepos = new Set();
-const matches = (list, repo, n, head) => list.includes(`${prKey(repo,n)}@${head}`) ||
+const matches = (list, repo, n, head) => list.includes(`${prKey(repo,n)}@${head}`) || list.includes(prKey(repo, n)) ||
   (cfg.repos.length === 1 && list.includes(n));
 const QUIET_MIN = cfg.caps.quietDeadMinutes; // a running review with no heartbeat for this long counts as dead
 

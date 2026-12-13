@@ -52,6 +52,8 @@ const C = cfg();
 check("13 a draft is skipped", !eligibility(pr({ isDraft: true }), undefined, C).ok);
 check("14 an author outside trustedAuthors is skipped", !eligibility(pr({ author: { login: "mallory" } }), undefined, C).ok && /trustedAuthors/.test(eligibility(pr({ author: { login: "mallory" } }), undefined, C).why));
 check("15 trusted author match ignores case", eligibility(pr(), undefined, C).ok);
+{ const done = { lastHead: pr().headRefOid };
+  check("15a an already reviewed head waits unless it is asked for again", !eligibility(pr(), done, C).ok && eligibility(pr(), done, C, Date.now(), { picked: true }).ok && /again/.test(eligibility(pr(), done, C, Date.now(), { picked: true }).why)); }
 check("16 the same head twice is not reviewed again", !eligibility(pr(), { lastHead: "bbb222" }, C).ok);
 check("17 a new push is eligible", eligibility(pr(), { lastHead: "aaa111" }, C).ok);
 check("18 a skip label is skipped", !eligibility(pr({ labels: [{ name: "No-Review" }] }), undefined, C).ok);

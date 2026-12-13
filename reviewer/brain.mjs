@@ -112,7 +112,9 @@ if (verb && verb !== "--json") {
     if (/^[1-9]\d{0,8}$/.test(arg) && cfg.repos.length === 1) {
       target = [...targets].find(x => x.startsWith(`${cfg.repos[0]}#${arg}@`)) ?? Number(arg);
     }
-    if (!(typeof target === "number" && !stop) &&
+    const again = /^([\w.-]+\/[\w.-]+)#[1-9]\d{0,8}$/.exec(String(arg ?? ""));
+    if (again && !stop && cfg.repos.includes(again[1])) target = [...targets].find(x => x.startsWith(`${arg}@`)) ?? arg;
+    if (!(typeof target === "number" && !stop) && !(again && !stop && target === arg && cfg.repos.includes(again[1])) &&
         (!targets.has(target) || !cfg.repos.includes(target.split("#")[0]) || !/@[0-9a-f]{40}$/.test(target)))
       say(false, "Choose a current PR row with its repository and commit.");
     const key = stop ? "stopPr" : "reviewFirst";
