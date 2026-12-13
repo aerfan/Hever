@@ -833,6 +833,12 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
   button.tsw{width:32px;height:18px;min-height:18px}button.tsw .knob{width:14px;height:14px}button.tsw[aria-checked=true] .knob{transform:translateX(14px)}
   #toast{top:auto;bottom:calc(84px + env(safe-area-inset-bottom));right:12px;left:12px;width:auto}
 }
+
+.efftiles{margin-bottom:16px}.efftiles .tile{background:var(--raise);border-color:transparent}
+.efft{width:100%;border-collapse:separate;border-spacing:0}.efft td{padding:9px 14px}.efft td:nth-child(2),.efft td:nth-child(3),.efft th:nth-child(2),.efft th:nth-child(3){text-align:right;font-variant-numeric:tabular-nums;width:80px}
+.efft .effbar{width:34%}.effnote{margin-top:12px;font-size:12.5px;color:var(--dim)}
+#effCard .sh{gap:8px}#effCard select{width:auto;height:30px;min-height:30px;font-size:12.5px}#effRefresh{width:30px;height:30px;min-height:30px;padding:0}
+@media (max-width:600px){.efft .effbar{display:none}}
 </style>
 </head>
 <body class="loading">
@@ -962,12 +968,11 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
         <div class="card"><div class="sh"><h2>Builder jobs per day</h2></div><div class="legend"><span><i style="background:var(--ok)"></i>finished</span><span><i style="background:var(--bad)"></i>failed</span></div><div id="chBuild"></div><div class="chsum" id="chBuildSum"></div></div>
       </div>
       <div class="card" id="effCard">
-        <div class="sh"><h2>AI efficiency</h2><span id="effAge" class="note"></span></div>
-        <div class="row"><label for="effMode">New jobs</label>
-          <select id="effMode" disabled><option value="assist">Assist</option><option value="observe">Observe only</option><option value="off">Off</option></select>
-          <button id="effRefresh">Refresh</button></div>
-        <p class="sub" id="effStatus" role="status">Reading local history…</p>
-        <div id="effBody"></div>
+        <div class="sh"><h2>AI efficiency</h2><span id="effAge" class="note"></span><span class="sp"></span>
+          <label class="sr" for="effMode">Hints for new jobs</label><select id="effMode" disabled title="Hints for new jobs"><option value="assist">Hints on</option><option value="observe">Observe only</option><option value="off">Off</option></select>
+          <button id="effRefresh" class="ghost" aria-label="Refresh AI efficiency" title="Refresh"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i></button></div>
+        <p class="sub" id="effStatus" role="status" hidden></p>
+        <div id="effBody"><div class="dim small">Reading local history…</div></div>
       </div>
       <div class="card" id="wiwCard" hidden><div class="sh"><h2>Usage by task</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><span class="note" id="wiwNote">which jobs used each limit</span></div><div id="wiw"></div></div>
       <div class="card" id="routingCard"><div class="sh"><h2>Model selection examples</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a></div><div id="routing"></div>
@@ -3326,26 +3331,23 @@ async function loadEfficiency(mode) {
     const d=await response.json();
     if(!Array.isArray(d.groups)) throw Error();
     select.value=d.mode;
-    $("effStatus").textContent=({assist:"Adds tips when past runs show a useful check, an unused tool or a failure loop.",observe:"Records local summaries without changing prompts.",off:"New hints and collection are off. Past summaries remain visible."})[d.mode];
-    $("effAge").textContent=d.at?"Last run "+new Date(d.at).toLocaleString():"";
-    const num=n=>Number(n).toLocaleString();
-    const lines=d.groups.map(g=>`<div style="margin-top:12px;overflow-wrap:anywhere">
-      <b>${esc(g.repo)} · ${esc(g.kind)}</b> <span class="dim small">${esc(g.models.join(", "))}</span>
-      <div>${num(g.completed)} of ${num(g.runs)} runs finished without a reported error · ${num(g.calls)} tool calls · ${num(g.errors)} errors · ${num(g.loops)} repeated failure sequences</div>
-      ${g.facts.length?"<div>Checks that worked · "+esc(g.facts.join(", "))+"</div>":""}
-      ${g.unused.length?"<div>Rarely needed tools to review · "+esc(g.unused.join(", "))+"</div>":""}</div>`).join("");
-    V("effBody").html=d.runs?`<div><b>${num(d.runs)} runs</b> · ${num(d.assisted)} with hints</div>
-      <div>${d.metered?num(d.tokens)+" tokens including "+num(d.cache)+" cache reads across "+num(d.metered)+" runs":"Token counts unavailable"}</div>
-      <div>${d.priced?"Estimated API cost $"+Number(d.cost).toFixed(2)+" across "+num(d.priced)+" runs. ":""}Quota savings haven't been measured.</div>
-      ${d.byModel?.length?`<details><summary>Usage by model</summary>${d.byModel.map(m=>`<div style="overflow-wrap:anywhere">${esc(m.model)} · ${num(m.runs)} runs · ${m.metered?num(m.tokens)+" tokens from "+num(m.metered)+" runs":"usage unavailable"}</div>`).join("")}</details>`:""}
-      ${lines}<p class="sub">Last 30 days, up to 200 runs</p>`:
-      '<p class="sub">No runs yet</p>';
+    $("effMode").title=({assist:"Adds tips when past runs show a useful check, an unused tool or a failure loop.",observe:"Records summaries without changing prompts.",off:"No new hints or collection."})[d.mode];
+    $("effStatus").hidden=true;
+    $("effAge").textContent="Last 30 days"+(d.at?" · updated "+hm(d.at):"");
+    const num=n=>Number(n).toLocaleString(), big=n=>n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,"")+"M":n>=1e3?Math.round(n/1e3)+"k":String(n);
+    const short=m=>String(m).replace(/^claude-/,"").replace(/-(\d+)-(\d+)$/," $1.$2").replace(/^./,c=>c.toUpperCase());
+    const done=d.groups.reduce((a,g)=>a+g.completed,0), calls=d.groups.reduce((a,g)=>a+g.calls,0), errs=d.groups.reduce((a,g)=>a+g.errors,0), loops=d.groups.reduce((a,g)=>a+g.loops,0);
+    const tile=(l,v,sub)=>`<div class="tile"><span class="tl">${l}</span><b>${v}</b><span>${sub}</span></div>`;
+    const tot=Math.max(1,...(d.byModel??[]).map(m=>m.tokens||0));
+    V("effBody").html=d.runs?`<div class="tiles efftiles">${tile("Runs",num(d.runs),num(d.assisted)+" with hints")}${tile("Finished clean",Math.round(done/Math.max(1,d.runs)*100)+"%",num(done)+" of "+num(d.runs))}${tile("Tokens",d.metered?big(d.tokens):"–",d.metered&&d.tokens?Math.round(d.cache/d.tokens*100)+"% from cache":"not measured")}${tile("Est. API cost",d.priced?"$"+Number(d.cost).toFixed(2):"–",d.priced?"$"+(d.cost/d.priced).toFixed(2)+" per run":"not priced")}</div>
+      ${d.byModel?.length?`<table class="efft"><thead><tr><th>Model</th><th>Runs</th><th>Tokens</th><th class="effbar"></th></tr></thead><tbody>${[...d.byModel].sort((a,b)=>(b.tokens||0)-(a.tokens||0)).map(m=>`<tr><td>${esc(short(m.model))}</td><td>${num(m.runs)}</td><td>${m.metered?big(m.tokens):"–"}</td><td class="effbar"><div class="capbar"><i style="width:${Math.round((m.tokens||0)/tot*100)}%;background:var(--accent)"></i></div></td></tr>`).join("")}</tbody></table>`:""}
+      <div class="effnote">${num(calls)} tool calls · ${errs?`<span style="color:var(--warn)">${num(errs)} errors</span>`:"0 errors"} · ${loops?`<span style="color:var(--bad)">${num(loops)} failure loops</span>`:"no failure loops"}</div>`:
+      '<div class="empty">No runs yet</div>';
     select.disabled=false;
     effAt=Date.now();
   } catch {
-    $("effStatus").textContent="Couldn’t confirm the current mode. Refresh to try again.";
     $("effAge").textContent="";
-    V("effBody").html="";
+    V("effBody").html='<div class="dim small">Couldn’t read the history. Refresh to try again.</div>';
   } finally { clearTimeout(timer); button.disabled=false; effBusy=false; }
 }
 $("effMode").onchange=e=>loadEfficiency(e.target.value);
