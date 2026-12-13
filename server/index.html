@@ -839,12 +839,17 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
 .efft .effbar{width:34%}.effnote{margin-top:12px;font-size:12.5px;color:var(--dim)}
 #effCard .sh{gap:8px}#effCard select{width:auto;height:30px;min-height:30px;font-size:12.5px}#effRefresh{width:30px;height:30px;min-height:30px;padding:0}
 @media (max-width:600px){.efft .effbar{display:none}}
+
+.brand{display:flex;align-items:center}
+.brand .railbtn{margin-left:auto;width:30px;height:30px;min-height:30px;padding:0;justify-content:center;border-radius:7px}
+.brand .railbtn i.ph{font-size:17px}
+@media (min-width:821px){.app.rail .brand{flex-direction:column;gap:14px;padding:2px 0 16px}.app.rail .brand .railbtn{margin-left:0}.app.rail .brand .lamp{display:none}}
 </style>
 </head>
 <body class="loading">
 <div class="app">
 <nav aria-label="Pages">
-  <div class="brand"><span class="lamp" id="lamp"></span><span id="brandName">Pitwall</span></div>
+  <div class="brand"><span class="lamp" id="lamp"></span><span id="brandName">Pitwall</span><button type="button" class="railbtn" id="railBtn" aria-label="Collapse sidebar" title="Collapse sidebar"><i class="ph ph-sidebar-simple" aria-hidden="true"></i></button></div>
   <a href="#overview" data-p="overview"><i class="ph ph-house" aria-hidden="true"></i><span class="full">Home</span><span class="short">Home</span><span class="cnt" id="navNeeds" role="img" hidden></span></a>
   <a href="#work" data-p="work"><i class="ph ph-list-checks" aria-hidden="true"></i><span class="full">Work</span><span class="short">Work</span></a>
   <a href="#agents" data-p="agents"><i class="ph ph-robot" aria-hidden="true"></i><span class="full">Agents</span><span class="short">Agents</span></a>
@@ -854,7 +859,6 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
   <a href="#settings" data-p="settings"><i class="ph ph-gear-six" aria-hidden="true"></i><span class="full">Settings</span><span class="short">Settings</span></a>
   <a href="#help" data-p="help"><i class="ph ph-question" aria-hidden="true"></i><span class="full">How it works</span><span class="short">Help</span></a>
   <button type="button" class="lookq" id="lookq" data-theme-cycle></button>
-  <button type="button" class="railbtn" id="railBtn" aria-label="Collapse sidebar"><i class="ph ph-sidebar-simple" aria-hidden="true"></i><span>Collapse</span></button>
   <div class="foot" id="foot"></div>
 </nav>
 <main>
@@ -1647,6 +1651,14 @@ function builder(x) {
 const OR_LABELS = { tag: "provider", intro: "Available for eligible tasks.", short: "Roles and models come from local settings.",
   on: ["Use OpenRouter", "Allow jobs on this provider."], chores: ["Short tasks", "Summaries, lists and sorting."], drafts: ["Longer tasks", "Tasks that need a larger model."],
   cheapModel: ["Chores model", "Tried first; the others follow if it fails."], midModel: ["Drafts model", "Tried first; the others follow if it fails."] };
+function orFreeCard(x, lbar) {
+  const out = x.blocked === "not_signed_in", full = x.blocked === "free_daily_requests_used";
+  return `<div class="card acct"><div class="row"><h2>OpenRouter</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">${x.order ? "fallback " + x.order : "fallback"}</span><span class="sp"></span>${dot(out ? "r" : full ? "a" : "g")}<span class="small dim">${out ? "not signed in" : full ? "free limit used" : "signed in"}</span>${refreshBtn()}</div>
+      <div class="small dim">Free models · ${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
+      ${lbar("Today", x.day, 100, x.dayResets)}
+      <div class="small dim" style="margin-top:6px">${esc(String(x.requestsToday ?? 0))} of ${esc(String(x.requestLimit ?? 50))} free requests · ${esc(String(x.reviewsToday ?? 0))} of ${esc(String(x.reviewCap ?? 10))} fallback reviews today</div>
+      ${out ? '<div class="small" style="color:var(--bad);margin-top:6px">Run <code>opencode auth login openrouter</code> to sign in.</div>' : ""}</div>`;
+}
 function orCard(u, p, v) {
   const L = { ...OR_LABELS, ...(v?.labels ?? {}) }, lab = (k) => [esc(L[k]?.[0] ?? OR_LABELS[k][0]), esc(L[k]?.[1] ?? OR_LABELS[k][1])];
   const head = `<div class="row"><h2>OpenRouter</h2>${qh("accounts-and-limits", "limits")}<span class="pill ${p?.on === "off" ? "warn" : "mute"}">${p?.on === "off" ? "off" : esc(L.tag)}</span></div>`;
@@ -1696,7 +1708,7 @@ function accounts(x) {
       <div class="small dim">Gemini models · ${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cap, x.weekResets)}
       </div>`; })())
-    + orCard(u, pf.openrouter, S.openrouter) : "")
+    + (u?.openrouter?.free ? orFreeCard(u.openrouter, lbar) : orCard(u, pf.openrouter, S.openrouter)) : "")
     : `<div class="empty">No usage yet</div>`;
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
   $("limitDecisions").hidden = !$("limitDecisions").childElementCount;
@@ -2354,7 +2366,6 @@ addEventListener("hashchange", () => { show(); if (S) render(); }); show();
 function railSet(on) {
   document.querySelector(".app").classList.toggle("rail", on);
   const b = $("railBtn"); b.setAttribute("aria-label", on ? "Expand sidebar" : "Collapse sidebar"); b.title = on ? "Expand sidebar" : "Collapse sidebar";
-  b.querySelector("span").textContent = on ? "Expand" : "Collapse";
 }
 document.querySelectorAll("nav a").forEach((a) => { const f = a.querySelector(".full"); if (f) a.title = f.textContent; });
 railSet(localStorage.getItem("pitwall-rail") === "1");
@@ -3362,7 +3373,7 @@ async function loadUsage(force) {
 }
 document.addEventListener("click", (ev) => { const t = ev.target.closest("[data-wiw]"); if (!t) return; ev.preventDefault(); const id = t.dataset.wiw; if (wiwOpen.has(id)) wiwOpen.delete(id); else wiwOpen.add(id); renderWiw(); });
 var usageBusy = false;
-function refreshBtn() { return `<button class="small" data-refresh-usage="1" style="margin-left:10px" ${usageBusy ? "disabled" : ""} title="Read Claude, Codex and Antigravity again">${usageBusy ? "Refreshing…" : "Refresh"}</button>`; }
+function refreshBtn() { return `<button class="small" data-refresh-usage="1" style="margin-left:10px" ${usageBusy ? "disabled" : ""} title="Read every provider again">${usageBusy ? "Refreshing…" : "Refresh"}</button>`; }
 const markRefresh = () => document.querySelectorAll("[data-refresh-usage]").forEach((b) => { b.disabled = usageBusy; b.textContent = usageBusy ? "Refreshing…" : "Refresh"; });
 document.addEventListener("click", async (ev) => {
   const t = ev.target.closest("[data-refresh-usage]"); if (!t || usageBusy) return;

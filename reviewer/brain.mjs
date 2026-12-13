@@ -19,6 +19,7 @@ import { setRoleSetting, resetRoleSettings } from '../core/provider-settings.mjs
 import { activeLimit, limitCard } from "../core/ghlimit.mjs";
 import { probeCodex, readCodexStatus } from "./codexmeter.mjs";
 import { readAgyCached } from "./agymeter.mjs";
+import { readOpenRouterCached } from "./openroutermeter.mjs";
 import { fallbackIds } from "./plan.mjs";
 import { providersFor } from "../core/providers.mjs";
 import { dataDir } from "../core/config.mjs";
@@ -41,6 +42,7 @@ const NAMES = { codex: "Codex", agy: "Antigravity", opencode: "OpenRouter (free)
 const fallbackChoices = (() => { const ids = routeProviders.filter((p) => p.kind === "cli" && modelsOf(p.id).length).map((p) => p.id).filter((id) => NAMES[id]); const out = []; const walk = (pre, rest) => { if (pre.length) out.push(pre.join(",")); rest.forEach((x, i) => walk([...pre, x], rest.filter((_, j) => j !== i))); }; walk([], ids); return out.sort((a, b) => b.split(",").length - a.split(",").length); })();
 const nameList = (v) => String(v).split(",").map((id) => NAMES[id] ?? id).join(", then ");
 const agyCommand = routeProviders.find((p) => p.id === "agy")?.command?.[0] ?? "agy";
+const opencodeCommand = (routeProviders.find((p) => p.id === "opencode")?.command ?? []).find((a) => /(^|[\\/])opencode$/.test(a)) ?? "opencode";
 const state = readJson(P.state, {});
 const say = (ok, text) => { console.log(text); process.exit(ok ? 0 : 1); };
 const saveControl = (c) => { mkdirSync(cfg.dataDir, { recursive: true }); writeJsonAtomic(P.control, c); };
@@ -211,6 +213,7 @@ if (verb && verb !== "--json") {
       parts.push(r.ok ? "Codex read." : `Codex could not be read: ${String(r.why).slice(0, 160)}${s?.at ? `; last reading ${s.at}` : ""}.`);
     }
     if (modelsOf("agy").length) parts.push(readAgyCached({ command: agyCommand, file: join(cfg.dataDir, "agy-usage.json"), force: true }) ? "Antigravity read." : "Antigravity could not be read.");
+    if (modelsOf("opencode").length) parts.push(readOpenRouterCached({ command: opencodeCommand, dataDir: dataDir(), file: join(cfg.dataDir, "openrouter-usage.json"), force: true }) ? "OpenRouter read." : "OpenRouter could not be read.");
     writeMeters();
     say(true, parts.join(" ") || "No other provider to read.");
   }
@@ -294,8 +297,9 @@ const routeCaps = (() => { try { return loadRouteConfig().caps ?? {}; } catch { 
 const values = Object.fromEntries(CATALOG.map((r) => { if (r.routeCap) return [r.key, routeCaps[r.routeCap]]; const v = (r.path ?? r.key.replace(/^reviewer\./, "")).split(".").reduce((o, p) => o?.[p], cfg); return [r.key, Array.isArray(v) ? v.join(",") : v]; }).filter(([, v]) => v !== undefined));
 
 const { codexStatus, agyStatus } = writeMeters();
+const orStatus = modelsOf("opencode").length ? (() => { const st = readOpenRouterCached({ command: opencodeCommand, dataDir: dataDir(), file: join(cfg.dataDir, "openrouter-usage.json") }); if (!st) return null; const since = Date.now() - 864e5; return { ...st, reviewsToday: history.filter((h) => h.provider === "opencode" && Date.parse(h.at) > since).length, reviewCap: Number(cfg.fallback?.caps?.opencode?.dayReviews ?? 10), order: fallbackIds(cfg.fallback).indexOf("opencode") + 1 }; })() : null;
 const out = {
-  ...(codexStatus || agyStatus ? { usage: { ...(codexStatus ? { codex: codexStatus } : {}), ...(agyStatus ? { agy: agyStatus } : {}) } } : {}),
+  ...(codexStatus || agyStatus || orStatus ? { usage: { ...(codexStatus ? { codex: codexStatus } : {}), ...(agyStatus ? { agy: agyStatus } : {}), ...(orStatus ? { openrouter: orStatus } : {}) } } : {}),
   ...(cfg.router ? { providerRouting: routingState({ usage: { ...readCache(), providerPauses: state.providerPauses } }) } : {}),
   control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {

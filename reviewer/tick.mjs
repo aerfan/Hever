@@ -8,6 +8,7 @@
 // Set "post": true in the config to post it as a plain PR comment.
 import { hint } from "../core/efficiency.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
+import { FREE_REQUESTS_PER_DAY, logFile, readLog } from "./openroutermeter.mjs";
 import { observeClaude, providerReset } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -24,7 +25,7 @@ import { readAgyStatus } from "./agymeter.mjs";
 import { spentThisWeek, startMap } from "./prmap.mjs";
 import { routeNow } from "../core/route.mjs";
 import { readUsage } from "../core/meter.mjs";
-import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
+import { dataDir, loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { missingToolsPrompt, providersFor } from "../core/providers.mjs";
 import { activeLimit, clearLimit, hhmm, isLimitError, noteLimit } from "../core/ghlimit.mjs";
 
@@ -211,7 +212,8 @@ const fallbackSeen = new Map();
 function dayStatus(id) {
   const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10);
   const n = (state.history ?? []).filter((h) => h.provider === id && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id).length;
-  return { five: null, week: null, day: n, dayCap: cap, blocked: n >= cap ? `daily cap of ${cap} reviews reached` : null };
+  const meter = id === "opencode" ? readLog(logFile(dataDir()), Date.now()) : { requests: 0, limitedUntil: null };
+  return { five: null, week: null, day: n, dayCap: cap, blocked: n >= cap ? `daily cap of ${cap} reviews reached` : meter.limitedUntil || meter.requests >= FREE_REQUESTS_PER_DAY ? "free daily requests used" : null };
 }
 function fallbackOptions() {
   let providers = [];
