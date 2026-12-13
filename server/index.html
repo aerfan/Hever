@@ -903,7 +903,7 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
 .mpeff .lbl{font-size:11.5px;color:var(--dim);margin-bottom:6px}
 .mpeff .seg{display:flex;width:100%}.mpeff .seg button{flex:1;padding:0 6px}
 #modelsR{container-type:inline-size}
-@container (max-width:820px){.mpgrid{grid-template-columns:1fr}.mpgrid>.mph{display:none}.mpgrid>div{border-top:0;padding:5px 12px}.mpgrid>.mplane{border-top:1px solid var(--line2);padding-top:14px}.mpgrid>.mplane:first-of-type{border-top:0}.mpcell::before{content:attr(data-c);width:110px;flex:none;font-size:12px;color:var(--dim)}}
+@container (max-width:820px){.mpgrid{grid-template-columns:1fr}.mpgrid>.mph{display:none}.mpgrid>div{border-top:0;padding:5px 12px}.mpgrid>.mplane{border-top:1px solid var(--line2);padding-top:14px}.mpgrid>.mplane:first-of-type{border-top:0}.mpcl{display:inline-flex!important}}
 
 :root{--destructive:oklch(0.637 0.237 25.3);--input:oklch(1 0 0 / .15)}
 :root[data-theme=light]{--destructive:oklch(0.577 0.245 27.3);--input:oklch(0.922 0 0)}
@@ -1007,6 +1007,21 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 @media (max-width:600px){.caph{flex-wrap:wrap}.capnum{order:5;width:100%}}
 .nfok .nfyes,:root:not([data-theme=light]) .nfok .nfyes{background:var(--accent);border-color:transparent;color:var(--on-accent)}
 .nfok .nfno,:root:not([data-theme=light]) .nfok .nfno{background:transparent;border-color:var(--line)}
+
+:root{--c-claude:#d97757;--c-codex:#4d8ef7;--c-agy:#a48bd6;--c-or:#94a3b8}
+:root[data-theme=light]{--c-claude:#c15f3c;--c-codex:#2563eb;--c-agy:#7b5eb5;--c-or:#64748b}
+@media (prefers-color-scheme:light){:root[data-theme=auto]{--c-claude:#c15f3c;--c-codex:#2563eb;--c-agy:#7b5eb5;--c-or:#64748b}}
+.plogo{display:inline-block;width:16px;height:16px;flex:none;vertical-align:-3px;background:center/contain no-repeat}
+.plogo[data-p=claude]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/claude-color.svg")}
+.plogo[data-p=codex]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/codex-color.svg")}
+.plogo[data-p=agy]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/antigravity-color.svg")}
+.plogo[data-p=or]{background:var(--c-or);-webkit-mask:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/openrouter.svg") center/contain no-repeat;mask:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/openrouter.svg") center/contain no-repeat}
+.acct>.row .plogo{width:20px;height:20px;margin-right:2px}
+.ptitle{display:inline-flex;align-items:center;gap:7px}
+.plegend span{display:inline-flex;align-items:center;gap:6px}
+.mph .plogo{width:15px;height:15px}
+.forow .plogo{width:18px;height:18px}
+.mpcl{display:none;align-items:center;gap:6px;width:150px;flex:none;font-size:12px;color:var(--dim)}
 </style>
 </head>
 <body class="loading">
@@ -1135,7 +1150,7 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
       <div class="wtab" data-utab="insights">
       <div class="whead"><span class="seg" role="radiogroup" aria-label="Date range" id="urange"></span></div>
       <div class="tiles" id="utiles"></div>
-      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span><span><i style="background:var(--ok)"></i>Antigravity</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
+      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span></div><div class="legend plegend"><span><span class="plogo" data-p="claude"></span>Claude primary</span><span><span class="plogo" data-p="claude"></span>Claude review <svg width="18" height="6" aria-hidden="true"><line x1="0" y1="3" x2="18" y2="3" stroke="var(--c-claude)" stroke-width="2" stroke-dasharray="5 4"/></svg></span><span><span class="plogo" data-p="codex"></span>Codex</span><span><span class="plogo" data-p="agy"></span>Antigravity</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
       <div class="grid2">
         <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note" data-urn="posted">posted</span></div><div class="legend"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes requested</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div><div class="chsum" id="chRevSum"></div></div>
         <div class="card"><div class="sh"><h2>Builder jobs per day</h2></div><div class="legend"><span><i style="background:var(--ok)"></i>finished</span><span><i style="background:var(--bad)"></i>failed</span></div><div id="chBuild"></div><div class="chsum" id="chBuildSum"></div></div>
@@ -1474,11 +1489,11 @@ function lines(hist) {
   for (const v of [0, .25, .5, .75, 1]) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--line2")}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`;
   for (let i = 0; i <= 7; i++) { if (ph && ![0, 2, 4, 7].includes(i)) continue; const t = from + i * 864e5, d = bdD(t); s += `<text x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === 7 ? "end" : "middle"}">${i === 7 ? "now" : WD[d.getUTCDay()] + " " + d.getUTCDate()}</text>`; }
   const fromA = (r, review) => (r.a ? (review ? r.a.review : r.a[Object.keys(r.a).find((k) => k !== "review")])?.w : undefined);
-  const series = [["primary", (r) => r.primary?.week ?? fromA(r, false), "--accent", "Claude primary"], ["review", (r) => r.review?.week ?? fromA(r, true), "--info", "Claude review"], ["codex", (r) => r.codex, "--warn", "Codex"], ["agy", (r) => r.agy, "--ok", "Antigravity"]], now2 = [];
-  for (const [name, get, col, label] of series) {
+  const series = [["primary", (r) => r.primary?.week ?? fromA(r, false), "--c-claude", "Claude primary"], ["review", (r) => r.review?.week ?? fromA(r, true), "--c-claude", "Claude review", "5 4"], ["codex", (r) => r.codex, "--c-codex", "Codex"], ["agy", (r) => r.agy, "--c-agy", "Antigravity"]], now2 = [];
+  for (const [name, get, col, label, dash] of series) {
     const pts = hist.map((r) => [Date.parse(r.at), get(r)]).filter(([t, v]) => v != null && t >= from);
     if (!pts.length) continue;
-    if (pts.length > 1) s += `<polyline fill="none" stroke="${css(col)}" stroke-width="2" stroke-linejoin="round" points="${pts.map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
+    if (pts.length > 1) s += `<polyline fill="none" stroke="${css(col)}" stroke-width="2"${dash ? ` stroke-dasharray="${dash}"` : ""} stroke-linejoin="round" points="${pts.map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
     const [lt, lv] = pts.at(-1);
     now2.push(`${label} ${Math.round(lv * 100)}%`);
     s += `<circle cx="${x(lt)}" cy="${y(lv)}" r="4" fill="${css(col)}"><title>${name}: ${Math.round(lv * 100)}% at ${when(lt)}</title></circle>`;
@@ -1537,7 +1552,7 @@ function overview(x) {
 
   // Limits: one compact tile per account, from the same reading as the Limits page.
   const ac = S.accounts ?? [], cx = S.usage?.codex;
-  const tile = (name, parts, m) => `<a href="#usage"><b>${esc(name)}</b><span>${parts}</span><span class="m">${esc(m)}</span></a>`;
+  const tile = (name, parts, m) => `<a href="#usage"><b class="ptitle">${plogo(provOf(name))}${esc(name)}</b><span>${parts}</span><span class="m">${esc(m)}</span></a>`;
   V("meters").html = ac.map((a) => a.usageError ? tile("Claude " + a.key, '<span class="pill mute">not read</span>', "usage could not be read")
       : tile("Claude " + a.key, `<span class="pill ${tone(a.fiveHour)}">5 h ${pc(a.fiveHour)}</span> <span class="pill ${tone(a.week)}">week ${pc(a.week)}</span>`, `5 h resets ${a.fiveResets ? hm(a.fiveResets) : "?"} · week resets ${a.weekResets ? when(a.weekResets) : "?"}`)).join("")
     + (cx ? tile("Codex", `<span class="pill ${tone(cx.week)}">week ${pc(cx.week)}</span>`, `week resets ${cx.weekResets ? when(cx.weekResets) : "?"}`) : "")
@@ -1834,7 +1849,7 @@ const OR_LABELS = { tag: "provider", intro: "Available for eligible tasks.", sho
   cheapModel: ["Chores model", "Tried first; the others follow if it fails."], midModel: ["Drafts model", "Tried first; the others follow if it fails."] };
 function orFreeCard(x, lbar) {
   const out = x.blocked === "not_signed_in", full = x.blocked === "free_daily_requests_used";
-  return `<div class="card acct"><div class="row"><h2>OpenRouter</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">${x.order ? "fallback " + x.order : "fallback"}</span><span class="sp"></span>${dot(out ? "r" : full ? "a" : "g")}<span class="small dim">${out ? "not signed in" : full ? "free limit used" : "signed in"}</span>${refreshBtn()}</div>
+  return `<div class="card acct"><div class="row">${plogo("or")}<h2>OpenRouter</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">${x.order ? "fallback " + x.order : "fallback"}</span><span class="sp"></span>${dot(out ? "r" : full ? "a" : "g")}<span class="small dim">${out ? "not signed in" : full ? "free limit used" : "signed in"}</span>${refreshBtn()}</div>
       <div class="small dim">Free models · ${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("Today", x.day, 100, x.dayResets)}
       <div class="small dim" style="margin-top:6px">${esc(String(x.requestsToday ?? 0))} of ${esc(String(x.requestLimit ?? 50))} free requests · ${esc(String(x.reviewsToday ?? 0))} of ${esc(String(x.reviewCap ?? 10))} fallback reviews today</div>
@@ -1842,7 +1857,7 @@ function orFreeCard(x, lbar) {
 }
 function orCard(u, p, v) {
   const L = { ...OR_LABELS, ...(v?.labels ?? {}) }, lab = (k) => [esc(L[k]?.[0] ?? OR_LABELS[k][0]), esc(L[k]?.[1] ?? OR_LABELS[k][1])];
-  const head = `<div class="row"><h2>OpenRouter</h2>${qh("accounts-and-limits", "limits")}<span class="pill ${p?.on === "off" ? "warn" : "mute"}">${p?.on === "off" ? "off" : esc(L.tag)}</span></div>`;
+  const head = `<div class="row">${plogo("or")}<h2>OpenRouter</h2>${qh("accounts-and-limits", "limits")}<span class="pill ${p?.on === "off" ? "warn" : "mute"}">${p?.on === "off" ? "off" : esc(L.tag)}</span></div>`;
   const left = `<div style="font:600 26px Inter,system-ui,sans-serif;margin-top:6px;font-variant-numeric:tabular-nums">$${u.openrouter?.remainingUsd?.toFixed(2) ?? "?"} <span class="small dim" style="font-weight:400">credit left</span></div>`;
   if (hidesLimits()) return `<div class="card acct">${head}${left}</div>`;
   if (!p || !v) return `<div class="card acct">${head}<div class="small dim">${esc(L.short)}</div>${left}</div>`;
@@ -1871,7 +1886,7 @@ function accounts(x) {
     // The fix command comes from config.json ui.tokenHint ({dir} {email} {key} are filled in); without one, a plain sentence.
     const hint = UI.tokenHint ? String(UI.tokenHint).replace(/\{(dir|email|key)\}/g, (_, k) => (k === "email" ? a.email ?? "that account" : a[k]) ?? "") : null;
     const fix = bad ? `<div class="small" style="color:var(--bad);margin-top:6px">Login expired.${hint ? " Fix it with:" : " Sign in again for this account."}</div>${hint ? `<pre class="cmd">${esc(hint)}</pre>` : ""}` : "";
-    return `<div class="card acct"><div class="row"><h2>Claude ${esc(a.key)}</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">${a.role === "builder" ? "builder" : "reviews"}</span><span class="sp"></span>${dot(bad ? "r" : "g")}<span class="small dim">${bad ? "login expired" : "signed in"}</span>${refreshBtn()}</div>
+    return `<div class="card acct"><div class="row">${plogo("claude")}<h2>Claude ${esc(a.key)}</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">${a.role === "builder" ? "builder" : "reviews"}</span><span class="sp"></span>${dot(bad ? "r" : "g")}<span class="small dim">${bad ? "login expired" : "signed in"}</span>${refreshBtn()}</div>
       <div class="small dim">${a.email ? esc(a.email) + " · " : ""}${(a.doingNow ?? []).length ? "doing: " + esc(a.doingNow.join(", ")) : "idle"}</div>
       ${a.usageError ? `<div class="small" style="color:var(--bad)">Usage not readable: ${esc(a.usageError)}</div>` : ""}
       ${lbar("5 h", a.usageError ? null : a.fiveHour, p.fiveCap, a.fiveResets)}${lbar("Week", a.usageError ? null : a.week, p.weekCap, a.weekResets)}
@@ -1881,11 +1896,11 @@ function accounts(x) {
   };
   const cxRule = S.rules?.values?.["reviewer.codex.weekCap"], cxCap = Number.isFinite(cxRule) ? cxRule : pf.codex?.weekCap ?? 60;
   if (document.activeElement?.matches?.("select") && $("accts").contains(document.activeElement)) { /* a menu is open: do not redraw under it */ } else V("accts").html = u || S.accounts?.length ? (S.accounts ?? []).map(acct).join("")
-    + (u ? (u.codex == null ? "" : (() => { const x = u.codex, out = /credits_depleted/.test(x.blocked ?? ""); return `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">second look</span><span class="sp"></span>${dot(out ? "r" : "g")}<span class="small dim">${out ? "out of credits" : "signed in"}</span>${refreshBtn()}</div>
+    + (u ? (u.codex == null ? "" : (() => { const x = u.codex, out = /credits_depleted/.test(x.blocked ?? ""); return `<div class="card acct"><div class="row">${plogo("codex")}<h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">second look</span><span class="sp"></span>${dot(out ? "r" : "g")}<span class="small dim">${out ? "out of credits" : "signed in"}</span>${refreshBtn()}</div>
       <div class="small dim">${x.plan ? esc(x.plan[0].toUpperCase() + x.plan.slice(1)) + " plan · " : ""}${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cxCap, x.weekResets)}${cxExtra(x)}
       ${hidesLimits() ? "" : `<div style="margin-top:12px">${Number.isFinite(cxRule) ? step("rule.reviewer.codex.weekCap", cxCap, 0, 100, "Weekly cap") : step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}${hidesLimits() ? '' : ""}</div>`; })())
-    + (u?.agy == null ? "" : (() => { const x = u.agy, cap = Number(S.rules?.values?.["reviewer.fallback.agyWeekCap"] ?? S.rules?.values?.["reviewer.fallback.weekCap"] ?? 90); return `<div class="card acct"><div class="row"><h2>Antigravity</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">fallback</span><span class="sp"></span>${dot("g")}<span class="small dim">signed in</span>${refreshBtn()}</div>
+    + (u?.agy == null ? "" : (() => { const x = u.agy, cap = Number(S.rules?.values?.["reviewer.fallback.agyWeekCap"] ?? S.rules?.values?.["reviewer.fallback.weekCap"] ?? 90); return `<div class="card acct"><div class="row">${plogo("agy")}<h2>Antigravity</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">fallback</span><span class="sp"></span>${dot("g")}<span class="small dim">signed in</span>${refreshBtn()}</div>
       <div class="small dim">Gemini models · ${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cap, x.weekResets)}
       </div>`; })())
@@ -2215,7 +2230,7 @@ function providerRoutingView() {
       + (fixed ? `<div class="provider-fallback"><div><span>Fall back to Auto</span><div class="sub">${r.fallbackToAuto ? "On: Auto can choose another provider if this choice is unavailable." : "Off: wait if this provider or model is unavailable."}</div></div><button class="tsw" role="switch" aria-label="${label}: fall back to Auto" aria-checked="${!!r.fallbackToAuto}" data-set2="${key}.fallbackToAuto:${r.fallbackToAuto ? "off" : "on"}"><span class="knob"></span></button></div>` : "");
   }).join("");
   const TOOL_IC = { read: "book-open", edit: "pencil-simple", shell: "terminal-window", pen: "pen-nib", browser: "globe" };
-  const inventory = providers.length ? `<div class="prov-grid">${providers.map((p) => `<div class="prov"><div class="provh"><b>${esc(p.label ?? p.id)}</b><span class="provtools">${(p.tools ?? []).map((t) => `<span title="${esc(t)}"><i class="ph ph-${TOOL_IC[t] ?? "wrench"}" aria-hidden="true"></i>${esc(t)}</span>`).join("") || '<span class="dim">no tools</span>'}</span></div><ul>${(p.models ?? []).map((m) => `<li><span class="pmn" title="${esc(m.id)}">${esc(typeof mpName === "function" ? mpName(m.id) : m.id)}</span><span class="tier" title="Tier ${esc(m.tier)} of 4: higher is stronger"><span class="sr">Tier ${esc(m.tier)}</span>${[1, 2, 3, 4].map((n) => `<i class="${n <= +m.tier ? "on" : ""}"></i>`).join("")}</span></li>`).join("")}</ul><div class="provroom">${esc(p.room ?? "Room unknown")}</div></div>`).join("")}</div>` : '<div class="empty">No providers</div>';
+  const inventory = providers.length ? `<div class="prov-grid">${providers.map((p) => `<div class="prov"><div class="provh"><b class="ptitle">${typeof plogo === "function" ? plogo(provOf(p.label ?? p.id)) : ""}${esc(p.label ?? p.id)}</b><span class="provtools">${(p.tools ?? []).map((t) => `<span title="${esc(t)}"><i class="ph ph-${TOOL_IC[t] ?? "wrench"}" aria-hidden="true"></i>${esc(t)}</span>`).join("") || '<span class="dim">no tools</span>'}</span></div><ul>${(p.models ?? []).map((m) => `<li><span class="pmn" title="${esc(m.id)}">${esc(typeof mpName === "function" ? mpName(m.id) : m.id)}</span><span class="tier" title="Tier ${esc(m.tier)} of 4: higher is stronger"><span class="sr">Tier ${esc(m.tier)}</span>${[1, 2, 3, 4].map((n) => `<i class="${n <= +m.tier ? "on" : ""}"></i>`).join("")}</span></li>`).join("")}</ul><div class="provroom">${esc(p.room ?? "Room unknown")}</div></div>`).join("")}</div>` : '<div class="empty">No providers</div>';
   const why = data.decisions ? `<div class="sh" style="margin-top:20px"><h3>How Pitwall chooses models</h3><span class="note">Select a task to compare providers</span></div>${decisionsBlock(data.decisions, false)}` : "";
   const intro = ro ? "Pitwall chooses a model based on task requirements and remaining capacity." : "Auto considers every configured provider. Fixed choices wait unless you turn on fallback.";
   V("providerSettings").html = `<div class="sh"><h2>Who does what</h2><span class="note">${ro ? "selected automatically" : "takes effect on the next job"}</span></div><div class="small dim">${intro}</div>${data.error ? `<div class="rerr" role="status">${esc(data.error)}</div>` : ""}${rows}${why}<div class="sh" style="margin-top:24px"><h3>Models available</h3><span class="note">from your provider list · bars show strength</span></div>${inventory}`;
@@ -2324,10 +2339,10 @@ function agentRules(box, secs) {
 }
 let MP_IDS = false;
 const MP_COLS = [
-  ["claude", "Claude", "var(--ok)", (l) => "reviewer.claudeModel." + l, null],
-  ["codex", "Codex second look", "var(--info)", (l) => "reviewer.codex.laneModel." + l, (l) => "reviewer.codex.laneEffort." + l],
-  ["agy", "Antigravity", "oklch(0.72 0.13 300)", (l) => "reviewer.fallback.agyModel." + l, null],
-  ["or", "OpenRouter (free)", "var(--warn)", (l) => "reviewer.fallback.opencodeModel." + l, null],
+  ["claude", "Claude", "var(--c-claude)", (l) => "reviewer.claudeModel." + l, null],
+  ["codex", "Codex second look", "var(--c-codex)", (l) => "reviewer.codex.laneModel." + l, (l) => "reviewer.codex.laneEffort." + l],
+  ["agy", "Antigravity", "var(--c-agy)", (l) => "reviewer.fallback.agyModel." + l, null],
+  ["or", "OpenRouter (free)", "var(--c-or)", (l) => "reviewer.fallback.opencodeModel." + l, null],
 ];
 const MP_LANE_SUB = { words: "docs and text", light: "small code changes", screens: "design files", critical: "big or risky" };
 const MP_HINT = { Haiku: "Quick text checks", Sonnet: "Balanced, good for docs", Opus: "Strong code reasoning", Fable: "Strongest, slowest", Sol: "Fast, cheaper", Terra: "Good at screens", Astra: "Strongest", "Hydrogen High": "Fast fallback", "Hydrogen XHigh": "Deeper fallback", "Nemotron 3.5 Super": "Best free reviewer in tests", "Nemotron 3 Ultra": "Large, but misread a PR in tests", "Muse Ember": "Small and fast" };
@@ -2347,14 +2362,14 @@ function modelsView() {
   const cols = MP_COLS.filter(([, , , mk]) => LANES.some(([l]) => has(mk(l))));
   const eff = ruleByKey("reviewer.effort");
   let h = eff ? `<div class="mptop"><span class="dim">Claude effort</span><span class="seg" role="radiogroup" aria-label="Claude effort">${(eff.choices ?? []).map((c) => `<button class="${String(val("reviewer.effort")) === String(c) ? "sel" : ""}" role="radio" aria-checked="${String(val("reviewer.effort")) === String(c)}" data-set2="rule.reviewer.effort:${esc(c)}">${c === "" ? "Default" : esc(mpEff(c))}</button>`).join("")}</span></div>` : "";
-  h += `<div class="mpgrid" style="--n:${cols.length}"><div class="mph">PR type</div>${cols.map(([, n, c]) => `<div class="mph"><span class="mpdot" style="background:${c}"></span>${esc(n)}</div>`).join("")}`;
+  h += `<div class="mpgrid" style="--n:${cols.length}"><div class="mph">PR type</div>${cols.map(([pid, n]) => `<div class="mph">${plogo(pid)}${esc(n)}</div>`).join("")}`;
   for (const [l, name] of LANES) {
     h += `<div class="mplane"><b>${name}</b><span>${MP_LANE_SUB[l]}</span></div>`;
     for (const [id, cn, , mk, ek] of cols) {
       const k = mk(l);
-      if (!has(k)) { h += `<div class="mpcell" data-c="${esc(cn)}"><span class="mpchip na"><i class="ph ph-minus" aria-hidden="true"></i>Not available</span></div>`; continue; }
+      if (!has(k)) { h += `<div class="mpcell"><span class="mpcl">${plogo(id)}${esc(cn)}</span><span class="mpchip na"><i class="ph ph-minus" aria-hidden="true"></i>Not available</span></div>`; continue; }
       const e = ek && has(ek(l)) ? mpEff(val(ek(l))) : "";
-      h += `<div class="mpcell" data-c="${esc(cn)}"><button class="mpchip" data-mpk="${esc(k)}" data-mpe="${ek ? esc(ek(l)) : ""}" aria-haspopup="listbox" aria-label="${esc(cn + " for " + name + ": " + mpName(val(k)))}"><span class="m">${esc(mpName(val(k)))}</span>${e ? `<span class="e">${esc(e)}</span>` : ""}<i class="ph ph-caret-down" aria-hidden="true"></i></button></div>`;
+      h += `<div class="mpcell"><span class="mpcl">${plogo(id)}${esc(cn)}</span><button class="mpchip" data-mpk="${esc(k)}" data-mpe="${ek ? esc(ek(l)) : ""}" aria-haspopup="listbox" aria-label="${esc(cn + " for " + name + ": " + mpName(val(k)))}"><span class="m">${esc(mpName(val(k)))}</span>${e ? `<span class="e">${esc(e)}</span>` : ""}<i class="ph ph-caret-down" aria-hidden="true"></i></button></div>`;
     }
   }
   V("modelsR").html = h + "</div>";
@@ -2442,7 +2457,7 @@ function usagePage(x) {
     const up = used && pos > 0 ? (() => { const a = [...cur]; [a[pos - 1], a[pos]] = [a[pos], a[pos - 1]]; return mk(a); })() : null;
     const dn = used && pos < cur.length - 1 ? (() => { const a = [...cur]; [a[pos + 1], a[pos]] = [a[pos], a[pos + 1]]; return mk(a); })() : null;
     const tog = used ? mk(cur.filter((c) => c !== k)) : mk([...cur, k]);
-    return `<div class="forow${used ? "" : " off"}"><span class="fon">${used ? pos + 1 : "–"}</span><b>${FB_NAME[k] ?? esc(k)}</b><span class="sp"></span>${up ? btn(up, "arrow-up", "Move " + (FB_NAME[k] ?? k) + " up") : '<span class="fsp"></span>'}${dn ? btn(dn, "arrow-down", "Move " + (FB_NAME[k] ?? k) + " down") : '<span class="fsp"></span>'}${ok.has(tog) ? `<button class="tsw" role="switch" aria-checked="${used}" aria-label="Use ${FB_NAME[k] ?? esc(k)}" data-set2="rule.reviewer.fallback.order:${esc(tog)}"><span class="knob"></span></button>` : `<button class="tsw" role="switch" aria-checked="${used}" aria-label="Use ${FB_NAME[k] ?? esc(k)}" disabled title="Keep at least one"><span class="knob"></span></button>`}</div>`;
+    return `<div class="forow${used ? "" : " off"}"><span class="fon">${used ? pos + 1 : "–"}</span>${plogo({ codex: "codex", agy: "agy", opencode: "or" }[k] ?? "")}<b>${FB_NAME[k] ?? esc(k)}</b><span class="sp"></span>${up ? btn(up, "arrow-up", "Move " + (FB_NAME[k] ?? k) + " up") : '<span class="fsp"></span>'}${dn ? btn(dn, "arrow-down", "Move " + (FB_NAME[k] ?? k) + " down") : '<span class="fsp"></span>'}${ok.has(tog) ? `<button class="tsw" role="switch" aria-checked="${used}" aria-label="Use ${FB_NAME[k] ?? esc(k)}" data-set2="rule.reviewer.fallback.order:${esc(tog)}"><span class="knob"></span></button>` : `<button class="tsw" role="switch" aria-checked="${used}" aria-label="Use ${FB_NAME[k] ?? esc(k)}" disabled title="Keep at least one"><span class="knob"></span></button>`}</div>`;
   }).join("");
 }
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.caprule; if (!k) return; const v = Math.min(+ev.target.dataset.hi, Math.max(+ev.target.dataset.lo, Math.round(+ev.target.value))); ev.target.value = v; ev.target.blur(); act("set", ["rule." + k, String(v)]); });
@@ -2574,6 +2589,9 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.wf; if (k) { WF[k] = ev.target.value; ev.target.blur(); workDone(S.extra ?? {}); } });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelectorAll("details.wmore[open],details.qmenu[open]").forEach((d) => { d.open = false; }); });
+const PLOGO = { claude: "claude", codex: "openai", agy: "googlegemini", or: "openrouter" };
+const provOf = (t) => { t = String(t ?? "").toLowerCase(); return /claude|anthropic|sonnet|opus|haiku|fable/.test(t) ? "claude" : /codex|openai|gpt/.test(t) ? "codex" : /antigravity|gemini|agy|hydrogen/.test(t) ? "agy" : /openrouter|opencode|nemotron|muse/.test(t) ? "or" : ""; };
+const plogo = (id) => PLOGO[id] ? `<span class="plogo" data-p="${id}" aria-hidden="true"></span>` : "";
 // The tab title carries how many things need you: "(2) Pitwall".
 function setTitle() {
   const p = route().p, n = (S?.needsYou ?? []).filter((q) => !quiet(q)).length;
@@ -3647,7 +3665,7 @@ async function loadEfficiency(mode) {
     const tile=(l,v,sub)=>`<div class="tile"><span class="tl">${l}</span><b>${v}</b><span>${sub}</span></div>`;
     const tot=Math.max(1,...(d.byModel??[]).map(m=>m.tokens||0));
     V("effBody").html=d.runs?`<div class="tiles efftiles">${tile("Runs",num(d.runs),num(d.assisted)+" with hints")}${tile("Finished clean",Math.round(done/Math.max(1,d.runs)*100)+"%",num(done)+" of "+num(d.runs))}${tile("Tokens",d.metered?big(d.tokens):"–",d.metered&&d.tokens?Math.round(d.cache/d.tokens*100)+"% from cache":"not measured")}${tile("Est. API cost",d.priced?"$"+Number(d.cost).toFixed(2):"–",d.priced?"$"+(d.cost/d.priced).toFixed(2)+" per run":"not priced")}</div>
-      ${d.byModel?.length?`<table class="efft"><thead><tr><th>Model</th><th>Runs</th><th>Tokens</th><th class="effbar"></th></tr></thead><tbody>${[...d.byModel].sort((a,b)=>(b.tokens||0)-(a.tokens||0)).map(m=>`<tr><td>${esc(short(m.model))}</td><td>${num(m.runs)}</td><td>${m.metered?big(m.tokens):"–"}</td><td class="effbar"><div class="capbar"><i style="width:${Math.round((m.tokens||0)/tot*100)}%;background:var(--accent)"></i></div></td></tr>`).join("")}</tbody></table>`:""}
+      ${d.byModel?.length?`<table class="efft"><thead><tr><th>Model</th><th>Runs</th><th>Tokens</th><th class="effbar"></th></tr></thead><tbody>${[...d.byModel].sort((a,b)=>(b.tokens||0)-(a.tokens||0)).map(m=>`<tr><td><span class="ptitle">${plogo(provOf(m.model))}${esc(short(m.model))}</span></td><td>${num(m.runs)}</td><td>${m.metered?big(m.tokens):"–"}</td><td class="effbar"><div class="capbar"><i style="width:${Math.round((m.tokens||0)/tot*100)}%;background:var(--accent)"></i></div></td></tr>`).join("")}</tbody></table>`:""}
       <div class="effnote">${num(calls)} tool calls · ${errs?`<span style="color:var(--warn)">${num(errs)} errors</span>`:"0 errors"} · ${loops?`<span style="color:var(--bad)">${num(loops)} failure loops</span>`:"no failure loops"}</div>`:
       '<div class="empty">No runs yet</div>';
     select.disabled=false;
