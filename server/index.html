@@ -989,6 +989,24 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 .provroom{margin-top:auto;padding-top:8px;border-top:1px solid var(--line2);font-size:12px;color:var(--dim)}
 @media(max-width:820px){.provider-role{grid-template-columns:minmax(0,1fr)}}
 .provider-role>.btn{justify-self:start}
+
+.capc{gap:12px}
+.caph{display:flex;align-items:center;gap:8px;min-height:28px}
+.caph label{font-weight:500}
+.capinfo{color:var(--dim);font-size:14px;cursor:help}
+.capnum{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}.capnum b{color:var(--fg);font-weight:600}
+.captrk{position:relative;height:20px;margin:0 2px}
+.captrk::before{content:"";position:absolute;left:0;right:0;top:7px;height:6px;border-radius:99px;background:var(--input)}
+.capuse{position:absolute;left:0;top:7px;height:6px;border-radius:99px;pointer-events:none}
+.capr,:root:not([data-theme=light]) .capr{-webkit-appearance:none;appearance:none;position:absolute;inset:0;width:100%;height:20px;min-height:0;margin:0;padding:0;background:transparent;border:0;box-shadow:none;cursor:pointer}
+.capr::-webkit-slider-runnable-track{height:20px;background:transparent}
+.capr::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:2px;border-radius:50%;background:var(--fg);border:3px solid var(--panel);box-shadow:0 0 0 1px var(--line),0 1px 3px oklch(0 0 0 / .4)}
+.capr::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--fg);border:3px solid var(--panel)}
+.capr:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px oklch(0.556 0 0 / .45)}
+.capc .nfok button{width:26px;height:26px;min-height:26px}
+@media (max-width:600px){.caph{flex-wrap:wrap}.capnum{order:5;width:100%}}
+.nfok .nfyes,:root:not([data-theme=light]) .nfok .nfyes{background:var(--accent);border-color:transparent;color:var(--on-accent)}
+.nfok .nfno,:root:not([data-theme=light]) .nfok .nfno{background:transparent;border-color:var(--line)}
 </style>
 </head>
 <body class="loading">
@@ -2045,9 +2063,32 @@ document.addEventListener("click", (ev) => {
   const inp = y.closest(".mrow")?.querySelector("input[data-nf]"); if (!inp) return;
   if (y.dataset.nfy) nfSave(inp); else nfCancel(inp);
 });
+const capTone = (used, cap) => used >= cap ? "--bad" : used >= cap - 10 ? "--warn" : "--ok";
+function capCard(r, v, used, changed, k, id, dv, help) {
+  const pend = NFP.has(r.key) ? Number(NFP.get(r.key)) : null, cap = pend ?? Number(v), lo = r.min ?? 0, hi = r.max ?? 100;
+  return `<div class="mcard capc${isDep(r) ? " dep" : ""}"><div class="caph"><label for="${id}">${esc(r.label)}</label><i class="ph ph-info capinfo" role="img" aria-label="${esc(help)}" title="${esc(help)}"></i><span class="sp"></span><span class="capnum"><span>${used}% used</span> · cap <b data-capv>${cap}%</b></span>${changed ? `<button class="mreset" data-set2="rule.${k}:${esc(dv)}"${pend == null ? "" : " hidden"} title="Back to the default: ${esc(ruleShow(r, r.default))}">Reset</button>` : ""}<span class="nfok"${pend == null ? " hidden" : ""}><button type="button" class="nfno" data-capx="${k}" aria-label="Cancel the change to ${esc(r.label)}" title="Cancel"><i class="ph ph-x" aria-hidden="true"></i></button><button type="button" class="nfyes" data-capy="${k}" aria-label="Save ${esc(r.label)}" title="Save"><i class="ph ph-check" aria-hidden="true"></i></button></span></div><div class="captrk"><i class="capuse" data-used="${used}" style="width:${Math.min(100, used)}%;background:var(${capTone(used, cap)})"></i><input id="${id}" class="capr" type="range" min="0" max="100" step="5" value="${cap}" data-capr="${k}" data-orig="${esc(v)}" data-lo="${lo}" data-hi="${hi}" aria-label="${esc(r.label)} cap, ${used}% used" aria-valuetext="cap ${cap}%"></div></div>`;
+}
+function capMark(inp) {
+  const lo = +inp.dataset.lo, hi = +inp.dataset.hi, n = Math.min(hi, Math.max(lo, +inp.value));
+  if (+inp.value !== n) inp.value = n;
+  const card = inp.closest(".capc"), key = inp.dataset.capr, same = String(n) === inp.dataset.orig;
+  if (same) NFP.delete(key); else NFP.set(key, String(n));
+  card.querySelector("[data-capv]").textContent = n + "%";
+  inp.setAttribute("aria-valuetext", "cap " + n + "%");
+  const u = card.querySelector(".capuse"); u.style.background = `var(${capTone(+u.dataset.used, n)})`;
+  card.querySelector(".nfok").hidden = same;
+  const rs = card.querySelector(".mreset"); if (rs) rs.hidden = !same;
+}
+function capSave(inp) { const key = inp.dataset.capr; if (!NFP.has(key)) return; const v = NFP.get(key); NFP.delete(key); inp.blur(); act("set", ["rule." + key, v]); }
+function capCancel(inp) { inp.value = inp.dataset.orig; capMark(inp); inp.blur(); }
+document.addEventListener("input", (ev) => { if (ev.target.dataset?.capr) capMark(ev.target); });
+document.addEventListener("keydown", (ev) => { const t = ev.target; if (!t.dataset?.capr) return; if (ev.key === "Enter") { ev.preventDefault(); capSave(t); } else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); capCancel(t); } });
+document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-capy],[data-capx]"); if (!b) return; const inp = b.closest(".capc")?.querySelector("[data-capr]"); if (!inp) return; if (b.dataset.capy) capSave(inp); else capCancel(inp); });
 function mCard(r) {
   const v = ruleVal(r), changed = ruleChanged(r), k = esc(r.key), id = "r-" + k.replace(/\./g, "-"), dv = r.default === "" ? "none" : r.default;
   const help = String(r.help ?? ""), sub = help.split(/(?<=\.)\s/)[0];
+  const used0 = useOf(r.key);
+  if (used0 != null && r.unit === "%" && !r.readOnly && r.type === "num") return capCard(r, v, used0, changed, k, id, dv, help);
   let ctrl;
   if (r.readOnly) ctrl = v === "" || v == null ? `<span class="ro-none">Not set</span>` : `<code class="ro" id="${id}">${esc(v)}</code>`;
   else if (r.type === "bool") ctrl = `<button class="tsw" id="${id}" role="switch" aria-checked="${!!v}" aria-label="${esc(r.label)}" data-set2="rule.${k}:${!v}"><span class="knob"></span></button>`;
