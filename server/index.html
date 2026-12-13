@@ -731,6 +731,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 .mcard.flash,tr.flash td,select.flash{box-shadow:0 0 0 2px var(--accent)}tr.flash td{box-shadow:inset 0 0 0 999px var(--ok-bg)}
 .supager{display:flex;align-items:center;gap:8px;padding:4px 2px}
 .supill:hover{text-decoration:none}
+.jnote{padding:10px 0;font-size:13.5px}
 .forow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line2)}.forow:first-of-type{border-top:0}
 .forow.off b{color:var(--dim)}.fon{width:22px;height:22px;border-radius:50%;background:var(--raise);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
 .forow button.small{display:inline-flex;align-items:center;padding:4px 8px}.fsp{width:34px}
@@ -739,6 +740,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 .caprange::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-4px;border-radius:50%;background:var(--fg);border:2px solid var(--bg);box-shadow:0 1px 3px oklch(0 0 0 / .4)}
 .caprange::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--fg);border:2px solid var(--bg)}
 .capwrap{position:relative;padding-top:6px}.capwrap .capbar{position:absolute;left:0;right:0;top:12px}
+@media (max-width:600px){.capmarks span:nth-child(4){display:none}}
 .capmarks{position:relative;height:14px;font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums;margin:0 7px}.capmarks span{position:absolute;transform:translateX(-50%)}.capmarks span:last-child{transform:translateX(-100%)}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .fcard{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid var(--line2);border-radius:12px;background:var(--panel)}
@@ -821,9 +823,9 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
       <div class="crumbs" role="navigation" aria-label="Breadcrumb"><a href="#overview">Pitwall</a><span aria-hidden="true">›</span><h1 id="ptitle">Home</h1></div>
       <span class="pill info" id="demoPill" hidden title="Made-up data: nothing here is real and the buttons change only this demo">Demo data</span>
       <span class="live"><span class="dot" id="liveDot"></span><span id="upd">Loading…</span></span>
+      <a class="pill warn supill" id="setupPill" href="#setup" hidden></a>
     </div>
     <div class="ctl">
-      <a class="pill warn supill" id="setupPill" href="#setup" hidden></a>
       <button type="button" class="kbtn" id="kbtn" aria-label="Search and commands"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><span>Search</span><kbd id="kkey">⌘K</kbd></button>
       <details class="smenu" id="smenu"><summary aria-label="Agent status"><span class="allstate" id="allState"></span><i class="ph ph-caret-down" aria-hidden="true"></i></summary>
         <div class="smenu-list">
@@ -886,6 +888,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
       <div><div class="sh"><h2>Features</h2></div><div class="fgrid" id="featR"></div></div>
       <div class="card"><div class="sh"><h2>Models by PR type</h2></div><div id="modelsR"></div></div>
       <div id="rulesR"></div>
+      <div id="rulesO"></div>
       </div>
       <div class="wtab" data-atab="builder">
       <div class="card part"><div class="ph"><h2>Issue builder</h2><a class="qh" href="#help/issue-builder" aria-label="How the Issue builder works" title="How the Issue builder works">?</a><span id="bldState"></span><span class="dim small" id="bldHead"></span></div><div id="bldCtl"></div></div>
@@ -967,7 +970,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 
       <div class="parts">
         <div class="pcard" id="hv-needs-you"><h2>Needs you</h2>
-          <div class="mock" inert aria-hidden="true"><span class="mcap">Overview</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Home</span>
             <div class="need warn" style="grid-template-columns:minmax(0,1fr) auto"><div><b>Issue 409 failed 3 builds and is waiting.</b><p>Fix the cause, then build it again.</p></div><span class="since">50 min</span></div>
             <div class="mrowx"><span class="co">1</span><button class="small" tabindex="-1">Build again now</button><span class="co">2</span><span class="dim">how long it has waited</span></div>
           </div>
@@ -975,7 +978,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
           <a class="more" href="#help/full-needs-you">Full details</a></div>
 
         <div class="pcard" id="hv-running-now"><h2>Running now</h2>
-          <div class="mock" inert aria-hidden="true"><span class="mcap">Overview</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Home</span>
             <div class="mrowx"><b>PR 1203</b><span class="pill info">review</span><span class="dim">opus · step: reading the files</span></div>
             <div class="mrowx"><span class="co">1</span><div class="mbar"><i style="--a:35%;--b:70%;background:var(--accent)"></i></div><span class="dim">14 of ~25 min</span></div>
           </div>
@@ -983,15 +986,15 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
           <a class="more" href="#help/full-running-now">Full details</a></div>
 
         <div class="pcard" id="hv-auto-reviews"><h2>Auto reviews</h2>
-          <div class="mock" inert aria-hidden="true"><span class="mcap">Reviews</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Agents › Reviewer</span>
             <div class="mrowx"><span class="seg sw"><button class="sel on" tabindex="-1">On</button><button tabindex="-1">Paused</button><button tabindex="-1">Stopped</button></span><span class="co">1</span></div>
             <div class="mrowx"><b>PR 1188</b><span class="pill ok">approved</span><span class="co">2</span><span class="dim">12:40</span></div>
           </div>
-          <dl class="wwh"><dt>What</dt><dd>A draft stays on your PC until required checks pass. Published reviews appear in Review history <span class="co">2</span>.</dd><dt>When</dt><dd>Checks GitHub every few minutes while nothing runs.</dd><dt>Switch</dt><dd>Reviews On, Paused or Stopped <span class="co">1</span>. Fine-tune under Settings, Reviews.</dd></dl>
+          <dl class="wwh"><dt>What</dt><dd>A draft stays on your PC until required checks pass. Published reviews appear in Work › Done <span class="co">2</span>.</dd><dt>When</dt><dd>Checks GitHub every few minutes while nothing runs.</dd><dt>Switch</dt><dd>Reviews On, Paused or Stopped <span class="co">1</span>. Fine-tune under Agents.</dd></dl>
           <a class="more" href="#help/full-auto-reviews">Full details</a></div>
 
         <div class="pcard" id="hv-issue-builder"><h2>Issue builder</h2>
-          <div class="mock" inert aria-hidden="true"><span class="mcap">Builder</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Agents › Builder</span>
             <div class="mrowx"><b>Building issue 418</b><span class="dim">running the unit tests it touched</span></div>
             <div class="mrowx"><span class="co">1</span><span class="dim">Up next:</span><span class="pill mute">433</span><span class="pill mute">421</span><span class="co">2</span><button class="small" tabindex="-1">Tell the builder</button></div>
           </div>
@@ -999,7 +1002,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
           <a class="more" href="#help/full-issue-builder">Full details</a></div>
 
         <div class="pcard" id="hv-accounts-and-limits"><h2>Accounts and limits</h2>
-          <div class="mock" inert aria-hidden="true"><span class="mcap">Accounts and limits</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Usage</span>
             <div class="mrowx"><span style="width:62px" class="dim">5 hours</span><div class="mbar"><i style="--a:30%;--b:45%;background:var(--ok)"></i></div></div>
             <div class="mrowx"><span style="width:62px" class="dim">Week</span><div class="mbar"><i style="--a:62%;--b:68%;background:var(--warn)"></i></div><span class="co">1</span></div>
             <div class="mrowx"><span class="seg cap"><button class="sel" tabindex="-1">auto</button><button tabindex="-1">prefer</button><button tabindex="-1">avoid</button><button tabindex="-1">off</button></span><span class="co">2</span></div>
@@ -1012,7 +1015,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
             <div class="mrowx"><button class="small" tabindex="-1">Pause all</button><span class="co">1</span><button class="small stop" tabindex="-1">Stop all</button><span class="co">2</span></div>
             <div class="mrowx dim">Paused. <button class="small" tabindex="-1">Undo</button><span class="co">3</span></div>
           </div>
-          <dl class="wwh"><dt>What</dt><dd>Pause <span class="co">1</span> lets running jobs finish and starts nothing new. Stop <span class="co">2</span> ends them now.</dd><dt>When</dt><dd>Pause to finish current jobs. Stop to end them now.</dd><dt>Switch</dt><dd>Resume all turns the manual switches back on. Quota pauses and accounts turned off in Limits stay separate. Undo <span class="co">3</span> in the message reverses a pause.</dd></dl>
+          <dl class="wwh"><dt>What</dt><dd>Pause <span class="co">1</span> lets running jobs finish and starts nothing new. Stop <span class="co">2</span> ends them now.</dd><dt>When</dt><dd>Pause to finish current jobs. Stop to end them now.</dd><dt>Switch</dt><dd>Resume all turns the manual switches back on. Quota pauses and accounts turned off in Usage stay separate. Undo <span class="co">3</span> in the message reverses a pause.</dd></dl>
           <a class="more" href="#help/full-pause-all-stop-all-and-undo">Full details</a></div>
 
         <div class="pcard" id="hv-settings"><h2>Settings</h2>
@@ -1025,7 +1028,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
           <a class="more" href="#help/full-settings">Full details</a></div>
 
         <div class="pcard" id="hv-activity"><h2>Activity</h2>
-          <div class="mock" inert aria-hidden="true"><span class="mcap">Activity</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Work › Done</span>
             <div class="mrowx"><span class="dim mono">12:40</span><span class="src reviews">reviews</span><span>PR 1188 approved</span></div>
             <div class="mrowx"><span class="dim mono">12:31</span><span class="src builder">builder</span><span>issue 418: build started</span><span class="co">1</span></div>
           </div>
@@ -1203,7 +1206,8 @@ function topControls() {
   const on = parts.filter((p) => st[p] === "on"), notOn = parts.filter((p) => st[p] !== "on"), stoppable = parts.filter((p) => p !== "docker" && st[p] !== "stopped");
   const same = !runningNow("all").length && !on.length && notOn.length > 1 && notOn.every((p) => st[p] === st[notOn[0]]);
   V("allState").html = same ? `<span class="pill ${st[notOn[0]] === "stopped" ? "bad" : "warn"}" title="${notOn.map((p) => PART[p]).join(", ")}">All ${esc(st[notOn[0]])}</span>`
-    : notOn.length ? notOn.map((p) => `<span class="pill ${st[p] === "stopped" ? "bad" : "warn"}">${switchLabel(p, st[p])} ${esc(st[p])}</span>`).join(" ")
+    : notOn.length ? (() => { const bad = notOn.some((p) => st[p] === "stopped"), words = notOn.map((p) => `${switchLabel(p, st[p])} ${st[p]}`).join(", ");
+      return `<span class="pill ${bad ? "bad" : "warn"}" title="${esc(words)}"><span class="dot ${bad ? "r" : "a"}" aria-hidden="true"></span>${notOn.length === 1 ? esc(words) : !on.length && notOn.every((p) => st[p] === st[notOn[0]]) ? "All " + esc(st[notOn[0]]) : `${notOn.length} of ${parts.length} off`}</span><span class="sr">${esc(words)}</span>`; })()
     : parts.length ? '<span class="pill ok"><span class="dot g" aria-hidden="true"></span>All running</span>' : "";
   const notes = controlNotes(S);
   $("controlNote").hidden = !notes.length;
@@ -1576,7 +1580,7 @@ function builder(x) {
   $("bldHead").textContent = `${work}${b.pausedUntil && !c.quotaLimited ? " · New jobs paused until " + b.pausedUntil + " " + UI.tzLabel : ""}${b.capped ? `, ${b.capped.starts} of ${b.capped.max} job starts used in 24 h: the next can start at ${b.capped.freesAt}` : ""} · ${b.eligible == null ? "Eligibility not checked" : plural(b.eligible, "eligible issue")}`;
   V("bldCtl").html = ctl("builder") + (S.builderChecks?.length ? '<h3>Local changes awaiting publication</h3><div class="list" aria-label="Prepared changes">'+S.builderChecks.map(x=>'<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><strong>Issue #'+esc(x.n)+'</strong><div class="sub">'+esc(x.phase)+'</div>'+(x.by?'<details class="more"><summary>Models</summary>'+esc([x.by,x.checker].filter(Boolean).join(" → "))+'</details>':"")+'</div></div>').join("")+'</div>' : "");
   $("bldNoteRow").hidden = !d.job;
-  V("bldJob").html = isPrWork(job) ? '<div class="empty">Working on an open pull request. <a href="#work/upnext">See PR follow-up</a>.</div>' : job ? jobRow(job) : local ? `<div class="empty">${esc(local)}${d.localWork.state==="running" ? jobMeter({...d.localWork,kind:"build"}) : ""}</div>` : c.state === "paused" ? `<div class="empty">Paused</div>` : `<div class="empty">Nothing building</div>`;
+  V("bldJob").html = isPrWork(job) ? '<div class="jnote">Working on an open pull request. <a href="#work/upnext">See pending PRs</a></div>' : job ? jobRow(job) : local ? `<div class="jnote">${esc(local)}${d.localWork.state==="running" ? jobMeter({...d.localWork,kind:"build"}) : ""}</div>` : c.state === "paused" ? `<div class="empty">Paused</div>` : `<div class="empty">Nothing building</div>`;
   V("bldProgress").html = progressSummary();
   V("bldQueue").html = S.upNext ? "" : b.buildFirst?.length ? "Picked first: " + b.buildFirst.map((n) => isL(n)).join(", ") : "";
   // The builder's own order from its last check.
@@ -1983,6 +1987,7 @@ function render() {
     return;
   }
   try { topControls(); } catch (e) { console.error(e); }
+  setupPill();
   const x = S.extra ?? {}, nolive = notLive();
   const at = hm(x.at ?? S.servedAt);
   $("upd").textContent = pendingN ? "Saving…" : nolive ? `Not live · last data ${hm(lastOk)}` : `Updated ${at} ${UI.tzLabel}`;
@@ -2044,6 +2049,12 @@ function agentsPage() {
   const has = (k) => !!ruleByKey(k);
   V("modelsR").html = `<div class="mtop"><span class="dim">Claude effort</span>${ruleSelect("reviewer.effort", "Claude effort")}</div><div class="tablewrap"><table class="mtable"><thead><tr><th>PR type</th><th>Claude</th><th>Codex</th><th>Codex effort</th><th>Antigravity</th></tr></thead><tbody>${LANES.map(([l, name]) => `<tr><th scope="row">${name}</th><td>${ruleSelect("reviewer.claudeModel." + l, "Claude for " + name)}</td><td>${ruleSelect("reviewer.codex.laneModel." + l, "Codex for " + name)}</td><td>${ruleSelect("reviewer.codex.laneEffort." + l, "Codex effort for " + name)}</td><td>${has("reviewer.fallback.agyModel." + l) ? ruleSelect("reviewer.fallback.agyModel." + l, "Antigravity for " + name) : '<span class="dim">—</span>'}</td></tr>`).join("")}</tbody></table></div>`;
   agentRules("rulesR", [["Reviewer caps", "Volume and time", "How much it runs, and for how long."], ["Reviewer lanes", "PR sizes", "How PRs are sorted by size."]]);
+  const shown = new Set([...FEATURES.flatMap((f) => [f[1], ...f[5]]), "reviewer.effort", ...LANES.flatMap(([l]) => ["reviewer.claudeModel." + l, "reviewer.codex.laneModel." + l, "reviewer.codex.laneEffort." + l, "reviewer.fallback.agyModel." + l])]);
+  const placed = new Set(["Reviewer caps", "Reviewer lanes", ...USAGE_SECS.map((x) => x[0])]);
+  const left = (S.rules.catalog ?? []).filter((r) => r.key && !r.key.startsWith("builder.") && !shown.has(r.key) && !placed.has(secName(r)) && !isDep(r) && ruleVis(r));
+  V("rulesO").html = left.length ? `<section class="msec"><div class="ml"><h3>Other settings</h3></div><div class="mr">${left.map((r) => mCardDeps(r)).join("")}</div></section>` : "";
+  $("featR").parentElement.hidden = !FEATURES.some((f) => ruleByKey(f[1]));
+  $("modelsR").closest(".card").hidden = !LANES.some(([l]) => ruleByKey("reviewer.claudeModel." + l) || ruleByKey("reviewer.codex.laneModel." + l));
   const bsecs = [...new Set((S.rules.catalog ?? []).filter((r) => r.key?.startsWith("builder.")).map(secName))];
   agentRules("rulesB", bsecs.map((n) => [n, SEC_TITLE[n] ?? n, SEC_DESC[n] ?? ""]));
   drawerSync();
@@ -2061,6 +2072,7 @@ function drawerSync() {
 $("dscrim").onclick = () => { location.hash = "#agents/" + agentTab(); };
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("drawer").hidden) location.hash = "#agents/" + agentTab(); });
 let URANGE = 14;
+const USAGE_SECS = [["Claude limits", "Claude caps", "Reviews and builds stop at these."], ["Codex limits", "Codex caps", ""], ["Antigravity limits", "Antigravity caps", ""], ["OpenRouter limits (PR map)", "OpenRouter caps", ""]];
 const FB_NAME = { codex: "Codex", agy: "Antigravity" };
 function usagePage(x) {
   V("urange").html = [[7, "7 days"], [14, "14 days"]].map(([d, l]) => `<button class="${URANGE === d ? "sel" : ""}" role="radio" aria-checked="${URANGE === d}" data-urange="${d}">${l}</button>`).join("");
@@ -2069,7 +2081,7 @@ function usagePage(x) {
   V("utiles").html = t("Reviews", sm("approve") + sm("changes") + sm("comment")) + t("Approved", sm("approve")) + t("Builds finished", sm("ok")) + t("Builds failed", sm("failed"));
   if (!S.rules?.catalog) return;
   if (document.activeElement?.matches?.("input,select,textarea") && document.activeElement.closest("#p-usage")) return;
-  agentRules("rulesU", [["Claude limits", "Claude caps", "Reviews and builds stop at these."], ["Codex limits", "Codex caps", ""], ["Antigravity limits", "Antigravity caps", ""], ["OpenRouter limits (PR map)", "OpenRouter caps", ""]]);
+  agentRules("rulesU", USAGE_SECS);
   const r = ruleByKey("reviewer.fallback.order");
   if (!r) { $("forder").closest(".card").hidden = true; return; }
   const cur = String(ruleVal(r) ?? "").split(",").filter(Boolean), all = [...cur, ...Object.keys(FB_NAME).filter((k) => !cur.includes(k))], ok = new Set(r.choices ?? []);
@@ -2171,11 +2183,11 @@ function doneRows(x) {
       word: OUT[r.outcome] ?? String(r.outcome ?? "").replace(/^./, (c) => c.toUpperCase()), title: `${esc(r.kind)} ${r.label ? lk(r.url, esc(r.label)) : r.kind === "build" ? isL(r.target) : prL(r.target)}`, plain: `${r.kind} ${r.label ?? r.target}`,
       url: safeUrl(r.url) ?? "", again: "", log: r.runDir ? "run:" + String(r.runDir).split(/[\\/]/).pop() : "", meta: [r.minutes != null ? r.minutes + " min" : "", r.note ? tidy(r.note).slice(0, 120) : ""].filter(Boolean).join(" · ") });
   }
-  return out.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+  return out.sort((a, b) => new Date(b.t).getTime() - new Date(a.t).getTime());
 }
 function doneVisible(x) {
   const since = WF.days === "all" ? 0 : Date.now() - +WF.days * 86400000;
-  return doneRows(x).filter((r) => (WF.agent === "all" || r.agent === WF.agent) && (WF.status === "all" || r.status === WF.status) && (WF.repo === "all" || r.repo === WF.repo) && Date.parse(r.t) >= since);
+  return doneRows(x).filter((r) => (WF.agent === "all" || r.agent === WF.agent) && (WF.status === "all" || r.status === WF.status) && (WF.repo === "all" || r.repo === WF.repo) && new Date(r.t).getTime() >= since);
 }
 function workDone(x) {
   const box = $("wdone");
@@ -2441,7 +2453,7 @@ function buildQueueView() {
       : r.source === "auto" && r.kind === "build" && n != null ? doNextBtn("build", { n }) : "";
     return head + `<div class="skrow unrow${r.status === "running" ? " bqrun" : ""}"${i >= 0 && r.status !== "running" ? ` draggable="true" data-drag="build:${n}"` : ""}>${i >= 0 && r.status !== "running" ? '<span class="ungrip" aria-hidden="true" title="Drag to move">⠿</span>' : ""}<span class="qn" title="${r.pos != null ? "Runs as number " + r.pos : "Can't start yet"}">${r.pos ?? "–"}</span><div class="skmain"><div class="t" title="${esc(r.title ?? "")}">${tag}${what}${r.title ? " · " + esc(r.title) : ""}</div>`
       + (grouped ? "" : `<div class="skline"${stuck ? ' style="color:var(--warn)"' : ""}>${stuck ? "" : `<span class="bqwhen">${refsL(r.when, r.repo)}</span> `}${refsL(r.what, r.repo)}</div>`) + `</div>${btns ? `<div class="skact">${btns}</div>` : ""}</div>`;
-  }).join("") : `<div class="skempty">Nothing to build. New issues assigned to you show up here at the next check; press Do next on any issue to put it first.</div>`);
+  }).join("") : `<div class="skempty">Nothing to build</div>`);
 }
 function upNext(kind) {
   const typing = document.activeElement?.matches?.(".unpos") && $(kind === "build" ? "bldUp" : "revUp")?.contains(document.activeElement);
@@ -2454,7 +2466,7 @@ function upNext(kind) {
   const L = unList(kind), last = L.length - 1;
   if(kind==="review" && S.reviewCatalog){
     const waiting = L.filter(p=>p.status!=="active" && !S.watcher?.prs?.some(r=>r.status==="active" && r.target===p.target));
-    put(box,waiting.length?waiting.map(reviewRow).join(""):'<div class="skempty">No priority reviews waiting. Enter a PR above to queue one.</div>');
+    put(box,waiting.length?waiting.map(reviewRow).join(""):'<div class="skempty">Nothing queued</div>');
     return;
   }
   if (kind === "review" && L.some(u => u.target)) {
@@ -2685,7 +2697,7 @@ function skips(list) {
     if (g === "waiting") { // listed by whom they wait on, the longest list first
       const who = new Map(); for (const r of by[g]) { const w = r.who || "Others"; who.set(w, [...(who.get(w) ?? []), r]); }
       body = [...who].sort((a, b) => b[1].length - a[1].length).map(([w, rs]) => { const sh = skShared(rs); return `<div class="skwho">${esc(w)} (${rs.length})</div>${sharedNote(sh)}${rs.map((r) => skRow(r, sh)).join("")}`; }).join("");
-    } else { const sh = skShared(by[g]); body = by[g].length ? sharedNote(sh) + by[g].map((r) => skRow(r, sh)).join("") : `<div class="skempty">Nothing here right now. A build that finds nothing left to do puts the issue here.</div>`; }
+    } else { const sh = skShared(by[g]); body = by[g].length ? sharedNote(sh) + by[g].map((r) => skRow(r, sh)).join("") : `<div class="skempty">Nothing here</div>`; }
     const bulk = g === "close" && by[g].filter((r) => r.actions.includes("close")).length > 1 ? `<button class="small stop" data-sk="closeall:0">Close all ${by[g].length}</button>` : "";
     return `<details class="skg" data-skg="${g}"${skOpen[g] ? " open" : ""}><summary><b>${title}</b><span class="pill ${g === "close" ? "ok" : g === "call" ? "warn" : "mute"}" role="img" aria-label="${by[g].length} issue${by[g].length === 1 ? "" : "s"}">${by[g].length}</span><span class="gd">${gd}</span>${bulk}</summary><div class="skbody">${body}</div></details>`;
   }).join(""));
