@@ -94,8 +94,6 @@ details.more .need{opacity:.85;margin-top:8px}
 .pc{font-size:12.5px;color:var(--dim);margin-left:4px}
 .chsum{font-size:13px;color:var(--dim);margin-top:6px}
 .title2{min-width:0;overflow-wrap:anywhere}
-.k2{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline;font-size:13px;color:var(--dim)}
-.k2 a{color:var(--dim)}.k2 a:hover{color:var(--fg);text-decoration:none}.k2 b{color:var(--fg);font:600 17px var(--sans);font-variant-numeric:tabular-nums;margin-right:5px}
 .scroll{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0;scrollbar-color:var(--line) transparent}
 .page{display:none;padding:20px 24px 48px;flex-direction:column;gap:24px;max-width:1240px}
 .page.on{display:flex}
@@ -844,7 +842,6 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
       <div><div class="sh"><h2>Needs you</h2><a class="qh" href="#help/needs-you" aria-label="How Needs you works" title="How Needs you works">?</a><span class="note" id="needsNote"></span></div><div class="needs" id="needs" aria-live="polite"></div>
         <details class="more" id="needsMore" hidden><summary id="needsMoreSum"></summary><div class="needs" id="needsQuiet"></div></details></div>
       <div class="acards" id="agentCards"></div>
-      <div hidden><div class="list" id="running"></div></div>
       <div class="tiles" id="kpis"></div>
       <div id="providerSummary" hidden></div>
       <div><div class="sh"><h2>Limits</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><a class="note" href="#usage">Usage by account</a></div><div class="mrow" id="meters"></div><div class="lline" id="limitLine" aria-live="polite" hidden></div><div class="lline" id="prLine" hidden></div></div>
@@ -878,10 +875,6 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
       <div class="card"><div class="filters wfilters" id="wfilters"></div><div class="wlistd" id="wdone"></div></div>
       <div class="card"><div class="sh"><h2>Activity</h2></div>      <div class="filters" id="filters"></div>
       <div class="tablewrap"><table id="actTable"><colgroup><col class="c1"><col class="c2"><col></colgroup><tbody id="act"></tbody></table></div><div class="row addf" id="actMore"></div></div>
-      <div hidden>
-      <div class="card"><div class="sh"><h2>Review history</h2><span class="note" id="verdictsNote">newest first</span></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>PR</th><th>Verdict</th></tr></thead><tbody id="verdicts"></tbody></table></div></div>
-      <div class="card"><div class="sh"><h2>Recent jobs</h2></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>Job</th><th>Result</th><th>Duration</th></tr></thead><tbody id="bldRecent"></tbody></table></div></div>
-      </div>
       </div>
     </section>
 
@@ -1374,12 +1367,6 @@ function overview(x) {
     $("chBuildSum").textContent = `Last 7 days: ${bj} builder job${bj === 1 ? "" : "s"}, ${sum("ok")} finished, ${sum("failed")} failed.`;
   }
 
-  let r = "";
-  for (const p of (S.watcher?.prs ?? [])) if(p.status==="active") r += reviewRow(p);
-  const j = S.builderDetail?.job ?? S.builder?.job;
-  r += j ? jobRow(j) : localWork(S) ? `<div class="item"><span class="pill info">local</span><div>${esc(localWork(S))}${S.builderDetail.localWork.state==="running" ? jobMeter({...S.builderDetail.localWork,kind:"build"}) : ""}</div></div>` : `<div class="item"><span class="pill ${S.builder?.capped ? "warn" : "mute"}">builder</span><div>${S.builder?.capped ? `Daily limit reached (${S.builder.capped.starts} job starts in 24 h). The next can start at ${esc(S.builder.capped.freesAt)}.` : `Idle${S.builder?.eligible ? `, ${plural(S.builder.eligible, "issue")} can be built` : ", no active build reported"}`}</div><div class="meta stamp">checked ${ago(S.builder?.checkedMin)}</div></div>`;
-  if (!(S.watcher?.prs ?? []).some(p=>p.status==="active")) r = `<div class="item"><span class="pill mute">reviews</span><div>No review running. <a href="#work/upnext">View queue</a></div><div class="meta stamp">checked ${ago(S.reviews?.checkedMin)}</div></div>` + r;
-  V("running").html = r + (S.projects??[]).filter(p=>p.work?.stage==="running").map(projectInfo).join("") + progressSummary();
 }
 // Which model on which account runs a job (2026-12-03).
 const runBy = (model, account) => /^codex-(max|strong)$/.test(model) && account==="codex" ? (model==="codex-max"?"Codex · maximum effort":"Codex · high effort") : [model ? model[0].toUpperCase() + model.slice(1) : null, account ? account + " account" : null].filter(Boolean).join(" on the ");
@@ -1509,17 +1496,12 @@ function reviews(x) {
   V("revRunning").html = running.map(reviewRow).join("") || '<div class="empty">Nothing running</div>';
   V("revList").html = prs.filter(p=>p.status!=="active" && (!S.reviewCatalog || !p.priority)).map(reviewRow).join("") || '<div class="empty">Nothing waiting</div>';
   upNext("review");
-  let t = "", last = "";
-  const again = new Set();
-  for (const v of x.verdicts ?? []) {
-    const k = dayKey(v.t); if (k !== last) { t += `<tr class="dayrow"><td colspan="3">${dayName(k)}</td></tr>`; last = k; }
-    const ev = String(v.event ?? "comment"), cls = ev === "APPROVE" ? "ok" : ev === "REQUEST_CHANGES" ? "warn" : "info";
-    const status = v.publication === "unverified" ? "GitHub status not verified" : v.posted === false ? "saved locally" : v.posted === true && ev === "COMMENT" ? "comment posted" : null;
-    const text = status ? [v.verdict?.toLowerCase().replaceAll("_", " "), status].filter(Boolean).join(" · ")
-      : ev === "REQUEST_CHANGES" ? "changes requested" : ev === "APPROVE" ? "approved" : ev.toLowerCase();
-    t += `<tr><td class="t">${hm(v.t)}</td><td>${prL(v.n, v.repo)}${repoOf(v.repo) !== repoOf(null) ? ` <span class="dim small">${esc(repoOf(v.repo))}</span>` : ""}</td><td><span class="pill ${cls}">${esc(text)}</span>${!S.monitoring && /^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") && Number.isInteger(v.n) && !again.has(v.repo + "#" + v.n) && again.add(v.repo + "#" + v.n) ? ` <button class="small" data-do="review:${esc(v.repo + "#" + v.n)}" title="Review this PR again, even if its latest commit was already reviewed">Review again</button>` : ""}</td></tr>`;
-  }
-  V("verdicts").html = t || `<tr><td colspan="3" class="empty">No reviews yet</td></tr>`;
+}
+function verdictWord(v) {
+  const ev = String(v.event ?? "comment"), st = ev === "APPROVE" ? "approved" : ev === "REQUEST_CHANGES" ? "changes" : "comment";
+  const status = v.publication === "unverified" ? "GitHub status not verified" : v.posted === false ? "saved locally" : v.posted === true && ev === "COMMENT" ? "comment posted" : null;
+  const text = status ? [v.verdict?.toLowerCase().replaceAll("_", " "), status].filter(Boolean).join(" · ") : ev === "REQUEST_CHANGES" ? "changes requested" : ev === "APPROVE" ? "approved" : ev.toLowerCase();
+  return { st, text: text.charAt(0).toUpperCase() + text.slice(1), tone: ev === "APPROVE" ? "ok" : ev === "REQUEST_CHANGES" ? "warn" : "info" };
 }
 const isPrWork = j => ["merge", "fix", "finish", "held"].includes(j?.kind);
 function followStatus(p) {
@@ -1610,14 +1592,6 @@ function builder(x) {
   skips(d.skipped ?? []);
   issueSync();
   upNext("build");
-  let t = "", last = "";
-  for (const r of (x.builds ?? []).filter(j => !isPrWork(j))) {
-    const k = dayKey(r.t); if (k !== last) { t += `<tr class="dayrow"><td colspan="4">${dayName(k)}</td></tr>`; last = k; }
-    const bad = ["failed", "error", "timeout", "timed"].includes(r.outcome), OUT = { pr: "PR opened", timed: "timed out", nothing: "nothing to do", held: "waiting" };
-    const tone = bad ? "bad" : r.outcome === "held" ? "warn" : r.outcome === "nothing" ? "mute" : "ok";
-    t += `<tr><td class="t">${hm(r.t)}</td><td>${esc(r.kind)} ${r.label ? lk(r.url, esc(r.label)) : r.kind === "build" ? isL(r.target) : prL(r.target)}${r.note ? `<div class="dim small" title="${esc(r.note)}">${esc(tidy(r.note).slice(0, 180))}</div>` : ""}</td><td><span class="pill ${tone}">${esc(OUT[r.outcome] ?? r.outcome)}</span></td><td class="t">${r.minutes != null ? r.minutes + " min" : ""}</td></tr>`;
-  }
-  V("bldRecent").html = t || `<tr><td colspan="4" class="empty">No jobs yet</td></tr>`;
   V("baseState").html = statePill(S.control?.base?.state); $("baseLine").textContent = `${S.base?.status ?? "?"}${S.base?.at ? " · " + S.base.at : ""}`; V("baseCtl").html = ctl("base");
   V("dockState").html = statePill(S.control?.docker?.state) + ` <span class="dim small">Docker is ${esc(S.docker ?? "?")}</span>`; V("dockCtl").html = ctl("docker", false);
   $("baseState").closest(".card").hidden = !S.control?.base; $("dockState").closest(".card").hidden = !S.control?.docker; // parts this brain doesn't have
@@ -1988,7 +1962,7 @@ function settings() {
 function render() {
   if (!S) return;
   $("loadErr").hidden = true;
-  if (S.ui) { UI = S.ui; $("brandName").textContent = UI.title; $("verdictsNote").textContent = "newest first, " + (UI.tzName ?? UI.tzLabel); show(true); }
+  if (S.ui) { UI = S.ui; $("brandName").textContent = UI.title; show(true); }
   $("demoPill").hidden = !S.demo && !S.monitoring;
   $("demoPill").title = S.monitoring ? "Read-only GitHub monitoring" : "Demo data";
   document.body.classList.toggle("monitoring", !!S.monitoring);
@@ -2186,11 +2160,8 @@ const W_STATUS = { all: "All", approved: "Approved", changes: "Changes requested
 function doneRows(x) {
   const out = [];
   for (const v of x.verdicts ?? []) {
-    const ev = String(v.event ?? "comment"), st = ev === "APPROVE" ? "approved" : ev === "REQUEST_CHANGES" ? "changes" : "comment";
-    const posted = v.publication === "unverified" ? "not verified" : v.posted === false ? "saved locally" : "";
-    const ok = /^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") && Number.isInteger(v.n);
-    out.push({ key: "r" + v.t + v.n, t: v.t, agent: "Reviewer", icon: "ph-check-square", repo: v.repo ?? repoOf(null), status: st, tone: st === "approved" ? "ok" : st === "changes" ? "warn" : "info",
-      word: { approved: "Approved", changes: "Changes requested", comment: "Comment" }[st] + (posted ? " · " + posted : ""),
+    const w = verdictWord(v), ok = /^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") && Number.isInteger(v.n);
+    out.push({ key: "r" + v.t + v.n, t: v.t, agent: "Reviewer", icon: "ph-check-square", repo: v.repo ?? repoOf(null), status: w.st, tone: w.tone, word: w.text,
       title: ok ? lk("https://github.com/" + v.repo + "/pull/" + v.n, esc(v.repo.split("/").pop() + " #" + v.n)) : prL(v.n, v.repo), plain: (v.repo ?? "") + "#" + v.n,
       url: ok ? "https://github.com/" + v.repo + "/pull/" + v.n : "", again: ok && !S.monitoring ? v.repo + "#" + v.n : "", log: Number.isInteger(v.n) ? "review:" + v.n : "", meta: "" });
   }

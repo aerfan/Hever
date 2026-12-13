@@ -169,7 +169,7 @@ assert.equal(messages.at(-1)[1], "bad");
 assert.equal(ui.S.control.builder.state, "on", "stale acknowledgements do not overwrite live state");
 assert.equal(controlsUI.pending(), 0);
 assert.match(page, /V\("limitDecisions"\).html = decisionsBlock/, "Limits shows decisions from the latest state");
-assert.match(page, /localWork\(S\).*jobRow|jobRow\(j\).*localWork\(S\)/, "Running now does not mislabel local work as idle");
+assert.match(page, /lw = localWork\(S\)[^\n]*\n[^\n]*: lw \? esc\(lw\)/, "the Builder card on Home does not mislabel local work as idle");
 assert.match(page, /hidesLimits\(\) \? "" : .*step\("route.codex.weekCap"/, "keepLimits includes the Codex cap");
 // A quota pause controls new starts; local work may still be running on the same target.
 const current = structuredClone(initialState);
@@ -227,19 +227,13 @@ assert.doesNotMatch(element("prLine").innerHTML, /ready to merge/i);
 assert.match(element("prLine").innerHTML, /1 with green CI/);
 const skipped = runInNewContext(page.slice(page.indexOf("const SKG ="), page.indexOf("function skips(")) + "\nskRow", { ...ctx, isL: String });
 assert.match(skipped({ issue: 42, actions: ["hide"] }), /aria-label="Hide issue 42"/);
-const tab = runInNewContext(page.slice(page.indexOf("function reviews(x)"), page.indexOf("const isPrWork =")) + "\nreviews", {
-  ...ctx, reviewSelector() {}, reviewRow: () => "", statePill: () => "", ctl: () => "", upNext() {}, dayKey: String, dayName: String, hm: String, prL: String, repoOf: String,
-  S: { control: { reviews: { state: "on" } } },
-});
-tab({ verdicts: [{ t: 1, n: 21, posted: false, verdict: "LOOKS_GOOD", event: "SAVED" }, { t: 2, n: 22, posted: true, verdict: "BLOCKERS", event: "COMMENT" }] });
-assert.match(element("verdicts").html, /looks good.*saved locally/i);
-assert.match(element("verdicts").html, /blockers.*comment posted/i);
-assert.doesNotMatch(element("verdicts").html, /approved|changes requested/i);
-tab({ verdicts: [{ t: 3, n: 24, event: "SAVED", verdict: "APPROVE", posted: false, publication: "unverified" }] });
-assert.match(element("verdicts").html, /github status not verified/i);
-assert.doesNotMatch(element("verdicts").html, />approved</i);
-tab({ verdicts: [{ t: 3, n: 23, event: "APPROVE" }] });
-assert.match(element("verdicts").html, /approved/, "actual GitHub events remain visible");
+const word = runInNewContext(page.slice(page.indexOf("function verdictWord("), page.indexOf("const isPrWork =")) + "\nverdictWord", {});
+assert.match(word({ t: 1, n: 21, posted: false, verdict: "LOOKS_GOOD", event: "SAVED" }).text, /looks good.*saved locally/i);
+assert.match(word({ t: 2, n: 22, posted: true, verdict: "BLOCKERS", event: "COMMENT" }).text, /blockers.*comment posted/i);
+assert.doesNotMatch(word({ t: 1, n: 21, posted: false, verdict: "LOOKS_GOOD", event: "SAVED" }).text + word({ t: 2, n: 22, posted: true, verdict: "BLOCKERS", event: "COMMENT" }).text, /approved|changes requested/i);
+assert.match(word({ t: 3, n: 24, event: "SAVED", verdict: "APPROVE", posted: false, publication: "unverified" }).text, /github status not verified/i);
+assert.doesNotMatch(word({ t: 3, n: 24, event: "SAVED", verdict: "APPROVE", posted: false, publication: "unverified" }).text, /^approved$/i);
+assert.match(word({ t: 3, n: 23, event: "APPROVE" }).text, /approved/i, "actual GitHub events remain visible");
 const aggregate = runInNewContext(server.slice(server.indexOf("function stats("), server.indexOf("\n}", server.indexOf("function stats(")) + 2) + "\nstats", { localDay: (n) => new Date(n).toISOString().slice(0, 10) });
 const day = new Date().toISOString();
 assert.equal(aggregate([{ t: day, event: "SAVED", posted: false }, { t: day, event: "COMMENT", posted: true }], []).at(-1).comment, 1);

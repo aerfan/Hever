@@ -166,7 +166,7 @@ The Windows installer is per-user (no admin). The app finds a running server thr
 | Path | What it is |
 | --- | --- |
 | `server/server.mjs` | Plain Node server, no packages: the page, a JSON API, server-sent events and the brain calls. |
-| `server/index.html` | The whole interface: Overview, Reviews, Builder, Accounts and limits, Activity, Settings, How it works, and Setup on first run. |
+| `server/index.html` | The whole interface: Home, Work (Running, Up next, Done), Agents (Reviewer, Builder), Usage (Providers, Insights), Settings, How it works, a Cmd or Ctrl K command menu, and Setup on first run. |
 | `server/buildlog.mjs` | Reads a `builder.log` line into a finished-job row (`node server/buildlog.selftest.mjs` checks it). |
 | `server/setup.mjs` | The first-run Setup steps: tool checks, the project form, the dry run and the schedule. |
 | `server/demo.mjs` | The made-up state for `--demo`. |

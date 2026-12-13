@@ -26,7 +26,7 @@ If the brain stops answering, the page dims and a banner says when the last upda
 
 ## Needs you
 
-The top of the Overview. It lists only things a person can act on. Each card says who is on it:
+The top of Home. It lists only things a person can act on. Each card says who is on it:
 
 - **Needs you**: a person has to decide or fix something.
 - **Fixing itself**: the agents are handling it.
@@ -38,13 +38,13 @@ Each card has buttons. A button can run a command (for example "Build again now"
 
 ## Running now
 
-The Overview lists what is running at this moment: every review in progress, and the builder's one job. A row shows the PR or issue, which provider and model does it, the step it is on, and how long it has run. A progress bar compares the time with the usual time.
+Home and Work › Running list what is running at this moment: every review in progress, and the builder's one job. A row shows the PR or issue, which provider and model does it, the step it is on, and how long it has run. A progress bar compares the time with the usual time.
 
 A job quiet for 20 minutes or more gets a "may be stuck" warning. The Log link opens what the job has done so far.
 
 ## Accounts and limits
 
-Your configured providers can report their limits. Claude subscription accounts have 5-hour and weekly windows; other providers use the meter you configure, or show unknown room when they have no meter. The Overview shows the readings the brain sends. The Limits page (Accounts and limits in the menu) shows the detail.
+Your configured providers can report their limits. Claude subscription accounts have 5-hour and weekly windows; other providers use the meter you configure, or show unknown room when they have no meter. Home shows the readings the brain sends. Usage › Providers shows the detail.
 
 For each Claude account the page shows two bars, one for 5 hours and one for the week, and when each resets. A brain that offers account preferences can also show these buttons:
 
@@ -57,13 +57,13 @@ The **caps** keep an account from being filled up. A mark on the bar shows the c
 
 **Read limits now** reads all accounts again. It takes one to three minutes and works at most once every five minutes. Without a press the limits are read about every 30 minutes. A chart shows each account's weekly use over the last 7 days.
 
-**Who does what** on Settings lists Builder, Reviewer, Quick and Live. Each role can use Auto or a fixed provider/model, and the Overview summarizes those choices. A brain that weighs how good each model is at each kind of work also shows **Right now a new job would go to**, a few sample jobs (a light fix, a critical build, a screen fix and so on) with the provider and model each would get and why, and **Recent decisions**, its last real choices with the time and the issue or PR. Open any line to see every provider it compared, with its score or why it could not take the job. A brain that picks providers by itself shows its picks read only and keeps the account buttons and caps above. The provider list shows configured models, their tiers and available room; Auto previews show representative choices and the reasons for them. Live is a routing choice for brains that run live work, not a button that starts a session.
+**Who does what** on Usage › Providers lists Builder, Reviewer, Quick and Live. Each role can use Auto or a fixed provider/model, and Usage summarizes those choices. A brain that weighs how good each model is at each kind of work also shows **Right now a new job would go to**, a few sample jobs (a light fix, a critical build, a screen fix and so on) with the provider and model each would get and why, and **Recent decisions**, its last real choices with the time and the issue or PR. Open any line to see every provider it compared, with its score or why it could not take the job. A brain that picks providers by itself shows its picks read only and keeps the account buttons and caps above. The provider list shows configured models, their tiers and available room; Auto previews show representative choices and the reasons for them. Live is a routing choice for brains that run live work, not a button that starts a session.
 
 **Where it went** answers "this account is at 70%: what took it?". For each account and each of its windows (5 hours, week) a bar splits the reading by kind of job (review, build, fix, merge and so on, one colour each) and grey for Other: your own sessions and anything not logged. Under the bar the PRs and issues are ranked by how much they used, with their percent and dollars. The parts always add up to the reading. When the logged jobs come to more than the reading, they are scaled down and the window says "estimated". The brain works this out from its run logs at most every 5 minutes, and only while the page is open. A brain that doesn't offer it shows no card.
 
 ### If limits run low
 
-When your brain can answer it, the Overview shows one line under the limit tiles. Most of the time it says "Limits fine: every job runs normally". When a limit is nearly full it names the jobs that now run differently and why, for example "Review 5 h is at 97%, resets 04:10, so 2 kinds of job changed". It also warns when, at the recent pace, a limit would run out before it resets.
+When your brain can answer it, Home shows one line under the limit tiles. Most of the time it says "Limits fine: every job runs normally". When a limit is nearly full it names the jobs that now run differently and why, for example "Review 5 h is at 97%, resets 04:10, so 2 kinds of job changed". It also warns when, at the recent pace, a limit would run out before it resets.
 
 With provider routing, Auto checks the tools and model tier the job needs, then compares suitable providers using capacity and pacing. It prefers the lowest available tier that meets the requirement. Known room comes before unknown room at the same tier. It can step down only to the job's configured floor, and otherwise waits with a reason and a reset time when known. It does not raise a small job's tier just to spend unused allowance.
 
@@ -73,11 +73,11 @@ A provider configured with a meter waits when that reading is stale or unreadabl
 
 ## Health
 
-Small chips on the Overview, one per check: Docker, the build stack, the review base, the watch keeper, CI, the phone door and so on. The brain says which checks exist. A chip is green (fine), amber (look soon) or red (broken). Problems come first. When every check is fine they fold into one line, "All N checks OK", which you can open. A chip that has a link opens it in a new tab.
+Small chips on Home, one per check: Docker, the build stack, the review base, the watch keeper, CI, the phone door and so on. The brain says which checks exist. A chip is green (fine), amber (look soon) or red (broken). Problems come first. When every check is fine they fold into one line, "All N checks OK", which you can open. A chip that has a link opens it in a new tab.
 
 ## Auto reviews
 
-The Reviews page is for the review watcher. About every five minutes it looks at your repositories. A PR is reviewed when:
+The Reviewer tab on Agents is for the review watcher. About every five minutes it looks at your repositories. A PR is reviewed when:
 
 - it is open and not a draft,
 - its author is on your trusted list,
@@ -99,7 +99,7 @@ The starter reviewer only ever posts a comment, and only when its `post` setting
 
 ## Issue builder
 
-The Builder page is for the builder. About every five minutes it looks at GitHub and starts at most one job at a time. A job is one of:
+The Builder tab on Agents is for the builder. About every five minutes it looks at GitHub and starts at most one job at a time. A job is one of:
 
 - **build**: an issue assigned to you (with your label, if you set one), with no open PR on it. The agent writes the change and opens a PR.
 - **fix**: one of your PRs has review comments, a merge conflict or failing checks. The agent answers them and pushes.
@@ -166,7 +166,7 @@ Below it, one card per group (for example Builder, Reviews, Usage and accounts).
 
 A setting you changed gets an amber edge and a **Changed** badge, and **Reset** next to it puts that one back. **Reset all to defaults** lists every change first and asks before it does anything. The brain keeps a copy of your current values, so a reset can be undone by hand.
 
-**Who does what** chooses Auto or a configured provider/model for Builder, Reviewer, Quick and Live, and shows why each job goes where (see Accounts and limits). Fixed picks show their optional fallback switch; Auto picks show what would be chosen now. Commands, login folders, meter files, model tiers and tools are configured only on the PC, never from the panel. Older brains can keep their own model settings. Other settings control how many jobs run side by side. **Look** switches the page between dark, light and your system's choice; it is kept in this browser only.
+**Who does what** chooses Auto or a configured provider/model for Builder, Reviewer, Quick and Live, and shows why each job goes where (see Usage). Fixed picks show their optional fallback switch; Auto picks show what would be chosen now. Commands, login folders, meter files, model tiers and tools are configured only on the PC, never from the panel. Older brains can keep their own model settings. Other settings control how many jobs run side by side. **Look** switches the page between dark, light and your system's choice; it is kept in this browser only.
 
 A change is saved at once. The agents read it on their next check, so a running job is not changed halfway.
 
@@ -213,7 +213,7 @@ With no brain set, the panel opens on **Setup**: check the tools, save your proj
 
 **Latest PR work** shows what your local worker reported for the current commit. A tested patch may still be on your computer. Read its next step before assuming the PR was updated. GitHub checks and approvals appear separately. A local test result never counts as approval.
 
-**Provider limits** means a provider has limited capacity while the switch remains on. Depending on your controller, another provider can still inspect feedback or prepare local fixes. Required checks still apply before publication. Accounts and limits shows the latest available usage. An unavailable reading does not mean zero usage.
+**Provider limits** means a provider has limited capacity while the switch remains on. Depending on your controller, another provider can still inspect feedback or prepare local fixes. Required checks still apply before publication. Usage shows the latest available usage. An unavailable reading does not mean zero usage.
 
 - **Reviews** looks at other people's eligible pull requests and shows review work in progress.
 - **Builder** picks up eligible issues assigned to you and prepares a change. An existing pull request belongs in follow-up instead of starting the same issue again.
