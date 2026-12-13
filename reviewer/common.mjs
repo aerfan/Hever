@@ -40,7 +40,7 @@ export const DEFAULTS = {
     hugeFiles: 15,
   },
   caps: { minutes: { words: 10, light: 20, screens: 30, critical: 45 }, silenceMinutes: 15, quietDeadMinutes: 10, startsPer24h: 40, weekPct: 100 },
-  codex: { enabled: false, command: "codex", model: "", effort: "high", weekCap: 60, lanes: ["light", "screens"], alwaysLanes: ["critical"], minutes: 20 },
+  codex: { enabled: false, command: "codex", model: "", effort: "high", models: {}, efforts: {}, weekCap: 60, lanes: ["light", "screens"], alwaysLanes: ["critical"], minutes: 20 },
   prmap: { enabled: false, model: "", keyEnv: "OPENROUTER_API_KEY", weekCapUsd: 1, maxDiffChars: 60000 },
 };
 
