@@ -3,6 +3,7 @@
 // New configs select by role, model tier, required tools, room and weekly pace.
 // Returns {provider, builder, model, account, rung, hold, why, waitUntil} plus account metadata.
 // Local commands are resolved only by runners; no executable configuration leaves the catalog.
+import { refreshAuto } from './auto.mjs';
 import { DEFAULTS, loadRouteConfig } from "./config.mjs";
 import { readCache, readUsage } from "./meter.mjs";
 import { pacePlan, readHistory, SLOWNESS } from "./pace.mjs";
@@ -153,7 +154,7 @@ export async function routeNow(job, { config, running = 0, force = false, provid
   if (localDecision(job.kind)) return localHold(job.kind);
   const cfg = config ?? loadRouteConfig();
   let usage = null;
-  try { usage = readProviderUsage(cfg, await readUsage({ config: cfg, force })); }
+  try { usage = readProviderUsage(cfg, await readUsage({ config: cfg, force })); await refreshAuto(cfg, usage); }
   catch (e) { return { kind: job.kind, role: roleFor(job), provider: null, model: null, account: null, builder: 'claude', rung: 5, hold: true, waitUntil: null, why: `Route config or meter needs attention: ${e.message}` }; }
   return route(job, { usage: { ...usage, providerPauses }, config: cfg, running });
 }

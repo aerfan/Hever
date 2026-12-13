@@ -9,6 +9,7 @@
 //
 //   node tick.mjs [--config file] [--repo owner/name] [--assignee login]
 //   node tick.mjs --dry     read GitHub, print what it would start and why each item is skipped, start nothing
+import { observeClaude, providerReset } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -117,6 +118,10 @@ function finishJob(code) {
   const j = state.job.kind === "check" ? { ...state.job, kind: state.job.checkOf, checked: state.job.madeBy } : state.job;
   const result = readJson(join(j.runDir, "result.json"), null);
   const tail = tailText(j.log, 20000);
+  const advice = readJson(join(j.runDir, "guidance.json"), null);
+  if (advice && ["received","skipped","failed","timeout","oversize"].includes(advice.state))
+    log("Guidance for " + (j.target ?? j.number) + " from " + oneLine(String(advice.provider)) + " " + oneLine(String(advice.model)) + " " + advice.state);
+  observeClaude(routeConfig, j.provider, tail);
   const limit = tail.match(/usage_limit_reached[\s\S]*?"resetsAt":(\d+)|"resetsAt":(\d+)[\s\S]*?usage_limit_reached/);
   const provider = peers && (j.provider || j.account);
   const cli = ["other", "cli"].includes(j.builder);
@@ -131,8 +136,9 @@ function finishJob(code) {
     } catch { return found; }
   }, null);
   const reset = cli ? cliReset : Number(limit?.[1] ?? limit?.[2]);
-  if (!result && Number.isFinite(reset) && reset * 1000 > Date.now() && reset < 1e10) {
-    const until = new Date(reset * 1000 + 60_000).toISOString();
+  const managedReset = routeConfig?.autoDir && providerReset(tail);
+  if (!result && (managedReset || (Number.isFinite(reset) && reset * 1000 > Date.now() && reset < 1e10))) {
+    const until = new Date(managedReset || reset * 1000 + 60_000).toISOString();
     if (provider) (state.providerPauses ??= {})[provider] = until;
     else state.pausedUntil = until;
     log(`${j.kind} ${j.target}: ${provider || "Claude"} paused until ${until}, not counted as a try [retryable: Claude usage limit]`);
@@ -664,10 +670,13 @@ const commonText = read(join(here, "prompts", "common.md")), kindText = read(joi
 if (PROVIDER) header += `\n${missingToolsPrompt(loadRouteConfig(), { ...routed, provider: PROVIDER }, [commonText, kindText, rulesText, lessons, header].join("\n"))}\n`;
 const assembled = assemblePrompt({ common: commonText, prompt: kindText, rules: rulesText, lessons, header });
 writeFileSync(promptFile, assembled.text);
+if (routed?.advisor) writeJsonAtomic(join(runDir, "advice-request.json"), {
+  advisor: routed.advisor, context: [job.kind, job.size, job.title, job.why].join(" ")
+});
 try {
   let head = job.head ?? null;
   if (!head) try { head = execFileSync("git", ["-C", cfg.checkout, "rev-parse", "HEAD"], { encoding: "utf8", windowsHide: true, timeout: 20_000 }).trim(); } catch {}
-  writeJsonAtomic(join(runDir, "receipt.json"), { ...buildReceipt({ common: commonText, prompt: kindText, rules: rulesText, lessons, header, text: assembled.text, job, model: MODEL, account: routed?.account ?? null, slot: slash(cfg.checkout), head, runDir }), provider: PROVIDER || null, builder: BUILDER });
+  writeJsonAtomic(join(runDir, "receipt.json"), { ...buildReceipt({ common: commonText, prompt: kindText, rules: rulesText, lessons, header, text: assembled.text, job, model: MODEL, account: routed?.account ?? null, slot: slash(cfg.checkout), head, runDir }), provider: PROVIDER || null, builder: BUILDER, advisor: routed?.advisor ?? null });
 } catch (e) { log("receipt not written: " + oneLine(String(e.message).split(/\r?\n/)[0])); }
 // The runner holds claude's pipes and streams them into run.log; detached so this tick can end while the job runs.
 const child = spawn(process.execPath, [join(here, "runner.mjs"), promptFile, join(runDir, "run.log"), MODEL, cfg.checkout, BUILDER, job.kind, job.size ?? "", PROVIDER, CHECK_BY ? "nopush" : ""], { cwd: here, detached: true, stdio: "ignore", windowsHide: true, env: jobEnv });

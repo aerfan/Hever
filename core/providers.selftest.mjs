@@ -64,4 +64,64 @@ r = run(critical, { main: reading(.1), codex: reading(.1) }, { providers: [{ ...
 r = run(critical, { main: reading(.55, .55), codex: reading(.7, .7) }, { reserve: { account: 'main', fiveHour: 60, week: 60 }, pace: { enabled: false } }); assert.equal(r.provider, 'codex', 'rank remaining capacity against actual caps');
 r = run({ kind: 'review', size: 'screens' }, { main: reading(.1), codex: reading(.1) }); assert.equal(r.hold, true, 'Claude MCP capability needs local reviewer tool binding');
 r = run({ kind: 'review', size: 'screens' }, { main: reading(.1) }, { providers: [{ ...config.providers[0], reviewAllowedTools: ['mcp__pencil__get_screenshot'] }] }); assert.equal(r.provider, 'main'); assert.equal(r.hold, false);
+
+
+// Managed Auto discovers only CLI-reported choices and never needs a real account in CI.
+{
+  const { loadRouteConfig } = await import('./config.mjs');
+  const { refreshAuto, observeClaude, providerReset, codexInfo } = await import('./auto.mjs');
+  const { guidance } = await import('./guidance.mjs');
+  const { providerInvocation } = await import('./providers.mjs');
+  const { mkdtempSync, writeFileSync, readFileSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'auto-'));
+  try {
+    const file = join(dir, 'setup-providers.json'), script = join(dir, 'codex.js');
+    writeFileSync(script, 'process.stdin.resume(); process.stdin.on("end",()=>console.log("Check the boundary case"))');
+    const providers = [
+      {id:'codex',kind:'cli',meter:'unknown',models:[{id:'default',tier:4}],
+       command:[process.execPath,script,'exec','--sandbox','workspace-write','--add-dir','{runDir}','-']},
+      {id:'claude',kind:'claude',meter:'unknown',models:[{id:'sonnet',tier:3},{id:'opus',tier:4}]}
+    ];
+    writeFileSync(file, JSON.stringify({providers}));
+    const cfg = loadRouteConfig(file), usage = {providers:{}}, time = Date.now();
+    const choose = (kind, size = 'light', c = cfg) => route({kind,size}, {config:c,usage,history:[]});
+    assert.equal(choose('review').model, 'opus');
+    assert.equal(choose('review').advisor, undefined);
+    observeClaude(cfg,'claude',JSON.stringify({type:'rate_limit_event',rate_limit_info:{unifiedWindows:{
+      five_hour:{utilization:.2,resetsAt:(time+H)/1000},seven_day:{utilization:.2,resetsAt:(time+24*H)/1000}}}}));
+    await refreshAuto(cfg,usage,async p => p.id === 'claude' ? {models:['fable','opus','sonnet']} :
+      codexInfo({data:[{model:'recommended',isDefault:true}]},{rateLimits:{primary:{usedPercent:5,windowDurationMins:300,resetsAt:(time+H)/1000}}}));
+    const review = choose('review');
+    assert.equal(review.model,'fable');
+    assert.deepEqual(review.advisor,{provider:'codex',model:'recommended'});
+    const advice = await guidance(loadRouteConfig(file),review.provider,review.advisor,'example diff',dir);
+    assert.match(advice,/boundary case/);
+    assert.equal(JSON.parse(readFileSync(join(dir,'guidance.json'))).state,'received');
+    const codex = choose('build');
+    assert.equal(codex.model,'recommended');
+    assert.ok(providerInvocation(loadRouteConfig(file),codex,{runDir:dir}).args.includes('recommended'));
+    usage.providers.codex.fiveHour = .87;
+    assert.equal(choose('build').provider,'claude');
+    assert.equal(choose('build').advisor,undefined);
+    usage.providerPauses = {claude:new Date(time+H).toISOString()};
+    assert.equal(choose('build').provider,'codex');
+    usage.providers.codex.fiveHour = .99;
+    assert.equal(choose('build').hold,true);
+    usage.providerPauses.claude = new Date(time-1000).toISOString();
+    assert.equal(choose('build').model,'fable');
+    assert.equal(choose('build','screens').hold,true);
+    assert.equal(providerReset('a PR says usage_limit_reached'),null);
+    assert.equal(providerReset('{"error":{"code":"usage_limit_reached"}}',time),time+300000);
+    assert.equal(providerReset(JSON.stringify({error:'usage_limit_reached',resetsAt:(time+H)/1000}),time),time+H+60000);
+    const custom = { ...cfg, roles:{builder:{provider:'claude',model:'sonnet'}} };
+    assert.equal(choose('build','light',custom).model,'sonnet');
+    assert.equal(choose('build','light',custom).advisor,undefined);
+    writeFileSync(script, 'process.exit(1)');
+    assert.equal(await guidance(cfg,review.provider,review.advisor,'diff',dir),'');
+    assert.equal(JSON.parse(readFileSync(join(dir,'guidance.json'))).state,'failed');
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+}
+
 console.log('all provider routing scenarios passed');

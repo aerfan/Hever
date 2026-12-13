@@ -59,6 +59,10 @@ export function loadConfig(file) {
   const c = merge(base, readJson(join(home(base.dataDir, dirname(f)) || slash(join(HERE, "data")), "settings.json"), {}));
   const dir = dirname(f);
   c.configFile = f;
+  if (c.router && c.setupRoute) {
+    process.env.PITWALL_ROUTE_CONFIG = resolve(dir, c.setupRoute);
+    process.env.PITWALL_DATA = dir;
+  }
   c.dataDir = home(c.dataDir, dir) || slash(join(HERE, "data"));
   c.runsDir = `${c.dataDir}/runs`;
   c.checkouts = Object.fromEntries(Object.entries(c.checkouts ?? {}).map(([k, v]) => [k, home(v, dir)]));

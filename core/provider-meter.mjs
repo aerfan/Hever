@@ -1,4 +1,5 @@
 // Merge optional local meter files without changing the age of any reading.
+import { cachedAutoUsage } from './auto.mjs';
 import { readFileSync } from 'node:fs';
 import { providersFor } from './providers.mjs';
 
@@ -12,5 +13,6 @@ export function readProviderUsage(config, usage = {}) {
     }
     if (value) providers[p.id] = { ...value, at: value.at ?? value.readAt ?? usage?.at };
   }
+  cachedAutoUsage(config, providers);
   return { ...usage, providers };
 }

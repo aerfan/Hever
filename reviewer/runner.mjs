@@ -4,6 +4,7 @@
 //   2. optionally one `codex exec` second look (read-only sandbox), answer in codex.md, log in codex.log
 // Each step has a hard time limit and is killed after `silenceMinutes` without any output. A heartbeat file is
 // written every 20 seconds. At the end it writes done.json; the next tick reads it.
+import { guidance } from '../core/guidance.mjs';
 import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, extname, isAbsolute, join } from "node:path";
@@ -73,7 +74,11 @@ async function primaryReview() {
     const missing = needs.filter((tool) => !provider.tools.includes(tool));
     if (missing.length) throw new Error(`the selected provider no longer has required tools: ${missing.join(", ")}; route the review again`);
     if (!cli && needs.some((tool) => !["read", "edit", "shell"].includes(tool)) && !provider?.reviewAllowedTools?.length) throw new Error("the selected Claude provider needs local reviewAllowedTools for the required review capabilities");
-    const promptFile = join(runDir, "prompt.md"), prompt = readFileSync(promptFile, "utf8");
+    const promptFile = join(runDir, "prompt.md");
+    let prompt = readFileSync(promptFile, "utf8");
+    if (job.advisor && !job.codex) {
+      try { prompt += await guidance(config, job.provider, job.advisor, readFileSync(join(runDir, "input", "diff.patch"), "utf8"), runDir); } catch {}
+    }
     if (cli) {
       const invocation = providerInvocation(config, route, { promptFile, runDir, cwd: job.cwd });
       let output = "";

@@ -6,6 +6,7 @@
 //
 // By default it is a dry run: a finished review is written to <dataDir>/runs/<run>/review.md and nothing is posted.
 // Set "post": true in the config to post it as a plain PR comment.
+import { observeClaude, providerReset } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -79,7 +80,14 @@ function finish(j, done) {
   const key = prKey(j.repo, j.number);
   const st = (state.prs[key] ??= {});
   const minutes = Math.round((Date.now() - Date.parse(j.startedAt)) / 60_000);
-  const parsed = parseRun(tailText(join(j.runDir, "run.log"), 400_000));
+  const advice = readJson(join(j.runDir, "guidance.json"), null);
+  if (advice && ["received","skipped","failed","timeout","oversize"].includes(advice.state))
+    log("Guidance for " + (j.target ?? j.number) + " from " + oneLine(String(advice.provider)) + " " + oneLine(String(advice.model)) + " " + advice.state);
+  const output = tailText(join(j.runDir, "run.log"), 400_000);
+  if (cfg.router && j.provider === "claude") {
+    try { observeClaude(loadRouteConfig(), j.provider, output); } catch {}
+  }
+  const parsed = parseRun(output);
   const primary = done.primary ?? done.claude;
   const ok = primary?.reason === "ok" && parsed.result && !parsed.error;
   if (ok) {
@@ -101,6 +109,13 @@ function finish(j, done) {
     delete st.retry;
     state.history = [{ at: now(), repo: j.repo, number: j.number, title: j.title, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", posted: pub.posted, file, minutes }, ...state.history].slice(0, 50);
     log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${minutes} min`);
+    return;
+  }
+  const reset = cfg.router && j.provider && primary?.reason !== "stopped" && providerReset(output);
+  if (reset) {
+    const until = new Date(reset).toISOString();
+    (state.providerPauses ??= {})[j.provider] = until;
+    log('Review ' + key + ' will reroute. ' + j.provider + ' limited until ' + until);
     return;
   }
   const why = parsed.limit ? "provider usage or API limit" : primary?.reason === "timeout" ? "hard time limit" : primary?.reason === "silence" ? `silent for ${cfg.caps.silenceMinutes} minutes` : primary?.reason === "stopped" ? "stopped" : parsed.error ? "provider error" : "no review came back";
@@ -201,10 +216,16 @@ async function prepare({ repo, pr, st }) {
   if (t.huge && mode === "delta") risky = riskyFiles(deltaFiles.filter((f) => !matcher(cfg.triage.ignorePaths)(f.path)), cfg.triage);
   let useDiff = t.huge ? filterDiff(diff, risky) : diff;
   if (useDiff.length > MAX_DIFF_CHARS) useDiff = `${useDiff.slice(0, MAX_DIFF_CHARS)}\n\n[the diff was cut here at ${MAX_DIFF_CHARS} characters]\n`;
-  const route = cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
+  const route = cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
   const model = route?.model || modelFor(cfg, t.lane);
   const week = cfg.codex.enabled ? readCodexWeek() : null;
   const cx = codexDecision({ lane: t.lane, cfg, weekUsedPct: week?.weekUsedPct ?? null, primaryBuilder: route?.builder ?? "claude" });
+  // An explicitly configured second look keeps its own spend policy.
+  if (route?.advisor?.provider === "codex" && cfg.codex.enabled) delete route.advisor;
+  if (cx.use && Date.parse(state.providerPauses?.codex) > Date.now()) {
+    cx.use = false;
+    cx.why = "Codex is waiting for its quota reset";
+  }
   const mp = mapDecision({ cfg, spentUsd: spentThisWeek(P.spend), hasKey: Boolean(cfg.prmap.keyEnv && process.env[cfg.prmap.keyEnv]) });
   return { repo, pr, st, files, mode, since, tri: { ...t, riskyFiles: risky }, diff: useDiff, route, model, codex: cx, map: mp };
 }
@@ -231,9 +252,9 @@ function startJob(p) {
   const prompt = assemble(fixed, header);
   writeFileSync(`${runDir}/prompt.md`, prompt.text);
   if (p.codex.use) writeFileSync(`${runDir}/codex-prompt.md`, assemble(readFixed("second-look.md"), header).text);
-  const job = { model: p.model, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.model, effort: cfg.codex.effort, minutes: cfg.codex.minutes } : null };
+  const job = { advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.model, effort: cfg.codex.effort, minutes: cfg.codex.minutes } : null };
   writeJsonAtomic(`${runDir}/job.json`, job);
-  writeJsonAtomic(`${runDir}/receipt.json`, { at: now(), pr: key, head: pr.headRefOid, lane: tri.lane, reasons: tri.reasons, mode: p.mode, since: p.since, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, fixedChars: prompt.fixedChars, fixedSha1: createHash("sha1").update(fixed.trimEnd()).digest("hex").slice(0, 12), headerChars: header.length, diffChars: p.diff.length, codex: p.codex.why, map: p.map.why });
+  writeJsonAtomic(`${runDir}/receipt.json`, { at: now(), pr: key, head: pr.headRefOid, lane: tri.lane, advisor: job.advisor, reasons: tri.reasons, mode: p.mode, since: p.since, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, fixedChars: prompt.fixedChars, fixedSha1: createHash("sha1").update(fixed.trimEnd()).digest("hex").slice(0, 12), headerChars: header.length, diffChars: p.diff.length, codex: p.codex.why, map: p.map.why });
   if (p.map.use) { try { startMap({ runDir, inputDir, diffFile: `${inputDir}/diff.patch`, spendFile: P.spend, prmap: cfg.prmap }); } catch (e) { log(`${key}: could not start the PR map: ${oneLine(e.message)}`); } }
   const env = { ...process.env };
   if (env.PITWALL_ROUTE_CONFIG) env.PITWALL_ROUTE_CONFIG = resolve(env.PITWALL_ROUTE_CONFIG);

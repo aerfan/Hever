@@ -223,7 +223,8 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain }) {
         models:[{id:"sonnet",tier:3},{id:"opus",tier:4}],tools:[]});
       providersFor({providers});
       mkdirSync(DATA,{recursive:true});
-      writeFileSync(managed, JSON.stringify({providers},null,2)+"\n");
+      const options = readJson(managed, {})?.guidance === false ? {guidance:false} : {};
+      writeFileSync(managed, JSON.stringify({providers,...options},null,2)+"\n");
     } else if (!t.detected.includes("claude")) return {ok:false,output:"Sign in to Claude Code or select Auto."};
     const next = { ...old, ...v, router:auto, setupRoute, model:auto ? "sonnet" : v.model, dataDir: old.dataDir || join(DATA, "builder") };
     mkdirSync(DATA, { recursive: true });

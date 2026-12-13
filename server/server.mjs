@@ -315,7 +315,13 @@ function argsFor(verb, args) {
   // Tailscale: refuse any rule key the brain marks readOnly, and any whose last part names a command, whatever the
   // brain says (2026-12-10, CI trigger "Run a command"; the brain refuses it too).
   if (verb === "set" && a.length === 2 && /^route\.roles(?:\.|$)/.test(a[0])) {
-    try { validateRoleSetting(DEMO ? demo.routeConfig() : loadRouteConfig(), a[0], a[1]); return a; }
+    try {
+      const builder = DEMO ? null : join(DATA, "builder.config.json");
+      const managed = !DEMO && Array.isArray(BRAIN) && BRAIN.includes(builder);
+      const file = managed ? JSON.parse(readFileSync(builder, "utf8")).setupRoute : undefined;
+      validateRoleSetting(DEMO ? demo.routeConfig() : loadRouteConfig(file), a[0], a[1]);
+      return a;
+    }
     catch { return null; }
   }
   // Provider definitions and executable/path fields are local-only, even if a custom brain lists them in setKeys.

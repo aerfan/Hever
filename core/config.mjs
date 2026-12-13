@@ -1,4 +1,5 @@
 // Shared config loading for meter.mjs and route.mjs. Standalone: imports nothing from the rest of Pitwall.
+import { managed } from './auto.mjs';
 import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
@@ -60,6 +61,8 @@ export function loadRouteConfig(file) {
     ...(p.kind === 'claude' ? { configDir: expand(p.configDir || '~/.claude') } : {}),
     ...(p.reviewMcpConfig ? { reviewMcpConfig: expand(isAbsolute(p.reviewMcpConfig) || /^~/.test(p.reviewMcpConfig) ? p.reviewMcpConfig : resolve(dirname(f), p.reviewMcpConfig)) } : {}),
     ...(p.meter?.kind === 'file' ? { meter: { ...p.meter, path: expand(isAbsolute(p.meter.path) || /^~/.test(p.meter.path) ? p.meter.path : resolve(dirname(f), p.meter.path)) } } : {}) }));
+  delete c.autoDir;
+  managed(c, f, raw);
   c.roles = { ...c.roles, ...readRoleSettings(c) };
   return c;
 }

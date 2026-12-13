@@ -2,6 +2,12 @@
 
 What changed in each release. Installers for every version are on the [Releases](https://github.com/suv0/pitwall/releases) page. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.21.0
+
+- Guided Auto checks model availability and capacity before dispatch. It favors stronger eligible models, protects tight quotas and reconsiders providers after reset.
+- Ask a second eligible provider for bounded suggestions when it has measured room. Record the outcome locally. Keep approval and required checks separate.
+- Apply the same catalog to panel role validation and support provider pauses for routed reviews.
+
 ## 2.20.0
 
 - Start in read-only GitHub monitoring or let Setup detect signed-in Codex and Claude Code. Auto respects existing local catalogs. Saving previews the selected route. Schedule changes require confirmation from the scheduler.

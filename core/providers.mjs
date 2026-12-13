@@ -91,6 +91,16 @@ export function providerInvocation(config, route, { promptFile, runDir, cwd }) {
   if (!p || p.kind !== 'cli' || route.builder !== 'cli' || !m || (m.kinds && !m.kinds.includes(route.kind) && !(route.kind === 'check' && m.kinds.some((k) => ['build', 'fix', 'finish'].includes(k)))) || (m.sizes && !m.sizes.includes(route.size))) throw new Error('selected CLI provider/model is no longer configured for this job; route again');
   const values = { promptFile, runDir, cwd, kind: route.kind, size: route.size ?? '', model: route.model, provider: p.id };
   const [file, ...args] = p.command.map((a) => /^\{\w+\}$/.test(a) ? (Object.hasOwn(values, a.slice(1, -1)) ? String(values[a.slice(1, -1)]) : (() => { throw new Error(`unknown provider command placeholder ${a}`); })()) : a);
+  if (config.autoDir && p.adapter === 'codex') {
+    const exec = args.indexOf('exec');
+    if (exec < 0) throw new Error('missing Codex exec command');
+    if (route.model !== 'default') args.splice(exec + 1, 0, '--model', route.model);
+    if (route.kind === 'review') {
+      args.splice(exec + 1, 0, '--skip-git-repo-check', '--output-last-message', runDir + '/primary.md');
+      args[args.indexOf('--sandbox') + 1] = 'read-only';
+      args.splice(args.indexOf('--add-dir'), 2);
+    }
+  }
   return { file, args, stdin: p.input === 'stdin', timeoutMs: p.timeoutSeconds * 1000 };
 }
 
