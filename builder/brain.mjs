@@ -13,7 +13,7 @@
 // Point Pitwall at it in config.json:  "brain": ["node", "/path/to/builder/brain.mjs"]
 // Use the same --config / BUILDER_CONFIG as the scheduled tick if your config is not next to tick.mjs.
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { readCache } from "../core/meter.mjs";
+import { readCache, readUsage } from "../core/meter.mjs";
 import { loadRouteConfig } from '../core/config.mjs';
 import { routingState } from '../core/route.mjs';
 import { setRoleSetting, resetRoleSettings } from '../core/provider-settings.mjs';
@@ -122,7 +122,7 @@ if (verb && verb !== "--json") {
   if (verb === "build") {
     const n = Number(arg);
     if (!Number.isInteger(n) || n <= 0) say(false, "build needs an issue number");
-    saveControl({ ...control, buildFirst: [...new Set([...(control.buildFirst ?? []).map(Number), n])] });
+    saveControl({ ...control, buildFirst: [...new Set([n, ...(control.buildFirst ?? []).map(Number)])] });
     appendLog(cfg, `panel: build ${n} next`);
     say(true, `Issue ${n} goes first on the next tick.`);
   }
@@ -153,9 +153,33 @@ ${text}
     appendLog(cfg, `panel: PR ${arg} ${verb === "hold-merge" ? "merge and track" : "keep holding"} (${head.slice(0, 7)})`);
     say(true, verb === "hold-merge" ? `PR ${arg}: the builder tracks the held point in an issue and merges on its next tick.` : `PR ${arg} keeps waiting for its reviewer. The card comes back only on a new commit.`);
   }
+  if (verb === "order") {
+    if (arg !== "build") say(false, `this brain orders only builds (order build <n,n,...|none>), not "${String(arg ?? "").replace(/\s+/g, " ").slice(0, 40)}"`);
+    if (REST.length !== 3) say(false, "order build needs one list: issue numbers separated by commas, or none");
+    const list = String(arg2);
+    let nums = [];
+    if (list !== "none") {
+      if (!/^[1-9]\d{0,5}(,[1-9]\d{0,5})*$/.test(list)) say(false, `order build takes issue numbers separated by commas, or none, not "${list.slice(0, 60)}"`);
+      nums = list.split(",").map(Number);
+      if (nums.length > 50) say(false, `order build takes at most 50 issues, not ${nums.length}`);
+      const twice = nums.find((n, i) => nums.indexOf(n) !== i);
+      if (twice !== undefined) say(false, `issue ${twice} is in the list twice`);
+      const known = new Set([...(control.buildFirst ?? []).map(Number), ...(state.lastReport ?? []).filter((r) => r?.issue != null).map((r) => Number(r.issue))]);
+      const unknown = nums.filter((n) => !known.has(n));
+      if (unknown.length) say(false, `${unknown.length === 1 ? "issue" : "issues"} ${unknown.join(", ")} ${unknown.length === 1 ? "is" : "are"} not queued: not an open issue assigned to you at the last check, and not in your picks`);
+    }
+    saveControl({ ...control, buildFirst: nums });
+    appendLog(cfg, `panel: build order ${nums.length ? nums.join(",") : "none"}`);
+    say(true, nums.length ? `Build order saved: ${nums.join(", ")}.` : "Your build picks are cleared.");
+  }
   if (verb === "set") setRule(arg, arg2 ?? "");
   if (verb === "defaults") resetRules();
-  if (verb === "meter") say(true, "This brain has no usage meters.");
+  if (verb === "meter") {
+    if (!cfg.router) say(true, "This brain has no usage meters.");
+    const u = await readUsage({ force: true });
+    const bad = Object.values(u?.accounts ?? {}).filter((a) => a.error).length;
+    say(!bad, bad ? `Limits read, ${bad} account could not be read.` : "Limits read.");
+  }
   say(false, `${verb} is not supported by this brain`);
 }
 
@@ -204,6 +228,26 @@ const heartbeat = running ? readJson(`${running.runDir}/heartbeat.json`, null) :
 const ctl = control.state ?? "on";
 const report = state.lastReport ?? [];
 const eligible = report.filter((r) => r.pick).length;
+const issueRows = report.filter((r) => r?.issue != null);
+const busyIssue = running && (running.kind === "build" || running.checkOf === "build") ? String(running.target) : null;
+const pickWhy = `Assigned to ${cfg.assignee}${cfg.label ? ` with the label "${cfg.label}"` : ""}, no open PR.`;
+const queue = issueRows.filter((r) => r.pick && String(r.issue) !== busyIssue).map((r) => ({ kind: "build", target: String(r.issue), title: r.title ?? "", why: pickWhy }));
+const skipped = issueRows.filter((r) => !r.pick).map((r) => ({ issue: Number(r.issue), title: r.title ?? "", reason: String(r.reason ?? ""), group: "waiting" }));
+const rowOf = new Map(issueRows.map((r) => [Number(r.issue), r]));
+const runningWhy = running ? `Waits for the job running now (${running.kind === "check" ? `check of a ${running.checkOf}` : running.kind}, ${running.kind === "build" || running.checkOf === "build" ? "issue" : "PR"} ${running.target}).` : null;
+const PICK_CANNOT_OVERRIDE = /^(opened by |labelled as blocked$|open PR \d+ mentions it$|built as PR \d+$)/;
+const reasonText = (r) => String(r.reason || "skipped at the last check").replace(/\s+/g, " ").trim().slice(0, 200).replace(/[.\s]+$/, "");
+const pickLine = (n) => {
+  const r = rowOf.get(n);
+  if (String(n) === busyIssue) return { why: "Running now.", stuck: false };
+  if (r && !r.pick && PICK_CANNOT_OVERRIDE.test(String(r.reason ?? ""))) return { why: `Won't start: ${reasonText(r)}.`, stuck: true };
+  if (!r && issueRows.length) return { why: `Won't start: not an open issue assigned to ${cfg.assignee}${cfg.label ? ` with the label "${cfg.label}"` : ""} at the last check.`, stuck: true };
+  if (ctl !== "on") return { why: `The builder is ${ctl}; it starts after you resume it.`, stuck: false };
+  if (runningWhy) return { why: runningWhy, stuck: false };
+  if (r && !r.pick) return { why: `Your pick overrides the last check's skip (${reasonText(r)}); the next check looks again.`, stuck: false };
+  return { why: state.waiting ?? "Starts on the next tick.", stuck: false };
+};
+const upNext = { build: (control.buildFirst ?? []).map(Number).map((n) => ({ n, title: rowOf.get(n)?.title ?? "", ...pickLine(n) })) };
 const openPrs = Object.entries(state.prs ?? {}).filter(([, p]) => !p.mergedAt && !p.closedAt).map(([n, p]) => ({ n: Number(n), issue: p.issue, title: p.title ?? `PR ${n}`, decision: p.decision ?? "REVIEW_REQUIRED", wait: p.wait ?? null, held: null }));
 
 const needsYou = Object.entries(state.alerts ?? {}).filter(([, a]) => Date.now() - Date.parse(a.at) < 2 * 864e5).map(([k, a]) => ({
@@ -255,14 +299,17 @@ const out = {
   builderDetail: {
     job: running ? { kind: running.kind, target: running.target, title: running.title, builder: running.builder ?? "claude", provider: running.provider ?? running.account ?? null, model: running.model ?? null, account: running.account ?? null, tool: running.tool ?? null, step: step(running), elapsed: min(running.startedAt), quietMin: Math.round(min(heartbeat?.at ?? running.startedAt) ?? 0), runDir: running.runDir, ...extras(running.runDir) } : null,
     openPrs,
+    queue,
+    skipped,
   },
+  upNext,
   health: [
     { name: "Builder tick", color: checkedMin == null ? "a" : checkedMin > 30 ? "r" : "g", text: checkedMin == null ? "no tick yet" : `${checkedMin} min ago` },
     { name: "Job starts (24 h)", color: "g", text: `${(state.starts ?? []).filter((t) => Date.now() - Date.parse(t) < 864e5).length} of ${cfg.caps.startsPer24h}` },
   ],
   needsYou,
   rules: { reset: true, catalog: CATALOG, values: Object.fromEntries(CATALOG.map((r) => [r.key, r.key === "builder.ci.trigger.command" ? commandText(cfg.ci.trigger.command) : r.key === CI_KEY && cfg.ci.trigger.method === "rerun" ? "actions" : r.key.replace(/^builder./, "").split(".").reduce((o, p) => o?.[p], cfg)])) },
-  ...(accounts ? { accounts } : {}),
+  ...(accounts ? { accounts, usage: { at: readCache()?.at ?? null } } : {}),
   extra: { builds: builds.slice(0, 300), activity },
 };
 console.log(JSON.stringify(out));

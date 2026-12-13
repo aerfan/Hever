@@ -14,9 +14,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { HERE, appendLog, gh, ghJson, isTrusted, jobState, killTree, loadConfig, now, paths, pidUp, readJson, slash, tailText, trustedLogins, writeJsonAtomic } from "./common.mjs";
-import { routeNow } from "../core/route.mjs"; // used only when the config has "router": true
+import { routeNow } from "../core/route.mjs";
+import { readUsage } from "../core/meter.mjs";
 import { sizeFromLabels } from "../core/other-builder.mjs";
-import { loadRouteConfig } from "../core/config.mjs";
+import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { missingToolsPrompt } from "../core/providers.mjs";
 import { archiveOld, ingestLessons, lessonsSection } from "./lessons.mjs";
 import { classifyEnd, backoffMin, MAX_RETRYABLE_IN_ROW, assemblePrompt, buildReceipt, withoutNoPush } from "./jobkit.mjs";
@@ -561,6 +562,7 @@ else if (cfg.router && job) {
   try { routed = await routeNow({ kind: job.kind, size: job.size }, { running: 0 }); if (!DRY && routed?.candidates) recordDecision(routed, job.target); }
   catch (e) { routed = { hold: true, why: `provider routing failed: ${oneLine(String(e.message))}`, waitUntil: null }; }
 }
+if (cfg.router && !job && !DRY) await readUsage().catch(() => null);
 if (DRY) { console.log(JSON.stringify({ wouldStart: job, route: routed, report }, null, 2)); process.exit(0); }
 if (!job) { save(); process.exit(0); }
 if (routed?.hold) {
@@ -575,7 +577,7 @@ const PROVIDER = routed?.provider || (routed?.builder === "other" ? routed.tool 
 const jobEnv = withoutNoPush(process.env); // a refusal never carries over from the job that started this tick
 // The detached runner starts in builder/, while a relative route path belongs to this tick's original cwd.
 if (jobEnv.PITWALL_ROUTE_CONFIG) jobEnv.PITWALL_ROUTE_CONFIG = resolve(jobEnv.PITWALL_ROUTE_CONFIG);
-if (routed?.configDir) jobEnv.CLAUDE_CONFIG_DIR = routed.configDir;
+if (ownClaudeDir(routed?.configDir)) jobEnv.CLAUDE_CONFIG_DIR = routed.configDir;
 if (routed?.tokenEnv && process.env[routed.tokenEnv]) jobEnv.CLAUDE_CODE_OAUTH_TOKEN = process.env[routed.tokenEnv];
 // checkedBy: this provider commits only; the runner refuses its push through that one child's environment (never its own,
 // so the next tick and the check job can push), and the check job pushes.

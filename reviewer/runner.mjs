@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, extname, isAbsolute, join } from "node:path";
 import { killCommandTree } from "../builder/common.mjs";
-import { loadRouteConfig } from "../core/config.mjs";
+import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { providerInvocation, providersFor } from "../core/providers.mjs";
 import { parseRun } from "./plan.mjs";
 import { requirementFor } from "../core/peer-route.mjs";
@@ -89,14 +89,14 @@ async function primaryReview() {
       return primary;
     }
     const env = { ...process.env };
-    if (provider?.configDir) env.CLAUDE_CONFIG_DIR = provider.configDir;
+    if (ownClaudeDir(provider?.configDir)) env.CLAUDE_CONFIG_DIR = provider.configDir;
     if (provider?.tokenEnv && process.env[provider.tokenEnv]) env.CLAUDE_CODE_OAUTH_TOKEN = process.env[provider.tokenEnv];
     const reviewTools = config?.providers ? provider.reviewAllowedTools ?? [] : [];
     const mcpArgs = config?.providers && provider.reviewMcpConfig ? ["--strict-mcp-config", "--mcp-config", provider.reviewMcpConfig] : reviewTools.length ? [] : ["--strict-mcp-config"];
     return await step({
       name: "claude", command: job.claudeCommand, logFile, minutes: job.minutes, silenceMinutes: job.silenceMinutes, env,
       stdin: prompt,
-      args: ["-p", "--model", job.model, "--output-format", "stream-json", "--verbose", "--settings", join(runDir, "settings.json"),
+      args: ["-p", "--model", job.model, ...(/^(low|medium|high|xhigh|max)$/.test(job.effort ?? "") ? ["--effort", job.effort] : []), "--output-format", "stream-json", "--verbose", "--settings", join(runDir, "settings.json"),
         ...mcpArgs, "--no-session-persistence", ...(job.addDir ? ["--add-dir", job.addDir] : []), "--allowedTools", ["Read", "Grep", "Glob", ...reviewTools].join(",")],
     });
   } catch (e) {

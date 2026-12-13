@@ -943,6 +943,7 @@ function overview(x) {
     || '<div class="empty">No reading yet.</div>';
 
   const h = [], st = S.stack, k = x.keeper, ph = S.phone;
+  if (!S.demo && !S.setup) h.push(["Brain", S.stale ? "r" : x.at ? "g" : "a", S.stale ? "not answering" : x.at ? "answered " + hm(x.at) : "waiting"]);
   if (Array.isArray(S.health)) S.health.forEach((c) => h.push([c.name, c.color, c.text, c.url]));
   else {
   if (S.docker != null) h.push(["Docker", S.docker === "up" ? "g" : "r", S.docker === "up" ? "up" : "down"]);
@@ -1113,7 +1114,7 @@ function accounts(x) {
   };
   const cxCap = pf.codex?.weekCap ?? 60;
   if (document.activeElement?.matches?.("select") && $("accts").contains(document.activeElement)) { /* a menu is open: do not redraw under it */ } else V("accts").html = u ? (S.accounts ?? []).map(acct).join("")
-    + `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">provider</span></div><div class="small dim">${hidesLimits() ? 'Choose its roles in <a href="#settings">Who does what</a>.' : "Runs the jobs your brain assigns to this provider."}</div>${lbar("Week", u.codex?.week, cxCap, u.codex?.weekResets)}${peerControl() ? "" : `<div style="margin-top:8px">${step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`
+    + (u.codex == null ? "" : `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">provider</span></div><div class="small dim">${hidesLimits() ? 'Choose its roles in <a href="#settings">Who does what</a>.' : "Runs the jobs your brain assigns to this provider."}</div>${lbar("Week", u.codex?.week, cxCap, u.codex?.weekResets)}${peerControl() ? "" : `<div style="margin-top:8px">${step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`)
     + orCard(u, pf.openrouter, S.openrouter)
     : `<div class="empty">No reading yet. Press Read limits now.</div>`;
   const hist = x.usageHistory ?? [];
@@ -1139,15 +1140,19 @@ function collapseRepeats(rows) {
 function activity(x) {
   const F = [["all", "Everything"], ["reviews", "Reviews"], ["builder", "Builder"], ["autopilot", "Autopilot"], ["actions", "Your actions"]];
   V("filters").html = F.map(([f, l]) => `<button class="fchip ${f === filter ? "sel" : ""}" data-f="${f}" aria-pressed="${f === filter}">${l}</button>`).join("") + `<span class="sp"></span><button class="small" data-log="builder:x">Builder log</button><button class="small" data-log="watcher:x">Watcher log</button>`;
+  const live = Array.isArray(x.activity) ? x.activity : [], more = actDays > 2 && Array.isArray(olderRows) ? olderRows.filter((e) => e && Number.isFinite(Date.parse(e.t))) : [];
+  const rowKey = (e) => `${e.t}|${e.src}|${String(e.text ?? "").slice(0, 200)}`, seen = new Set(more.map(rowKey)), tms = (e) => Date.parse(e?.t) || 0;
+  const rows = actDays > 2 ? [...more, ...live.filter((e) => e && !seen.has(rowKey(e)))].sort((a, b) => tms(b) - tms(a)) : live;
+  const recentOnly = actDays > 2 && !more.some((e) => tms(e) < Date.now() - 2 * 864e5), days = recentOnly ? 2 : actDays;
   let t = "", last = "";
-  for (const e of collapseRepeats(((actDays > 2 && olderRows) || x.activity || []).filter((e) => filter === "all" || e.src === filter))) {
+  for (const e of collapseRepeats(rows.filter((e) => filter === "all" || e.src === filter))) {
     const k = dayKey(e.t); if (k !== last) { t += `<tr class="dayrow"><td colspan="3">${dayName(k)}</td></tr>`; last = k; }
     const full = String(e.text ?? ""), short = tidy(full);
     const rep = e.count > 1 ? ` <span class="dim small" title="The same line, ${e.count} times">×${e.count} · ${hm(e.first)} to ${hm(e.t)}</span>` : "";
     t += `<tr><td class="t">${hm(e.t)}</td><td><span class="src ${esc(e.src)}">${esc(e.src === "actions" ? "you" : e.src)}</span></td><td${short !== full ? ` title="${esc(full)}"` : ""}>${esc(short)}${rep}</td></tr>`;
   }
-  V("act").html = t || `<tr><td class="empty" colspan="3">Nothing ${filter === "all" ? "" : "from this source "}in the last ${actDays} days.</td></tr>`;
-  V("actMore").html = `<span class="dim small">Showing the last ${actDays} days.</span>` + (actDays < 30 ? ` <button class="small" data-days="${actDays < 7 ? 7 : 30}">Show ${actDays < 7 ? 7 : 30} days</button>` : "") + (actDays > 2 ? ` <button class="small" data-days="2">Back to 2 days</button>` : "");
+  V("act").html = t || `<tr><td class="empty" colspan="3">Nothing ${filter === "all" ? "" : "from this source "}in the last ${days} days.</td></tr>`;
+  V("actMore").html = `<span class="dim small">${recentOnly ? `No older lines were found, so this shows the last 2 days.` : `Showing the last ${actDays} days.`}</span>` + (actDays < 30 ? ` <button class="small" data-days="${actDays < 7 ? 7 : 30}">Show ${actDays < 7 ? 7 : 30} days</button>` : "") + (actDays > 2 ? ` <button class="small" data-days="2">Back to 2 days</button>` : "");
 }
 // Settings from the brain's rules catalog. One card per group (r.group, else r.section), switches first and numbers
 // folded under "More settings" (r.advanced overrides that). A switch shows what On and Off do (r.on / r.off) with the
@@ -1317,21 +1322,26 @@ function providerRoutingView() {
 }
 function settings() {
   if (document.activeElement?.matches?.("input,textarea,select") && document.activeElement.closest("#settings")) return;
-  const rs = S.settings ?? {};
-  const sel = (key, opts, label, sub) => `<div class="set"><div><label for="set-${key}">${label}</label><div class="sub">${sub}</div></div><select id="set-${key}" data-set="${key}">${opts.map((o) => `<option ${String(rs[key]) === String(o) ? "selected" : ""}>${o}</option>`).join("")}</select></div>`;
+  const rs = S.settings ?? {}, has = (key) => rs[key] != null;
+  const sel = (key, opts, label, sub) => {
+    const list = opts.some((o) => String(o) === String(rs[key])) ? opts : [rs[key], ...opts];
+    return `<div class="set"><div><label for="set-${key}">${label}</label><div class="sub">${sub}</div></div><select id="set-${key}" data-set="${key}">${list.map((o) => `<option ${String(rs[key]) === String(o) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
+  };
+  const row = (key, ...a) => (has(key) ? sel(key, ...a) : "");
   const M = S.modelChoices ?? ["fable", "opus", "sonnet", "haiku"];
   // What the router really runs (autopilot/route.mjs withSettings): the setting is a ceiling, code reviews have an Opus floor.
   const RK = { haiku: 0, sonnet: 1, opus: 2, fable: 3 }, cap = (m, c) => (RK[c] != null && RK[c] < RK[m] ? c : m), floor = (m) => (RK[m] < RK.opus ? "opus" : m), Cap = (m) => m[0].toUpperCase() + m.slice(1);
   const revSub = (c) => `Code reviews run on ${Cap(floor(cap("opus", c)))} (never below Opus). Text-only reviews run on ${Cap(cap("sonnet", c))}.`;
   const critSub = (c) => `Critical and design reviews run on ${Cap(floor(cap("fable", c)))} (never below Opus).`;
-  V("settings").html = hidesLimits()
-    ? `<div class="sh"><h2>Jobs at once</h2></div>` + sel("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once")
-    : `<div class="sh"><h2>Models and jobs at once</h2>${qh("settings", "Settings")}<span class="note">each model is the most a job may use; code reviews never go below Opus</span></div>`
-    + sel("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once")
-    + sel("review.model", M, "Review model (most allowed)", revSub(rs["review.model"]))
-    + sel("review.criticalModel", M, "Critical review model (most allowed)", critSub(rs["review.criticalModel"]))
-    + sel("builder.model", M, "Builder model: build and fix", "Used for building issues and fixing review threads")
-    + sel("builder.mergeModel", M, "Builder model: merge", "Used for merge jobs");
+  const slots = row("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once");
+  const models = hidesLimits() ? "" : row("review.model", M, "Review model (most allowed)", revSub(rs["review.model"]))
+    + row("review.criticalModel", M, "Critical review model (most allowed)", critSub(rs["review.criticalModel"]))
+    + row("builder.model", M, "Builder model: build and fix", "Used for building issues and fixing review threads")
+    + row("builder.mergeModel", M, "Builder model: merge", "Used for merge jobs");
+  $("settings").hidden = !(slots || models);
+  V("settings").html = !(slots || models) ? ""
+    : models ? `<div class="sh"><h2>Models and jobs at once</h2>${qh("settings", "Settings")}<span class="note">each model is the most a job may use; code reviews never go below Opus</span></div>` + slots + models
+    : `<div class="sh"><h2>Jobs at once</h2></div>` + slots;
   const ph = S.phone ?? {};
   V("where").html = (isLocal() && !S.demo ? `<div class="set"><div>Setup<div class="sub">Change the repository, run a dry run, or turn the starter builder on or off.</div></div><a class="btn" href="#setup">Open setup</a></div>` : "") + `<div class="set"><div>On this PC<div class="sub">http://127.0.0.1:${esc(S.extra?.port ?? 47800)}</div></div><span class="pill ok">on</span></div>`
     + `<div class="set"><div>On your phone (Tailscale, your devices only)<div class="sub">${esc(ph.url ?? "not listening")}${ph.why ? " · " + esc(ph.why) : ""}</div></div><span class="pill ${ph.state === "ok" ? "ok" : ph.state === "fallback" ? "warn" : "bad"}">${esc(ph.state ?? "?")}</span></div>`;
@@ -1881,7 +1891,7 @@ document.addEventListener("click", async (ev) => {
     ev.preventDefault(); const [kind, id] = t.dataset.log.split(":");
     $("dlgTitle").textContent = (kind === "run" ? "Build log" : kind === "review" ? `Review log, PR ${id}` : kind[0].toUpperCase() + kind.slice(1) + " log") + (t.dataset.who ? " · " + t.dataset.who : "");
     $("dlgBody").textContent = "Loading…"; $("dlg").showModal();
-    try { const j = await (await fetch(`/api/log?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`)).json(); $("dlgBody").textContent = j.lines ? readable(j.lines) : (j.error ?? "No log yet."); }
+    try { const j = await (await fetch(`/api/log?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`)).json(); $("dlgBody").textContent = Array.isArray(j.lines) && j.lines.length ? readable(j.lines) : (j.error ?? "No log yet."); }
     catch { $("dlgBody").textContent = "Could not load the log."; }
     $("dlgBody").scrollTop = 1e9; return;
   }
@@ -1959,7 +1969,7 @@ async function setupStep(step) {
   suBusy = null; setupPage();
   if (step === "enable" && suMsg.ok) { toast("The builder is on. Opening the Builder page.", "ok"); setTimeout(() => { location.hash = "#builder"; poll(); }, 900); }
   if (step === "clone" && suMsg.ok) return setupStep("save"); // a fresh clone is saved at once
-  if (step === "disable" && suMsg.ok) toast("The builder is off. Your settings are kept.", "ok");
+  if (step === "disable" && suMsg.ok) toast(SU?.schedule?.kind === "launchd" ? "Pitwall's cron line is removed. The launchd agent is left as it is." : "The builder is off. Your settings are kept.", "ok");
 }
 function setupPage() {
   const box = $("setup"); if (!box) return;
@@ -2005,12 +2015,23 @@ function setupPage() {
       ${!ws && !rep.some((r) => r.issue != null) ? `<p class="dim small">No open issue is assigned to ${esc(f.assignee)}${f.label ? ` with the label "${esc(f.label)}"` : ""}. Assign one${f.label ? " and add the label (or clear the Label field to build every issue assigned to you)" : ""}, then run this again. You can also turn the builder on now; it waits until one comes.</p>` : ""}
       <div class="sureps">${rep.map(repRow).join("")}</div></div>`
       : `<div class="suresult"><b class="bad-t">${esc(D.why ?? "The dry run failed.")}</b><pre class="cmd">${esc((D.lines ?? []).join("\n") || "(no output)")}</pre></div>`) : ""}`;
+  const agent = SC.kind === "launchd", stopped = agent && SC.loaded === false, blocked = stopped || SU.brain === "bothOther";
   const schedText = SC.kind === "schtasks" ? `Creates the Windows task <b>${esc(SC.name)}</b>. It runs every 5 minutes without opening a window${SC.exists ? ` (now: ${esc(SC.status ?? "set")})` : ""}.`
-    : `Adds this line to your crontab, so it runs every 5 minutes:</p><code class="cmd block">${esc(SC.line)}</code><p class="dim small">`;
-  const onBody = `<p class="dim small">${schedText} Then the panel shows the builder, where you can pause or stop it at any time.</p>
-    <div class="row suact">${SU.on ? `<a class="btn primary" href="#builder">Open the builder</a><button class="stop ghost" data-su="disable" ${dis}>${busy("disable") ? "Turning off…" : "Turn it off"}</button>`
-      : `<button class="primary" data-su="enable" ${dis || (dryState !== "ok" ? "disabled" : "")}>${busy("enable") ? "Turning on…" : "Turn it on"}</button>${dryState !== "ok" ? `<span class="small dim">Run the dry run first.</span>` : ""}${SC.exists || SU.brainOn ? `<button class="small ghost" data-su="disable" ${dis}>Remove the old schedule</button>` : ""}`}</div>
-    ${msg("enable")}${msg("disable")}`;
+    : stopped ? `The launchd agent <b>${esc(SC.label)}</b> runs this builder (<span class="mono">${esc(SC.plist ?? "")}</span>), but it is not loaded now. Pitwall did not make that agent, so it adds no cron line beside it.`
+    : agent ? `The launchd agent <b>${esc(SC.label)}</b> runs it every 5 minutes (<span class="mono">${esc(SC.plist ?? "")}</span>). Pitwall did not make that agent and leaves it as it is.`
+    : `Adds this line to your crontab, so it runs every 5 minutes:</p><code class="cmd block">${esc(SC.line ?? "")}</code><p class="dim small">`;
+  const brainNote = SU.brain === "both" ? `<p class="dim small">The panel's brain is the combined one (brains/both.mjs) with this builder config, and Pitwall keeps it as it is.</p>`
+    : SU.brain === "bothOther" ? `<p class="bad-t small">config.json runs brains/both.mjs with another builder config, so Turn it on changes nothing. To use this setup, give that brain "--builder-config" with <span class="mono">${esc(P.file)}</span>.</p>` : "";
+  const cronNote = agent && SC.cron ? `<p class="bad-t small">${stopped ? "Pitwall's own cron line runs the builder every 5 minutes, without your keychain. Remove it and start the launchd agent instead." : "Pitwall's own cron line also runs the builder every 5 minutes, without your keychain. Remove it so only the launchd agent runs the builder."}</p>` : "";
+  const cronBtn = agent && SC.cron ? `<button class="small ghost" data-su="disable" data-ask="cron" ${dis}>${busy("disable") ? "Removing…" : "Remove the cron line"}</button>` : "";
+  const oldBtn = agent ? cronBtn : SC.exists || (SU.brainOn && SU.brain !== "both") ? `<button class="small ghost" data-su="disable" ${dis}>Remove the old schedule</button>` : "";
+  const cmdNote = (text, cmd) => `<div class="sufix"><span class="small dim">${text}</span><div class="row"><code class="cmd">${esc(cmd)}</code><button class="small" data-copy="${esc(cmd)}">Copy</button></div></div>`;
+  const stopNote = agent && SU.on && SC.stop ? cmdNote("To stop it, run this in a terminal:", SC.stop) : stopped && SC.start ? cmdNote("To start it, run this in a terminal, then press Check again:", SC.start) : "";
+  const onBody = `<p class="dim small">${schedText}${stopped ? "" : " Then the panel shows the builder, where you can pause or stop it at any time."}</p>${brainNote}${cronNote}
+    <div class="row suact">${SU.on ? `<a class="btn primary" href="#builder">Open the builder</a>${agent ? cronBtn : `<button class="stop ghost" data-su="disable" ${dis}>${busy("disable") ? "Turning off…" : "Turn it off"}</button>`}`
+      : blocked ? `<button data-su="check" ${dis}>${busy("check") ? "Checking…" : "Check again"}</button>${oldBtn}`
+      : `<button class="primary" data-su="enable" ${dis || (dryState !== "ok" ? "disabled" : "")}>${busy("enable") ? "Turning on…" : "Turn it on"}</button>${dryState !== "ok" ? `<span class="small dim">Run the dry run first.</span>` : ""}${oldBtn}`}</div>
+    ${stopNote}${msg("enable")}${msg("disable")}`;
   box.innerHTML = `<div class="suintro"><h2>Set up the issue builder</h2><p class="dim">Four steps, about 5 minutes. The builder takes GitHub issues assigned to you, has Claude build each one and opens a pull request. Nothing runs on its own until step 4.</p></div>
     ${fails}
     ${step(1, "Check the tools", T.ok ? "ok" : "need", toolsBody)}
@@ -2028,7 +2049,7 @@ document.addEventListener("click", async (ev) => {
   if (s === "reload") return loadSetup(false);
   if (s === "check") return loadSetup(true);
   if (s === "suggest") { suDraft = { ...(suDraft ?? {}), checkout: t.dataset.val }; return setupPage(); }
-  if (s === "disable" && !confirm("Turn the builder off? This removes the 5-minute schedule. A job that is running now finishes. Your settings are kept.")) return;
+  if (s === "disable" && !confirm(t.dataset.ask === "cron" ? "Remove Pitwall's cron line? The launchd agent keeps running the builder every 5 minutes." : "Turn the builder off? This removes the 5-minute schedule. A job that is running now finishes. Your settings are kept.")) return;
   setupStep(s);
 });
 $("dlgClose").onclick = () => $("dlg").close();

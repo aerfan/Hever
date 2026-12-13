@@ -3,7 +3,7 @@
 // 127.0.0.1, never over the phone door. Every command runs with an argument array; no shell string is ever built
 // from what the page sends, and every value is checked first.
 import { execFile, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, normalize, resolve } from "node:path";
 import { homedir } from "node:os";
 
@@ -29,9 +29,11 @@ function folderOk(p) {
 }
 const cleanFolder = (p) => normalize(String(p).trim().replace(/^~(?=$|[\\/])/, homedir()));
 
-export function makeSetup({ DATA, CODE, readConfig, onBrain }) {
+export function makeSetup({ DATA, CODE, readConfig, onBrain, sys = {} }) {
+  const PLATFORM = sys.platform ?? process.platform, WIN = PLATFORM === "win32", MAC = PLATFORM === "darwin";
+  const HOME = sys.home ?? homedir();
   const ROOT = resolve(CODE, "..");
-  const TICK = join(ROOT, "builder", "tick.mjs"), BRAINJS = join(ROOT, "builder", "brain.mjs");
+  const TICK = join(ROOT, "builder", "tick.mjs"), BRAINJS = join(ROOT, "builder", "brain.mjs"), BOTHJS = join(ROOT, "brains", "both.mjs");
   const BCFG = join(DATA, "builder.config.json"), SAVED = join(DATA, "setup.json"), OUT = join(DATA, "builder-tick.out");
   const TASK = /^[\w .()-]{1,60}$/.test(process.env.PITWALL_TASK_NAME ?? "") ? process.env.PITWALL_TASK_NAME : "Pitwall builder";
   const CRON_MARK = `# pitwall-builder ${DATA}`;
@@ -40,6 +42,7 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain }) {
 
   // ---- running a tool ---------------------------------------------------------------------------------------------
   function run(cmd, args, { timeout = 30_000, input = null, cwd } = {}) {
+    if (sys.run) return Promise.resolve(sys.run(cmd, args, { timeout, input, cwd }));
     return new Promise((res) => {
       let c;
       try {
@@ -195,6 +198,49 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain }) {
   // ---- step 4: schedule and brain ---------------------------------------------------------------------------------
   const launcher = join(DATA, WIN ? "run-builder.cmd" : "run-builder.sh");
   const cronLine = () => `*/5 * * * * "${node}" "${TICK}" --config "${BCFG}" >> "${OUT}" 2>&1 ${CRON_MARK}`;
+  const samePath = (a, b) => {
+    if (typeof a !== "string" || !a) return false;
+    const n = (p) => { const r = resolve(p); return WIN ? r.toLowerCase() : r; };
+    return n(a) === n(b);
+  };
+  const flagIs = (a, name, want) => a.some((x, i) => (x === name && samePath(a[i + 1], want)) || (x.startsWith(name + "=") && samePath(x.slice(name.length + 1), want)));
+  const isBoth = (x) => samePath(x, BOTHJS) || /(^|[\\/])brains[\\/]both\.mjs$/i.test(x);
+  function brainKind() {
+    const b = readConfig().brain;
+    if (!Array.isArray(b) || !b.length) return null;
+    const a = b.map(String);
+    if (a.some(isBoth)) return flagIs(a, "--builder-config", BCFG) ? "both" : "bothOther";
+    if (a.some((x) => samePath(x, BRAINJS)) && a.some((x) => samePath(x, BCFG))) return "builder";
+    return null;
+  }
+  const brainOn = () => ["builder", "both"].includes(brainKind());
+  const runsTick = (a) => a.some((x) => samePath(x, TICK)) && a.some((x, i) => x === "--config" && samePath(a[i + 1], BCFG));
+  const LABEL = /^[A-Za-z0-9][\w.-]{0,199}$/;
+  const shq = (p) => (/^[\w@%+=:,./-]+$/.test(p) ? p : `'${p.replace(/'/g, "'\\''")}'`);
+  async function launchdAgent() {
+    if (!MAC) return null;
+    const uid = sys.uid ?? process.getuid?.();
+    if (!Number.isInteger(uid) || uid < 0) return null;
+    const dir = join(HOME, "Library", "LaunchAgents");
+    let files = [], stopped = null;
+    try { files = readdirSync(dir).filter((f) => /\.plist$/i.test(f)).sort(); } catch { return null; }
+    for (const f of files.slice(0, 500)) {
+      const file = join(dir, f);
+      let raw = "";
+      try { if (statSync(file).size > 1_000_000) continue; raw = readFileSync(file, "latin1"); } catch { continue; }
+      if (!raw.includes("tick.mjs")) continue;
+      const pa = await run("plutil", ["-extract", "ProgramArguments", "json", "-o", "-", file], { timeout: 10_000 });
+      let a = null; try { a = JSON.parse(pa.out); } catch {}
+      if (!pa.ok || !Array.isArray(a) || !runsTick(a.map(String))) continue;
+      const lb = await run("plutil", ["-extract", "Label", "raw", "-o", "-", file], { timeout: 10_000 });
+      const label = lb.ok ? lb.out.trim() : "";
+      if (!LABEL.test(label)) continue;
+      const pr = await run("launchctl", ["print", `gui/${uid}/${label}`], { timeout: 10_000 });
+      if (pr.ok) return { label, plist: file, uid, loaded: true };
+      stopped ??= { label, plist: file, uid, loaded: false };
+    }
+    return stopped;
+  }
   async function schedule() {
     if (WIN) {
       const r = await run("schtasks", ["/Query", "/TN", TASK, "/FO", "CSV", "/NH"], { timeout: 15_000 });
@@ -202,9 +248,12 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain }) {
       return { kind: "schtasks", name: TASK, exists: r.ok, status: cols[2] ?? null, next: cols[1] ?? null };
     }
     const r = await run("crontab", ["-l"], { timeout: 10_000 });
-    return { kind: "cron", exists: r.ok && r.out.includes(CRON_MARK), line: cronLine() };
+    const cron = r.ok && r.out.includes(CRON_MARK);
+    const agent = await launchdAgent();
+    if (agent) return { kind: "launchd", label: agent.label, plist: agent.plist, loaded: agent.loaded, exists: agent.loaded, cron, line: cronLine(),
+      stop: agent.loaded ? `launchctl bootout gui/${agent.uid}/${agent.label}` : null, start: agent.loaded ? null : `launchctl bootstrap gui/${agent.uid} ${shq(agent.plist)}` };
+    return { kind: "cron", exists: cron, cron, line: cronLine() };
   }
-  function brainOn() { const b = readConfig().brain; return Array.isArray(b) && b.map(String).includes(BRAINJS) && b.map(String).includes(BCFG); }
   function writeBrain(on) {
     const f = join(DATA, "config.json"), c = readJson(f, {});
     if (on) c.brain = brainCmd(); else delete c.brain;
@@ -212,37 +261,53 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain }) {
     writeFileSync(f, JSON.stringify(c, null, 2) + "\n");
     onBrain(on ? c.brain : null);
   }
+  async function removeCron() {
+    const cur = await run("crontab", ["-l"], { timeout: 10_000 });
+    if (!cur.ok || !cur.out.includes(CRON_MARK)) return { ok: true, removed: false };
+    const r = await run("crontab", ["-"], { timeout: 10_000, input: cur.out.split("\n").filter((l) => l && !l.includes(CRON_MARK)).join("\n") + "\n" });
+    return { ok: r.ok, removed: r.ok, err: (r.err || r.out).trim().slice(0, 300) };
+  }
   async function enable() {
     if (project("").state !== "ok") return { ok: false, output: "Save the project first (step 2)." };
     const d = readJson(SAVED, {}).dry;
     if (!d?.ok) return { ok: false, output: "Run the dry run first (step 3) so you know what it will pick up." };
+    const kind = brainKind();
+    if (kind === "bothOther") return { ok: false, output: `config.json runs brains/both.mjs with another builder config, so Pitwall leaves it as it is and changes nothing. To use this setup, give that brain "--builder-config" "${BCFG}".` };
+    const s = await schedule();
+    if (s.kind === "launchd" && !s.loaded) return { ok: false, output: `The launchd agent ${s.label} runs this builder but is not loaded now, so Pitwall adds no cron line beside it and changes nothing. To start it, run: ${s.start}. Or delete ${s.plist}, and Pitwall adds its own cron line, which runs without your keychain.` };
     mkdirSync(DATA, { recursive: true });
-    if (WIN) {
-      // conhost --headless keeps a console window from flashing up every 5 minutes.
-      writeFileSync(launcher, `@echo off\r\n"${node}" "${TICK}" --config "${BCFG}" >> "${OUT}" 2>&1\r\n`);
-      const r = await run("schtasks", ["/Create", "/TN", TASK, "/SC", "MINUTE", "/MO", "5", "/TR", `conhost.exe --headless "${launcher}"`, "/F"], { timeout: 20_000 });
-      if (!r.ok) return { ok: false, output: "Windows did not create the task: " + (r.err || r.out).trim().slice(0, 300) };
-    } else {
-      const cur = await run("crontab", ["-l"], { timeout: 10_000 });
-      const keep = (cur.ok ? cur.out : "").split("\n").filter((l) => l && !l.includes(CRON_MARK));
-      const r = await run("crontab", ["-"], { timeout: 10_000, input: [...keep, cronLine()].join("\n") + "\n" });
-      if (!r.ok) return { ok: false, output: "Could not add the cron line: " + (r.err || r.out).trim().slice(0, 300) + ". Add this line yourself with crontab -e: " + cronLine() };
+    if (s.kind !== "launchd") {
+      if (WIN) {
+        writeFileSync(launcher, `@echo off\r\n"${node}" "${TICK}" --config "${BCFG}" >> "${OUT}" 2>&1\r\n`);
+        const r = await run("schtasks", ["/Create", "/TN", TASK, "/SC", "MINUTE", "/MO", "5", "/TR", `conhost.exe --headless "${launcher}"`, "/F"], { timeout: 20_000 });
+        if (!r.ok) return { ok: false, output: "Windows did not create the task: " + (r.err || r.out).trim().slice(0, 300) };
+      } else {
+        const cur = await run("crontab", ["-l"], { timeout: 10_000 });
+        const keep = (cur.ok ? cur.out : "").split("\n").filter((l) => l && !l.includes(CRON_MARK));
+        const r = await run("crontab", ["-"], { timeout: 10_000, input: [...keep, cronLine()].join("\n") + "\n" });
+        if (!r.ok) return { ok: false, output: "Could not add the cron line: " + (r.err || r.out).trim().slice(0, 300) + ". Add this line yourself with crontab -e: " + cronLine() };
+      }
     }
-    writeBrain(true);
-    // One tick now, so the panel has something to show before the schedule first fires.
-    try { spawn(node, [TICK, "--config", BCFG], { cwd: ROOT, detached: true, stdio: "ignore", windowsHide: true }).unref(); } catch {}
-    return { ok: true, output: "The builder is on. It checks GitHub every 5 minutes." };
+    if (kind !== "both") writeBrain(true);
+    if (s.kind === "launchd") return { ok: true, output: `The builder is on. The launchd agent ${s.label} runs it every 5 minutes, so Pitwall added no schedule of its own.${kind === "both" ? " config.json keeps its combined brain (brains/both.mjs)." : ""}` };
+    try { (sys.spawn ?? spawn)(node, [TICK, "--config", BCFG], { cwd: ROOT, detached: true, stdio: "ignore", windowsHide: true })?.unref?.(); } catch {}
+    return { ok: true, output: `The builder is on. It checks GitHub every 5 minutes.${kind === "both" ? " config.json keeps its combined brain (brains/both.mjs)." : ""}` };
   }
   async function disable() {
+    const s = await schedule();
+    let removed = false;
     if (WIN) {
-      const s = await schedule();
-      if (s.exists) { const r = await run("schtasks", ["/Delete", "/TN", TASK, "/F"], { timeout: 20_000 }); if (!r.ok) return { ok: false, output: "Windows did not remove the task: " + (r.err || r.out).trim().slice(0, 300) }; }
+      if (s.exists) { const r = await run("schtasks", ["/Delete", "/TN", TASK, "/F"], { timeout: 20_000 }); if (!r.ok) return { ok: false, output: "Windows did not remove the task: " + (r.err || r.out).trim().slice(0, 300) }; removed = true; }
     } else {
-      const cur = await run("crontab", ["-l"], { timeout: 10_000 });
-      if (cur.ok && cur.out.includes(CRON_MARK)) await run("crontab", ["-"], { timeout: 10_000, input: cur.out.split("\n").filter((l) => l && !l.includes(CRON_MARK)).join("\n") + "\n" });
+      const r = await removeCron();
+      if (!r.ok) return { ok: false, output: "Could not remove the cron line: " + (r.err || "crontab failed") };
+      removed = r.removed;
     }
-    if (brainOn()) writeBrain(false);
-    return { ok: true, output: "The builder is off: no schedule, and the panel shows Setup again. Your settings are kept." };
+    if (s.kind === "launchd") return { ok: true, output: `${removed ? "Removed Pitwall's own cron line. " : "Pitwall has no schedule of its own here. "}${s.loaded ? `The builder still runs every 5 minutes from the launchd agent ${s.label}, which Pitwall did not make and leaves alone. To stop it, run: ${s.stop}` : `The launchd agent ${s.label} is not loaded now, and Pitwall leaves it as it is.`}` };
+    const kind = brainKind();
+    if (kind === "builder") writeBrain(false);
+    if (kind === "both" || kind === "bothOther") return { ok: true, output: "The builder is off: no schedule. config.json keeps its combined brain (brains/both.mjs), because it also runs the reviewer. Your settings are kept." };
+    return { ok: true, output: kind === "builder" ? "The builder is off: no schedule, and the panel shows Setup again. Your settings are kept." : "The builder is off: no schedule. Your settings are kept." };
   }
 
   async function status(force = false) {
@@ -250,9 +315,9 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain }) {
     const p = project(t.login);
     const d = readJson(SAVED, {}).dry ?? null;
     const dryState = !d ? "need" : d.configAt !== mtime(BCFG) ? "old" : d.ok ? "ok" : "fail";
-    const s = await schedule();
-    return { tools: t, project: p, dry: d && { ...d, state: dryState }, schedule: s, brainOn: brainOn(), on: brainOn() && s.exists,
-      platform: process.platform, data: DATA, models: MODELS };
+    const s = await schedule(), kind = brainKind(), on = ["builder", "both"].includes(kind);
+    return { tools: t, project: p, dry: d && { ...d, state: dryState }, schedule: s, brain: kind, brainOn: on, on: on && s.exists,
+      platform: PLATFORM, data: DATA, models: MODELS };
   }
 
   let busy = null;

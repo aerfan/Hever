@@ -5,6 +5,17 @@ What changed in each release. Installers for every version are on the [Releases]
 ## 2.19.0
 
 - Who does what: a brain can turn on the role pickers and keep its limit controls (`providerRouting.keepLimits`). Account steering, the Codex week cap, the fallback ladder and model ceilings stay on the page while Builder, Reviewer and Quick follow your picks.
+- **Up next works on both pages.** Up, down and remove on the Builder and Reviews pages now save your order (`order build` and `order review` go through the combined brain), and Do next puts the item first instead of last. A pick that can't start, such as a blocked or unassigned issue, shows in amber with the reason; one that only waits says what it waits for.
+- **Finished reviews stay visible.** A review that ended stays on the Reviews page as finished, or ended without a result, until the next tick records it, with its real run time. It is no longer counted as waiting, and the Activity line no longer says "after 5 min" for a 25-second run.
+- **Only posted reviews count.** The review charts and the 7-day count include only reviews posted to GitHub. Dry runs are sent as `reviews.saved`.
+- **Skip sticks.** Skip on a waiting review, or on a run that ended without a result, now holds until the PR's next push instead of being lost on the next tick.
+- **Review logs open.** The log link on a review row shows that PR's newest run log with the combined brain, and a missing log says "No log yet."
+- **Activity keeps recent lines.** Show 7 days and Show 30 days keep the last 2 days' lines next to the older ones, newest first, instead of showing only older builder lines.
+- **Settings card shows what the brain sends.** Rows appear only for settings your brain reports, and a value outside the model list shows as itself.
+- **A Brain chip on the Overview** says when the brain last answered, or that it is not answering.
+- **Setup won't add a cron line beside a stopped agent.** When a launchd agent for the builder exists but is not loaded, Setup shows the command to start it and a Check again button instead of Turn it on, so the brain is not replaced and no keychain-less cron line is added.
+- **Review effort.** The reviewer config takes `effort` (`low`, `medium`, `high`, `xhigh` or `max`), passed to Claude as `--effort` when the reviewer picks its own model. Set `"effort": "medium"` there to run reviews at Medium effort. It has no effect when the router picks the route.
+- **For brain authors:** see `docs/state-schema.md` for the `order` routing, the `log` verb, `watcher.prs` statuses `finished` and `ended`, `reviews.saved`, and how `activityAll` is held.
 
 ## 2.18.0 (2026-12-11)
 

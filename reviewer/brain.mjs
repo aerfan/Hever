@@ -16,7 +16,8 @@ import { readCache } from "../core/meter.mjs";
 import { loadRouteConfig } from '../core/config.mjs';
 import { routingState } from '../core/route.mjs';
 import { setRoleSetting, resetRoleSettings } from '../core/provider-settings.mjs';
-import { limitCard } from "../core/ghlimit.mjs";
+import { activeLimit, limitCard } from "../core/ghlimit.mjs";
+import { readCodexWeek } from "./codexmeter.mjs";
 import { appendLog, killTree, loadConfig, now, paths, pidUp, readJson, readText, tailText, writeJsonAtomic } from "./common.mjs";
 
 const cfg = loadConfig();
@@ -27,6 +28,12 @@ const control = readJson(P.control, {});
 const state = readJson(P.state, {});
 const say = (ok, text) => { console.log(text); process.exit(ok ? 0 : 1); };
 const saveControl = (c) => { mkdirSync(cfg.dataDir, { recursive: true }); writeJsonAtomic(P.control, c); };
+const numOfKey = (k) => Number(String(k).split("#")[1]);
+const repoOfKey = (k) => String(k).split("#")[0];
+const picks = [...new Set((control.reviewFirst ?? []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+const jobKeys = new Set((state.jobs ?? []).map((j) => `${j.repo}#${j.number}`));
+const queued = (state.lastReport ?? []).filter((r) => r.ok && r.key && !jobKeys.has(r.key));
+const MAX_PICKS = 50;
 
 // ---- the settings the panel can change (Settings page, "rules") ------------------------------------------------------
 const CATALOG = [
@@ -96,12 +103,26 @@ if (verb && verb !== "--json") {
   if (verb === "review") {
     const n = Number(arg);
     if (!Number.isInteger(n) || n <= 0) say(false, "review needs a PR number");
-    saveControl({ ...control, reviewFirst: [...new Set([...(control.reviewFirst ?? []).map(Number), n])] });
+    saveControl({ ...control, reviewFirst: [n, ...picks.filter((x) => x !== n)].slice(0, MAX_PICKS) });
     say(true, `PR ${n} goes first on the next tick (it must be open, not a draft, and from a trusted author).`);
+  }
+  if (verb === "order") {
+    if (arg !== "review") say(false, `this brain orders reviews only, not "${String(arg ?? "").slice(0, 20)}"`);
+    const list = String(arg2 ?? "");
+    if (REST.length !== 3 || !/^(none|\d{1,6}(,\d{1,6}){0,49})$/.test(list)) say(false, `order review needs up to ${MAX_PICKS} PR numbers separated by commas, or none`);
+    const nums = list === "none" ? [] : [...new Set(list.split(",").map(Number))];
+    const allowed = new Set([...queued.map((r) => numOfKey(r.key)), ...picks]);
+    const bad = nums.filter((n) => !allowed.has(n));
+    if (bad.length) say(false, `${bad.length === 1 ? "PR" : "PRs"} ${bad.join(", ")} ${bad.length === 1 ? "is" : "are"} not waiting for a review, so the order was not changed.`);
+    saveControl({ ...control, reviewFirst: nums });
+    appendLog(cfg, `panel: order reviews ${nums.join(",") || "none"}`);
+    say(true, nums.length ? `Up next order saved: PR ${nums.join(", PR ")}.` : "Up next cleared: no PR is picked.");
   }
   if (verb === "review-stop") {
     const n = Number(arg);
     if (!Number.isInteger(n) || n <= 0) say(false, "review-stop needs a PR number");
+    const ran = (state.jobs ?? []).find((j) => Number(j.number) === n);
+    if (ran && !(ran.pid && pidUp(ran.pid)) && ran.runDir && (() => { const d = readJson(`${ran.runDir}/done.json`, null); return (d?.primary ?? d?.claude)?.reason === "ok"; })()) say(true, `PR ${n}: its review already ended, so there is nothing to stop. It is recorded on the next tick.`);
     saveControl({ ...control, stopPr: [...new Set([...(control.stopPr ?? []).map(Number), n])] });
     say(true, `PR ${n}: its running review ends, or it is skipped until its next push.`);
   }
@@ -130,7 +151,13 @@ function step(j) {
   return "starting";
 }
 
-const running = (state.jobs ?? []).filter((j) => j.pid && pidUp(j.pid));
+const jobs = (state.jobs ?? []).map((j) => {
+  const up = Boolean(j.pid && pidUp(j.pid));
+  const done = up || !j.runDir ? null : readJson(`${j.runDir}/done.json`, null);
+  return { ...j, up, done, ok: (done?.primary ?? done?.claude)?.reason === "ok" };
+});
+const running = jobs.filter((j) => j.up);
+const ended = jobs.filter((j) => !j.up);
 const ctl = control.state ?? "on";
 const checkedMin = min(state.checkedAt);
 const history = state.history ?? [];
@@ -156,19 +183,43 @@ const meterAccounts = () => {
   return list.length ? list : undefined;
 };
 const accounts = meterAccounts();
-const queued = (state.lastReport ?? []).filter((r) => r.ok && !running.some((j) => prKeyOf(j) === r.key));
-function prKeyOf(j) { return `${j.repo}#${j.number}`; }
+const postWaits = Boolean(cfg.post && activeLimit());
+const endStep = (j) => (j.ok ? (postWaits ? "finished, posts when GitHub's limit refills" : "finished, recorded on the next tick") : "ended without a result, recorded on the next tick");
+const watchRow = (j) => {
+  const base = { n: j.number, repo: j.repo, title: j.title, lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), typical: j.minutes, by: null, url: prUrl(j.repo, j.number) };
+  if (j.up) return { ...base, status: "active", step: step(j), elapsed: min(j.startedAt), over: (min(j.startedAt) ?? 0) > j.minutes };
+  const end = Date.parse(j.done?.endedAt ?? "");
+  const elapsed = Number.isFinite(end) && Number.isFinite(Date.parse(j.startedAt)) ? Math.max(0, Math.round((end - Date.parse(j.startedAt)) / 60_000)) : min(j.startedAt);
+  return { ...base, status: j.ok ? "finished" : "ended", step: endStep(j), elapsed, over: false };
+};
+const pickRow = (n) => {
+  const job = jobs.find((j) => j.number === n);
+  if (job) return { n, repo: job.repo, title: job.title ?? "", why: job.up ? "Its review is running now." : !job.ok ? "Its review ended without a result and is recorded on the next tick." : postWaits ? "Its review finished and posts when GitHub's limit refills." : "Its review finished and is recorded on the next tick.", stuck: false };
+  const q = queued.find((r) => numOfKey(r.key) === n);
+  if (q) return { n, repo: repoOfKey(q.key), title: q.title ?? "", why: q.wait ?? "Starts on the next tick.", stuck: false };
+  const seen = (state.lastReport ?? []).find((r) => r.key && numOfKey(r.key) === n);
+  if (!seen) return { n, title: "", why: "Shows its status at the next check.", stuck: false };
+  const retry = /retry|runs failed/.test(seen.why ?? "");
+  return { n, repo: repoOfKey(seen.key), title: seen.title ?? "", why: retry ? "Picked: it skips its retry wait and starts on the next tick." : `Won't start: ${seen.why ?? "not eligible"}.`, stuck: !retry };
+};
+const upNextReview = [...picks.map(pickRow), ...queued.filter((r) => !picks.includes(numOfKey(r.key))).map((r) => ({ n: numOfKey(r.key), repo: repoOfKey(r.key), title: r.title ?? "", why: r.wait ?? "Starts on the next tick.", stuck: false }))].slice(0, Math.max(8, picks.length));
+const headline = [running.length ? `Reviewing ${running.length} PR${running.length === 1 ? "" : "s"}` : "", ended.length ? `${ended.length} ${ended.every((j) => j.ok) ? endStep({ ok: true }) : ended.some((j) => j.ok) ? "ended, recorded on the next tick" : endStep({ ok: false })}` : "", queued.length ? `${queued.length} waiting${running.length || ended.length ? "" : " to start"}` : ""].filter(Boolean).join(" · ") || "Nothing to review";
+const posted = history.filter((h) => h.posted === true);
+const saved = history.filter((h) => h.posted !== true);
 const values = Object.fromEntries(CATALOG.map((r) => [r.key, r.key.replace(/^reviewer\./, "").split(".").reduce((o, p) => o?.[p], cfg)]).filter(([, v]) => v !== undefined));
 
+const codexWeek = cfg.codex?.enabled ? readCodexWeek() : null;
 const out = {
+  ...(codexWeek ? { usage: { codex: { week: codexWeek.weekUsedPct / 100, weekResets: codexWeek.resetsAt } } } : {}),
   ...(cfg.router ? { providerRouting: routingState() } : {}),
-  control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).map(Number) },
+  control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: picks },
   reviews: {
-    headline: ctl !== "on" ? `Reviewer ${ctl}` : running.length ? `Reviewing ${running.length} PR${running.length === 1 ? "" : "s"}${queued.length ? ` · ${queued.length} waiting` : ""}` : queued.length ? `${queued.length} waiting to start` : "Nothing to review",
+    headline: ctl !== "on" ? `Reviewer ${ctl}` : headline,
     checkedMin, held: 0,
+    saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, event: eventOf[h.verdict] ?? "COMMENT", saved: true, posted: false })),
   },
-  watcher: { prs: running.map((j) => ({ n: j.number, repo: j.repo, title: j.title, status: "active", step: step(j), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
-  upNext: { review: queued.slice(0, 8).map((r) => ({ n: Number(String(r.key).split("#")[1]), title: r.title ?? "", why: r.wait ?? "Starts on the next tick.", stuck: false })) },
+  watcher: { prs: jobs.map(watchRow) },
+  upNext: { review: upNextReview },
   health: [
     { name: "Reviewer tick", color: checkedMin == null ? "a" : checkedMin > 30 ? "r" : "g", text: checkedMin == null ? "no tick yet" : `${checkedMin} min ago` },
     { name: "Posting", color: cfg.post ? "g" : "a", text: cfg.post ? "on: comments are posted" : "dry run: nothing is posted" },
@@ -179,7 +230,7 @@ const out = {
   rules: { reset: true, catalog: CATALOG, values },
   settings: {},
   extra: {
-    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, event: eventOf[h.verdict] ?? "COMMENT" })),
+    verdicts: posted.map((h) => ({ t: h.at, repo: h.repo, n: h.number, event: eventOf[h.verdict] ?? "COMMENT" })),
     activity,
   },
 };

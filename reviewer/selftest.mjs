@@ -3,7 +3,7 @@
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEFAULTS, loadConfig, pidUp } from "./common.mjs";
+import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../builder/common.mjs";
 import { backoffMin, codexDecision, composeReview, eligibility, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
@@ -154,12 +154,145 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   writeFileSync(join(runDir, "run.log"), JSON.stringify({ type: "result", is_error: false, result: "VERDICT: LOOKS_GOOD\nFine." }) + "\n");
   writeFileSync(join(runDir, "done.json"), JSON.stringify({ claude: { code: 0, reason: "ok" } }));
   writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [{ repo: "o/r", number: 3, title: "t", head: "abc1234def", lane: "light", mode: "full", model: "sonnet", runDir, pid: 1, startedAt: "2026-01-01T00:00:00Z", minutes: 20, log: join(runDir, "run.log") }] }));
+  mkdirSync(join(root, "pitwall"), { recursive: true });
   writeFileSync(join(root, "pitwall", "gh-limit.json"), JSON.stringify({ bucket: "core", until: new Date(Date.now() - 60_000).toISOString(), since: new Date().toISOString(), who: "reviewer" })); // over
   gh.clearCalls();
   gh.setReply({ limit: ["pr review"], reply: { "pr list": [], ...rate } });
   t = run(TICK, ["--config", cfgFile], env);
   const kept = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
   check("55 a review that cannot be posted because of the limit is kept, not turned into a failure", t.code === 0 && kept.jobs.length === 1 && !kept.prs?.["o/r#3"]?.retry && limitOf()?.who === "reviewer", { t, kept });
+  rmDir(root);
+}
+
+{
+  const root = tempDir("reviewer-brain");
+  const data = join(root, "data");
+  mkdirSync(data, { recursive: true });
+  const cfgFile = join(root, "reviewer.config.json");
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false, maxParallel: 2 }));
+  const here = dirname(fileURLToPath(import.meta.url));
+  const BRAIN = join(here, "brain.mjs"), TICK = join(here, "tick.mjs");
+  const gh = fakeGh(root);
+  const env = gh.env({ PITWALL_DATA: join(root, "pitwall") });
+  const brain = (...args) => run(BRAIN, ["--config", cfgFile, ...args], env);
+  const brainJson = () => { const r = brain("--json"); try { return JSON.parse(r.out); } catch { return { failed: r }; } };
+  const readCtl = () => { try { return JSON.parse(readFileSync(join(data, "control.json"), "utf8")); } catch { return {}; } };
+  const writeCtl = (c) => writeFileSync(join(data, "control.json"), JSON.stringify(c));
+  const readState = () => { try { return JSON.parse(readFileSync(join(data, "state.json"), "utf8")); } catch { return {}; } };
+  const ago = (ms) => new Date(Date.now() - ms).toISOString();
+  const runDirOf = (name, startedAt, endedMs) => {
+    const dir = join(root, name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "run.log"), JSON.stringify({ type: "result", is_error: false, result: "VERDICT: CONCERNS\nOne thing." }) + "\n");
+    if (endedMs != null) writeFileSync(join(dir, "done.json"), JSON.stringify({ startedAt, endedAt: new Date(Date.parse(startedAt) + endedMs).toISOString(), primary: { code: 0, reason: "ok" } }));
+    return dir;
+  };
+  const job = (number, dir, startedAt, pid) => ({ repo: "o/r", number, title: `pr ${number}`, head: `head${number}`, lane: "light", mode: "full", model: "sonnet", runDir: dir, pid, startedAt, minutes: 20, log: join(dir, "run.log") });
+  const startA = ago(10 * 60_000), startB = ago(60_000), startC = ago(20 * 60_000);
+  const doneDir = runDirOf("done-run", startA, 25_000), liveDir = runDirOf("live-run", startB, null), slowDir = runDirOf("slow-run", startC, 3 * 60_000);
+  writeFileSync(join(data, "state.json"), JSON.stringify({
+    checkedAt: startB,
+    jobs: [job(4, doneDir, startA, 999999), job(5, liveDir, startB, process.pid)],
+    lastReport: [
+      { key: "o/r#4", title: "pr 4", ok: true, why: "not reviewed yet" },
+      { key: "o/r#5", title: "pr 5", ok: true, why: "not reviewed yet" },
+      { key: "o/r#6", title: "pr 6", ok: true, why: "not reviewed yet", wait: "waits for a free slot" },
+      { key: "o/r#7", title: "pr 7", ok: true, why: "new push since the last review" },
+      { key: "o/r#9", title: "pr 9", ok: true, why: "not reviewed yet" },
+      { key: "o/r#8", title: "pr 8", ok: false, why: "draft" },
+    ],
+    history: [
+      { at: ago(120_000), repo: "o/r", number: 2, title: "pr 2", verdict: "LOOKS_GOOD", posted: true, minutes: 3 },
+      { at: startB, repo: "o/r", number: 3, title: "pr 3", verdict: "CONCERNS", posted: false, minutes: 1 },
+    ],
+  }));
+  let s = brainJson();
+  const rowOf = (n) => (s.watcher?.prs ?? []).find((p) => p.n === n);
+  check("B1 a run whose process is gone stays on the watcher as finished, recorded on the next tick", rowOf(4)?.status === "finished" && rowOf(4).step === "finished, recorded on the next tick" && rowOf(4).elapsed === 0 && rowOf(5)?.status === "active", s.watcher ?? s);
+  check("B2 a PR with a run in state.jobs is never counted as waiting, whether its process is up or gone", JSON.stringify((s.upNext?.review ?? []).map((u) => u.n)) === "[6,7,9]" && /Reviewing 1 PR/.test(s.reviews?.headline) && /1 finished, recorded on the next tick/.test(s.reviews?.headline) && /3 waiting/.test(s.reviews?.headline), { up: s.upNext, head: s.reviews?.headline });
+  check("B3 posted reviews come only from posted entries; dry-run ones are sent apart, labelled saved", JSON.stringify(s.extra?.verdicts?.map((v) => v.n)) === "[2]" && JSON.stringify(s.reviews?.saved?.map((v) => [v.n, v.saved, v.posted])) === "[[3,true,false]]", { verdicts: s.extra?.verdicts, saved: s.reviews?.saved });
+  let r = brain("order", "review", "9,6");
+  check("B4 order review saves the picks in the given order and Up next lists them first", r.code === 0 && JSON.stringify(readCtl().reviewFirst) === "[9,6]" && JSON.stringify(brainJson().upNext?.review?.map((u) => u.n)) === "[9,6,7]", { r, ctl: readCtl() });
+  const before = JSON.stringify(readCtl());
+  const refusals = [["review", "9,4"], ["review", "5"], ["review", "8"], ["review", "99"], ["review", Array.from({ length: 51 }, (_, i) => i + 1).join(",")], ["review", "6;rm -rf x"], ["review", "-6"], ["review", ""], ["review", "6,,7"], ["review", "6", "7"], ["build", "6"], ["reviews", "6"]].map((a) => ({ a, r: brain("order", ...a) }));
+  check("B5 order refuses a running or finished PR, one not eligible or not queued, more than 50, a bad list and another part, and changes nothing", refusals.every((x) => x.r.code === 1 && x.r.out.trim().split(/\r?\n/).length === 1) && JSON.stringify(readCtl()) === before, refusals.filter((x) => x.r.code !== 1 || x.r.out.trim().split(/\r?\n/).length !== 1));
+  r = brain("order", "review", "none");
+  check("B6 order review none clears the picks", r.code === 0 && JSON.stringify(readCtl().reviewFirst) === "[]", { r, ctl: readCtl() });
+  brain("review", "9"); brain("review", "7"); r = brain("review", "12");
+  check("B7 review <n> puts the PR first, before the earlier picks", r.code === 0 && JSON.stringify(readCtl().reviewFirst) === "[12,7,9]", readCtl());
+  r = brain("order", "review", "7,12,9");
+  s = brainJson();
+  check("B8 a fresh pick the tick has not seen yet can be reordered and says it shows its status at the next check", r.code === 0 && JSON.stringify(readCtl().reviewFirst) === "[7,12,9]" && JSON.stringify(s.upNext?.review?.map((u) => u.n)) === "[7,12,9,6]" && /next check/.test(s.upNext?.review?.[1]?.why), { r, up: s.upNext });
+  brain("review", "8");
+  s = brainJson();
+  check("B9 a pick that cannot start says why and is marked stuck", s.upNext?.review?.[0]?.n === 8 && s.upNext.review[0].stuck === true && /draft/.test(s.upNext.review[0].why), s.upNext);
+  r = brain("review-stop", "4");
+  check("B13 Skip on a review whose run already ended says so and saves no stop", r.code === 0 && /already ended/.test(r.out) && readCtl().stopPr === undefined, { r, ctl: readCtl() });
+
+  writeCtl({});
+  writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [job(4, doneDir, startA, 999999), job(11, slowDir, startC, 999999)] }));
+  gh.setReply({ reply: { "pr list": [] } });
+  let t = run(TICK, ["--config", cfgFile], env);
+  const logText = readText(join(data, "reviewer.log"));
+  const hist = readState().history ?? [];
+  check("T1 the ended line uses the run's own end time: under 1 min for a 25 s run, 3 min for a 3 min run", t.code === 0 && /review o\/r#4 ended: CONCERNS .* after under 1 min/.test(logText) && /review o\/r#11 ended: CONCERNS .* after 3 min/.test(logText) && !/after 10 min|after 20 min/.test(logText) && hist.find((h) => h.number === 4)?.minutes === 0 && hist.find((h) => h.number === 11)?.minutes === 3, { t, logText, hist });
+
+  const listed = [21, 22, 23].map((number, i) => ({ number, title: `pr ${number}`, author: { login: "alice" }, isDraft: false, headRefOid: `abc${number}def`, updatedAt: `2026-01-0${i + 1}T00:00:00Z`, labels: [], url: "u" }));
+  gh.setReply({ reply: { "pr list": listed, "pr view": { files: [{ path: "a.js", additions: 3, deletions: 1 }] }, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
+  writeCtl({ reviewFirst: [23, 22] });
+  t = run(TICK, ["--config", cfgFile, "--plan"], env);
+  let plan = {};
+  try { plan = JSON.parse(t.out.slice(t.out.search(/^\{/m))); } catch {}
+  check("T2 the tick starts the picks in the order they were put, not by age", t.code === 0 && JSON.stringify((plan.wouldStart ?? []).map((p) => p.key)) === '["o/r#23","o/r#22"]' && plan.report?.find((x) => x.key === "o/r#21")?.wait === "waits for a free slot", { t, plan });
+  writeCtl({ state: "paused", reviewFirst: [99, 23, 22] });
+  t = run(TICK, ["--config", cfgFile], env);
+  check("T3 a pick that is no longer open is dropped and the others keep their order", t.code === 0 && JSON.stringify(readCtl().reviewFirst) === "[23,22]" && readCtl().state === "paused" && (readState().jobs ?? []).length === 0, { t, ctl: readCtl() });
+  gh.setReply({ reply: {} });
+  writeCtl({ state: "paused", reviewFirst: [23, 22] });
+  t = run(TICK, ["--config", cfgFile], env);
+  check("T4 when GitHub cannot list a repo's PRs, the picks are kept for the next tick", t.code === 0 && JSON.stringify(readCtl().reviewFirst) === "[23,22]" && /could not list PRs of o\/r/.test(readText(join(data, "reviewer.log"))), { t, ctl: readCtl() });
+  writeCtl({ state: "paused", reviewFirst: [23], stopPr: [5] });
+  t = run(TICK, ["--config", cfgFile], env);
+  check("T5 the tick clears the stop list it saw and keeps the picks", t.code === 0 && JSON.stringify(readCtl().stopPr) === "[]" && JSON.stringify(readCtl().reviewFirst) === "[23]", { t, ctl: readCtl() });
+  gh.setReply({ reply: { "pr list": listed } });
+  writeCtl({ state: "paused", stopPr: [22] });
+  t = run(TICK, ["--config", cfgFile], env);
+  const skipped = readState();
+  check("T6 Skip on a waiting review skips it until its next push, and the stop list is cleared after it was applied", t.code === 0 && skipped.prs?.["o/r#22"]?.skipHead === "abc22def" && /skipped from the panel/.test(skipped.lastReport?.find((x) => x.key === "o/r#22")?.why) && !skipped.prs?.["o/r#21"]?.skipHead && JSON.stringify(readCtl().stopPr) === "[]", { t, prs: skipped.prs, ctl: readCtl() });
+  rmDir(root);
+}
+
+{
+  const root = tempDir("reviewer-brain-ended");
+  const data = join(root, "data");
+  mkdirSync(data, { recursive: true });
+  const cfgFile = join(root, "reviewer.config.json");
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false, maxParallel: 2 }));
+  const BRAIN = join(dirname(fileURLToPath(import.meta.url)), "brain.mjs");
+  const env = { ...process.env, PITWALL_DATA: join(root, "pitwall") };
+  const brainJson = () => { const r = run(BRAIN, ["--config", cfgFile, "--json"], env); try { return JSON.parse(r.out); } catch { return { failed: r }; } };
+  const startedAt = new Date(Date.now() - 4 * 60_000).toISOString();
+  const runDirOf = (name, reason) => {
+    const dir = join(root, name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "done.json"), JSON.stringify({ endedAt: new Date(Date.parse(startedAt) + 2 * 60_000).toISOString(), primary: { code: reason === "ok" ? 0 : null, reason } }));
+    return dir;
+  };
+  const job = (number, dir) => ({ repo: "o/r", number, title: `pr ${number}`, head: `head${number}`, lane: "light", mode: "full", model: "sonnet", runDir: dir, pid: 999999, startedAt, minutes: 20, log: join(dir, "run.log") });
+  writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [job(31, runDirOf("timed-out", "timeout"))] }));
+  writeFileSync(join(data, "control.json"), JSON.stringify({ reviewFirst: [31, 31] }));
+  let s = brainJson();
+  const row = s.watcher?.prs?.[0];
+  check("B10 a run that ended on a time limit shows as ended without a result, never as finished", row?.status === "ended" && /ended without a result, recorded on the next tick/.test(row.step) && row.elapsed === 2 && /^1 ended without a result/.test(s.reviews?.headline) && /ended without a result/.test(s.upNext?.review?.[0]?.why), { row, head: s.reviews?.headline, up: s.upNext });
+  check("B11 a pick listed twice in control.json shows once", JSON.stringify(s.control?.reviewFirst) === "[31]" && (s.upNext?.review ?? []).length === 1, { ctl: s.control, up: s.upNext });
+  const stopEnded = run(BRAIN, ["--config", cfgFile, "review-stop", "31"], env);
+  check("B14 Skip on a review that ended without a result saves the stop, so its retry is skipped", stopEnded.code === 0 && !/already ended/.test(stopEnded.out) && JSON.stringify(JSON.parse(readFileSync(join(data, "control.json"), "utf8")).stopPr) === "[31]", stopEnded);
+  writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [job(32, runDirOf("finished", "ok"))] }));
+  writeFileSync(join(data, "settings.json"), JSON.stringify({ post: true }));
+  mkdirSync(join(root, "pitwall"), { recursive: true });
+  writeFileSync(join(root, "pitwall", "gh-limit.json"), JSON.stringify({ bucket: "core", until: new Date(Date.now() + 30 * 60_000).toISOString(), since: new Date().toISOString(), who: "reviewer" }));
+  s = brainJson();
+  check("B12 a finished review that waits for GitHub's limit says it posts when the limit refills", s.watcher?.prs?.[0]?.status === "finished" && /posts when GitHub's limit refills/.test(s.watcher.prs[0].step) && /^1 finished, posts when GitHub's limit refills/.test(s.reviews?.headline), { prs: s.watcher?.prs, head: s.reviews?.headline });
   rmDir(root);
 }
 

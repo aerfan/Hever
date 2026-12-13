@@ -3,12 +3,26 @@
 // ---- which part gets which verb ------------------------------------------------------------------------------------------
 const ROUTES = { build: "builder", note: "builder", "hold-merge": "builder", "hold-keep": "builder", review: "reviewer", "review-stop": "reviewer" };
 const PART_NAMES = { builder: "builder", reviews: "reviewer" }; // the panel's part name -> the brain that owns it
+const ORDER_PARTS = { build: "builder", review: "reviewer" };
+const ORDER_LIST = /^(none|\d{1,6}(,\d{1,6}){0,49})$/;
+const oneLine = (x) => String(x).replace(/\s+/g, " ").trim().slice(0, 60);
+
+export function isReviewRun(name, n) {
+  if (!/^\d{1,6}$/.test(String(n))) return false;
+  return new RegExp(`^[\\w.-]+-${n}-[0-9a-f]{7}(?:-\\d{1,4})?$`).test(String(name));
+}
+
+export function newestReviewRun(runs, n) {
+  const mine = runs.filter((r) => isReviewRun(r.name, n) && Number.isFinite(r.t));
+  if (!mine.length) return null;
+  return mine.reduce((a, b) => (b.t > a.t || (b.t === a.t && b.name > a.name) ? b : a)).name;
+}
 
 export function route(verb, args) {
   if (["pause", "resume", "stop"].includes(verb)) {
     const part = args[0];
     if (part === "all") return [{ name: "builder", args: [verb, "all"] }, { name: "reviewer", args: [verb, "all"] }];
-    if (PART_NAMES[part]) return [{ name: PART_NAMES[part], args: [verb, part] }];
+    if (Object.hasOwn(PART_NAMES, String(part))) return [{ name: PART_NAMES[part], args: [verb, part] }];
     return { error: `this brain has the parts "builder" and "reviews" (or "all"), not "${part}"` };
   }
   if (verb === "set") {
@@ -17,8 +31,20 @@ export function route(verb, args) {
     return m ? [{ name: m[1], args: ["set", ...args] }] : { error: `${args[0]} is not a setting of this brain (rule.builder.* or rule.reviewer.*)` };
   }
   if (verb === "defaults") return [{ name: "builder", args: ["defaults"] }, { name: "reviewer", args: ["defaults"] }];
-  if (ROUTES[verb]) return [{ name: ROUTES[verb], args: [verb, ...args] }];
-  if (verb === "meter") return { say: "This brain has no usage meters." };
+  if (verb === "order") {
+    if (!Object.hasOwn(ORDER_PARTS, String(args[0]))) return { error: args[0] === undefined ? `order needs "build" or "review" first` : `order needs "build" or "review" first, not "${oneLine(args[0])}"` };
+    if (args.length !== 2 || !ORDER_LIST.test(args[1])) return { error: `order ${args[0]} needs one list: none, or up to 50 numbers separated by commas${args.length > 1 ? `, not "${oneLine(args.slice(1).join(" "))}"` : ""}` };
+    return [{ name: ORDER_PARTS[args[0]], args: ["order", ...args] }];
+  }
+  if (verb === "log") {
+    const [kind, id = ""] = args;
+    const got = args.length > 1 ? `, not "${oneLine(args.slice(1).join(" "))}"` : "";
+    if (kind === "review") return args.length === 2 && /^\d{1,6}$/.test(id) ? { log: "review", n: String(Number(id)) } : { error: `log review needs one PR number, digits only (up to 6)${got}` };
+    if (kind === "builder") return args.length <= 2 && /^[\w.-]{0,80}$/.test(id) && !id.includes("..") && !id.startsWith("-") ? { log: "builder", args: ["builder", id] } : { error: `log builder takes one plain name (letters, digits, dot, dash, underscore; no dash first)${got}` };
+    return { error: kind === undefined ? `log needs a kind: "review" or "builder"` : `this brain shows the "review" and "builder" logs, not "${oneLine(kind)}"` };
+  }
+  if (Object.hasOwn(ROUTES, String(verb))) return [{ name: ROUTES[verb], args: [verb, ...args] }];
+  if (verb === "meter") return [{ name: "builder", args: ["meter"] }];
   return { error: `${verb} is not supported by this brain` };
 }
 

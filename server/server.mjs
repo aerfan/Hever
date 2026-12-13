@@ -55,7 +55,7 @@ function setBrain(b) {
   BRAIN_DEFAULT = !(Array.isArray(b) && b.length);
   BRAIN = !BRAIN_DEFAULT ? b.map(String) : existsSync(own) ? [node, own] : null;
   CFG.brain = BRAIN_DEFAULT ? undefined : BRAIN;
-  brainFail = null; cache = { at: 0, data: null, error: null };
+  brainFail = null; cache = { at: 0, data: null, error: null }; ownActivityAll = null;
 }
 let brainFail = null; // why the brain could not start, while it has never given data
 // What the page shows: title, links and time zone. Defaults are neutral; personal values go in config.json.
@@ -88,6 +88,7 @@ const tailLines = (f, n, maxBytes = 400_000) => {
 
 // ---- state: ap.mjs --json plus extras, refreshed in the background ---------------------------
 let cache = { at: 0, data: null, error: null };
+let ownActivityAll = null;
 setBrain(CFG.brain);
 let inflight = null;
 const sub = new Set();
@@ -239,6 +240,7 @@ async function build() {
     const k = DEMO ? null : await keeper();
     if (!DEMO) recordUsage(ap);
     const own = ap.extra ?? {}; // a brain may send its own verdicts, builds, stats, activity and usage history
+    ownActivityAll = Array.isArray(own.activityAll) ? own.activityAll.filter((r) => r && typeof r === "object" && Number.isFinite(Date.parse(r.t))).map((r) => ({ t: String(r.t), src: String(r.src ?? "").slice(0, 40), text: String(r.text ?? "").slice(0, 1000) })).sort((a, b) => Date.parse(b.t) - Date.parse(a.t)).slice(0, 5000) : null;
     const vs = own.verdicts ?? allVerdicts(), bs = own.builds ?? builds();
     const extra = { verdicts: vs.slice(0, 40), builds: bs.slice(0, 40), stats: own.stats ?? stats(vs, bs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? activity(), keeper: own.keeper ?? k,
       at: new Date().toISOString(), port: PORT };
@@ -324,6 +326,11 @@ function argsFor(verb, args) {
 
 // ---- logs: only from known folders ------------------------------------------------------------
 function logFile(kind, id) {
+  let f = null;
+  try { f = logPath(kind, id); } catch {}
+  return f && existsSync(f) ? f : null;
+}
+function logPath(kind, id) {
   if (kind === "builder") return join(BUILDER, "builder.log");
   if (kind === "watcher") return join(WATCHER, "watcher.log");
   if (kind === "events") return join(AP, "events.jsonl");
@@ -445,8 +452,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/activity") {
       const days = Math.min(30, Math.max(1, Number(url.searchParams.get("days")) || 7));
       if (DEMO) return send(res, 200, { days, rows: demo.activity(days) });
-      const own = cache.data?.extra?.activityAll; // brain-supplied history, if any
-      return send(res, 200, { days, rows: own ? own.filter((r) => Date.parse(r.t) >= Date.now() - days * 864e5) : activity(days, 3000) });
+      const own = ownActivityAll;
+      return send(res, 200, { days, rows: own ? own.filter((r) => Date.parse(r.t) >= Date.now() - days * 864e5).slice(0, 3000) : activity(days, 3000) });
     }
     // Fallback ladder (2026-12-03): what the router would pick for each kind of job now. The brain's `ladder --json`, cached 30 s.
     if (req.method === "GET" && url.pathname === "/api/ladder") {
@@ -476,12 +483,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/log") {
       const kind = url.searchParams.get("kind") ?? "", id = url.searchParams.get("id") ?? "";
       if (DEMO) return send(res, 200, demo.log(kind, id));
-      let f = null; try { f = logFile(kind, id); } catch {}
+      if (id.includes("..")) return send(res, 404, { error: "No log yet." });
+      const f = logFile(kind, id);
       if (!f && !BRAIN_DEFAULT && /^[a-z][\w-]{0,19}$/i.test(kind) && /^[\w.-]{0,80}$/.test(id)) { // a custom brain may print its own logs
         const r = await runAp(["log", kind, id], 30_000);
         try { const j = JSON.parse(r.output); return send(res, 200, { name: String(j.name ?? kind), lines: (j.lines ?? []).map(String).slice(-400) }); } catch {}
       }
-      if (!f) return send(res, 404, { error: "no such log" });
+      if (!f) return send(res, 404, { error: "No log yet." });
       const raw = tailLines(f, kind === "run" || kind === "review" || kind === "handoff" ? 600 : 200, 3_000_000); // a hand-off pack is read from the top: keep all of it
       const lines = (kind === "run" || kind === "review" ? readableLog(raw).slice(-250) : raw).map((l) => (l.length > 700 ? l.slice(0, 700) + " ..." : l));
       return send(res, 200, { name: basename(f), lines });

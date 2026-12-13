@@ -1,6 +1,6 @@
 // node builder/selftest.mjs: checks of the builder's GitHub reads, limit pause and settings. Calls no real GitHub and
 // starts no claude job: `gh` is a fake (core/fakegh.cjs) that answers from a file. Exits 1 on any failure.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fakeGh, rmDir, run, tempDir } from "../core/testkit.mjs";
@@ -20,6 +20,7 @@ const cfgFile = join(root, "builder.config.json");
 const writeCfg = (extra = {}) => writeFileSync(cfgFile, JSON.stringify({ repo: "o/r", assignee: "me", label: "builder", dataDir: data, ...extra }));
 writeCfg();
 const gh = fakeGh(root);
+try { const lib = join(dirname(realpathSync(process.execPath)), "..", "lib"); for (const f of readdirSync(lib).filter((x) => /^libnode\./.test(x))) symlinkSync(join(lib, f), join(root, "bin", f)); } catch {}
 const env = (more = {}) => gh.env({ PITWALL_DATA: join(root, "pitwall"), ...more });
 const issue = (n, over = {}) => ({ number: n, title: `issue ${n}`, updatedAt: "2026-01-01T00:00:00Z", author: { login: "me" }, labels: { nodes: [{ name: "builder" }] }, ...over });
 const page = (nodes, next = null) => ({ data: { repository: { issues: { pageInfo: { hasNextPage: Boolean(next), endCursor: next }, nodes } } } });
@@ -61,7 +62,7 @@ const st = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
 check("8 state is saved with the PRs still watched", st.prs?.[7] && st.prs?.[8] && st.ghLimitLogged, st);
 
 // ---- 3. settings the panel saves reach the config ----
-const bEnv = { ...process.env, BUILDER_CONFIG: cfgFile };
+const bEnv = { ...process.env, BUILDER_CONFIG: cfgFile, PITWALL_DATA: join(root, "pitwall-brain") };
 const out = JSON.parse(run(BRAIN, ["--json"], bEnv).out);
 check("9 the brain offers a rules catalog with the caps", out.rules?.catalog?.length >= 6 && out.rules.values["builder.caps.jobMinutes.build"] === 90 && out.rules.catalog.every((x) => x.key && x.section), out.rules);
 let s = run(BRAIN, ["set", "rule.builder.caps.jobMinutes.build", "30"], bEnv);
@@ -118,6 +119,55 @@ check("13 settings.json cannot change anything outside caps", (writeFileSync(joi
 
 const d = run(BRAIN, ["defaults"], bEnv), after = JSON.parse(run(BRAIN, ["--json"], bEnv).out), keep = JSON.parse(readFileSync(join(data, "settings.json"), "utf8"));
 check("13b defaults puts every cap back, keeps a copy and the file's other content", d.code === 0 && after.rules.reset === true && after.rules.values["builder.caps.startsPer24h"] === 20 && keep.claudeCommand === "evil" && readdirSync(data).some((x) => x.startsWith("settings.json.bak-")));
+
+const stateKeep = readFileSync(join(data, "state.json"), "utf8"), qLog = join(root, "queue-job.log"), qWait = "20 job starts in 24 h (cap 20): starting nothing";
+writeFileSync(qLog, "Building issue 43\n");
+const qState = (extra = {}) => writeFileSync(join(data, "state.json"), JSON.stringify({ repo: "o/r", waiting: qWait, lastReport: [
+  { issue: 41, title: "first pick", pick: true, reason: "eligible" }, { issue: 42, title: "blocked one", pick: false, reason: "labelled as blocked" },
+  { issue: 43, title: "second pick", pick: true, reason: "eligible" }, { pr: 9, need: "nothing to do" }], ...extra }));
+const qCtl = (c) => writeFileSync(join(data, "control.json"), JSON.stringify(c));
+const qCtlNow = () => JSON.parse(readFileSync(join(data, "control.json"), "utf8"));
+const qJson = () => JSON.parse(run(BRAIN, ["--json"], bEnv).out);
+const qJob = { pid: process.pid, kind: "build", target: "43", title: "second pick", builder: "cli", log: qLog, runDir: root, startedAt: new Date().toISOString() };
+qState(); qCtl({ state: "on", buildFirst: [43, 77], holdKeep: { 5: "abc" } });
+let q = qJson();
+check("Q1 Next in line: the last check's picks, in its order, as build rows", q.builderDetail?.queue?.map((x) => `${x.kind}:${x.target}:${x.title}`).join() === "build:41:first pick,build:43:second pick" && q.builderDetail.queue.every((x) => typeof x.target === "string" && x.why), q.builderDetail?.queue);
+check("Q2 the issues it won't build now carry issue, title, reason and the waiting group; PR rows stay out", JSON.stringify(q.builderDetail?.skipped) === JSON.stringify([{ issue: 42, title: "blocked one", reason: "labelled as blocked", group: "waiting" }]), q.builderDetail?.skipped);
+check("Q3 Up next lists your picks in your order with the title from the last check; a pick the last check did not list won't start and is stuck", JSON.stringify(q.upNext) === JSON.stringify({ build: [{ n: 43, title: "second pick", why: qWait, stuck: false }, { n: 77, title: "", why: "Won't start: not an open issue assigned to me with the label \"builder\" at the last check.", stuck: true }] }), q.upNext);
+qState({ waiting: null, job: qJob }); qCtl({ state: "on", buildFirst: [43, 41, 42] });
+q = qJson();
+const qPick = (n) => q.upNext?.build?.find((x) => x.n === n);
+check("Q4 while a build runs: its issue leaves Next in line and reads Running now, a pick waits for it, a skipped pick is stuck with its reason", q.builderDetail?.queue?.map((x) => x.target).join() === "41" && qPick(43)?.why === "Running now." && qPick(41)?.why === "Waits for the job running now (build, issue 43)." && qPick(41)?.stuck === false && qPick(42)?.why === "Won't start: labelled as blocked." && qPick(42)?.stuck === true, { queue: q.builderDetail?.queue, upNext: q.upNext });
+qState({ waiting: null }); qCtl({ state: "paused", buildFirst: [41] });
+const qPaused = qJson().upNext?.build?.[0];
+qCtl({ state: "on", buildFirst: [41] });
+const qFree = qJson().upNext?.build?.[0];
+check("Q4b a paused builder: a pick starts after you resume it; on, idle and with no wait line, it starts on the next tick", qPaused?.why === "The builder is paused; it starts after you resume it." && qPaused.stuck === false && qFree?.why === "Starts on the next tick." && qFree.stuck === false, { qPaused, qFree });
+qState(); qCtl({ state: "on", buildFirst: [43, 77] });
+const qDo1 = run(BRAIN, ["build", "41"], bEnv), qDo1List = qCtlNow().buildFirst?.join(), qDo2 = run(BRAIN, ["build", "77"], bEnv);
+check("Q4c Do next (build <n>) puts the issue first, and a pick already in the list moves to the front once", qDo1.code === 0 && qDo1List === "41,43,77" && qDo2.code === 0 && qCtlNow().buildFirst?.join() === "77,41,43" && qJson().upNext?.build?.map((x) => x.n).join() === "77,41,43", { qDo1List, now: qCtlNow() });
+qState({ lastReport: [{ issue: 50, title: "skipped one", pick: false, reason: "skipped: x\nmore." }, { issue: 51, title: "failed one", pick: false, reason: "failed 2 times; waits for an issue update" }, { issue: 52, title: "built one", pick: false, reason: "built as PR 7" }, { issue: 53, title: "stranger", pick: false, reason: "opened by bob, who is not the owner or in trustedAuthors" }] });
+qCtl({ state: "on", buildFirst: [50, 51, 52, 53] });
+const qOv = qJson().upNext?.build ?? [];
+check("Q4d a skip your pick overrides is not stuck and says so on one line; built as a PR or opened by a stranger is stuck", qOv.length === 4 && qOv[0].stuck === false && qOv[0].why === "Your pick overrides the last check's skip (skipped: x more); the next check looks again." && qOv[1].stuck === false && /^Your pick overrides/.test(qOv[1].why) && qOv[2].stuck === true && qOv[2].why === "Won't start: built as PR 7." && qOv[3].stuck === true && /^Won't start: opened by bob/.test(qOv[3].why), qOv);
+qState(); qCtl({ state: "on", buildFirst: [43, 77], holdKeep: { 5: "abc" } });
+const qSet =run(BRAIN, ["order", "build", "43,41,77"], bEnv), qAfter = qCtlNow();
+check("Q5 order build rewrites your picks: queued issues and picks with no row are kept, the rest of control.json too", qSet.code === 0 && qAfter.buildFirst?.join() === "43,41,77" && qAfter.state === "on" && qAfter.holdKeep?.["5"] === "abc" && qJson().upNext?.build?.map((x) => x.n).join() === "43,41,77", { qSet, qAfter });
+const qRefused = [["build", "41,99"], ["build", "9"], ["build", "41,9"], ["review", "41"], ["build"], ["build", "41,x"], ["build", "41,41"], ["build", Array.from({ length: 51 }, (_, i) => i + 1).join(",")], ["build", "41", "43"], ["build", "none", "41"], ["build", "none,41"], ["build", "0"], ["build", "041"], ["build", ",41"], ["build", "41,"], ["build", "1234567"], ["build", "-41"], ["build", "41;77"], []].map((args) => {
+  const before = readFileSync(join(data, "control.json"), "utf8"), res = run(BRAIN, ["order", ...args], bEnv);
+  return { args: args.join(" ").slice(0, 40), code: res.code, same: readFileSync(join(data, "control.json"), "utf8") === before, out: res.out.trim().slice(0, 120) };
+});
+check("Q6 order refuses a number not queued (a PR row's number too), review, a missing or bad list, a leading zero, a repeat, more than 50, extra words; control.json stays as it was", qRefused.every((x) => x.code === 1 && x.same) && /99/.test(qRefused[0].out) && /\b9\b/.test(qRefused[1].out), qRefused);
+const qBlocked = run(BRAIN, ["order", "build", "42,43"], bEnv), qB = qJson().upNext?.build;
+check("Q6b order build takes an assigned issue the builder skips, and Up next shows it stuck with the reason", qBlocked.code === 0 && qCtlNow().buildFirst?.join() === "42,43" && qB?.[0]?.stuck === true && /labelled as blocked/.test(qB[0].why) && qB[1]?.stuck === false, { qBlocked, qB });
+qState({ lastReport: [{ pr: 9, need: "fix: a check failed" }] }); qCtl({ state: "on", buildFirst: [43, 77] });
+const qPrOnly = [run(BRAIN, ["order", "build", "77,43"], bEnv).code, qCtlNow().buildFirst?.join(), run(BRAIN, ["order", "build", "77"], bEnv).code, qCtlNow().buildFirst?.join(), run(BRAIN, ["order", "build", "77,41"], bEnv).code, qCtlNow().buildFirst?.join()];
+q = qJson();
+check("Q6c a check with only PR work: your picks still reorder and drop, a new number is refused, and no pick is called stuck", qPrOnly.join() === "0,77,43,0,77,1,77" && q.builderDetail?.queue?.length === 0 && q.builderDetail?.skipped?.length === 0 && JSON.stringify(q.upNext?.build) === JSON.stringify([{ n: 77, title: "", why: qWait, stuck: false }]), { qPrOnly, upNext: q.upNext });
+qState();
+const qNone = run(BRAIN, ["order", "build", "none"], bEnv);
+check("Q7 order build none clears your picks and Up next shows none", qNone.code === 0 && qCtlNow().buildFirst?.length === 0 && Array.isArray(qJson().upNext?.build) && qJson().upNext.build.length === 0, qNone);
+writeFileSync(join(data, "control.json"), "{}"); writeFileSync(join(data, "state.json"), stateKeep);
 
 // ---- 4. the self-review step is in the build prompt ----
 const prompt = readFileSync(join(HERE, "prompts", "build.md"), "utf8");

@@ -30,11 +30,11 @@ The server checks every call against this list before it runs anything. A brain 
 | `pause` | one of `reviews`, `builder`, `base`, `docker`, `all` | Finish what's running, start nothing new. |
 | `resume` | same | Back to normal. |
 | `stop` | one of `reviews`, `builder`, `base`, `all` | End what's running now. The page asks first. |
-| `review` | a PR number (1 to 6 digits) | Review this PR next. |
-| `review-stop` | a PR number | Stop that PR's running review, or skip it while it waits, until its next push. |
-| `build` | an issue number | Build this issue next. |
+| `review` | a PR number (1 to 6 digits) | Review this PR next: it goes first in Up next, and a PR already picked moves to the front. |
+| `review-stop` | a PR number | Stop that PR's running review, or skip it while it waits, until its next push. A review that already ended with a result has nothing to stop. A run that ended without one would be retried, so the skip is kept and the retry waits for the next push. |
+| `build` | an issue number | Build this issue next: it goes first in Up next, and an issue already picked moves to the front. |
 | `hold-merge` / `hold-keep` | a PR number | The buttons of a held-merge card: track the held point in an issue and merge (Merge and track), or leave the PR for its reviewer (Hold). The brain acts only on the commit the card was raised for. |
-| `order` | `build` or `review`, then `none` or up to 50 numbers separated by commas, for example `build 409,418` | Put the queued builds or reviews in this order (`none` empties the list). The brain refuses a number that isn't queued. |
+| `order` | `build` or `review`, then `none` or up to 50 numbers separated by commas, for example `build 409,418` | Put the queued builds or reviews in this order (`none` empties the list). The brain refuses a number that isn't queued or already picked, and changes nothing when it refuses. The combined starter brain (`brains/both.mjs`) sends `order build` to the builder and `order review` to the reviewer, and refuses any other first word, more than one list, or a list outside this shape. |
 | `okay` | an issue number | Take the "needs review" hold off an issue, so it can be built. The brain checks the issue on GitHub and refuses what doesn't fit. |
 | `hide` / `unhide` | an issue number | Add the issue to the builder's skip list, or take it off. |
 | `tell` | an issue number, then one text | Save an instruction for that issue's next build. |
@@ -47,7 +47,7 @@ The server checks every call against this list before it runs anything. A brain 
 | `sync-apply` | `<repo>:<number>`, for example `storefront:415` (repo: 1 to 40 letters, digits, dots, dashes or underscores) | Do the one comment or issue update that the last sync proposed, after the Okay step in the page. |
 | `set` | key, then value | Change a setting. Allowed keys: the built-in `review.*`, `builder.*` and `route.*` keys, any listed in `config.json` `setKeys`, and `rule.<key>` for the brain's own settings (see Settings below; the brain checks the value against its catalog). |
 | `defaults` | none | Put every `rule.*` setting back to its default. Keep a copy of the saved values first, and leave anything that is not a setting alone. Send `"reset": true` in `rules` so the page shows its Reset all button. |
-| `log` | kind, id | Only for a custom brain, and optional: print `{"name": "...", "lines": ["..."]}` for a log the page asks for. |
+| `log` | kind, id | Optional: print `{"name": "...", "lines": ["..."]}` for a log the page asks for. The server asks only when it has no log file of its own for that kind and id, and it answers "No log yet." for any id that contains `..` without asking the brain. The combined starter brain answers `log review <PR number>` with the last 400 lines of that PR's newest review run, passes `log builder <name>` (a plain name that doesn't start with `-`) to the builder, and refuses every other kind. |
 
 Rules that apply to every argument:
 
@@ -110,7 +110,7 @@ A brain may give each `owner: "you"` card a **Fix with <agent>** button per agen
 "health": [{ "name": "GitHub", "color": "g", "text": "ok" }]
 ```
 
-`color` is `g` (green), `a` (amber) or `r` (red). An optional `url` makes the chip a link. When `health` is missing, the page builds its own chips from these fields, showing only the chips whose data is present:
+`color` is `g` (green), `a` (amber) or `r` (red). An optional `url` makes the chip a link. The page always puts its own **Brain** chip first (not in demo mode or Setup): green "answered" with the time of `extra.at`, amber "waiting" before the first answer, red "not answering" when the last `--json` call failed and the page shows the last good state. When `health` is missing, the page builds its own chips from these fields, showing only the chips whose data is present:
 
 | Field | Shape | Chip |
 | --- | --- | --- |
@@ -135,7 +135,7 @@ A card on the Overview listing the apps and tools running on the machine, groupe
 
 - A running review (`watcher.prs[]`) and the builder's job (`builderDetail.job`) may carry `model` and `account`. The page shows them as "Fable on the review account" on the row and in the log's title.
 - `builderDetail.queue`: `[{ "kind": "merge|fix|finish|build", "target": "2341", "title": "...", "why": "..." }]` in the order the builder will start them. The Builder page shows the first 8 as "Next in line".
-- `upNext`: `{ "build": [{ "n": 2374, "title": "...", "why": "Starts when the builder is free.", "stuck": false }], "review": [{ "n": 1211, "repo": "docs", "title": "...", "why": "...", "status": "stuck" }] }`, what you picked with Do next, in your order. `why` says in plain words why it has not started yet (running now, waits for the running job or a running review, or what it waits on). The Builder and Reviews pages show it as "Up next" with up, down and remove, which send `order <build|review> <n,n,...|none>` (the brain refuses a number that isn't queued). With `upNext` present, issue rows and waiting review rows get a "Do next" button: `build <n>` or `review <n>`, which put the item first. `stuck: true` (or `status: "stuck"`) shows the line in amber (it won't start as things are). A review row may carry `repo`, for a PR of another repository with the same number: the link and a small repo name use it. The order verbs still go by number only, so two queued PRs with the same number in different repositories cannot be told apart. Without `upNext` the page shows neither.
+- `upNext`: `{ "build": [{ "n": 2374, "title": "...", "why": "Starts when the builder is free.", "stuck": false }], "review": [{ "n": 1211, "repo": "docs", "title": "...", "why": "...", "status": "stuck" }] }`, what you picked with Do next, in your order. `why` says in plain words why it has not started yet (running now, waits for the running job or a running review, or what it waits on). The Builder and Reviews pages show it as "Up next" with up, down and remove, which send `order <build|review> <n,n,...|none>` (the brain refuses a number that isn't queued). With `upNext` present, issue rows and waiting review rows get a "Do next" button: `build <n>` or `review <n>`, which put the item first. `stuck: true` (or `status: "stuck"`) shows the line in amber (it won't start as things are, for example an issue labelled as blocked or one that isn't assigned any more). A pick that only waits, such as one behind the running job or a paused part, is not stuck. A review row may carry `repo`, for a PR of another repository with the same number: the link and a small repo name use it. The order verbs still go by number only, so two queued PRs with the same number in different repositories cannot be told apart. Without `upNext` the page shows neither.
 - `builderDetail.skipped`: the assigned issues the builder won't build now, under the queue, grouped by what you do with them:
 
   ```json
@@ -184,11 +184,11 @@ A card on the Overview listing the apps and tools running on the machine, groupe
 }
 ```
 
-`status: "active"` items get a progress bar (`elapsed` against `typical`). A `job` is the builder's one running job. `quietMin` of 20 or more shows a "may be stuck" warning. Optional `receipt` (`chars`, `lessons`: what the job was given) shows as "Given: 18k chars, 6 lessons", and `notes` counts the steering notes sent to it.
+`status: "active"` items get a progress bar (`elapsed` against `typical`). A review that ended but is not recorded yet stays on the list until the next tick records it: `status: "finished"` (it has a result; `step` says when it is recorded or posted) or `status: "ended"` (it stopped without a result and is recorded, and retried, on the next tick). For both, `elapsed` is the run's real length, from its start to its end. `reviews.headline` counts running, ended and waiting reviews apart, and a finished review is never counted as waiting. `reviews.saved` (optional) lists the last 40 reviews that were saved but not posted, such as dry runs: `{ "t", "repo", "n", "event", "saved": true, "posted": false }`. They are left out of `extra.verdicts`. A `job` is the builder's one running job. `quietMin` of 20 or more shows a "may be stuck" warning. Optional `receipt` (`chars`, `lessons`: what the job was given) shows as "Given: 18k chars, 6 lessons", and `notes` counts the steering notes sent to it.
 
 ### Accounts, limits and settings (optional)
 
-`accounts` (`key`, `dir` the account's config folder, `email`, `role`, `doingNow`, `login`, `loginExpires` a date, `fiveHour`, `week`, `fiveResets`, `weekResets`, `readAt` when its limits were read), `usage` (`at`, `codex`, `openrouter`), `routing` (`prefs`, `picks`, `isDefault`), `settings` (key to value) and `modelChoices` fill the Accounts and Settings pages. Leave them out and those pages show "No reading yet". The values are fractions from 0 to 1, and times are ISO strings or epoch milliseconds.
+`accounts` (`key`, `dir` the account's config folder, `email`, `role`, `doingNow`, `login`, `loginExpires` a date, `fiveHour`, `week`, `fiveResets`, `weekResets`, `readAt` when its limits were read), `usage` (`at`, `codex`, `openrouter`), `routing` (`prefs`, `picks`, `isDefault`), `settings` (key to value) and `modelChoices` fill the Accounts and Settings pages. The Overview's Settings card draws a row only for a key present in `settings`, and is hidden when none is. A value that isn't in the page's model list is shown as sent. Leave them out and those pages show "No reading yet". The values are fractions from 0 to 1, and times are ISO strings or epoch milliseconds.
 
 The starter builder (`builder/brain.mjs`) fills `accounts` itself when its config has `"router": true`: one entry per account in `core/route.config.json` with `key`, `dir`, `role: "builder"`, `doingNow` (an array), `fiveHour`, `week`, `fiveResets`, `weekResets` (epoch milliseconds) and `readAt`, taken from the usage meter cache (`core/meter.mjs`, see `core/README.md`). An account that could not be read has `usageError` (and `login: "expired"` when its login ran out). It adds no email and no `routing`.
 
@@ -337,9 +337,10 @@ A brain can send its own history. Otherwise the server reads the author's log fo
 }
 ```
 
+- `verdicts`: reviews that were posted to GitHub only. The review charts and the 7-day count read them, so a review that was only saved goes in `reviews.saved` instead.
 - `event`: `APPROVE`, `REQUEST_CHANGES` or `COMMENT`.
 - `builds.outcome`: `failed`, `error`, `timeout` and `timed` (the page's word for "timed out") count as failed. `held`, `stopped`, `retry`, `skipped` and `cancelled` are not results and are left out of the daily counts. Anything else (`ok`, `finished`, `merged`, ...) counts as ok. `label` and `url` replace the default "issue N" or "PR N" link.
-- `activity`: the last 2 days. `src` is `reviews`, `builder`, `autopilot` or `actions` (the page shows `actions` as "you"). Put up to 30 days in `activityAll` and the "Show the last 7/30 days" button uses it.
+- `activity`: the last 2 days. `src` is `reviews`, `builder`, `autopilot` or `actions` (the page shows `actions` as "you"). Put up to 30 days in `activityAll` and the "Show the last 7/30 days" button uses it. The server keeps `activityAll` for `/api/activity` and doesn't push it to the page with the state. It keeps the newest 5000 rows, cuts `src` at 40 characters and `text` at 1000, and answers with up to 3000 rows, newest first. Without `activityAll` the server reads older lines from the log folders in `paths`. Either way, the 7 and 30 day views show those older rows together with the live `activity` rows, newest first, and a row in both lists shows once. When no row is older than 2 days, the page says so.
 - `stats`: 14 daily rows of `{ day, approve, changes, comment, ok, failed }`. Leave it out and the server works them out from `verdicts` and `builds`.
 
 ## Example

@@ -16,9 +16,10 @@
 // A config flag is optional: without it that part reads BUILDER_CONFIG / REVIEWER_CONFIG or the default file next to its tick.
 // If one part fails to answer, the other still shows, with a card saying which one is broken. Never calls GitHub itself.
 import { spawnSync } from "node:child_process";
+import { lstatSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mergeStates, route } from "./merge.mjs";
+import { isReviewRun, mergeStates, newestReviewRun, route } from "./merge.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PARTS = {
@@ -31,7 +32,7 @@ const own = {};
 const REST = [];
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
-  const m = /^--(builder-config|reviewer-config)(?:=(.*))?$/.exec(argv[i]);
+  const m = REST.some((a) => a !== "--json") ? null : /^--(builder-config|reviewer-config)(?:=(.*))?$/.exec(argv[i]);
   if (!m) { REST.push(argv[i]); continue; }
   own[m[1]] = m[2] ?? argv[++i];
 }
@@ -43,6 +44,30 @@ function call(name, args, timeout) {
 }
 
 const broken = (name, why) => ({ severity: "high", owner: "you", text: `The ${PARTS[name].label.toLowerCase()} part did not answer.`, status: `${why || "no output"}. The other part still works; run "node ${PARTS[name].script.split(String.fromCharCode(92)).join("/")} --json" yourself to see the error.` });
+
+async function showReviewLog(n) {
+  let rc;
+  try { rc = await import("../reviewer/common.mjs"); } catch (e) { console.log(`The reviewer part could not be loaded: ${String(e?.message ?? e).split(/\r?\n/)[0].slice(0, 200)}`); return 1; }
+  const { loadConfig, tailText } = rc;
+  const runsDir = loadConfig(own[PARTS.reviewer.flag]).runsDir;
+  let names = [];
+  try { names = readdirSync(runsDir, { withFileTypes: true }).filter((d) => d.isDirectory() && isReviewRun(d.name, n)).map((d) => d.name); } catch {}
+  const runs = [];
+  for (const name of names) { try { const st = lstatSync(join(runsDir, name, "run.log")); if (st.isFile()) runs.push({ name, t: st.mtimeMs }); } catch {} }
+  const name = newestReviewRun(runs, n);
+  if (!name) { console.log(`No review log for PR ${n} yet (looked in ${runsDir}).`); return 1; }
+  const lines = tailText(join(runsDir, name, "run.log"), 3_000_000).split(/\r?\n/).filter(Boolean).slice(-400);
+  console.log(JSON.stringify({ name: `${name}/run.log`, lines }));
+  return 0;
+}
+
+function showBuilderLog(args) {
+  const r = call("builder", ["log", ...args], 30_000);
+  let j = null; try { j = JSON.parse(r.out); } catch {}
+  if (r.ok && j && typeof j === "object" && Array.isArray(j.lines)) { console.log(r.out); return 0; }
+  console.log(`The builder part could not show that log: ${(r.out || r.err || "it gave no answer").split(/\r?\n/)[0].slice(0, 200)}`);
+  return 1;
+}
 
 // ---- main ----------------------------------------------------------------------------------------------------------------
 {
@@ -62,7 +87,11 @@ const broken = (name, why) => ({ severity: "high", owner: "you", text: `The ${PA
   const plan = route(verb, args);
   if (plan.say) { console.log(plan.say); process.exit(0); }
   if (plan.error) { console.log(plan.error); process.exit(1); }
-  const results = plan.map((p) => ({ ...p, ...call(p.name, p.args, 5 * 60_000) }));
-  console.log(results.map((x) => x.out || x.err || `${x.name} gave no answer`).join(" "));
-  process.exit(results.every((x) => x.ok) ? 0 : 1);
+  if (plan.log === "review") process.exitCode = await showReviewLog(plan.n);
+  else if (plan.log === "builder") process.exitCode = showBuilderLog(plan.args);
+  else {
+    const results = plan.map((p) => ({ ...p, ...call(p.name, p.args, 5 * 60_000) }));
+    console.log(results.map((x) => x.out || x.err || `${x.name} gave no answer`).join(" "));
+    process.exit(results.every((x) => x.ok) ? 0 : 1);
+  }
 }

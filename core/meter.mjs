@@ -16,7 +16,7 @@ process.noDeprecation = true; // on Windows claude runs through the shell; the a
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dataDir, loadRouteConfig } from "./config.mjs";
+import { dataDir, loadRouteConfig, ownClaudeDir } from "./config.mjs";
 import { recordReading } from "./pace.mjs";
 import { providersFor } from './providers.mjs';
 import { readProviderUsage } from './provider-meter.mjs';
@@ -26,7 +26,8 @@ export const readCache = () => { try { return JSON.parse(readFileSync(cacheFile(
 
 // One account: the env points claude at its config folder, and at a long-lived token when tokenEnv names a variable.
 export function probe(account, { timeoutMs = 180_000, claudeCommand = "claude" } = {}) {
-  const env = { ...process.env, CLAUDE_CONFIG_DIR: account.configDir };
+  const env = { ...process.env };
+  if (ownClaudeDir(account.configDir)) env.CLAUDE_CONFIG_DIR = account.configDir;
   if (account.tokenEnv && process.env[account.tokenEnv]) env.CLAUDE_CODE_OAUTH_TOKEN = process.env[account.tokenEnv];
   const args = ["-p", "ok", "--model", "haiku", "--strict-mcp-config", "--setting-sources", "project", "--tools", '""', "--no-session-persistence", "--output-format", "stream-json", "--verbose"];
   return new Promise((resolve) => {

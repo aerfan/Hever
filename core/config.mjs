@@ -60,3 +60,5 @@ export function loadRouteConfig(file) {
   c.roles = { ...c.roles, ...readRoleSettings(c) };
   return c;
 }
+
+export const ownClaudeDir = (dir) => (dir && slash(expand(dir)).replace(/\/+$/, "") !== slash(join(homedir(), ".claude")) ? dir : undefined);

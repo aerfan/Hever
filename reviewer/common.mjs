@@ -25,6 +25,7 @@ export const DEFAULTS = {
   checkouts: {}, // { "owner/name": "~/path/to/a/throwaway/clone" }. Without one the reviewer sees only the diff.
   post: false, // false = dry run: the review is written to a file in the run folder and nothing is posted
   maxParallel: 2,
+  effort: "",
   dataDir: "",
   claudeCommand: "claude",
   router: false, // true: core/route.mjs picks the model and the account from the usage meter
