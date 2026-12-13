@@ -496,7 +496,6 @@ details.hsec[open]{padding-bottom:12px}
   .addf input{flex:1;min-width:0}
   #actTable col.c2{width:70px}
   html{scroll-padding-block:110px calc(84px + env(safe-area-inset-bottom))}
-  html:has(#toast:not([hidden])){scroll-padding-top:calc(115px + 25vh)}
 }
 /* setup (first run) */
 #p-setup{max-width:880px}
@@ -671,9 +670,56 @@ details.more>summary,.md .toc a{font-size:13px}
 .md .toc a{border-radius:8px;background:var(--panel)}
 .setmain{max-width:none}
 .mcard{border:1px solid var(--line2);background:var(--panel);box-shadow:0 1px 2px var(--shadow,transparent)}
+
+.railbtn{display:flex;align-items:center;gap:10px;min-height:34px;padding:6px 10px;border:0;border-radius:8px;background:none;box-shadow:none;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.railbtn:hover{background:var(--raise);color:var(--fg)}.railbtn i.ph{font-size:16px}
+nav a{position:relative}
+@media (min-width:821px){
+  .app.rail{grid-template-columns:64px minmax(0,1fr)}
+  .app.rail nav{padding:18px 10px;align-items:stretch}
+  .app.rail nav .full,.app.rail #brandName,.app.rail .foot,.app.rail .lookq span,.app.rail .railbtn span{display:none}
+  .app.rail .brand{justify-content:center;padding:2px 0 20px}
+  .app.rail nav a,.app.rail .lookq,.app.rail .railbtn{justify-content:center;padding:9px 0}
+  .app.rail nav .cnt{position:absolute;top:2px;right:4px;margin:0;min-width:16px;padding:0 4px;font-size:10px}
+  .app.rail .railbtn i.ph{transform:scaleX(-1)}
+}
+@media (max-width:820px){.railbtn{display:none}}
+.smenu{position:relative}
+.smenu>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer;padding:3px 6px 3px 3px;border-radius:99px;border:1px solid var(--line2);background:var(--panel)}
+.smenu>summary::-webkit-details-marker{display:none}
+.smenu>summary:hover{border-color:var(--line)}
+.smenu>summary i.ph{font-size:13px;color:var(--dim)}
+.smenu .allstate{display:inline-flex!important;flex-wrap:nowrap}
+.smenu .allstate .pill{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.smenu .allstate .dot{margin:0}
+.smenu.none>summary i.ph{display:none}.smenu.none>summary{pointer-events:none}
+.smenu-list{position:absolute;right:0;top:calc(100% + 6px);min-width:190px;display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px var(--shadow,oklch(0 0 0 / .45));z-index:20}
+.smenu-list button{display:flex;align-items:center;gap:9px;justify-content:flex-start;border:0;box-shadow:none;background:none;padding:8px 10px;text-align:left;width:100%}
+.smenu-list button:hover{background:var(--raise)}
+.smenu-list .vsep{display:block!important;width:auto;height:1px;margin:4px 2px;background:var(--line2)}
+.smenu-list .vsep[hidden]{display:none!important}
+#toast{position:fixed;top:16px;right:16px;left:auto;width:min(360px,92vw);flex:none;max-height:40vh;z-index:50;align-items:flex-start;padding:12px 10px 12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 32px var(--shadow,oklch(0 0 0 / .45))}
+#toast .tico{font-size:18px;margin-top:2px;color:var(--info)}
+#toast.ok .tico{color:var(--ok)}#toast.bad .tico{color:var(--bad)}
+#toast>span{padding-top:1px;font-weight:500}
+#toast .x{display:flex;align-items:center;padding:4px 6px;min-height:0;box-shadow:none}
+@media (max-width:820px){#toast{top:max(10px,env(safe-area-inset-top));right:10px}#toast .x,#toast button{min-height:36px}}
+.empty,.skempty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:28px 12px;text-align:center;color:var(--dim);font-size:13.5px}
+.empty::before,.skempty::before{content:"\e4aa";font-family:"Phosphor"!important;font-size:24px;line-height:1;color:var(--dim);opacity:.7}
+td.empty{display:table-cell;text-align:center;padding:28px 12px}
+td.empty::before{display:block;margin:0 auto 8px}
+.lline .empty,.wlist .empty{display:block;padding:4px 0;text-align:left}.lline .empty::before,.wlist .empty::before{content:none}
+#banner{display:flex;align-items:center;gap:10px;padding:7px 40px;font-weight:500;white-space:nowrap;overflow:hidden}
+#banner>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#banner .x{background:none;border:0;box-shadow:none;color:inherit;padding:2px 4px;min-height:0}
+@keyframes sk{0%{background-position:100% 0}100%{background-position:-100% 0}}
+body.loading .page .card{min-height:110px;background:linear-gradient(90deg,var(--panel),var(--raise),var(--panel));background-size:200% 100%;animation:sk 1.2s infinite linear}
+body.loading .page .card>*{visibility:hidden}
+body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius:12px;background:linear-gradient(90deg,var(--panel),var(--raise),var(--panel));background-size:200% 100%;animation:sk 1.2s infinite linear}
+#p-overview #providerSummary{display:none!important}
 </style>
 </head>
-<body>
+<body class="loading">
 <div class="app">
 <nav aria-label="Pages">
   <div class="brand"><span class="lamp" id="lamp"></span><span id="brandName">Pitwall</span></div>
@@ -688,6 +734,7 @@ details.more>summary,.md .toc a{font-size:13px}
   <a href="#settings" data-p="settings"><i class="ph ph-gear-six" aria-hidden="true"></i><span class="full">Settings</span><span class="short">Settings</span></a>
   <a href="#help" data-p="help"><i class="ph ph-question" aria-hidden="true"></i><span class="full">How it works</span><span class="short">Help</span></a>
   <button type="button" class="lookq" id="lookq" data-theme-cycle></button>
+  <button type="button" class="railbtn" id="railBtn" aria-label="Collapse sidebar"><i class="ph ph-sidebar-simple" aria-hidden="true"></i><span>Collapse</span></button>
   <div class="foot" id="foot"></div>
 </nav>
 <main>
@@ -699,13 +746,15 @@ details.more>summary,.md .toc a{font-size:13px}
       <span class="live"><span class="dot" id="liveDot"></span><span id="upd">Loading…</span></span>
     </div>
     <div class="ctl">
-      <span class="allstate" id="allState"></span>
-      <button class="go" id="bResumeAll" data-do="resume:all" hidden>Resume all</button>
-      <button id="bPauseAll" data-do="pause:all" hidden>Pause all</button>
-      <span class="vsep" id="stopSep" hidden></span>
-      <button class="stop ghost" id="bStopAll" data-do="stop:all" hidden>Stop all</button>
+      <details class="smenu" id="smenu"><summary aria-label="Agent status"><span class="allstate" id="allState"></span><i class="ph ph-caret-down" aria-hidden="true"></i></summary>
+        <div class="smenu-list">
+          <button class="go" id="bResumeAll" data-do="resume:all" hidden><i class="ph ph-play" aria-hidden="true"></i>Resume all</button>
+          <button id="bPauseAll" data-do="pause:all" hidden><i class="ph ph-pause" aria-hidden="true"></i>Pause all</button>
+          <span class="vsep" id="stopSep" hidden></span>
+          <button class="stop ghost" id="bStopAll" data-do="stop:all" hidden><i class="ph ph-stop" aria-hidden="true"></i>Stop all</button>
+        </div>
+      </details>
     </div>
-    <div id="toast" hidden></div>
   </header>
   <div class="scroll" id="scroll">
     <div class="control-note" id="controlNote" role="status" hidden></div>
@@ -729,7 +778,7 @@ details.more>summary,.md .toc a{font-size:13px}
       <div class="card"><div class="sh"><h2>Running now</h2><span class="note" id="revRunningCount"></span></div><div id="revRunning" class="list"></div></div>
       <div class="card"><div class="sh"><h2><label for="revPr">Review a pull request</label></h2></div><p id="revReadOnly" class="dim" hidden>Monitoring only. Open the dashboard connected to your review controller to request a review.</p><form class="row addf" id="reviewForm" style="flex-wrap:wrap" onsubmit="return false"><select aria-label="Review repository" id="revRepo" style="max-width:100%" hidden></select><input id="revPr" type="text" style="flex:1 1 180px;min-width:0;width:100%" placeholder="PR number" autocomplete="off"><button type="submit" data-act="review">Queue review</button><span class="dim small" id="revHint" aria-live="polite"></span></form></div>
       <div class="card part"><div class="ph"><h2>Auto reviews</h2><a class="qh" href="#help/auto-reviews" aria-label="How Auto reviews works" title="How Auto reviews works">?</a><span id="revState"></span><span class="dim small" id="revHead"></span></div><div id="revCtl"></div></div>
-      <div class="card"><div class="sh"><h2>Up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a><span class="note">Priority doesn’t skip required checks</span></div><div id="revUp"></div></div>
+      <div class="card"><div class="sh"><h2>Up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a></div><div id="revUp"></div></div>
       <div class="card"><div class="sh"><h2>Review queue</h2></div><div class="list" id="revList"></div>
       </div>
       <div class="card"><div class="sh"><h2>Review history</h2><span class="note" id="verdictsNote">newest first</span></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>PR</th><th>Verdict</th></tr></thead><tbody id="verdicts"></tbody></table></div></div>
@@ -760,7 +809,7 @@ details.more>summary,.md .toc a{font-size:13px}
 
     <section class="page" id="p-follow-up">
       <div class="card"><div class="sh"><h2>Pending pull requests</h2><a class="qh" href="#help/pr-follow-up" aria-label="How PR follow-up works">?</a></div>
-        <p class="dim small">Track open PRs here. This page can’t approve or merge them.</p>
+        <p class="dim small"></p>
         <div class="dim small" id="followSummary"></div><div class="list" id="followRows"></div>
       </div>
       <div class="card" id="followWorkCard" hidden><div class="sh"><h2>Queued follow-ups</h2></div><div class="list" id="followWork"></div></div>
@@ -784,7 +833,7 @@ details.more>summary,.md .toc a{font-size:13px}
     </section>
 
     <section class="page" id="p-activity">
-      <div class="filters" id="filters"></div><p class="dim small">Past events, newest first. See Overview for live progress.</p>
+      <div class="filters" id="filters"></div><p class="dim small"></p>
       <div class="card"><div class="tablewrap"><table id="actTable"><colgroup><col class="c1"><col class="c2"><col></colgroup><tbody id="act"></tbody></table></div><div class="row addf" id="actMore"></div></div>
     </section>
 
@@ -903,6 +952,7 @@ details.more>summary,.md .toc a{font-size:13px}
   </div>
 </main>
 </div>
+<div id="toast" hidden></div>
 <div id="toastLive" class="sr" role="status" aria-live="polite"></div>
 <dialog id="dlg" aria-labelledby="dlgTitle"><div class="row"><b id="dlgTitle">Log</b><span class="sp"></span><button id="dlgClose">Close</button></div><pre id="dlgBody" tabindex="0"></pre></dialog>
 <dialog id="cfm" aria-labelledby="cfmTitle" aria-describedby="cfmText"><b id="cfmTitle"></b><p id="cfmText"></p><ul id="cfmList" hidden></ul><div id="cfmComment" hidden><label class="small dim" for="cfmBody" id="cfmLabel"></label><textarea id="cfmBody" maxlength="500"></textarea></div><div class="err" id="cfmErr" role="alert"></div><div class="row" style="justify-content:flex-end"><button id="cfmNo" autofocus></button><button id="cfmYes"></button></div></dialog>
@@ -971,7 +1021,8 @@ function toast(t, kind = "", undo = null) {
   const e = $("toast");
   e.className = kind; $("toastLive").setAttribute("aria-live", kind === "bad" ? "assertive" : "polite"); $("toastLive").textContent = "";
   setTimeout(() => { $("toastLive").textContent = t; }, 30); // an always-present live region: the text is announced when it changes
-  e.innerHTML = `<span>${esc(t)}</span>${undo ? '<button class="small" id="toastUndo">Undo</button>' : ""}<button class="small x" id="toastX" aria-label="Dismiss">✕</button>`;
+  const ic = kind === "ok" ? "check-circle" : kind === "bad" ? "warning-circle" : "info";
+  e.innerHTML = `<i class="ph ph-${ic} tico" aria-hidden="true"></i><span>${esc(t)}</span>${undo ? '<button class="small" id="toastUndo">Undo</button>' : ""}<button class="small x" id="toastX" aria-label="Dismiss"><i class="ph ph-x" aria-hidden="true"></i></button>`;
   e.hidden = false;
   $("toastX").onclick = () => { e.hidden = true; };
   if (undo) $("toastUndo").onclick = () => { e.hidden = true; undo(); };
@@ -1001,7 +1052,7 @@ function runningNow(part) {
   return [];
 }
 // The words under a switch. Reviews and the builder share the generic ones; the review base and Docker have their own.
-const STATE_HELP = { on: "Can start jobs when limits allow.", paused: "Finishes the job it is on, then starts nothing new.", stopped: "Nothing runs. Any running job was ended." };
+const STATE_HELP = { on: "", paused: "Finishes the current job", stopped: "Nothing runs" };
 const PART_HELP = {
   base: { on: "Keeps the shared review copy fresh.", paused: "Finishes a refresh that is running, then leaves the shared copy as it is.", stopped: "Stops refreshing the shared copy. A refresh that was running was ended." },
   docker: { on: "Starts Docker again if it stops.", paused: "Leaves Docker alone." },
@@ -1051,7 +1102,7 @@ function topControls() {
   const same = !runningNow("all").length && !on.length && notOn.length > 1 && notOn.every((p) => st[p] === st[notOn[0]]);
   V("allState").html = same ? `<span class="pill ${st[notOn[0]] === "stopped" ? "bad" : "warn"}" title="${notOn.map((p) => PART[p]).join(", ")}">All ${esc(st[notOn[0]])}</span>`
     : notOn.length ? notOn.map((p) => `<span class="pill ${st[p] === "stopped" ? "bad" : "warn"}">${switchLabel(p, st[p])} ${esc(st[p])}</span>`).join(" ")
-    : parts.length ? '<span class="pill mute">Switches on</span>' : "";
+    : parts.length ? '<span class="pill ok"><span class="dot g" aria-hidden="true"></span>All running</span>' : "";
   const notes = controlNotes(S);
   $("controlNote").hidden = !notes.length;
   V("controlNote").html = notes.length ? `<div>${notes.map(n => `<div>${esc(n)}</div>`).join("")}</div><a href="#accounts">Limits</a>` : "";
@@ -1063,7 +1114,8 @@ function topControls() {
   const run = runningNow("all");
   set("bStopAll", stoppable.length > 0, run.length ? "Ends what is running now: " + run.join(", ") : "Nothing is running; this keeps everything off");
   $("stopSep").hidden = !stoppable.length;
-  $("bStopAll").textContent = run.length ? "Stop all…" : "Stop all";
+  $("bStopAll").innerHTML = '<i class="ph ph-stop" aria-hidden="true"></i>' + (run.length ? "Stop all…" : "Stop all");
+  $("smenu")?.classList?.toggle("none", !on.length && !manual.length && !stoppable.length);
 }
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
@@ -1146,7 +1198,7 @@ function overview(x) {
   $("needsNote").textContent = nl.length ? `${nl.length} open` : "";
   V("needs").html = nl.length ? nl.map(card).join("")
     : nolive ? `<div class="allgood stale">${ICON.warn}<span>Can't tell right now: the page is not live.</span></div>`
-    : `<div class="allgood">${ICON.ok}<span>No action needed right now.</span><span class="dim">checked ${hm(x.at ?? S.servedAt)}</span></div>`;
+    : `<div class="allgood">${ICON.ok}<span>All clear</span><span class="dim">checked ${hm(x.at ?? S.servedAt)}</span></div>`;
   $("needsMore").hidden = !qt.length;
   $("needsMoreSum").textContent = `${qt.length} more: fixing itself or waiting`;
   V("needsQuiet").html = qt.map(card).join("");
@@ -1157,7 +1209,7 @@ function overview(x) {
   V("meters").html = ac.map((a) => a.usageError ? tile("Claude " + a.key, '<span class="pill mute">not read</span>', "usage could not be read")
       : tile("Claude " + a.key, `<span class="pill ${tone(a.fiveHour)}">5 h ${pc(a.fiveHour)}</span> <span class="pill ${tone(a.week)}">week ${pc(a.week)}</span>`, `5 h resets ${a.fiveResets ? hm(a.fiveResets) : "?"} · week resets ${a.weekResets ? when(a.weekResets) : "?"}`)).join("")
     + (cx ? tile("Codex", `<span class="pill ${tone(cx.week)}">week ${pc(cx.week)}</span>`, `week resets ${cx.weekResets ? when(cx.weekResets) : "?"}`) : "")
-    || '<div class="empty">No reading yet.</div>';
+    || '<div class="empty">No reading yet</div>';
 
   const h = [], st = S.stack, k = x.keeper, ph = S.phone;
   if (!S.demo && !S.setup) h.push(["Brain", S.stale ? "r" : x.at ? "g" : "a", S.stale ? "not answering" : x.at ? "answered " + hm(x.at) : "waiting"]);
@@ -1181,7 +1233,7 @@ function overview(x) {
   const chips = `<div class="chips">${sorted.map(([n, c, t, url]) => { const w = safeUrl(url); return w && !pcOnly(w) ? `<a class="chip" href="${esc(w)}" target="_blank" rel="noopener" style="color:var(--fg)">${dot(c)}${esc(n)} <span class="t">${esc(t)} ↗</span></a>` : `<span class="chip">${dot(c)}${esc(n)} <span class="t">${esc(t)}${w ? " (PC only)" : ""}</span></span>`; }).join("")}</div>`;
   const wasOpen = $("health").querySelector("details")?.open;
   // Never a green all-clear while the page is not live: the checks are old news.
-  V("health").html = !h.length ? `<div class="empty">No health checks reported.</div>`
+  V("health").html = !h.length ? `<div class="empty">No checks yet</div>`
     : h.every((c) => c[1] === "g") ? `<details class="hz"${wasOpen ? " open" : ""}><summary class="chip">${dot(nolive ? "a" : "g")}${nolive ? `Last known: all ${h.length} checks were OK` : `All ${h.length} checks OK`}<span class="t"></span></summary>${chips}</details>`
     : chips;
 
@@ -1251,7 +1303,7 @@ function reviewSelector() {
     select.dataset.signature = signature;
   }
   $("revPr").placeholder = catalog ? "PR number or GitHub URL" : "PR number";
-  $("revHint").textContent = catalog ? "Adds this PR to Up next. Reviews start when a slot is free." : "Enter a PR number from the default repository.";
+  $("revHint").textContent = catalog ? "Adds this PR to Up next. Reviews start when a slot is free." : "";
 }
 // Prefer observed counts. Never present elapsed time as completed work.
 function workMeter(t, elapsed, typical) {
@@ -1343,8 +1395,8 @@ function reviews(x) {
   const prs = S.watcher?.prs ?? [];
   const running = prs.filter(p=>p.status==="active");
   $("revRunningCount").textContent = running.length ? String(running.length) : "";
-  V("revRunning").html = running.map(reviewRow).join("") || '<div class="empty">No review running.</div>';
-  V("revList").html = prs.filter(p=>p.status!=="active" && (!S.reviewCatalog || !p.priority)).map(reviewRow).join("") || '<div class="empty">No other reviews waiting.</div>';
+  V("revRunning").html = running.map(reviewRow).join("") || '<div class="empty">Nothing running</div>';
+  V("revList").html = prs.filter(p=>p.status!=="active" && (!S.reviewCatalog || !p.priority)).map(reviewRow).join("") || '<div class="empty">Nothing waiting</div>';
   upNext("review");
   let t = "", last = "";
   const again = new Set();
@@ -1356,7 +1408,7 @@ function reviews(x) {
       : ev === "REQUEST_CHANGES" ? "changes requested" : ev === "APPROVE" ? "approved" : ev.toLowerCase();
     t += `<tr><td class="t">${hm(v.t)}</td><td>${prL(v.n, v.repo)}${repoOf(v.repo) !== repoOf(null) ? ` <span class="dim small">${esc(repoOf(v.repo))}</span>` : ""}</td><td><span class="pill ${cls}">${esc(text)}</span>${!S.monitoring && /^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") && Number.isInteger(v.n) && !again.has(v.repo + "#" + v.n) && again.add(v.repo + "#" + v.n) ? ` <button class="small" data-do="review:${esc(v.repo + "#" + v.n)}" title="Review this PR again, even if its latest commit was already reviewed">Review again</button>` : ""}</td></tr>`;
   }
-  V("verdicts").html = t || `<tr><td colspan="3" class="empty">No review history yet.</td></tr>`;
+  V("verdicts").html = t || `<tr><td colspan="3" class="empty">No reviews yet</td></tr>`;
 }
 const isPrWork = j => ["merge", "fix", "finish", "held"].includes(j?.kind);
 function followStatus(p) {
@@ -1403,7 +1455,7 @@ function followUp() {
       (p.base ? 'Target: ' + esc(p.base) + ' · ' : '') + esc(unique[0] ?? p.reason ?? "") + '</div>' +
       (unique.length > 1 ? '<details><summary class="small dim">View checks and blockers</summary><div class="sub">' + unique.slice(1).map(esc).join(" · ") + '</div></details>' : '') +
       progressNote(p) + (p.localNote && !p.progress ? '<div class="sub">Latest update: ' + esc(p.localNote) + '</div>' : '') + '</div></div>';
-  }).join("") || (f.available ? '<div class="empty">No PRs in the last snapshot.</div>' : "");
+  }).join("") || (f.available ? '<div class="empty">No open PRs</div>' : "");
   const d = S.builderDetail ?? {}, tracked = (S.buildQueue ?? []).filter(isPrWork);
   const running = isPrWork(d.job) ? jobRow(d.job) : "";
   const planned = (tracked.length ? tracked : (d.queue ?? []).filter(isPrWork)).map(j =>
@@ -1431,7 +1483,7 @@ function builder(x) {
   $("bldHead").textContent = `${work}${b.pausedUntil && !c.quotaLimited ? " · New jobs paused until " + b.pausedUntil + " " + UI.tzLabel : ""}${b.capped ? `, ${b.capped.starts} of ${b.capped.max} job starts used in 24 h: the next can start at ${b.capped.freesAt}` : ""} · ${b.eligible == null ? "Eligibility not checked" : plural(b.eligible, "eligible issue")}`;
   V("bldCtl").html = ctl("builder") + (S.builderChecks?.length ? '<h3>Local changes awaiting publication</h3><div class="list" aria-label="Prepared changes">'+S.builderChecks.map(x=>'<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><strong>Issue #'+esc(x.n)+'</strong><div class="sub">'+esc(x.phase)+'</div>'+(x.by?'<details class="more"><summary>Models</summary>'+esc([x.by,x.checker].filter(Boolean).join(" → "))+'</details>':"")+'</div></div>').join("")+'</div>' : "");
   $("bldNoteRow").hidden = !d.job;
-  V("bldJob").html = isPrWork(job) ? '<div class="empty">Working on an open pull request. <a href="#follow-up">See PR follow-up</a>.</div>' : job ? jobRow(job) : local ? `<div class="empty">${esc(local)}${d.localWork.state==="running" ? jobMeter({...d.localWork,kind:"build"}) : ""}</div>` : c.state === "paused" ? `<div class="empty">No active job. New starts are paused.</div>` : `<div class="empty">No active issue build. Check PR follow-up for work on existing changes.</div>`;
+  V("bldJob").html = isPrWork(job) ? '<div class="empty">Working on an open pull request. <a href="#follow-up">See PR follow-up</a>.</div>' : job ? jobRow(job) : local ? `<div class="empty">${esc(local)}${d.localWork.state==="running" ? jobMeter({...d.localWork,kind:"build"}) : ""}</div>` : c.state === "paused" ? `<div class="empty">Paused</div>` : `<div class="empty">Nothing building</div>`;
   V("bldProgress").html = progressSummary();
   V("bldQueue").html = S.upNext ? "" : b.buildFirst?.length ? "Picked first: " + b.buildFirst.map((n) => isL(n)).join(", ") : "";
   // The builder's own order from its last check.
@@ -1443,7 +1495,7 @@ function builder(x) {
   $("bldNext").closest(".card").hidden = !!S.buildQueue && !(d.skipped ?? []).length;
   V("bldNext").html = q.slice(0, 8).map((j, i) => `<div class="item"><span class="pill ${j.kind === "build" ? "mute" : "info"}">${i + 1}. ${esc(j.kind)}</span><div><div class="title2" title="${esc(j.title ?? "")}">${j.kind === "build" ? isL(j.target) : prL(j.target)} ${esc(j.title ?? "")}</div><div class="sub">${first.includes(j.target) ? "you asked for it first · " : ""}${esc(j.why ?? "")}</div></div><span>${j.kind === "build" ? doNextBtn("build", { n: j.target }) : ""}</span></div>`).join("")
     + (q.length > 8 ? `<div class="small dim" style="padding-top:8px">and ${plural(q.length - 8, "more issue")} after these</div>` : "")
-    || `<div class="empty">Nothing waiting. Eligible issues appear after a successful check.</div>`;
+    || `<div class="empty">Nothing waiting</div>`;
   skips(d.skipped ?? []);
   issueSync();
   upNext("build");
@@ -1454,7 +1506,7 @@ function builder(x) {
     const tone = bad ? "bad" : r.outcome === "held" ? "warn" : r.outcome === "nothing" ? "mute" : "ok";
     t += `<tr><td class="t">${hm(r.t)}</td><td>${esc(r.kind)} ${r.label ? lk(r.url, esc(r.label)) : r.kind === "build" ? isL(r.target) : prL(r.target)}${r.note ? `<div class="dim small" title="${esc(r.note)}">${esc(tidy(r.note).slice(0, 180))}</div>` : ""}</td><td><span class="pill ${tone}">${esc(OUT[r.outcome] ?? r.outcome)}</span></td><td class="t">${r.minutes != null ? r.minutes + " min" : ""}</td></tr>`;
   }
-  V("bldRecent").html = t || `<tr><td colspan="4" class="empty">No jobs yet.</td></tr>`;
+  V("bldRecent").html = t || `<tr><td colspan="4" class="empty">No jobs yet</td></tr>`;
   V("baseState").html = statePill(S.control?.base?.state); $("baseLine").textContent = `${S.base?.status ?? "?"}${S.base?.at ? " · " + S.base.at : ""}`; V("baseCtl").html = ctl("base");
   V("dockState").html = statePill(S.control?.docker?.state) + ` <span class="dim small">Docker is ${esc(S.docker ?? "?")}</span>`; V("dockCtl").html = ctl("docker", false);
   $("baseState").closest(".card").hidden = !S.control?.base; $("dockState").closest(".card").hidden = !S.control?.docker; // parts this brain doesn't have
@@ -1469,7 +1521,7 @@ function orCard(u, p, v) {
   const L = { ...OR_LABELS, ...(v?.labels ?? {}) }, lab = (k) => [esc(L[k]?.[0] ?? OR_LABELS[k][0]), esc(L[k]?.[1] ?? OR_LABELS[k][1])];
   const head = `<div class="row"><h2>OpenRouter</h2>${qh("accounts-and-limits", "limits")}<span class="pill ${p?.on === "off" ? "warn" : "mute"}">${p?.on === "off" ? "off" : esc(L.tag)}</span></div>`;
   const left = `<div style="font:600 26px Inter,system-ui,sans-serif;margin-top:6px;font-variant-numeric:tabular-nums">$${u.openrouter?.remainingUsd?.toFixed(2) ?? "?"} <span class="small dim" style="font-weight:400">credit left</span></div>`;
-  if (hidesLimits()) return `<div class="card acct">${head}${left}<div class="small dim">Choose its roles in <a href="#settings">Who does what</a>.</div></div>`;
+  if (hidesLimits()) return `<div class="card acct">${head}${left}</div>`;
   if (!p || !v) return `<div class="card acct">${head}<div class="small dim">${esc(L.short)}</div>${left}</div>`;
   const tog = (k, label, sub) => `<div class="set"><div><span>${label}</span><div class="sub">${sub}</div></div><div class="seg sw" role="radiogroup" aria-label="${label}">${["on", "off"].map((o) => `<button class="${p[k] === o ? "sel " + (o === "on" ? "on" : "stopped") : ""}" role="radio" aria-checked="${p[k] === o}" data-set2="route.openrouter.${k}:${o}">${o === "on" ? "On" : "Off"}</button>`).join("")}</div></div>`;
   const sel = (k, opts, label, sub) => `<div class="set"><div><label for="or-${k}">${label}</label><div class="sub">${sub}</div></div><select id="or-${k}" data-set="route.openrouter.${k}">${["auto", ...opts].map((o) => `<option value="${esc(o)}" ${p[k] === o ? "selected" : ""}>${o === "auto" ? "Auto (list order)" : esc(o)}</option>`).join("")}</select></div>`;
@@ -1500,7 +1552,7 @@ function accounts(x) {
       <div class="small dim">${a.email ? esc(a.email) + " · " : ""}${(a.doingNow ?? []).length ? "doing: " + esc(a.doingNow.join(", ")) : "idle"}</div>
       ${a.usageError ? `<div class="small" style="color:var(--bad)">Usage not readable: ${esc(a.usageError)}</div>` : ""}
       ${lbar("5 h", a.usageError ? null : a.fiveHour, p.fiveCap, a.fiveResets)}${lbar("Week", a.usageError ? null : a.week, p.weekCap, a.weekResets)}
-      ${hidesLimits() ? '<div class="small dim" style="margin-top:12px">Choose its roles in <a href="#settings">Who does what</a>.</div>' : `<div class="row" style="margin-top:12px"><div class="seg cap" role="group" aria-label="Claude ${esc(a.key)} mode">${["auto", "prefer", "avoid", "off"].map((m) => `<button class="${m === p.mode ? "sel" : ""}" data-set2="route.${esc(a.key)}.mode:${m}" aria-pressed="${m === p.mode}" title="${HELP[m]}">${m}</button>`).join("")}</div><span class="small dim">${HELP[p.mode]}</span></div>
+      ${hidesLimits() ? '' : `<div class="row" style="margin-top:12px"><div class="seg cap" role="group" aria-label="Claude ${esc(a.key)} mode">${["auto", "prefer", "avoid", "off"].map((m) => `<button class="${m === p.mode ? "sel" : ""}" data-set2="route.${esc(a.key)}.mode:${m}" aria-pressed="${m === p.mode}" title="${HELP[m]}">${m}</button>`).join("")}</div><span class="small dim">${HELP[p.mode]}</span></div>
       <div class="row" style="gap:8px 18px">${step(`route.${a.key}.weekCap`, p.weekCap, 50, 100, "Weekly cap")}${step(`route.${a.key}.fiveCap`, p.fiveCap, 50, 100, "5 h cap")}</div>`}
       ${a.loginExpires ? `<div class="small dim">Token valid until ${esc(a.loginExpires)}</div>` : ""}${fix}</div>`;
   };
@@ -1509,13 +1561,13 @@ function accounts(x) {
     + (u ? (u.codex == null ? "" : (() => { const x = u.codex, out = /credits_depleted/.test(x.blocked ?? ""); return `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">second look</span><span class="sp"></span>${dot(out ? "r" : "g")}<span class="small dim">${out ? "out of credits" : "signed in"}</span>${refreshBtn()}</div>
       <div class="small dim">${x.plan ? esc(x.plan[0].toUpperCase() + x.plan.slice(1)) + " plan · " : ""}${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cxCap, x.weekResets)}${cxExtra(x)}
-      ${hidesLimits() ? "" : `<div style="margin-top:12px">${Number.isFinite(cxRule) ? step("rule.reviewer.codex.weekCap", cxCap, 0, 100, "Weekly cap") : step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}${hidesLimits() ? '<div class="small dim" style="margin-top:12px">Choose its roles in <a href="#settings">Who does what</a>.</div>' : ""}</div>`; })())
+      ${hidesLimits() ? "" : `<div style="margin-top:12px">${Number.isFinite(cxRule) ? step("rule.reviewer.codex.weekCap", cxCap, 0, 100, "Weekly cap") : step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}${hidesLimits() ? '' : ""}</div>`; })())
     + (u?.agy == null ? "" : (() => { const x = u.agy, cap = Number(S.rules?.values?.["reviewer.fallback.agyWeekCap"] ?? S.rules?.values?.["reviewer.fallback.weekCap"] ?? 90); return `<div class="card acct"><div class="row"><h2>Antigravity</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">fallback</span><span class="sp"></span>${dot("g")}<span class="small dim">signed in</span>${refreshBtn()}</div>
       <div class="small dim">Gemini models · ${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cap, x.weekResets)}
-      <div class="small dim" style="margin-top:12px">Reviews only when Claude and the providers before it are full. Change it in <a href="#settings">Settings</a>.</div></div>`; })())
+      </div>`; })())
     + orCard(u, pf.openrouter, S.openrouter) : "")
-    : `<div class="empty">No provider usage has been reported yet.</div>`;
+    : `<div class="empty">No usage yet</div>`;
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
   $("limitDecisions").hidden = !$("limitDecisions").childElementCount;
   const hist = x.usageHistory ?? [];
@@ -1526,7 +1578,7 @@ function accounts(x) {
   $("routing").hidden = hidePicks;
   $("routingCard").hidden = (hidePicks && !!S.monitoring) || (hidesLimits() && !S.demo && !S.usage?.canRefresh);
   $("readRow").hidden = !!S.monitoring;
-  V("routing").html = (rt.picks ?? []).map((k) => `<div class="row" style="padding:4px 0">${esc(k.text)} <span class="pill mute">${esc(k.model ?? "?")}</span></div>`).join("") + (rt.isDefault === false ? '<div class="small dim" style="margin-top:4px">Steering is on: a mode or cap differs from its default.</div>' : "") || '<div class="empty">No routing answer.</div>';
+  V("routing").html = (rt.picks ?? []).map((k) => `<div class="row" style="padding:4px 0">${esc(k.text)} <span class="pill mute">${esc(k.model ?? "?")}</span></div>`).join("") + (rt.isDefault === false ? '<div class="small dim" style="margin-top:4px">Custom routing</div>' : "") || '<div class="empty">No answer</div>';
   const m = u ? Math.round((Date.now() - Date.parse(u.at)) / 60000) : null;
   $("readAge").textContent = `${Number.isFinite(m) ? "Usage last checked " + ago(m) + "." : "Usage check time unavailable."}`;
 }
@@ -1699,7 +1751,7 @@ function rulesPage() {
     const rows = cat.filter((r) => secName(r) === n && !isDep(r) && ruleVis(r));
     if (!rows.length) return "";
     return `<section class="msec"><div class="ml"><h3>${esc(SEC_TITLE[n] ?? n)}</h3>${SEC_DESC[n] ? `<p>${esc(SEC_DESC[n])}</p>` : ""}</div><div class="mr">${rows.map((r) => mCardDeps(r)).join("")}</div></section>`;
-  }).join("") || '<div class="empty">Nothing to set here.</div>';
+  }).join("") || '<div class="empty">Nothing here</div>';
 }
 async function resetAll() {
   const cat = (S.rules?.catalog ?? []).filter((r) => r.key), changed = cat.filter(ruleChanged);
@@ -1726,7 +1778,7 @@ function lookBtn() {
 }
 function lookCard() {
   const cur = document.documentElement.dataset.theme || "dark";
-  V("look").html = `<div class="sh"><h2>Look</h2><span class="note">this browser only</span></div><div class="tg" style="border-top:0;padding-top:4px"><div><div class="lb2">Colours</div><div class="sub">Dark is easy on the eyes at night. Light is easier to read in a bright room.</div></div><div class="ctl"><span class="seg" role="radiogroup" aria-label="Colours">${Object.entries(THEMES).map(([k, l]) => `<button class="${cur === k ? "sel" : ""}" role="radio" aria-checked="${cur === k}" data-theme-set="${k}">${l}</button>`).join("")}</span></div></div><div class="tg"><div><div class="lb2">Clock</div><div class="sub">How times are shown, like 10:47 PM or 22:47.</div></div><div class="ctl"><span class="seg" role="radiogroup" aria-label="Clock">${[["12", "12 hour"], ["24", "24 hour"]].map(([k, l]) => `<button class="${clock12() === (k === "12") ? "sel" : ""}" role="radio" aria-checked="${clock12() === (k === "12")}" data-clock-set="${k}">${l}</button>`).join("")}</span></div></div>`;
+  V("look").html = `<div class="sh"><h2>Look</h2><span class="note">this browser only</span></div><div class="tg" style="border-top:0;padding-top:4px"><div><div class="lb2">Colours</div><div class="sub"></div></div><div class="ctl"><span class="seg" role="radiogroup" aria-label="Colours">${Object.entries(THEMES).map(([k, l]) => `<button class="${cur === k ? "sel" : ""}" role="radio" aria-checked="${cur === k}" data-theme-set="${k}">${l}</button>`).join("")}</span></div></div><div class="tg"><div><div class="lb2">Clock</div><div class="sub">How times are shown, like 10:47 PM or 22:47.</div></div><div class="ctl"><span class="seg" role="radiogroup" aria-label="Clock">${[["12", "12 hour"], ["24", "24 hour"]].map(([k, l]) => `<button class="${clock12() === (k === "12") ? "sel" : ""}" role="radio" aria-checked="${clock12() === (k === "12")}" data-clock-set="${k}">${l}</button>`).join("")}</span></div></div>`;
 }
 // Provider routing: role choices and public inventory from the brain; executable configuration never reaches the page.
 const PROVIDER_ROLES = { builder: ["Builder", "Builds and fixes"], reviewer: ["Reviewer", "PR reviews"], quick: ["Quick", "Short tasks"], live: ["Live", "Interactive sessions"] };
@@ -1793,10 +1845,10 @@ function providerRoutingView() {
     return `<div class="set provider-role"><div><label for="provider-${role}">${label}</label><div class="sub">${help}. ${fixed ? "Use this provider and model." : "Auto checks tools, model capabilities and usage limits."}</div><div class="sub" id="provider-${role}-auto" title="${esc(r.auto?.why ?? "")}">${esc(providerRoleExample(role, r, data))}</div></div><select id="provider-${role}" data-set="${key}.pick" aria-describedby="provider-${role}-auto"${providers.length ? "" : " disabled"}>${opts.map((o) => `<option value="${esc(o.value)}"${pick === o.value ? " selected" : ""}${o.disabled ? " disabled" : ""}>${esc(o.label)}</option>`).join("")}</select></div>`
       + (fixed ? `<div class="provider-fallback"><div><span>Fall back to Auto</span><div class="sub">${r.fallbackToAuto ? "On: Auto can choose another provider if this choice is unavailable." : "Off: wait if this provider or model is unavailable."}</div></div><button class="tsw" role="switch" aria-label="${label}: fall back to Auto" aria-checked="${!!r.fallbackToAuto}" data-set2="${key}.fallbackToAuto:${r.fallbackToAuto ? "off" : "on"}"><span class="knob"></span></button></div>` : "");
   }).join("");
-  const inventory = providers.length ? `<table class="provider-table"><caption class="sr">Configured providers, model tiers and available room</caption><thead><tr><th scope="col">Provider</th><th scope="col">Models and tiers</th><th scope="col">Room</th></tr></thead><tbody>${providers.map((p) => `<tr><th scope="row">${esc(p.label ?? p.id)}<div class="sub">${(p.tools ?? []).length ? "Tools: " + esc(p.tools.join(", ")) : "No extra tools"}</div></th><td>${(p.models ?? []).map((m) => `<span class="provider-model">${esc(m.id)} <span class="pill mute">Tier ${esc(m.tier)}</span></span>`).join("")}</td><td>${esc(p.room ?? "Unknown")}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">No providers configured yet.</div>';
+  const inventory = providers.length ? `<table class="provider-table"><caption class="sr">Configured providers, model tiers and available room</caption><thead><tr><th scope="col">Provider</th><th scope="col">Models and tiers</th><th scope="col">Room</th></tr></thead><tbody>${providers.map((p) => `<tr><th scope="row">${esc(p.label ?? p.id)}<div class="sub">${(p.tools ?? []).length ? "Tools: " + esc(p.tools.join(", ")) : "No extra tools"}</div></th><td>${(p.models ?? []).map((m) => `<span class="provider-model">${esc(m.id)} <span class="pill mute">Tier ${esc(m.tier)}</span></span>`).join("")}</td><td>${esc(p.room ?? "Unknown")}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">No providers</div>';
   const why = data.decisions ? `<div class="sh" style="margin-top:20px"><h3>How Pitwall chooses models</h3><span class="note">Select a task to compare providers</span></div>${decisionsBlock(data.decisions, false)}` : "";
   const intro = ro ? "Pitwall chooses a model based on task requirements and remaining capacity." : "Auto considers every configured provider. Fixed choices wait unless you turn on fallback.";
-  V("providerSettings").html = `<div class="sh"><h2>Who does what</h2><span class="note">${ro ? "selected automatically" : "takes effect on the next job"}</span></div><div class="small dim">${intro}</div>${data.error ? `<div class="rerr" role="status">${esc(data.error)}</div>` : ""}${rows}${why}<div class="sh" style="margin-top:20px"><h3>Configured providers</h3><span class="note">read only</span></div><div class="small dim">Examples use local settings. Actual jobs may need different tools or models.</div>${inventory}`;
+  V("providerSettings").html = `<div class="sh"><h2>Who does what</h2><span class="note">${ro ? "selected automatically" : "takes effect on the next job"}</span></div><div class="small dim">${intro}</div>${data.error ? `<div class="rerr" role="status">${esc(data.error)}</div>` : ""}${rows}${why}<div class="sh" style="margin-top:20px"><h3>Configured providers</h3><span class="note">read only</span></div><div class="small dim"></div>${inventory}`;
 }
 function settings() {
   if (document.activeElement?.matches?.("input,textarea,select") && document.activeElement.closest("#settings")) return;
@@ -1820,7 +1872,7 @@ function settings() {
     + sel("builder.model", M, "Claude for builds and fixes", "Used for building issues and fixing review threads")
     + sel("builder.mergeModel", M, "Claude for merges", "Used for merge jobs");
   const ph = S.phone ?? {};
-  V("where").html = (isLocal() && !S.demo ? `<div class="set"><div>Setup<div class="sub">Change repositories, preview a build or manage automation.</div></div><a class="btn" href="#setup">Open setup</a></div>` : "") + `<div class="set"><div>On this PC<div class="sub">http://127.0.0.1:${esc(S.extra?.port ?? 47800)}</div></div><span class="pill ok">on</span></div>`
+  V("where").html = (isLocal() && !S.demo ? `<div class="set"><div>Setup<div class="sub">Repos and automation</div></div><a class="btn" href="#setup">Open setup</a></div>` : "") + `<div class="set"><div>On this PC<div class="sub">http://127.0.0.1:${esc(S.extra?.port ?? 47800)}</div></div><span class="pill ok">on</span></div>`
     + `<div class="set"><div>On your phone (Tailscale, your devices only)<div class="sub">${esc(ph.url ?? "not listening")}${ph.why ? " · " + esc(ph.why) : ""}</div></div><span class="pill ${ph.state === "ok" ? "ok" : ph.state === "fallback" ? "warn" : "bad"}">${esc(ph.state ?? "?")}</span></div>`;
 }
 
@@ -1843,6 +1895,7 @@ function render() {
     if (location.hash !== "#setup") { location.hash = "#setup"; return; }
     $("upd").textContent = "Not set up yet"; $("liveDot").className = "dot a";
     if (!SU && !suLoading) loadSetup(false); else if (!SU) setupPage();
+    document.body.classList.remove("loading");
     return;
   }
   try { topControls(); } catch (e) { console.error(e); }
@@ -1852,8 +1905,7 @@ function render() {
   $("liveDot").className = "dot " + (nolive ? "a" : "g");
   // Not live: say so at the top, dim the page, and never show a green all-clear.
   document.body.classList.toggle("notlive", nolive);
-  $("banner").hidden = !nolive;
-  if (nolive) $("banner").textContent = `Not live: last update ${hm(lastOk)} ${UI.tzLabel}.${offline ? " The panel server is not answering." : S.stale ? " The agents' controller is not answering." : ""} Trying again…`;
+  banner(nolive ? `${offline ? "Panel offline" : S.stale ? "Controller not answering" : "Not live"} · last update ${hm(lastOk)} · retrying` : "", nolive ? (offline ? "offline" : "stale") : "");
   const nl = (S.needsYou ?? []).filter((n) => !quiet(n)), high = nl.some((n) => n.severity === "high");
   const nb = $("navNeeds"); nb.hidden = !nl.length; nb.textContent = nl.length; nb.className = "cnt " + (high ? "bad" : "warn"); nb.setAttribute("aria-label", `${nl.length} need${nl.length === 1 ? "s" : ""} you`);
   $("lamp").style.background = nolive ? "var(--warn)" : high ? "var(--bad)" : nl.length ? "var(--warn)" : "var(--ok)";
@@ -1865,6 +1917,15 @@ function render() {
     settings: [settingsNav, providerRoutingView, settings, rulesPage, lookCard],
   };
   for (const f of views[route().p] ?? []) { try { f(x); } catch (e) { console.error(f.name, e); } }
+  document.body.classList.remove("loading");
+}
+let bannerShut = "";
+function banner(text, key) {
+  const b = $("banner");
+  if (!text || bannerShut === key) { b.hidden = true; if (!text) bannerShut = ""; return; }
+  b.hidden = false;
+  b.innerHTML = `<i class="ph ph-warning" aria-hidden="true"></i><span>${esc(text)}</span><button type="button" class="x" aria-label="Dismiss"><i class="ph ph-x" aria-hidden="true"></i></button>`;
+  b.querySelector(".x").onclick = () => { bannerShut = key; b.hidden = true; };
 }
 // The tab title carries how many things need you: "(2) Pitwall".
 function setTitle() {
@@ -1936,6 +1997,19 @@ function show(keepScroll) {
   if (!keepScroll) { $("scroll").scrollTop = 0; scrollTo(0, 0); if (p === "help" && helpState.loaded) helpScroll(); }
 }
 addEventListener("hashchange", () => { show(); if (S) render(); }); show();
+function railSet(on) {
+  document.querySelector(".app").classList.toggle("rail", on);
+  const b = $("railBtn"); b.setAttribute("aria-label", on ? "Expand sidebar" : "Collapse sidebar"); b.title = on ? "Expand sidebar" : "Collapse sidebar";
+  b.querySelector("span").textContent = on ? "Expand" : "Collapse";
+}
+document.querySelectorAll("nav a").forEach((a) => { const f = a.querySelector(".full"); if (f) a.title = f.textContent; });
+railSet(localStorage.getItem("pitwall-rail") === "1");
+$("railBtn").onclick = () => { const on = !document.querySelector(".app").classList.contains("rail"); localStorage.setItem("pitwall-rail", on ? "1" : "0"); railSet(on); };
+document.addEventListener("click", (ev) => {
+  const m = $("smenu"); if (!m.open) return;
+  if (!m.contains(ev.target) || ev.target.closest(".smenu-list button")) setTimeout(() => { m.open = false; }, 0);
+});
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("smenu").open) { $("smenu").open = false; $("smenu").querySelector("summary").focus(); } });
 
 // Preserve the confirmed switch state until the controller reads it back. Only settings use optimistic edits.
 let queue = Promise.resolve(), pendingN = 0;
@@ -2074,7 +2148,7 @@ function upNext(kind) {
   if (typing) return; // the 5-second refresh would wipe the number being typed
   if (kind === "build" && S?.buildQueue) return buildQueueView();
   const box = $(kind === "build" ? "bldUp" : "revUp");
-  if (kind === "build") { $("bldUpH").textContent = "Up next"; $("bldUpNote").textContent = "builds you picked, in your order"; }
+  if (kind === "build") { $("bldUpH").textContent = "Up next"; $("bldUpNote").textContent = "in your order"; }
   box.closest(".card").hidden = !S?.upNext;
   if (!S?.upNext) return;
   const L = unList(kind), last = L.length - 1;
@@ -2090,7 +2164,7 @@ function upNext(kind) {
   }
   put(box, L.length ? L.map((u, i) => `<div class="skrow unrow" draggable="true" data-drag="${kind}:${u.n}"><span class="ungrip" aria-hidden="true" title="Drag to move">⠿</span><span class="qn">${i + 1}</span><div class="skmain"><div class="t" title="${esc(u.title ?? "")}">${kind === "build" ? isL(u.n) : prL(u.n, u.repo) + repoTag(u.repo)}${u.title ? " · " + esc(u.title) : ""}</div><div class="skline"${isStuck(u) ? ' style="color:var(--warn)"' : ""}>${esc(u.why ?? "")}</div></div>`
     + `<div class="skact">${unPos(kind, u.n, i, L.length)}<button class="small" data-un="up:${kind}:${u.n}" aria-label="Move ${u.n} up"${i === 0 ? " disabled" : ""}>↑</button><button class="small" data-un="down:${kind}:${u.n}" aria-label="Move ${u.n} down"${i === last ? " disabled" : ""}>↓</button><button class="small ghost" data-un="x:${kind}:${u.n}" aria-label="Remove ${u.n} from Up next" title="Remove from Up next">✕</button></div></div>`).join("")
-    : `<div class="skempty">Nothing picked. Press Do next on any ${kind === "build" ? "issue" : "PR waiting for review"} to put it here.</div>`);
+    : `<div class="skempty">Nothing queued</div>`);
 }
 function unSet(kind, nums) { // optimistic: the page shows the new order at once; the brain's answer follows
   const key = kind === "build" ? "buildFirst" : "reviewFirst", by = new Map(unList(kind).map((u) => [u.n, u]));
@@ -2450,7 +2524,7 @@ let pollTimer = 0;
 async function poll() {
   clearTimeout(pollTimer);
   try { const r = await fetch("/api/state"); if (!r.ok) throw new Error("state " + r.status); accept(await r.json()); }
-  catch { if (!S) { $("loadErr").hidden = false; $("upd").textContent = "Not connected"; $("liveDot").className = "dot r"; pollTimer = setTimeout(poll, 5000); } }
+  catch { if (!S) { document.body.classList.remove("loading"); $("loadErr").hidden = false; $("upd").textContent = "Not connected"; $("liveDot").className = "dot r"; pollTimer = setTimeout(poll, 5000); } }
 }
 $("retryBtn").onclick = () => { $("upd").textContent = "Loading…"; poll(); };
 // Every 10 s: re-evaluate "live", and when it is not, ask directly (the push channel may be down).
@@ -2894,8 +2968,8 @@ async function loadEfficiency(mode) {
       <div>${d.metered?num(d.tokens)+" tokens including "+num(d.cache)+" cache reads across "+num(d.metered)+" runs":"Token counts unavailable"}</div>
       <div>${d.priced?"Estimated API cost $"+Number(d.cost).toFixed(2)+" across "+num(d.priced)+" runs. ":""}Quota savings haven't been measured.</div>
       ${d.byModel?.length?`<details><summary>Usage by model</summary>${d.byModel.map(m=>`<div style="overflow-wrap:anywhere">${esc(m.model)} · ${num(m.runs)} runs · ${m.metered?num(m.tokens)+" tokens from "+num(m.metered)+" runs":"usage unavailable"}</div>`).join("")}</details>`:""}
-      ${lines}<p class="sub">Up to 200 recent runs from 30 days. Three identical tool failures in a row count as one sequence. Tools stay available and all required checks still apply.</p>`:
-      '<p class="sub">No supported run logs yet. Jobs that report usage will appear here.</p>';
+      ${lines}<p class="sub">Last 30 days, up to 200 runs</p>`:
+      '<p class="sub">No runs yet</p>';
     select.disabled=false;
     effAt=Date.now();
   } catch {
