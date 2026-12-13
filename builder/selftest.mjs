@@ -228,10 +228,10 @@ check("F12 a confirmed fold saves its time and fresh-approval wait on the base P
   && foldedBaseState?.openedAt === foldedBaseState?.lastFoldAt && foldedBaseState?.handledAt === foldedBaseState?.lastFoldAt && foldedBaseState?.branch === foldPr.baseRefName, foldedBaseState);
 const foldTime = Date.parse(foldedBaseState?.lastFoldAt);
 const olderApproval = new Date(foldTime - 1000).toISOString(), newerApproval = new Date(foldTime + 1000).toISOString();
-const baseMergeRun = (submittedAt, rec = foldedBaseState) => {
+const baseMergeRun = (submittedAt, rec = foldedBaseState, extra = {}, pausedUntil) => {
   writeCfg({ merge: { enabled: true } });
-  writeFileSync(join(data, "state.json"), JSON.stringify({ repo: "o/r", prs: { 10: { openedAt: "2026-01-01", handledAt: "2099-01-01", ...rec } } }));
-  gh.clearCalls(); gh.setReply({ reply: foldReplies({ ...foldPr, number: 10, headRefName: "feature", baseRefName: "main", reviewDecision: "APPROVED",
+  writeFileSync(join(data, "state.json"), JSON.stringify({ repo: "o/r", pausedUntil, prs: { 10: { openedAt: "2026-01-01", handledAt: "2099-01-01", ...rec } } }));
+  gh.clearCalls(); gh.setReply({ reply: foldReplies({ ...foldPr, number: 10, headRefName: "feature", baseRefName: "main", reviewDecision: "APPROVED", mergeStateStatus: "CLEAN", ...extra,
     reviews: [{ author: { login: "reviewer" }, state: "APPROVED", commit: { oid: fsha }, submittedAt }] }, [], []) });
   const res = run(TICK, ["--config", cfgFile], env({ PITWALL_DATA: join(root, "fold-meter") }));
   return { res, calls: gh.calls(), state: JSON.parse(readFileSync(join(data, "state.json"), "utf8")) };
@@ -242,6 +242,12 @@ for (const [name, submittedAt] of [["equal to fold time", foldedBaseState.lastFo
   const result = baseMergeRun(submittedAt);
   check(`F14 approval time ${name} cannot bypass the fold guard`, result.res.code === 0 && !result.calls.some((x) => x.startsWith("pr merge")) && result.state.prs[10].wait === freshWait, result);
 }
+for (const extra of [{mergeStateStatus:"BLOCKED"}, {mergeStateStatus:"UNKNOWN"}, {reviewDecision:"REVIEW_REQUIRED"}]) {
+  const r = baseMergeRun(newerApproval, foldedBaseState, extra);
+  check("A green individual approval still respects " + JSON.stringify(extra), r.res.code === 0 && !r.calls.some(x=>x.startsWith("pr merge")) && /not cleared/.test(r.state.prs[10].wait), r);
+}
+const onQuota = baseMergeRun(newerApproval, foldedBaseState, {}, new Date(Date.now()+600000).toISOString());
+check("Quota pause keeps verified local merges running", onQuota.calls.some(x=>x.startsWith("pr merge 10 ")) && !!onQuota.state.pausedUntil, onQuota);
 const baseNewer = baseMergeRun(newerApproval);
 check("F15 a newer current-head approval lets the folded base merge", baseNewer.res.code === 0 && baseNewer.calls.some((x) => x.includes(`pr merge 10 -R o/r --squash --match-head-commit ${fsha}`)) && baseNewer.state.prs[10].mergedAt, baseNewer);
 for (const [name, submittedAt] of [["older", olderApproval], ["undated", undefined]]) {

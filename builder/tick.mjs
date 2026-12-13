@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { HERE, appendLog, gh, ghJson, isTrusted, jobState, killTree, loadConfig, now, paths, pidUp, readJson, slash, tailText, trustedLogins, writeJsonAtomic } from "./common.mjs";
+import { firstAvailable } from "../core/pr-continuity.mjs";
 import { routeNow } from "../core/route.mjs"; // used only when the config has "router": true
 import { sizeFromLabels } from "../core/other-builder.mjs";
 import { loadRouteConfig } from "../core/config.mjs";
@@ -235,7 +236,7 @@ if (!DRY) {
     if (delivery.status === "opened-for-review") { log(`issue ${delivery.issue}: opened for review ${delivery.url}`); save(); process.exit(0); }
     if (delivery.status === "held") log(`issue ${delivery.issue}: review delivery held: ${delivery.reason}`);
   }
-  if (state.pausedUntil && Date.parse(state.pausedUntil) > Date.now()) { state.waiting = `paused until ${state.pausedUntil} (Claude usage limit)`; save(); process.exit(0); }
+
 }
 
 // ---- 2. what needs doing ------------------------------------------------------------------------------------------
@@ -324,7 +325,7 @@ function realChecks(all) {
 // The repository's default branch, read once when first needed (the PR checks run before the job setup below).
 let mainBranchName = null;
 const mainBranch = () => { if (mainBranchName) return mainBranchName; try { mainBranchName = ghJson(["repo", "view", cfg.repo, "--json", "defaultBranchRef"]).defaultBranchRef.name; } catch { return "main"; } return mainBranchName; };
-const PRF = "number,title,state,isDraft,headRefOid,headRefName,baseRefName,reviewDecision,mergeable,mergedAt,closedAt,statusCheckRollup,reviews,comments,labels";
+const PRF = "number,title,state,isDraft,headRefOid,headRefName,baseRefName,reviewDecision,mergeable,mergeStateStatus,mergedAt,closedAt,statusCheckRollup,reviews,comments,labels";
 const outOfTries = (p, key) => p.triesKey === key && (p.tries?.n ?? 0) >= MAX_TRIES;
 function fixCapped(n, p, need) {
   const recent = (state.rounds[n] ?? []).filter((r) => Date.now() - Date.parse(r.at) < DAY_MS);
@@ -378,6 +379,20 @@ function prNeeds(n, p) {
   const pending = checks.filter((c) => c.state === "pending").length;
   // Stacks are folded separately below; ordinary merges still need a current-head approval.
   const stacked = pr.baseRefName && pr.baseRefName !== mainBranch();
+  if (cfg.merge.enabled && !stacked && approved && allGreen && !conflict && openThreads.length === 0) {
+    if (pr.reviewDecision === "REVIEW_REQUIRED" || pr.mergeStateStatus !== "CLEAN" || pr.mergeable !== "MERGEABLE") {
+      p.wait = "GitHub has not cleared this merge. Check required approvals and branch rules.";
+      return null;
+    }
+    if (threadPage.pageInfo?.hasNextPage || threads.some(t => !t.isResolved)) {
+      p.wait = "Waiting for all review threads to be verified and resolved";
+      return null;
+    }
+    if ((pr.labels ?? []).some(l => cfg.blockedLabels.some(b => b.toLowerCase() === l.name.toLowerCase()))) {
+      p.wait = "Blocked label on this PR";
+      return null;
+    }
+  }
   if (cfg.merge.enabled && !stacked && approved && allGreen && !conflict && openThreads.length === 0 && p.mergeFailedHead !== head)
     return { kind: "merge", target: String(n), title: pr.title, head, branch: pr.headRefName, why: "approved on this commit, every check green, no open thread" };
   // When a merge is held (merge.whenHeld, 2.12): someone else approved THIS head, every check is green, no conflict,
@@ -549,6 +564,7 @@ function completeFold(m) {
 }
 
 let job = null;
+const followUps = [];
 const report = [];
 // A used-up GitHub limit pauses the GitHub check until it refills, logged once (core/ghlimit.mjs).
 {
@@ -575,9 +591,9 @@ try {
     if (bo) { p.wait = "retry back-off after a retryable end (" + bo.reason + ", try " + bo.n + "); waits until " + bo.until; need = null; }
     report.push({ pr: Number(n), need: need ? `${need.kind}: ${need.why}` : p.wait ?? "nothing to do" });
     if (["merge", "fold"].includes(need?.kind)) { if (!DRY) { if (need.kind === "fold") doFold(need); else doMerge(need); } else job ??= need; }
-    else if (need && !job) job = need;
+    else if (need && !job) followUps.push(need);
   }
-  if (!job) job = nextIssue(report);
+  if (!job) job = followUps[0] ?? nextIssue(report);
 } catch (e) {
   if (isLimitError(e) && !DRY) {
     const lim = noteLimit(e, "builder");
@@ -591,6 +607,7 @@ try {
 state.checkedAt = now();
 state.lastReport = report;
 if (!DRY) { const was = clearLimit(); if (was) log(`GitHub limit over: checks running again (paused since ${hhmm(was.since)})`); }
+if (!DRY && state.pausedUntil && Date.parse(state.pausedUntil) > Date.now()) { state.waiting = `paused until ${state.pausedUntil} (Claude usage limit)`; save(); process.exit(0); }
 state.waiting = job ? null : "nothing to start";
 // Local merge checks use no model, including in a dry run. Recheck a queued checker's room without replacing it.
 let routed = null;
@@ -598,7 +615,10 @@ if (job?.kind === "check" && !peers) routed = { ...job.checkBy, kind: "check", h
 else if (cfg.router && job && !localDecision(job.kind)) {
   try {
     const config = job.kind === "check" ? { ...routeConfig, roles: { ...routeConfig.roles, builder: { provider: job.checkBy.provider, model: job.checkBy.model } } } : routeConfig;
-    routed = await routeNow({ kind: job.checkOf ?? job.kind, size: job.size }, { config, providerPauses: state.providerPauses });
+    const selected = await firstAvailable(job.kind === "check" ? [job] : followUps.length ? followUps : [job],
+      candidate => routeNow({ kind: candidate.checkOf ?? candidate.kind, size: candidate.size }, { config, providerPauses: state.providerPauses }));
+    job = selected.job;
+    routed = selected.route;
     if (!DRY && routed?.candidates) recordDecision(routed, job.target);
   }
   catch (e) { routed = { hold: true, why: `provider routing failed: ${oneLine(String(e.message))}`, waitUntil: null }; }

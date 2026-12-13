@@ -24,3 +24,53 @@ test("only the existing issue picker can choose eligible work", () => {
   assert.equal(chooseBuildWork({ current:merge, paused:true, light:true, canPickIssue:true, probe:claude, nextIssue:() => null }),null);
   assert.equal(chooseBuildWork({ current:null, paused:false, light:true, canPickIssue:true, nextIssue:({codexOnly}) => codexOnly ? issue : null }),issue);
 });
+
+import { firstAvailable, dependencyAction } from './pr-continuity.mjs';
+
+test("an unavailable PR lane does not starve another PR, even with new builds disabled", async () => {
+  const calls = [];
+  const jobs = [1,2,3].map(target => ({kind:'fix',target,size:target===3?'light':'screens'}));
+  const result = await firstAvailable(jobs, async j => {
+    calls.push(j.target);
+    return j.size==='screens' ? {hold:true} : {hold:false,provider:'other'};
+  });
+  assert.deepEqual(calls,[1,3]);
+  assert.equal(result.job.target,3);
+  assert.equal(result.route.provider,'other');
+  assert.equal((await firstAvailable(jobs,async()=>({hold:true}))).job.target,1);
+  assert.equal((await firstAvailable([{kind:'check'},...jobs],async()=>({hold:true}))).job.kind,'check');
+});
+
+test("only a matching broken base and an eligible current PR may request a base update", () => {
+  const rule={owner:'me',base:'main',number:70,signatures:['failed spec.ts:404','missing field'],check:'Unit'};
+  const head='a'.repeat(40);
+  const pr={state:'OPEN',number:1,author:{login:'me'},labels:[],headRefOid:head,headRefName:'work',baseRefName:'main',
+    isDraft:false,isCrossRepository:false,mergeable:'MERGEABLE',mergeStateStatus:'UNSTABLE',hasApproval:false,
+    pending:false,unresolved:false,held:false,containsFix:false,failures:[{head,name:'Unit',text:rule.signatures.join(' ')}]};
+  const upstream={number:70,state:'MERGED',baseRefName:'main',mergeCommit:{oid:'b'.repeat(40)}};
+  const decide=(changes={},base={},attempted)=>dependencyAction({...pr,...changes},rule,{...upstream,...base},attempted);
+  assert.equal(decide({}, {state:'OPEN'}),'wait');
+  assert.equal(decide(),'update');
+  assert.equal(decide({}, {},head),'inspect');
+  for (const change of [{isDraft:true},{isCrossRepository:true},{pending:true},{held:true},{unresolved:true},{containsFix:true},
+    {labels:[{name:'Blocked'}]},{author:{login:'other'}},{mergeable:'CONFLICTING'},{reviewDecision:'CHANGES_REQUESTED'},
+    {hasApproval:true},{headRefOid:'b'.repeat(40)},{failures:[]},{failures:[...pr.failures,{name:'other'}]},
+    {failures:[{head,name:'Unit',text:rule.signatures[0]}]}]) assert.notEqual(decide(change),'update');
+  for(const change of [{baseRefName:'other'},{number:71},{state:'CLOSED'},{mergeCommit:null}])
+    assert.equal(decide({},change),null);
+});
+
+import { followUpState } from './pr-continuity.mjs';
+test("drafts expire on comments or new commits, silent workers get one retry", () => {
+  const task = {head:'old',key:'context',attempt:1,at:new Date(0).toISOString()};
+  const ready = {...task,status:'drafted'};
+  const state = change=>followUpState({task,head:task.head,key:task.key,hasDraft:true,alive:true,now:500,...change});
+  assert.equal(state({}),'running');
+  assert.equal(state({result:ready}),'ready');
+  assert.equal(state({result:ready,head:'new'}),'new');
+  assert.equal(state({result:ready,key:'new'}),'new');
+  assert.equal(state({result:ready,hasDraft:false}),'held');
+  assert.equal(state({result:{...ready,key:'old'}}),'held');
+  assert.equal(state({now:1000000}),'retry');
+  assert.equal(state({now:1000000,task:{...task,attempt:2}}),'held');
+});

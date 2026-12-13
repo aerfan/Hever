@@ -2,6 +2,12 @@
 
 What changed in each release. Installers for every version are on the [Releases](https://github.com/suv0/pitwall/releases) page. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Continue PR checks and eligible local merges during a Claude quota pause. Skip unavailable PR routes without changing the required checker.
+- Wait for GitHub merge clearance and resolved threads even when a reviewer has approved. Honor blocked labels.
+- Add reusable checks for known failures inherited from the base branch and for isolated follow-up drafts. Repository-specific controllers opt in locally.
+
 ## 2.21.0
 
 - Guided Auto checks model availability and capacity before dispatch. It favors stronger eligible models, protects tight quotas and reconsiders providers after reset.
