@@ -641,6 +641,14 @@ a.qh{width:24px;height:24px}
     </section>
     <section class="page" id="p-accounts">
       <div class="grid2" id="accts"></div>
+      <div class="card" id="effCard">
+        <div class="sh"><h2>AI efficiency</h2><span id="effAge" class="note"></span></div>
+        <div class="row"><label for="effMode">New jobs</label>
+          <select id="effMode" disabled><option value="assist">Assist</option><option value="observe">Observe only</option><option value="off">Off</option></select>
+          <button id="effRefresh">Refresh</button></div>
+        <p class="sub" id="effStatus" role="status">Reading local history…</p>
+        <div id="effBody"></div>
+      </div>
       <div class="card" id="limitDecisions" hidden></div>
       <div class="card" id="ladderCard" hidden><div class="sh"><h2>If limits run low</h2><a class="qh" href="#help/if-limits-run-low" aria-label="How If limits run low works" title="How If limits run low works">?</a><span class="note" id="ladderNote"></span></div><div class="lpace" id="ladderPace"></div><ol class="lsteps" id="ladderSteps"></ol></div>
       <div class="card" id="routingCard"><div class="sh"><h2>Model selection examples</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a></div><div id="routing"></div>
@@ -2660,7 +2668,45 @@ function renderWiw() {
   // A block too narrow for its share prints none (hover and the list still give it).
   requestAnimationFrame(() => document.querySelectorAll("#wiw .wbar i").forEach((i) => { if (i.scrollWidth > i.clientWidth + 1) i.textContent = ""; }));
 }
+let effBusy=false, effAt=0;
+async function loadEfficiency(mode) {
+  if(effBusy) return;
+  effBusy=true;
+  const select=$("effMode"), button=$("effRefresh");
+  select.disabled=button.disabled=true;
+  const ac=new AbortController(), timer=setTimeout(()=>ac.abort(),10000);
+  try {
+    const response=await fetch("/api/efficiency",{signal:ac.signal,...(mode?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode})}:{})});
+    if(!response.ok) throw Error();
+    const d=await response.json();
+    if(!Array.isArray(d.groups)) throw Error();
+    select.value=d.mode;
+    $("effStatus").textContent=({assist:"Adds tips when past runs show a useful check, an unused tool or a failure loop.",observe:"Records local summaries without changing prompts.",off:"New hints and collection are off. Past summaries remain visible."})[d.mode];
+    $("effAge").textContent=d.at?"Last run "+new Date(d.at).toLocaleString():"";
+    const num=n=>Number(n).toLocaleString();
+    const lines=d.groups.map(g=>`<div style="margin-top:12px;overflow-wrap:anywhere">
+      <b>${esc(g.repo)} · ${esc(g.kind)}</b> <span class="dim small">${esc(g.models.join(", "))}</span>
+      <div>${num(g.completed)} of ${num(g.runs)} runs finished without a reported error · ${num(g.calls)} tool calls · ${num(g.errors)} errors · ${num(g.loops)} repeated failure sequences</div>
+      ${g.facts.length?"<div>Checks that worked · "+esc(g.facts.join(", "))+"</div>":""}
+      ${g.unused.length?"<div>Rarely needed tools to review · "+esc(g.unused.join(", "))+"</div>":""}</div>`).join("");
+    V("effBody").html=d.runs?`<div><b>${num(d.runs)} runs</b> · ${num(d.assisted)} with hints</div>
+      <div>${d.metered?num(d.tokens)+" tokens including "+num(d.cache)+" cache reads across "+num(d.metered)+" runs":"Token counts unavailable"}</div>
+      <div>${d.priced?"Estimated API cost $"+Number(d.cost).toFixed(2)+" across "+num(d.priced)+" runs. ":""}Quota savings haven't been measured.</div>
+      ${d.byModel?.length?`<details><summary>Usage by model</summary>${d.byModel.map(m=>`<div style="overflow-wrap:anywhere">${esc(m.model)} · ${num(m.runs)} runs · ${m.metered?num(m.tokens)+" tokens from "+num(m.metered)+" runs":"usage unavailable"}</div>`).join("")}</details>`:""}
+      ${lines}<p class="sub">Up to 200 recent runs from 30 days. Three identical tool failures in a row count as one sequence. Tools stay available and all required checks still apply.</p>`:
+      '<p class="sub">No supported run logs yet. Jobs that report usage will appear here.</p>';
+    select.disabled=false;
+    effAt=Date.now();
+  } catch {
+    $("effStatus").textContent="Couldn’t confirm the current mode. Refresh to try again.";
+    $("effAge").textContent="";
+    V("effBody").html="";
+  } finally { clearTimeout(timer); button.disabled=false; effBusy=false; }
+}
+$("effMode").onchange=e=>loadEfficiency(e.target.value);
+$("effRefresh").onclick=()=>loadEfficiency();
 async function loadUsage(force) {
+  if(route().p==="accounts" && !document.hidden && Date.now()-effAt>60000) loadEfficiency();
   if (route().p !== "accounts" || document.hidden || (!force && Date.now() - wiwAt < 60_000)) return;
   wiwAt = Date.now();
   let d; try { d = await (await fetch("/api/usage")).json(); } catch { wiwAt = Date.now() - 50_000; return; }

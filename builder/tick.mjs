@@ -9,6 +9,7 @@
 //
 //   node tick.mjs [--config file] [--repo owner/name] [--assignee login]
 //   node tick.mjs --dry     read GitHub, print what it would start and why each item is skipped, start nothing
+import { hint } from "../core/efficiency.mjs";
 import { observeClaude, providerReset } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -691,6 +692,8 @@ const promptFile = join(runDir, "prompt.md");
 // the per-job header last under "## This job". The receipt records what this job was given.
 const commonText = read(join(here, "prompts", "common.md")), kindText = read(join(here, "prompts", job.kind + ".md")), lessons = lessonsSection(cfg.lessonsDir);
 if (PROVIDER) header += `\n${missingToolsPrompt(loadRouteConfig(), { ...routed, provider: PROVIDER }, [commonText, kindText, rulesText, lessons, header].join("\n"))}\n`;
+const tip = hint(cfg.repo, job.kind);
+header += tip;
 const assembled = assemblePrompt({ common: commonText, prompt: kindText, rules: rulesText, lessons, header });
 writeFileSync(promptFile, assembled.text);
 if (routed?.advisor) writeJsonAtomic(join(runDir, "advice-request.json"), {
@@ -702,7 +705,7 @@ try {
   writeJsonAtomic(join(runDir, "receipt.json"), { ...buildReceipt({ common: commonText, prompt: kindText, rules: rulesText, lessons, header, text: assembled.text, job, model: MODEL, account: routed?.account ?? null, slot: slash(cfg.checkout), head, runDir }), provider: PROVIDER || null, builder: BUILDER, advisor: routed?.advisor ?? null });
 } catch (e) { log("receipt not written: " + oneLine(String(e.message).split(/\r?\n/)[0])); }
 // The runner holds claude's pipes and streams them into run.log; detached so this tick can end while the job runs.
-const child = spawn(process.execPath, [join(here, "runner.mjs"), promptFile, join(runDir, "run.log"), MODEL, cfg.checkout, BUILDER, job.kind, job.size ?? "", PROVIDER, CHECK_BY ? "nopush" : ""], { cwd: here, detached: true, stdio: "ignore", windowsHide: true, env: jobEnv });
+const child = spawn(process.execPath, [join(here, "runner.mjs"), promptFile, join(runDir, "run.log"), MODEL, cfg.checkout, BUILDER, job.kind, job.size ?? "", PROVIDER, CHECK_BY ? "nopush" : "", cfg.repo, tip ? "assisted" : ""], { cwd: here, detached: true, stdio: "ignore", windowsHide: true, env: jobEnv });
 child.unref();
 state.job = { ...job, ...(CHECK_BY ? { checkBy: CHECK_BY } : {}), builder: BUILDER, provider: PROVIDER || null, ...(BUILDER === "cli" ? { tool: PROVIDER } : {}), pid: child.pid, startedAt: now(), runDir, log: join(runDir, "run.log"), model: MODEL, ...(routed ? { account: routed.account, accountDir: routed.configDir } : {}) };
 state.starts.push(now());

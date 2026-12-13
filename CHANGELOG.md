@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- Accounts and limits now shows AI efficiency. Choose Assist, Observe only or Off. Local checks can inform future jobs without removing tools or skipping verification.
+
 - Support per-stage provider routing and independent model fallback for additional projects. Preserve every issue comment and reject incomplete pages.
 
 - Build assigned issues across authorized repositories, including issues opened by teammates. Setup shows the target branch for each repository.

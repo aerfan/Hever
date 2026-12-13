@@ -1,6 +1,7 @@
 // node runner.mjs <prompt file> <log file> <model> <checkout dir> [claude|cli] [kind] [size] [provider] [nopush]
 // Started detached by tick.mjs. Streams one local tool's output, writes a heartbeat every 20 seconds,
 // and appends the shared runner_exit line when it ends. Then it asks for a new tick.
+import { recordRun } from "../core/efficiency.mjs";
 import { guidance } from '../core/guidance.mjs';
 import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -11,7 +12,7 @@ import { loadRouteConfig } from "../core/config.mjs";
 import { providerInvocation, providersFor } from "../core/providers.mjs";
 import { requirementFor } from "../core/peer-route.mjs";
 
-const [promptFile, logFile, model, cwd, requestedBuilder = "claude", kind, size, providerId, pushMode] = process.argv.slice(2);
+const [promptFile, logFile, model, cwd, requestedBuilder = "claude", kind, size, providerId, pushMode, repo, assistance] = process.argv.slice(2);
 const builder = requestedBuilder === "other" ? "cli" : requestedBuilder;
 const provider = providerId || (requestedBuilder === "other" ? model : "");
 const c = loadConfig();
@@ -72,6 +73,7 @@ function finish(code) {
   // result.json remains authoritative; a clean exit with no file counts as a final failed turn.
   if (builder === "cli") logLine({ type: "result", is_error: code !== 0 });
   logLine({ type: "runner_exit", code });
+  recordRun({repo,kind,model,logFile,ok:code===0,assisted:assistance==="assisted"});
   // A new tick right away instead of waiting for the scheduler (tick.mjs has its own lock, so a double start just exits).
   try { spawn(process.execPath, [join(HERE, "tick.mjs")], { detached: true, stdio: "ignore", windowsHide: true, env: process.env }).unref(); } catch {}
   setTimeout(() => process.exit(0), 500);

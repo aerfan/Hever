@@ -22,6 +22,8 @@ jobs:
           done
       - name: GitHub-limit pause selftest
         run: node core/ghlimit.selftest.mjs
+      - name: Local efficiency rules and privacy
+        run: node core/efficiency.selftest.mjs
       - name: Review timing and log privacy
         run: node core/review-progress.selftest.mjs
       - name: Repository isolation
