@@ -445,3 +445,5 @@ Setup reports managedPrimary when primaryRepo is configured. Starter actions tha
 ### Assigned builds
 
 Local config projectBuildTargets maps owner/name to an integration branch. Only advertise entries supported by your installed adapter. With projectDrafts enabled, local Setup can switch those entries to build mode. The projects record includes base. The project worker requires a controller-supplied publish callback. It receives a job, folder, verified result and current() guard. The controller must verify identity, branch, claims, checks, assignment and no existing work again before pushing a new branch or creating a PR. Return a confirmed PR number. No merge is requested. A local-only result cannot be promoted automatically.
+
+Project adapters can use core/project-routing.mjs to validate paginated discussions and select independent routes for each stage. Supply eligible routes only, recheck controls inside the guard and report model, reason and coverage in the work detail. Keep prompts and discussions outside dashboard state.

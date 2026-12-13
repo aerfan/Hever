@@ -26,6 +26,8 @@ jobs:
         run: node core/review-progress.selftest.mjs
       - name: Repository isolation
         run: node server/projects.selftest.mjs
+      - name: Project routing and discussion completeness
+        run: node core/project-routing.selftest.mjs
       - name: Issue sync policy
         run: node core/sync-policy.selftest.mjs
       - name: Router selftest
