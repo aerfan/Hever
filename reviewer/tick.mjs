@@ -18,7 +18,8 @@ import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexWeek } from "./codexmeter.mjs";
 import { spentThisWeek, startMap } from "./prmap.mjs";
-import { routeNow } from "../core/route.mjs"; // used only when the config has "router": true
+import { routeNow } from "../core/route.mjs";
+import { readUsage } from "../core/meter.mjs";
 import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { missingToolsPrompt } from "../core/providers.mjs";
 import { activeLimit, clearLimit, hhmm, isLimitError, noteLimit } from "../core/ghlimit.mjs";
@@ -243,10 +244,13 @@ state.starts = state.starts.filter((t) => Date.now() - Date.parse(t) < DAY_MS);
 const paused = (control.state ?? "on") !== "on";
 state.waiting = null;
 let slots = cfg.maxParallel - state.jobs.length;
+const weekCap = Number(cfg.caps.weekPct ?? 100);
+const weekUsed = weekCap < 100 && !paused && candidates.length ? Math.max(-1, ...Object.values((await readUsage().catch(() => null))?.accounts ?? {}).map((a) => (typeof a.week === "number" ? a.week * 100 : -1))) : -1;
 const plans = [];
 if (paused && !PLAN) state.waiting = control.state === "stopped" ? "stopped from the panel" : "paused from the panel";
 else for (const c of candidates) {
   if (slots <= 0) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "waits for a free slot"; continue; }
+  if (weekUsed >= weekCap) { state.waiting = `Claude week at ${Math.round(weekUsed)}%, the reviewer cap is ${weekCap}%: waits`; break; }
   if (state.starts.length >= cfg.caps.startsPer24h) { state.waiting = `${cfg.caps.startsPer24h} reviews started in 24 hours: waits`; break; }
   if (cfg.checkouts[c.repo] && state.jobs.some((j) => j.repo === c.repo && j.checkout)) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "the checkout is busy with another review"; continue; }
   let p;
