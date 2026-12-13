@@ -5,13 +5,17 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Windows, macOS, Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
-**A calm control panel for background AI coding agents: what needs you, what's running, and how close each account is to its limit, from your desk or your phone.**
+**See what your AI coding agents are doing, why work is waiting and where you need to step in.**
 
-The tray app and dashboard I built to run my AI coding agents at work: a PR review watcher, an issue builder, and a supervisor that heals both. It shows what needs me, what's running and how close each Claude, Codex and OpenRouter account is to its limit, with 14 days of history. I can pause, resume or stop each part with one click, from my desk or from my phone. It runs on Windows, macOS and Linux, and installs on a phone home screen.
+Monitor pull requests, prioritize reviews and manage background builds from a local dashboard. The desktop app adds a tray icon and notifications. Available controls depend on the connected automation.
 
-Like an F1 pit wall: the agents drive, the panel watches the live data, and I radio in only when something needs a person.
+**[Download Pitwall](https://github.com/suv0/pitwall/releases/latest)** · [Try the demo with sample data](#quick-start-demo-one-command) · [Connect a repository](#use-it-with-your-own-repo)
 
-It's built for my own setup, so the recording below runs in demo mode on made-up data. The panel itself decides nothing: a **brain** command prints the state as JSON and carries out a few whitelisted verbs, so you can point it at your own automation (see [Write your own brain](#write-your-own-brain)).
+1. Install Node.js 20.11 or newer. Choose Windows `.exe`, macOS `.dmg` or Linux `.AppImage` or `.deb`. The installers are [unsigned](app/README.md).
+2. Open Pitwall. Start with **Monitor only** for a read-only view. GitHub access requires your own credentials.
+3. For automated builds, connect your tools and preview the next build in Setup before enabling the schedule. AI usage counts toward your account limits.
+
+The dashboard reads state and sends a limited set of commands to a local controller, called a [brain](#write-your-own-brain). You can bring your own automation. The demo below uses sample data.
 
 <p align="center"><img src="docs/demo.gif" alt="Walkthrough of the panel in demo mode: Overview with needs-you cards, Pause all and its Undo, stopping one running review, the Builder page, Settings with a switch, a number and Reset all, and the How it works page" width="900"></p>
 <p align="center"><sub>Demo mode, made-up data. <a href="docs/demo.mp4">MP4 version</a>.</sub></p>

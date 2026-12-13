@@ -4,6 +4,10 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+## [2.23.0] - 2026-12-13
+
+- Keep failed submissions editable, prevent duplicate requests and check for changed reviews, issues and sync suggestions before acting. Confirm builder schedule changes and cloning. Stop bulk closes on failure and show progress.
+
 - Separate active work, queues and missing checks. Show review outcomes and publication state first, with model names and evidence in Details. Shorten instructions across the dashboard.
 
 - Share controller model selection, cooldown handling, review effort and queue summaries. Verify live branch tips before retrying reviews with older PR metadata.

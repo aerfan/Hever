@@ -61,6 +61,19 @@ jobs:
           test -s state.json
           node -e 'JSON.parse(require("fs").readFileSync("state.json","utf8"))'
 
+  dashboard:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Test dashboard actions with isolated sample data
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.61.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          PITWALL_PLAYWRIGHT="$RUNNER_TEMP/browser/node_modules/playwright" node scripts/dashboard-actions.cjs
+
   app:
     runs-on: ubuntu-22.04
     steps:

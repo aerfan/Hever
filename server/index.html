@@ -761,7 +761,7 @@ a.qh{width:24px;height:24px}
 </div>
 <div id="toastLive" class="sr" role="status" aria-live="polite"></div>
 <dialog id="dlg" aria-labelledby="dlgTitle"><div class="row"><b id="dlgTitle">Log</b><span class="sp"></span><button id="dlgClose">Close</button></div><pre id="dlgBody" tabindex="0"></pre></dialog>
-<dialog id="cfm" aria-labelledby="cfmTitle"><b id="cfmTitle"></b><p id="cfmText"></p><ul id="cfmList" hidden></ul><div id="cfmComment" hidden><label class="small dim" for="cfmBody" id="cfmLabel"></label><textarea id="cfmBody" maxlength="500"></textarea></div><div class="err" id="cfmErr" role="alert"></div><div class="row" style="justify-content:flex-end"><button id="cfmNo" autofocus></button><button id="cfmYes"></button></div></dialog>
+<dialog id="cfm" aria-labelledby="cfmTitle" aria-describedby="cfmText"><b id="cfmTitle"></b><p id="cfmText"></p><ul id="cfmList" hidden></ul><div id="cfmComment" hidden><label class="small dim" for="cfmBody" id="cfmLabel"></label><textarea id="cfmBody" maxlength="500"></textarea></div><div class="err" id="cfmErr" role="alert"></div><div class="row" style="justify-content:flex-end"><button id="cfmNo" autofocus></button><button id="cfmYes"></button></div></dialog>
 
 <script>
 // Title, links and time zone come from the server (config.json "ui"); these are the neutral defaults.
@@ -1666,10 +1666,17 @@ async function copyText(text, title) {
   let ok = false; try { ok = document.execCommand("copy"); } catch {}
   toast(ok ? done : "The context is open and selected: copy it from there.", ok ? "ok" : "");
 }
+const sending = new Set();
+async function submitInput(input, verb, args) {
+  const original = input.value;
+  if (await act(verb, args) && input.value === original) input.value = "";
+}
 function act(verb, args) {
   const key = `${verb}:${args.join(",")}`;
   const switching = ["pause", "resume", "stop"].includes(verb);
-  if (switching && sent.has(key)) return queue;
+  const request = JSON.stringify([verb, args]);
+  if (verb !== "set" && sending.has(request)) return false;
+  sending.add(request);
   sent.set(key, Date.now());
   if (verb !== "set") toast((ACT_TEXT[verb] ?? (() => `Sending: ${verb} ${args.join(" ")}…`))(args)); // at once, before the brain answers
   const post = async () => {
@@ -1691,12 +1698,14 @@ function act(verb, args) {
       }
       else if (verb === "handoff" && args[0] === "copy") { sent.delete(key); await copyText(String(j.output ?? ""), "Context pack"); }
       else toast(doneText(verb, j.output), "ok", UNDO[verb] ? () => act(UNDO[verb], args) : null);
-    } catch (e) { sent.delete(key); toast(failText(e), "bad"); }
+      return j.ok === true;
+    } catch (e) { sent.delete(key); toast(failText(e), "bad"); return false; }
+    finally { sending.delete(request); }
   };
   // Only switches and settings change what the page shows, so only they hold back live updates while they save.
   // Reading the limits, asking for a review or a build run on their own: the page keeps updating meanwhile
   // (2026-11-28: a 4-minute limits reading froze the whole page on "saving…").
-  if (!["set", "pause", "resume", "stop"].includes(verb)) { render(); return post().then(() => { if (verb === "meter") sent.delete(key); render(); }); }
+  if (!["set", "pause", "resume", "stop"].includes(verb)) { render(); return post().then(ok => { if (verb === "meter") sent.delete(key); render(); return ok; }); }
   optimistic(verb, args); pendingN++; render();
   queue = queue.then(post, post).finally(() => {
     if (switching) sent.delete(key);
@@ -1899,7 +1908,10 @@ document.addEventListener("click", async (ev) => {
     const it = (S?.issueSync?.items ?? []).find((i) => i.repo === repo && +i.issue === +num); if (!it) return;
     const what = it.newText ? `Update ${repo === "docs" ? "Docs" : "issue"} ${num}?` : `Post this comment on ${repo === "docs" ? "Docs" : "issue"} ${num}?`;
     const body = it.newText ? `It rewrites the issue to the new docs line and keeps the old wording in a collapsed block. Then: ${SYK[it.kind ?? "plain"]}.${it.comment ? " It also posts: " + it.comment : ""}` : (it.verdict === "answered" && it.his ? "It takes Blocked off the issue and posts: " : "It posts: ") + it.comment;
-    if (!(await skConfirm(what, body, it.newText ? "Update it" : "Post it"))) return;
+    const preview = JSON.stringify(it);
+    if (!(await skConfirm(what, (it.newText ? it.newText + "\n\n" : "") + body, it.newText ? "Update issue" : "Post comment"))) return;
+    const current = S?.issueSync?.items?.find(i => i.repo === repo && +i.issue === +num);
+    if (notLive() || JSON.stringify(current) !== preview) return toast("The suggestion changed or disconnected. Check it again.", "bad");
     t.disabled = true;
     const a = await skAct("sync-apply", [`${repo}:${num}`], false);
     t.disabled = false; syncSig = "";
@@ -1976,7 +1988,15 @@ function skips(list) {
   }).join(""));
 }
 // The brain's answer, without act()'s queue: these change GitHub or the builder's files, not what the page draws.
+const issueRequests = new Set();
 async function skAct(verb, args, quiet = false) {
+  const key = JSON.stringify([verb, args[0]]);
+  if (issueRequests.has(key)) return { ok: false, output: "Already in progress." };
+  issueRequests.add(key);
+  try { return await sendIssueAction(verb, args, quiet); }
+  finally { issueRequests.delete(key); }
+}
+async function sendIssueAction(verb, args, quiet) {
   if (!quiet) toast({ build: `Putting issue ${args[0]} first for the builder…`, review: `Putting PR ${args[0]} first for review…`, okay: `Taking Needs review off issue ${args[0]}…`, tell: skFind(args[0])?.actions.includes("okay") ? `Saving your note and okaying issue ${args[0]}…` : `Saving your note for issue ${args[0]}…`, close: `Closing issue ${args[0]}…`, hide: `Hiding issue ${args[0]}…`, unhide: `Unhiding issue ${args[0]}…` }[verb] ?? "Sending…");
   try {
     const j = await callDo(verb, args);
@@ -1989,8 +2009,11 @@ const skFind = (n) => skRows(S?.builderDetail?.skipped ?? []).find((r) => +r.iss
 function skMark(n, verb) { const r = skFind(n); skDone.set(+n, { verb, at: Date.now(), group: r?.group }); skSig = ""; skips(S?.builderDetail?.skipped ?? []); }
 // The one confirm dialog (stop, skip, close, okay, sync): a title, a sentence, optional list and comment box, and the
 // button words. `danger` makes the yes button red. Resolves true / false, or the comment text when a comment is asked for.
+let confirming = false;
 function ask({ title, body = "", yes, no = "Cancel", danger = false, list = null, comment = null }) {
   return new Promise((res) => {
+    if (confirming) return res(comment ? null : false);
+    confirming = true;
     const d = $("cfm"); let out = comment ? null : false;
     $("cfmTitle").textContent = title; $("cfmText").textContent = body; $("cfmText").hidden = !body;
     $("cfmList").hidden = !list; $("cfmList").innerHTML = list ?? ""; d.classList.toggle("wide", !!(list || comment));
@@ -1998,13 +2021,31 @@ function ask({ title, body = "", yes, no = "Cancel", danger = false, list = null
     if (comment) { $("cfmLabel").textContent = comment.label; $("cfmBody").value = comment.value; }
     $("cfmYes").textContent = yes; $("cfmYes").className = danger ? "stop" : "go"; $("cfmNo").textContent = no;
     $("cfmYes").onclick = () => {
-      if (comment) { const t = $("cfmBody").value.replace(/\s+/g, " ").trim(); if (!t) { $("cfmErr").textContent = "Write a short comment first."; return; } out = t; } else out = true;
+      if (comment) { const t = $("cfmBody").value.replace(/\s+/g, " ").trim(); if (!t) { $("cfmErr").textContent = "Write a short comment first."; $("cfmBody").focus(); return; } out = t; } else out = true;
       d.close();
     };
     $("cfmNo").onclick = () => d.close();
-    d.onclose = () => res(out); // Escape and the buttons end here
+    d.onclose = () => { confirming = false; res(out); }; // Escape and the buttons end here
     d.showModal();
   });
+}
+let closingIssues = false;
+async function closeIssues(rows, text) {
+  for (const [index, row] of rows.entries()) {
+    const current = skFind(row.issue);
+    const progress = "Closed " + index + " of " + rows.length + ". ";
+    if (notLive() || !current?.actions.includes("close") || current.title !== row.title || current.group !== row.group) {
+      return toast(progress + "Check issue #" + row.issue + " again. The list changed or disconnected.", "bad");
+    }
+    if (rows.length > 1) toast("Closing issue #" + row.issue + " (" + (index + 1) + " of " + rows.length + ")…");
+    const result = await skAct("close", [String(row.issue), text], rows.length > 1);
+    if (!result.ok) {
+      if (rows.length > 1) toast(progress + "Check issue #" + row.issue + " before retrying. " + tidy(result.output), "bad");
+      return;
+    }
+    skMark(row.issue, "close");
+  }
+  if (rows.length > 1) toast("Closed all " + rows.length + " issues with your comment.", "ok");
 }
 const skConfirmClose = (rows) => { const one = rows.length === 1; return ask({ title: one ? `Close issue ${rows[0].issue}?` : `Close these ${rows.length} issues?`, body: one ? "It closes on GitHub with the comment below." : "Each one closes on GitHub with the comment below.", yes: one ? "Close it" : `Close all ${rows.length}`, danger: true,
   list: rows.map((r) => `<li>${isL(r.issue)} · ${esc(r.title ?? "")}<div class="small dim">${esc(r.line ?? "")}</div></li>`).join(""), comment: { label: "Comment posted on GitHub before it closes (edit it if you like)", value: rows[0].closeText || "Closing this, it's no longer needed." } }); };
@@ -2017,19 +2058,15 @@ document.addEventListener("click", async (ev) => {
   if (verb === "close" || verb === "closeall") {
     const rows = verb === "close" ? [skFind(n)].filter(Boolean) : skRows(S?.builderDetail?.skipped ?? []).filter((r) => r.group === "close" && r.actions.includes("close")).slice(0, 25);
     if (!rows.length) return;
-    const text = await skConfirmClose(rows); if (!text) return;
-    let done = 0;
-    for (const r of rows) {
-      if (rows.length > 1) toast(`Closing ${done + 1} of ${rows.length}: issue ${r.issue}…`);
-      const a = await skAct("close", [String(r.issue), text], rows.length > 1);
-      if (!a.ok) break; done++; skMark(r.issue, "close");
-    }
-    if (rows.length > 1 && done === rows.length) toast(`Closed all ${done} issues with your comment.`, "ok");
-    else if (rows.length > 1) toast(`Closed ${done} of ${rows.length}; stopped at issue ${rows[done].issue}. See the reason above and try again.`, "bad");
+    if (closingIssues) return toast("Still closing issues. Wait for the result.");
+    const text = await skConfirmClose(rows); if (!text || closingIssues) return;
+    closingIssues = true;
+    try { await closeIssues(rows, text); } finally { closingIssues = false; }
     return;
   }
   // Clear hold and queue changes GitHub (takes the hold label off) and starts a real build, so it asks first.
-  if (verb === "okay" && !(await skConfirm(`Clear the hold on issue ${n}?`, "This takes the Needs review label off the issue on GitHub and puts it next in line for the builder.", "Clear hold and queue and build"))) return;
+  if (verb === "okay" && !(await skConfirm(`Clear the hold on issue ${n}?`, "This takes the Needs review label off the issue on GitHub and puts it next in line for the builder.", "Clear hold and queue"))) return;
+  if (verb === "okay" && (notLive() || !skFind(n)?.actions.includes("okay"))) return toast("Check the issue again before clearing the hold.", "bad");
   t.disabled = true;
   const a = await skAct(verb, [String(n)]);
   t.disabled = false;
@@ -2043,6 +2080,8 @@ document.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const n = +f.dataset.skf, text = f.t.value.replace(/\s+/g, " ").trim();
   if (!text) { toast("Write what the builder should do first.", "bad"); return; }
+  if (skFind(n)?.actions.includes("okay") && !(await skConfirm("Clear the hold on issue #" + n + "?", "Sending this note also clears the hold and queues the issue for the builder.", "Send and queue"))) return;
+  if (notLive() || !skFind(n)?.actions.includes("tell")) return toast("Refresh the issue list before sending.", "bad");
   f.querySelector("button").disabled = true;
   const a = await skAct("tell", [String(n), text]);
   f.querySelector("button").disabled = false;
@@ -2120,14 +2159,14 @@ document.addEventListener("click", async (ev) => {
     catch { $("dlgBody").textContent = "Could not load the log."; }
     $("dlgBody").scrollTop = 1e9; return;
   }
-  if (t.dataset.act === "note") { const n = $("bldNote").value.trim(); if (!n) { $("bldNote").focus(); return toast("Type a note first."); } $("bldNote").value = ""; return act("note", [n]); }
+  if (t.dataset.act === "note") { const n = $("bldNote").value.trim(); if (!n) { $("bldNote").focus(); return toast("Type a note first."); } return submitInput($("bldNote"), "note", [n]); }
   if (t.dataset.act==="review") {
     ev.preventDefault();
     const input=$("revPr");
-    try { const target=reviewTarget(input.value,$("revRepo").value,S.reviewCatalog); input.value=""; return act("review",[target]); }
+    try { const target=reviewTarget(input.value,$("revRepo").value,S.reviewCatalog); return submitInput(input,"review",[target]); }
     catch(err){input.focus();return toast(err.message,"bad");}
   }
-  if (t.dataset.act) { const inp = $(t.dataset.act === "review" ? "revPr" : "bldIssue"), n = inp.value.trim(); if (!/^[1-9]\d*$/.test(n) || !Number.isSafeInteger(Number(n))) { inp.focus(); return toast(`Type ${t.dataset.act === "review" ? "a PR" : "an issue"} number first.`); } inp.value = ""; return act(t.dataset.act, [n]); }
+  if (t.dataset.act) { const inp = $(t.dataset.act === "review" ? "revPr" : "bldIssue"), n = inp.value.trim(); if (!/^[1-9]\d*$/.test(n) || !Number.isSafeInteger(Number(n))) { inp.focus(); return toast(`Type ${t.dataset.act === "review" ? "a PR" : "an issue"} number first.`); } return submitInput(inp, t.dataset.act, [n]); }
   const [verb, part] = t.dataset.do.split(":");
   if (verb === "proc-stop" && !(await ask({ title: "Stop this program?", danger: true, yes: "Stop it", no: "Keep it", body: "It ends at once and anything it was doing is lost. Windows parts are never stopped from here." }))) return;
   if (verb === "restart" && part === "now" && !(await ask({ title: "Restart the PC now?", danger: true, yes: "Restart in 60 seconds", no: "Not yet", body: "The PC restarts after a 60 second countdown. Running jobs end. Press Cancel on the card during the countdown to stop it. Reviews and builds switch back on after you log in." }))) return;
@@ -2136,9 +2175,15 @@ document.addEventListener("click", async (ev) => {
     else if (!(await ask({title:"Stop " + (part === "all" ? "all automation" : PART[part]) + "?", body:"New jobs will be blocked. A job started since the last check could be interrupted.", yes:"Stop", no:"Cancel", danger:true}))) return;
   }
   if (verb === "review-stop") { // Stop or Skip one PR's review: asks first, like stopping a part
-    const live = (S?.watcher?.prs ?? []).find((q) => String(q.target ?? q.n) === part)?.status === "active";
-    if (!(await ask({ title: live ? `Stop the review of PR ${part.split("@")[0]}?` : `Skip PR ${part.split("@")[0]}?`, danger: live, yes: live ? "Stop review" : "Skip it", no: "Keep it",
-      body: live ? "This ends the review now and the work in progress is lost. A new push to the PR reviews it again." : "It will not be reviewed until its next push." }))) return;
+    const current = () => [...(S?.watcher?.prs ?? []), ...unList("review")].find(q => String(q.target ?? q.n) === part);
+    const row = current(), live = row?.status === "active";
+    const version = q => JSON.stringify([q?.repo, q?.head, q?.status, q?.startedAt]);
+    const before = version(row);
+    if (!row || notLive()) return toast("Refresh the review list before trying again.", "bad");
+    if (!(await ask({ title: (live ? "Stop reviewing " : "Skip this version of ") + (row.repo ? row.repo + " " : "") + "PR #" + row.n + "?",
+      danger: true, yes: live ? "Stop review" : "Skip this version", no: "Cancel",
+      body: live ? "This ends the review and discards work in progress." : "Pitwall will skip this version. A new push can trigger another review." }))) return;
+    if (notLive() || !current() || version(current()) !== before) return toast("The review changed or disconnected. Check its status and try again.", "bad");
   }
   // A card button may carry its own question (a hand-off to a model that may change files, for one): ask it first.
   if (t.dataset.confirm && !(await ask({ title: `${t.textContent.trim()}?`, yes: "Go ahead", no: "Not now", body: t.dataset.confirm }))) return;
@@ -2211,12 +2256,17 @@ async function setupStep(step) {
   try {
     const r = await fetch("/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step, ...(["save", "clone", "watch"].includes(step) ? suForm() : {}) }) });
     const j = await r.json();
+    if (!r.ok || j?.ok !== true) {
+      suErr = j?.errors ?? {};
+      suMsg = { ok: false, text: j?.output || j?.error || "Could not confirm the change. Refresh Setup to check.", step };
+      return;
+    }
     if (j.status) SU = j.status;
     suErr = j.errors ?? {};
     suMsg = { ok: j.ok !== false, text: j.output ?? j.error ?? "", step };
     if (["save","watch","unwatch"].includes(step) && j.ok) suDraft = null;
   } catch (e) { suMsg = { ok: false, text: "Failed: " + e.message + ". Check that the panel server is running.", step }; }
-  suBusy = null; setupPage();
+  finally { suBusy = null; setupPage(); }
   if (["watch", "unwatch"].includes(step) && suMsg.ok) { location.hash = "#overview"; poll(); }
   if (step === "save" && suMsg.ok) return setupStep("dry");
   if (step === "enable" && suMsg.ok) { toast("The builder is on. Opening the Builder page.", "ok"); setTimeout(() => { location.hash = "#builder"; poll(); }, 900); }
@@ -2291,7 +2341,17 @@ document.addEventListener("click", async (ev) => {
   if (s === "enable" && suDraft) return toast("Save the changed project and preview it first.");
   if (s === "check") return loadSetup(true);
   if (s === "suggest") { suDraft = { ...(suDraft ?? {}), checkout: t.dataset.val }; return setupPage(); }
-  if (s === "disable" && !confirm("Turn the builder off? This removes the 5-minute schedule. A job that is running now finishes. Your settings are kept.")) return;
+  const project = suForm();
+  const prompts = {
+    enable: ["Enable the builder?", "Pitwall checks " + (project.repo || "the saved repository") + " now and every 5 minutes. Eligible issues can start AI work and open pull requests.", "Enable builder"],
+    disable: ["Turn off the builder?", "This removes the schedule. Running jobs can finish. Your settings are kept.", "Turn off builder"],
+    clone: ["Clone and save this project?", "Copy " + (project.repo || "the repository") + " to " + (project.checkout || "the checkout folder") + ", save the settings and preview the next build.", "Clone and save"]
+  };
+  if (Object.hasOwn(prompts, s)) {
+    const [title, body, yes] = prompts[s];
+    if (!(await ask({title, body, yes, danger: s === "disable"}))) return;
+    if (JSON.stringify(project) !== JSON.stringify(suForm()) || (s === "enable" && suDraft)) return toast("Project changed. Check the settings again.", "bad");
+  }
   setupStep(s);
 });
 $("dlgClose").onclick = () => $("dlg").close();
@@ -2451,7 +2511,7 @@ document.addEventListener("click", (ev) => { const t = ev.target.closest("[data-
 addEventListener("hashchange", () => loadUsage()); setInterval(() => loadUsage(), 10_000); document.addEventListener("visibilitychange", () => loadUsage()); loadUsage();
 loadLadder(); setInterval(() => { if (!document.hidden) loadLadder(); }, 30_000); document.addEventListener("visibilitychange", () => { if (!document.hidden) loadLadder(); });
 const es = new EventSource("/api/events");
-es.onopen = () => { if (offline) { offline = false; lastOk = Date.now(); render(); } };
+es.onopen = () => { if (offline) poll(); };
 es.onerror = () => { if (!offline) { offline = true; render(); } };
 es.onmessage = (m) => { try { accept(JSON.parse(m.data)); } catch {} };
 matchMedia("(max-width:600px)").addEventListener("change", () => { if (S) render(); });
