@@ -74,3 +74,22 @@ test("drafts expire on comments or new commits, silent workers get one retry", (
   assert.equal(state({now:1000000}),'retry');
   assert.equal(state({now:1000000,task:{...task,attempt:2}}),'held');
 });
+
+import {buildLane,preferPeer,queueTiming} from "./build-work-selection.mjs";
+test("screen tools remain required for visual, sensitive and unclear frontend issues",()=>{
+  for(const title of ["popup unit tests","layout typo","payment mocks","new page","screenshot tests","phone menu spacing"])
+    assert.equal(buildLane({title,labels:["Frontend"]}),"screens");
+  assert.equal(buildLane({title:"[FE] sale specs mock a module"}),"light");
+  assert.equal(buildLane({title:'[FE] days still write "Sept" for September'}),"words");
+  assert.equal(buildLane({title:"[BE] permissions"}),"critical");
+  assert.equal(buildLane({title:"unknown"}),null);
+});
+test("protect checker capacity and reconsider each scan",()=>{
+  assert.equal(preferPeer("build","light",.74,.08),true);
+  assert.equal(preferPeer("build","light",.01,.08),false);
+  for(const lane of ["critical","screens",null]) assert.equal(preferPeer("build",lane,.91,.1),false);
+  assert.equal(preferPeer("check","light",.91,.1),false);
+  assert.match(queueTiming({local:true,full:true,reset:3600000,now:0}),/01:00 UTC/);
+  assert.match(queueTiming({lane:"screens",held:true,reset:1,now:2}),/next scan/);
+  assert.equal(queueTiming({held:false}),null);
+});

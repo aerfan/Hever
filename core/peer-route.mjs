@@ -1,4 +1,5 @@
 // Provider-neutral routing. Tier is a property of a model; capacity is a property of a provider.
+import { preferPeer } from "./build-work-selection.mjs";
 import { providersFor, roleFor, rolePick, ROLES, quickPrompt } from './providers.mjs';
 import { pacePlan, SLOWNESS } from './pace.mjs';
 
@@ -176,6 +177,11 @@ export function peerRoute(job, { config, usage, now, history = [], running = 0 }
     quality(a,b) ||
     (config.autoDir && (role === 'reviewer' || cls.category === 'words') ? Number(b.row.p.kind === 'claude') - Number(a.row.p.kind === 'claude') : 0) ||
     order(a,b) : eng ? (a, b) => Number(a.row.unknown) - Number(b.row.unknown) || score(b) - score(a) || order(a, b) : order);
+  // Preserve short-window capacity only among known, already eligible peers.
+  if (sorted[0]?.row.valid && preferPeer(job.kind, job.size ?? job.lane, sorted[0].row.five, 0)) {
+    const other = sorted.find(x => x.row.valid && x.row.five != null && x.row.five < .6 && x.m.tier >= sorted[0].m.tier && x.room > sorted[0].room);
+    if (other) sorted.unshift(...sorted.splice(sorted.indexOf(other),1));
+  }
   // Engine: one plain line per provider, with its score or why it can't take the job (the panel shows them).
   const lines = !eng ? null : rows.map((row) => {
     const mine = pairs.filter((y) => y.row === row), compat = mine.filter((y) => !unfit(y)), fit = compat.filter((y) => y.fits);

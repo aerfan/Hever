@@ -16,6 +16,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { HERE, appendLog, gh, ghJson, isTrusted, jobState, killTree, loadConfig, now, paths, pidUp, readJson, slash, tailText, trustedLogins, writeJsonAtomic } from "./common.mjs";
 import { firstAvailable } from "../core/pr-continuity.mjs";
+import { buildLane } from "../core/build-work-selection.mjs";
 import { routeNow } from "../core/route.mjs"; // used only when the config has "router": true
 import { sizeFromLabels } from "../core/other-builder.mjs";
 import { loadRouteConfig } from "../core/config.mjs";
@@ -466,6 +467,7 @@ function assignedIssues() {
   return out;
 }
 
+const eligibleBuilds = [];
 function nextIssue(report) {
   const first = (control.buildFirst ?? []).map(Number);
   const issues = assignedIssues();
@@ -490,8 +492,9 @@ function nextIssue(report) {
       : (rec.tries ?? 0) >= MAX_TRIES && unchanged ? `failed ${rec.tries} times; waits for an issue update`
       : null;
     report.push({ issue: n, title: i.title, pick: !reason, reason: reason ?? "eligible" });
-    if (!reason) picks.push({ kind: "build", target: String(n), title: i.title, size: sizeFromLabels(i.labels, cfg.sizeLabels), issueUpdatedAt: i.updatedAt, why: `assigned to ${cfg.assignee}${cfg.label ? ` with the label "${cfg.label}"` : ""}, no open PR` });
+    if (!reason) picks.push({ kind: "build", target: String(n), title: i.title, size: sizeFromLabels(i.labels, cfg.sizeLabels) ?? (cfg.inferBuildLane === true ? buildLane(i) ?? undefined : undefined), issueUpdatedAt: i.updatedAt, why: `assigned to ${cfg.assignee}${cfg.label ? ` with the label "${cfg.label}"` : ""}, no open PR` });
   }
+  eligibleBuilds.push(...picks);
   return picks[0] ?? null;
 }
 
@@ -615,7 +618,7 @@ if (job?.kind === "check" && !peers) routed = { ...job.checkBy, kind: "check", h
 else if (cfg.router && job && !localDecision(job.kind)) {
   try {
     const config = job.kind === "check" ? { ...routeConfig, roles: { ...routeConfig.roles, builder: { provider: job.checkBy.provider, model: job.checkBy.model } } } : routeConfig;
-    const selected = await firstAvailable(job.kind === "check" ? [job] : followUps.length ? followUps : [job],
+    const selected = await firstAvailable(job.kind === "check" ? [job] : followUps.length ? followUps : eligibleBuilds.length ? eligibleBuilds : [job],
       candidate => routeNow({ kind: candidate.checkOf ?? candidate.kind, size: candidate.size }, { config, providerPauses: state.providerPauses }));
     job = selected.job;
     routed = selected.route;

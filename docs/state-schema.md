@@ -393,3 +393,7 @@ A routed starter reviewer can use the same local catalog with `router: true` and
 A receipt's optional `advisor` is a request. The runner records `received`, `failed`, `timeout`, `oversize` or `skipped` in `guidance.json`. Only received suggestions are passed as untrusted context. This can spend a second provider call and share the task title and reason or up to 12,000 characters of the PR diff with the other configured coding provider. It requires measured headroom of at least ten percentage points. It never counts as verification, approval or permission to publish. To disable this, set `"guidance": false` at the top of the generated catalog. Setup preserves this opt-out when regenerating the catalog. Custom catalogs do not automatically share work.
 
 A controller that supports manual usage refresh with provider-based routing can set `usage.canRefresh` to true. Monitoring-only connections never show a refresh action.
+
+### Build readiness
+
+The optional local builder setting `inferBuildLane` defaults to false. Explicit size labels win. With inference enabled, narrowly identified frontend tests and copy fixes may use light or words routing. Visual and ambiguous frontend work retains screen requirements. Queue adapters may use `queueTiming` for the existing `when` string. A reset is an estimate, never permission to publish. No new remote controls.

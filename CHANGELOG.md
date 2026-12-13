@@ -2,6 +2,10 @@
 
 What changed in each release. Installers for every version are on the [Releases](https://github.com/suv0/pitwall/releases) page. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Builder checks later eligible issues when the first needs an unavailable tool. Automatic routing saves short-window capacity for checks and complex work. Optional title classification is off by default.
+
 ## 2.22.0
 
 - Add all panel pages to the desktop tray and reflect provider limits, local reviews, offline status and confirmed switches.

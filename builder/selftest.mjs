@@ -327,9 +327,11 @@ check("O7 other command timeout ends its process and records exit", /"type":"run
 otherRun = runOther("stdin", 'process.exit(0)');
 check("O8 clean other-tool exit without result has a terminal result marker", /"type":"result"/.test(otherRun.log) && /"type":"runner_exit","code":0/.test(otherRun.log), otherRun);
 writeFileSync(otherRun.logFile, JSON.stringify({ error: "usage_limit_reached", resetsAt: Math.floor(Date.now() / 1000) + 600 }) + '\n{"type":"runner_exit","code":1}\n');
+// Exercise legacy retry behavior independently of local auto-discovery.
+writeFileSync(routeFile, JSON.stringify({accounts:[{key:"main",configDir:root}]}));
 for (const builder of ["cli", "claude"]) {
   writeFileSync(join(data, "state.json"), JSON.stringify({ repo: "o/r", job: { kind: "build", target: "4", title: "limited build", builder, provider: builder === "cli" ? "test-tool" : "main", startedAt: new Date().toISOString(), runDir: otherRun.dir, log: otherRun.logFile, pid: 999999, issueUpdatedAt: "2026-01-01" } }));
-  run(TICK, ["--config", cfgFile], env({ PITWALL_DATA: join(root, "other-tick") }));
+  run(TICK, ["--config", cfgFile], env({ PITWALL_DATA: join(root, "other-tick"), PITWALL_ROUTE_CONFIG: routeFile }));
   const limited = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
   check(`O8b ${builder} limit preserves its own retry behavior`, builder === "cli" ? !limited.pausedUntil && limited.history?.[0]?.provider === "test-tool" : Boolean(limited.pausedUntil) && !limited.history.length, limited);
 }
