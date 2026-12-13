@@ -49,6 +49,10 @@ state.prs ??= {}; state.jobs ??= []; state.history ??= []; state.alerts ??= {}; 
 const save = () => { if (!PLAN) { mkdirSync(cfg.dataDir, { recursive: true }); writeJsonAtomic(P.state, state); } };
 const alert = (key, text) => { if (state.alerts[key]) return; state.alerts[key] = { at: now(), text }; log(`ALERT ${key}: ${text}`); };
 const control = readJson(P.control, {});
+const stops = control.stopPr ?? [], first = control.reviewFirst ?? [];
+const consumed = new Set(), completedRepos = new Set();
+const matches = (list, repo, n, head) => list.includes(`${prKey(repo,n)}@${head}`) ||
+  (cfg.repos.length === 1 && list.includes(n));
 const QUIET_MIN = cfg.caps.quietDeadMinutes; // a running review with no heartbeat for this long counts as dead
 
 // A used-up GitHub limit ends the tick cleanly: note it (core/ghlimit.mjs), log one line, save, exit 0. Every GitHub
@@ -87,7 +91,7 @@ function finish(j, done) {
     const file = join(j.runDir, "review.md");
     writeFileSync(file, text);
     let pub;
-    try { pub = publishReview({ cfg, repo: j.repo, number: j.number, file, ghFn: gh }); }
+    try { pub = publishReview({ cfg, repo: j.repo, number: j.number, head: j.head, file, ghFn: gh }); }
     catch (e) {
       if (isLimitError(e)) { noteLimit(e, "reviewer"); log(`review ${key} is finished but GitHub's limit is used up: posting waits until it refills`); return "defer"; }
       return failed(j, st, "post failed", oneLine(e.message), minutes);
@@ -96,7 +100,7 @@ function finish(j, done) {
     st.lastReview = { at: now(), verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", file, posted: pub.posted, second: Boolean(second), minutes };
     delete st.retry;
     state.history = [{ at: now(), repo: j.repo, number: j.number, title: j.title, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", posted: pub.posted, file, minutes }, ...state.history].slice(0, 50);
-    log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.posted ? "" : " [not posted: dry run]"} after ${minutes} min`);
+    log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${minutes} min`);
     return;
   }
   const why = parsed.limit ? "provider usage or API limit" : primary?.reason === "timeout" ? "hard time limit" : primary?.reason === "silence" ? `silent for ${cfg.caps.silenceMinutes} minutes` : primary?.reason === "stopped" ? "stopped" : parsed.error ? "provider error" : "no review came back";
@@ -115,23 +119,30 @@ const stillRunning = [];
 for (const j of state.jobs) {
   let done = readJson(join(j.runDir, "done.json"), null);
   const key = prKey(j.repo, j.number);
+  if (!PLAN && matches(stops, j.repo, j.number, j.head)) {
+    if (!done && pidUp(j.pid)) killTree(j.pid);
+    (state.prs[key] ??= {}).skipHead = j.head;
+    consumed.add(`${key}@${j.head}`);
+    consumed.add(j.number);
+    continue;
+  }
   if (!done) {
     const quiet = (Date.now() - Date.parse(readJson(join(j.runDir, "heartbeat.json"), null)?.at ?? j.startedAt)) / 60_000;
     const over = (Date.now() - Date.parse(j.startedAt)) / 60_000 > j.minutes + (j.codex ? cfg.codex.minutes : 0) + 5;
-    const stopRequested = (control.stopPr ?? []).map(Number).includes(j.number);
+
     const stopAll = Date.parse(control.stoppedAt ?? 0) > Date.parse(j.startedAt);
     if (PLAN) { stillRunning.push(j); continue; }
-    if (pidUp(j.pid) && quiet <= QUIET_MIN && !over && !stopRequested && !stopAll) { stillRunning.push(j); continue; }
+    if (pidUp(j.pid) && quiet <= QUIET_MIN && !over && !stopAll) { stillRunning.push(j); continue; }
     if (pidUp(j.pid)) killTree(j.pid);
-    done = { primary: { code: null, reason: stopRequested || stopAll ? "stopped" : over ? "timeout" : quiet > QUIET_MIN ? "silence" : "error" } };
-    if (!pidUp(j.pid) && !stopRequested && !stopAll && !over && quiet <= QUIET_MIN) done.primary.reason = "error";
+    done = { primary: { code: null, reason: stopAll ? "stopped" : over ? "timeout" : quiet > QUIET_MIN ? "silence" : "error" } };
+    if (!pidUp(j.pid) && !stopAll && !over && quiet <= QUIET_MIN) done.primary.reason = "error";
   }
   if (PLAN) continue;
   // A finished review that must be posted waits while GitHub's limit is used up (nothing is lost: done.json stays).
   if (cfg.post && (done.primary ?? done.claude)?.reason === "ok" && activeLimit()) { stillRunning.push(j); continue; }
   if (finish(j, done) === "defer") stillRunning.push(j);
 }
-if (!PLAN) { state.jobs = stillRunning; if ((control.stopPr ?? []).length) { writeJsonAtomic(P.control, { ...control, stopPr: [] }); control.stopPr = []; } }
+if (!PLAN) state.jobs = stillRunning;
 
 // A used-up GitHub limit pauses new checks until it refills, logged once (core/ghlimit.mjs). Running reviews were
 // already finished or kept above.
@@ -148,24 +159,26 @@ const report = [];
 const candidates = [];
 for (const repo of cfg.repos) {
   let prs;
-  try { prs = ghJson(["pr", "list", "-R", repo, "--state", "open", "--limit", "100", "--json", "number,title,author,isDraft,headRefOid,updatedAt,labels,url"]); }
+  try { prs = ghJson(["pr", "list", "-R", repo, "--state", "open", "--limit", "10000", "--json", "number,title,author,isDraft,headRefOid,updatedAt,labels,url"]); }
   catch (e) {
     limitStop(e);
     log(`could not list PRs of ${repo}: ${oneLine(e.message)}`); report.push({ repo, error: oneLine(e.message) }); continue;
   }
   if (!PLAN) { const was = clearLimit(); if (was) log(`GitHub limit over: checks running again (paused since ${hhmm(was.since)})`); }
+  if (prs.length < 10000) completedRepos.add(repo);
+  else report.push({ repo, error: "Showing first 10,000 open PRs. Some work may be hidden." });
   for (const pr of prs) {
     const key = prKey(repo, pr.number);
     const st = state.prs[key];
     if (state.jobs.some((j) => j.repo === repo && j.number === pr.number)) { report.push({ key, why: "a review is running" }); continue; }
-    if ((control.stopPr ?? []).map(Number).includes(pr.number) && !PLAN) { (state.prs[key] ??= {}).skipHead = pr.headRefOid; report.push({ key, why: "skipped from the panel until the next push" }); continue; }
-    const e = eligibility(pr, st, cfg, Date.now(), { picked: (control.reviewFirst ?? []).map(Number).includes(pr.number) }); // Do next beats a retry wait
-    report.push({ key, title: oneLine(pr.title), ok: e.ok, why: e.why });
+    if (matches(stops, repo, pr.number, pr.headRefOid) && !PLAN) { (state.prs[key] ??= {}).skipHead = pr.headRefOid; report.push({ key, why: "skipped from the panel until the next push" }); continue; }
+    const e = eligibility(pr, st, cfg, Date.now(), { picked: matches(first, repo, pr.number, pr.headRefOid) }); // Do next beats a retry wait
+    report.push({ key, head: pr.headRefOid, title: oneLine(pr.title), ok: e.ok, why: e.why });
     if (e.ok) candidates.push({ repo, pr, st });
   }
 }
-const first = (control.reviewFirst ?? []).map(Number);
-candidates.sort((a, b) => (first.includes(b.pr.number) ? 1 : 0) - (first.includes(a.pr.number) ? 1 : 0) || Date.parse(a.pr.updatedAt) - Date.parse(b.pr.updatedAt));
+const picked = c => matches(first, c.repo, c.pr.number, c.pr.headRefOid);
+candidates.sort((a, b) => (picked(b) ? 1 : 0) - (picked(a) ? 1 : 0) || Date.parse(a.pr.updatedAt) - Date.parse(b.pr.updatedAt));
 
 // ---- 3. prepare and start ---------------------------------------------------------------------------------------------
 // Everything a run needs, decided here: the diff (full, or only what changed since the last reviewed head), the lane,
@@ -191,7 +204,7 @@ async function prepare({ repo, pr, st }) {
   const route = cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
   const model = route?.model || modelFor(cfg, t.lane);
   const week = cfg.codex.enabled ? readCodexWeek() : null;
-  const cx = codexDecision({ lane: t.lane, cfg, weekUsedPct: week?.weekUsedPct ?? null });
+  const cx = codexDecision({ lane: t.lane, cfg, weekUsedPct: week?.weekUsedPct ?? null, primaryBuilder: route?.builder ?? "claude" });
   const mp = mapDecision({ cfg, spentUsd: spentThisWeek(P.spend), hasKey: Boolean(cfg.prmap.keyEnv && process.env[cfg.prmap.keyEnv]) });
   return { repo, pr, st, files, mode, since, tri: { ...t, riskyFiles: risky }, diff: useDiff, route, model, codex: cx, map: mp };
 }
@@ -263,10 +276,16 @@ else for (const c of candidates) {
 }
 
 state.checkedAt = now();
-state.lastReport = report.slice(0, 200);
-if ((control.reviewFirst ?? []).length && !PLAN) { // reviewFirst is spent once a run for that PR exists
-  const left = first.filter((n) => !state.jobs.some((j) => j.number === n) && candidates.some((c) => c.pr.number === n));
-  if (left.length !== first.length) writeJsonAtomic(P.control, { ...readJson(P.control, {}), reviewFirst: left });
-}
+state.lastReport = report;
 save();
+// Acknowledge only after persisting the skip and only for repositories we could read.
+if (!PLAN && (stops.length || first.length)) {
+  const latest = readJson(P.control, {});
+  const scanned = x => completedRepos.has(typeof x === "string" ? x.split("#")[0] : cfg.repos[0]);
+  latest.stopPr = (latest.stopPr ?? []).filter(x => !stops.includes(x) || (!consumed.has(x) && !scanned(x)));
+  latest.reviewFirst = (latest.reviewFirst ?? []).filter(x => !first.includes(x) || !scanned(x) ||
+    (candidates.some(c => matches([x], c.repo, c.pr.number, c.pr.headRefOid)) &&
+      !state.jobs.some(j => matches([x], j.repo, j.number, j.head))));
+  writeJsonAtomic(P.control, latest);
+}
 if (PLAN) console.log(JSON.stringify({ post: cfg.post, wouldStart: plans, report, waiting: state.waiting }, null, 2));

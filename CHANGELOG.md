@@ -2,6 +2,20 @@
 
 What changed in each release. Installers for every version are on the [Releases](https://github.com/suv0/pitwall/releases) page. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.20.0
+
+- Start in read-only GitHub monitoring or let Setup detect signed-in Codex and Claude Code. Auto respects existing local catalogs. Saving previews the selected route. Schedule changes require confirmation from the scheduler.
+- Scope review controls to the repository and commit. Keep queued skips, reconcile existing comments and check the current head before posting.
+- Separate PR follow-up from new builds. Keep verified publication independent of provider capacity. A trusted private draft policy may allow a clearly labelled self-review. Normal review publication still requires distinct models.
+- Render the active screen on updates, wrap the phone header, and include starter workers and prompts in desktop resources.
+
+- Builder distinguishes a pause on new jobs from work still running and can count saved local patches. Review history separates saved verdicts from actual GitHub comments. The PR summary no longer infers merge readiness. Settings shows only roles the controller offers.
+
+- Resume all verifies the switches with the controller. Phone and desktop show quota pauses, accounts switched off and local work separately. Limits also shows current routing decisions and keeps the Codex cap when the brain supports it.
+
+- A routed builder can keep working on another eligible account when a provider reports a quota reset. Pinned jobs and required checks still wait for their chosen provider.
+- Quick now previews a synthetic task rather than a merge. The OpenRouter example accepts only bounded public or synthetic check counts, never repository jobs.
+
 ## 2.19.0
 
 - Who does what: a brain can turn on the role pickers and keep its limit controls (`providerRouting.keepLimits`). Account steering, the Codex week cap, the fallback ladder and model ceilings stay on the page while Builder, Reviewer and Quick follow your picks.
@@ -137,3 +151,8 @@ First public release with installers.
 - **Server:** runs on a fresh machine and on macOS and Linux, blocks framing, serves the home-screen icons and pushes only changes.
 - **Builder:** a Setup page (tool checks, project form, dry run, turn on), issue sync with an Okay step before any comment, trusted authors only, and no second job in one checkout.
 - **Core:** a generic usage meter and model router.
+
+
+### PR follow-up and review-base health
+
+Open PRs have their own read-only view, separate from the issue queue. Review and CI hints do not certify merge readiness. Review-base recovery can show as waiting for a retry rather than two identical active failure cards.

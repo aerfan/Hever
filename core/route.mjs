@@ -6,7 +6,7 @@
 import { DEFAULTS, loadRouteConfig } from "./config.mjs";
 import { readCache, readUsage } from "./meter.mjs";
 import { pacePlan, readHistory, SLOWNESS } from "./pace.mjs";
-import { providersFor, roleFor, rolePick } from './providers.mjs';
+import { providersFor, roleFor, rolePick, localDecision } from './providers.mjs';
 import { dirname } from "node:path";
 import { peerRoute, peerState } from './peer-route.mjs';
 import { readProviderUsage } from './provider-meter.mjs';
@@ -98,7 +98,10 @@ function legacyRoute({ kind, size }, { usage, config = loadRouteConfig(), now = 
   return { ...base(readable[0].acc, { why: `no account has room (${why}); waits for the limit to reset at ${iso(waitUntil)}` }), rung: 5, hold: true, waitUntil: iso(waitUntil) };
 }
 
+const localHold = (kind) => ({ kind, role: null, provider: null, model: null, account: null, builder: null, hold: true, rung: 5, waitUntil: null, why: 'Local decision only; no model can approve or merge.' });
+
 export function route(job, { usage, config = loadRouteConfig(), now = Date.now(), running = 0, history } = {}) {
+  if (localDecision(job.kind)) return localHold(job.kind);
   const cfg = { ...DEFAULTS, ...config };
   try {
     const legacy = cfg.providers === undefined && !cfg.otherBuilder?.enabled && !cfg.requirements && !cfg.engine && !job.needs?.length && rolePick(cfg, roleFor(job)) === 'auto';
@@ -146,12 +149,13 @@ export function decisionsState({ config = loadRouteConfig(), usage = readCache()
 }
 
 // Convenience for a brain: read the meter (cached) and route. Never throws; any failure gives the no-reading answer.
-export async function routeNow(job, { config, running = 0, force = false } = {}) {
+export async function routeNow(job, { config, running = 0, force = false, providerPauses } = {}) {
+  if (localDecision(job.kind)) return localHold(job.kind);
   const cfg = config ?? loadRouteConfig();
   let usage = null;
   try { usage = readProviderUsage(cfg, await readUsage({ config: cfg, force })); }
   catch (e) { return { kind: job.kind, role: roleFor(job), provider: null, model: null, account: null, builder: 'claude', rung: 5, hold: true, waitUntil: null, why: `Route config or meter needs attention: ${e.message}` }; }
-  return route(job, { usage, config: cfg, running });
+  return route(job, { usage: { ...usage, providerPauses }, config: cfg, running });
 }
 
 if (/route\.mjs$/.test(process.argv[1] ?? "")) {

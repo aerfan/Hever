@@ -29,7 +29,7 @@ The **How it works** page in the panel shows this round with the lit step moving
 - **Needs you first.** Only things a person can act on, each with who is on it (fixing itself, waiting on someone, needs you) and one safe button. When every health check is fine they fold into one line.
 - **Steer the agents.** Pause, resume or stop each part or all of them, with Undo on a pause. Stop or skip a single review from its row; a stop always asks first.
 - **See who and why.** Every PR and issue shows who opened it, each waiting PR says what happens to it next, and a daily job limit shows when the next job can start.
-- **Choose who does what.** Builder, Reviewer, Quick and Live can use Auto or a configured provider/model. Claude, Codex, OpenRouter and other local CLIs are peers; Auto considers tools, model tiers, capacity and pacing. Fixed picks wait unless you turn on fallback.
+- **Choose who does what.** Builder, Reviewer, Quick and Live can use Auto or a configured provider/model. Claude accounts and capable local CLIs such as Codex compete per job; Auto considers tools, model tiers, capacity and pacing. [OpenRouter](core/README.md#short-tasks-and-local-decisions) is restricted to bounded public or synthetic summaries. Fixed picks wait unless you turn on fallback.
 - **Change how the agents work.** Settings lists the brain's own rules as plain settings (time limits, retries, how many reviews run at once, usage levels, pop-ups), each a number or an On/Off switch that the agents read on their next check.
 - **Dark or light.** A switch under the page list goes Dark, Light or Match system and remembers your choice; every colour pair passes WCAG AA in both.
 - **Up next and Issue sync.** Pick which reviews and builds go first and in what order; a daily sync checks your open issues against the newest docs and proposes changes for your Okay.
@@ -77,13 +77,13 @@ Then point the panel at it in `config.json` (next section) and start `node serve
 
 ## Use it with your own repo
 
-The panel only shows state; the work is done by a **brain**. [`builder/`](builder/README.md) is a starter brain you can run on your own repository: a config-driven issue builder that builds issues into PRs and answers review comments and failing checks. It uses `gh` and a coding provider, with a `brain.mjs` that feeds the panel. Setup starts with Claude; enable the [shared provider router](core/README.md) to choose from your locally configured providers.
+The panel only shows state; the work is done by a **brain**. [`builder/`](builder/README.md) is a starter brain you can run on your own repository: a config-driven issue builder that builds issues into PRs and answers review comments and failing checks. It uses `gh` and a coding provider, with a `brain.mjs` that feeds the panel. Setup defaults to Auto. It respects a local [provider catalog](core/README.md), or builds a catalog from signed-in Codex and Claude Code installations. The starter monitor works without an AI agent.
 
 Start the panel with `node server/server.mjs` and open http://127.0.0.1:47800. With no brain set, it opens on **Setup**, four steps with a button each:
 
-1. **Check the tools.** Node 20+, Git, `gh` signed in, `claude` signed in. Anything missing shows the command to run and a Check again button. Pitwall never signs in for you.
-2. **Your project.** Repository, your GitHub login (filled in from `gh`), label, model and a checkout folder. "Clone it for me" makes a fresh clone. Save checks the repo with GitHub and writes `builder.config.json` in the data folder.
-3. **Dry run.** Shows what the builder would pick up and why it skips the rest. It starts nothing.
+1. **Check the tools.** Use Node 20.11 or newer and sign in with the GitHub CLI. Setup checks agent sign-in locally. It never asks for account tokens. A sign-in check cannot guarantee quota, model permissions or network access.
+2. **Choose a repository.** Enter owner/name. Choose Monitor only to watch recent PRs and CI with read access. For Builder, use a dedicated clone and verify that you trust the selected providers to receive this repository and run tools. Stop an existing schedule before changing projects.
+3. **Preview.** Saving starts a dry run. Auto uses a configured local catalog first, then detected agents if no catalog exists. Detected Codex uses its default model in workspace-write mode. GitHub access from the worker depends on its sandbox and network policy. Usage without a meter is unknown. Recheck and save to refresh detected accounts. A routing hold is shown separately from an empty queue.
 4. **Turn it on.** Creates a 5-minute schedule (a hidden Windows task, or a crontab line on macOS and Linux) and points the panel at the builder's brain. The normal panel appears.
 
 To keep the panel server itself running: on Windows run `scripts/install-task.ps1`, on macOS and Linux run `scripts/install-service.sh` (a launchd agent or a systemd user service; `--remove` takes it away).

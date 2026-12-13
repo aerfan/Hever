@@ -71,6 +71,10 @@ Every field is optional. A section without its data stays empty or hidden, so st
 }
 ```
 
+An automatic pause can add `"by": "meter"` and a short `why` to a control. Use `by: "user"` for manual pauses. The panel distinguishes these states, directs people to Limits and does not offer Resume all when there is only a quota pause. The brain must preserve quota checks on every resume. The panel server reads the state again after a successful switch command; an acknowledgement alone does not mean jobs can run.
+
+A brain with a separate local Codex worker can send `builderDetail.localWork`: `{ "state": "running", "target": "409", "unsubmitted": true }`. Other states are `review-patch-ready` and `idle`. Optional `providerLabel` names the worker and `readyCount` counts saved patches. A running job may be present while new starts are paused. This is a status only, never a submission, approval or merge. Omit it if not applicable.
+
 `state` is `on`, `paused` or `stopped`. Report only the parts you have. `control` can also carry two lists of numbers, `buildFirst` (issue numbers) and `reviewFirst` (PR numbers): what was put first with Do next, in order. The page uses them to show which rows are queued. The top buttons (Resume all, Pause all, Stop all) and the switches work on the parts present, and the Builder page hides the base and Docker cards when those parts are missing.
 
 ### Needs you
@@ -228,6 +232,7 @@ Existing account-only configs still work. Deprecated `otherBuilder` configs are 
 - `providers` is a read-only inventory in configured order. It exposes only `id`, `label`, `kind`, `models` (`id`, tier 1–4), `tools` and plain-text `room`. Unknown or stale meter readings must say unknown, not claim available room. Commands, arguments, meter paths, account folders and credentials are omitted.
 - All four roles default to `auto`. A fixed pick is `<provider>/<model>`; a model may itself contain `/`. `fallbackToAuto` defaults to false and appears only for fixed picks. A fixed choice waits when it cannot serve the job unless fallback is enabled. A removed fixed provider/model stays visible as unavailable rather than silently becoming Auto.
 - `auto` is the router's result for a representative job with that role set to Auto. It describes what Auto would choose now, including `hold`, `why` and `waitUntil` when it would wait. A real job still checks its own size, required tools and model restrictions.
+- Quick's Auto example uses synthetic check counts, not a merge decision. Provider room and Builder Auto reflect temporary builder quota pauses. A provider summary is advisory only; it never authorizes approval or merge.
 - The page sends only `set route.roles.<builder|reviewer|quick|live>.pick <auto|provider/model>` or `set route.roles.<role>.fallbackToAuto <on|off>`. The server validates the key and pair against the local route config before starting the brain; starter brains validate again. Custom brains must enforce the same boundary. Setting fallback requires a fixed pick.
 - Provider commands, paths, models, tiers, tools and meters are edited locally, never through panel settings, `setKeys`, `rule.*`, or saved role overrides. Role overrides are saved separately in `route-settings.json` under the Pitwall data folder; the local provider config remains authoritative.
 
@@ -337,7 +342,7 @@ A brain can send its own history. Otherwise the server reads the author's log fo
 }
 ```
 
-- `event`: `APPROVE`, `REQUEST_CHANGES` or `COMMENT`.
+- `event`: `APPROVE`, `REQUEST_CHANGES` or `COMMENT` for actual GitHub events. The starter reviewer emits `SAVED` and `posted: false` when a review stays local, or `COMMENT` and `posted: true` after a successful comment. Its model's own `verdict` is not a GitHub approval. Saved-only entries are excluded from posted review totals.
 - `builds.outcome`: `failed`, `error`, `timeout` and `timed` (the page's word for "timed out") count as failed. `held`, `stopped`, `retry`, `skipped` and `cancelled` are not results and are left out of the daily counts. Anything else (`ok`, `finished`, `merged`, ...) counts as ok. `label` and `url` replace the default "issue N" or "PR N" link.
 - `activity`: the last 2 days. `src` is `reviews`, `builder`, `autopilot` or `actions` (the page shows `actions` as "you"). Put up to 30 days in `activityAll` and the "Show the last 7/30 days" button uses it.
 - `stats`: 14 daily rows of `{ day, approve, changes, comment, ok, failed }`. Leave it out and the server works them out from `verdicts` and `builds`.
@@ -355,3 +360,22 @@ A brain can send its own history. Otherwise the server reads the author's log fo
 $env:BRAIN_REPO = "cli/cli"
 node examples/minimal-brain.mjs --json
 ```
+
+
+## PR follow-up
+
+A brain may supply `prs` as its separate open-PR snapshot. Each row has `n`, `title`, `url`, `base`, `head`, `draft` and any known `decision`, `ci`, or `changesBy`. Keep polling it when build work is paused. The current status rollup can show waiting or failing, but cannot prove required checks or permissions to merge.
+
+Only report a fully verified candidate when the same head and base were checked recently (`checkedAt`, `checkedHead`), the PR is open and non-draft, and the host provides mergeability, unresolved thread count, required approvals and checks, and a positive protection verdict. Unknowns stay unknown. In compatibility mode `builderDetail.openPrs` is historical context only, and displays as a local record, not a live check. This page adds no write API, automation permission, approvals, pushes, or merges.
+
+The optional `base.status` value `recovering` means a dependency is now up but the last base build failed and its scheduled retry has not succeeded. Do not show `ready` until the base actually reports it. Repeated attempts can stay in the Activity history without each becoming its own live alert.
+
+Legacy brains can use core/build-work-selection.mjs to preserve follow-up priority when it can run, without letting a provider-specific pause starve other eligible issue builds. The picker changes no permissions, checks, or merge gates.
+
+Legacy review send payloads are local intent, not evidence of a GitHub review. The fallback reader exposes them as `event: "SAVED", posted: false, publication: "unverified"`; they are excluded from posted-review totals and labelled as unverified.
+
+## Starter review controls and monitoring
+
+Starter watcher rows and queued reviews may include a target string of the form `owner/repo#123@<40 lowercase hex characters>`. Pass it as one argument to `review` or `review-stop`. A number alone is ambiguous across repositories and is refused there. A single-repo priority pick may still use a number. Skip applies to the selected commit, including while paused. A skipped commit remains in local state until superseded. The reviewer reads up to 10,000 open PRs per repository.
+
+A monitoring-only controller may return `monitoring` with the watched repository name. The panel labels that mode and suppresses individual review controls. Guided Builder exposes only the Builder role. Setup keeps the local route file path out of panel input and returns only the preview choice and hold reason.

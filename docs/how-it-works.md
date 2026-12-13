@@ -6,6 +6,12 @@ Pitwall is a control panel for AI coding agents that work in the background. The
 
 This page explains each part of the panel: what starts it, and what each button does. The same text is in the panel, on the How it works page. Next to each main heading in the panel there is a small "?" that jumps to the matching part here.
 
+## First run
+
+On the computer running Pitwall, enter a GitHub repository and choose Monitor only to see recent checks without giving an agent work. To switch projects, open Setup and stop monitoring first.
+
+For automatic builds, sign in to GitHub and a supported local agent. Auto uses a configured local catalog or detects signed-in Claude Code and Codex installations. Choose a dedicated clone. Saving runs a preview. Read the selected provider or waiting reason before enabling the five-minute schedule. A successful preview does not establish write access inside the agent sandbox.
+
 ## The panel and the brain
 
 The panel decides nothing. It is a web page, served from your own computer, that only shows a state and sends a few commands.
@@ -201,3 +207,10 @@ On a phone the menu moves to the bottom, rows stack, and every button is at leas
 With no brain set, the panel opens on **Setup**: check the tools, save your project, run a dry run that shows what the builder would pick up, then turn it on. Setup works only on 127.0.0.1.
 
 `node server/server.mjs --demo` serves made-up data. Its buttons change only the demo, and nothing is written to disk.
+
+
+## PR follow-up
+
+- **Reviews** looks at other people's eligible pull requests and shows review work in progress.
+- **Builder** picks up eligible issues assigned to you and prepares a change. An existing pull request belongs in follow-up instead of starting the same issue again.
+- **PR follow-up** checks open pull requests outside the issue queue. It tells you if a draft, a review, checks or conflicts are blocking the PR. If data is missing, it says so. It can show a fix or merge job already planned by your brain, but it does not start that job, approve anything, or merge anything.

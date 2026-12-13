@@ -328,6 +328,45 @@ for (const builder of ["cli", "claude"]) {
   check(`O8b ${builder} limit preserves its own retry behavior`, builder === "cli" ? !limited.pausedUntil && limited.history?.[0]?.provider === "test-tool" : Boolean(limited.pausedUntil) && !limited.history.length, limited);
 }
 
+// A live rate-limit report beats a fresh but optimistic meter. Manual holds still win.
+const quotaState = { repo: "o/r", job: { kind: "build", target: "4", title: "throttled build", builder: "claude", provider: "main", startedAt: new Date().toISOString(), runDir: otherRun.dir, log: otherRun.logFile, pid: 999999, issueUpdatedAt: "2026-01-01" } };
+const quotaData = join(root, "quota-meter");
+mkdirSync(quotaData);
+writeFileSync(join(quotaData, "usage.json"), JSON.stringify({ at: new Date().toISOString(), accounts: { main: { fiveHour: .1, week: .1 }, second: { fiveHour: .99, week: .1 } } }));
+const quotaConfig = { providers: [
+  ...["main", "second"].map(id => ({ id, kind: "claude", models: [{ id: "opus", tier: 4 }] })),
+  { id: "codex", kind: "cli", models: [{ id: "test", tier: 4 }], command: [process.execPath, "-v"] },
+] };
+writeFileSync(routeFile, JSON.stringify(quotaConfig));
+writeFileSync(join(data, "state.json"), JSON.stringify(quotaState));
+const quotaEnv = env({ PITWALL_DATA: quotaData, PITWALL_ROUTE_CONFIG: routeFile });
+run(TICK, ["--config", cfgFile], quotaEnv);
+const paused = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+check("O8c only the exhausted provider cools down, with no try or job started while manually paused",
+  !paused.job && !paused.pausedUntil && Date.parse(paused.providerPauses?.main) > Date.now() && !paused.history.length && /switched paused/.test(paused.waiting), paused);
+gh.setReply({ reply: { "api graphql": page([issue(4)]), "pr list": [] } });
+const quotaPlan = () => JSON.parse(run(TICK, ["--dry", "--config", cfgFile], quotaEnv).out);
+const fallback = quotaPlan();
+check("O8d the next eligible peer can take the same build before Claude resets", fallback.route?.provider === "codex" && !fallback.route.hold, fallback);
+const dash = JSON.parse(run(BRAIN, ["--json"], { ...quotaEnv, BUILDER_CONFIG: cfgFile }).out);
+check("O8g the panel uses the same provider cooldown", dash.providerRouting?.roles.builder.auto.provider === "codex", dash.providerRouting);
+writeFileSync(join(data, "state.json"), JSON.stringify({ ...paused, checks: [{ kind: "build", target: "4", madeBy: "codex/test", checkBy: { provider: "main", model: "opus" } }] }));
+const checker = quotaPlan();
+check("O8h a queued check waits for its named checker", checker.route?.hold && checker.route.waitUntil === paused.providerPauses?.main, checker);
+writeFileSync(join(data, "state.json"), JSON.stringify({ ...quotaState, job: { ...quotaState.job, builder: "cli", provider: "codex" } }));
+run(TICK, ["--config", cfgFile], quotaEnv);
+const cliQuota = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+check("O8i a routed CLI with an explicit quota reset cools only that provider",
+  Date.parse(cliQuota.providerPauses?.codex) > Date.now() && !cliQuota.history.length && !cliQuota.retry["build:4"], cliQuota);
+writeFileSync(join(data, "state.json"), JSON.stringify(paused));
+writeFileSync(routeFile, JSON.stringify({ ...quotaConfig, roles: { builder: { provider: "main", model: "opus" } } }));
+const pinned = quotaPlan();
+check("O8e a pinned provider waits for its actual reset", pinned.route?.hold && pinned.route.waitUntil === paused.providerPauses?.main, pinned);
+writeFileSync(join(data, "state.json"), JSON.stringify({ repo: "o/r", pausedUntil: new Date(Date.now() + 600000).toISOString() }));
+writeFileSync(routeFile, JSON.stringify(quotaConfig));
+const migrated = quotaPlan();
+check("O8f an old anonymous Claude pause does not block a CLI", migrated.route?.provider === "codex" && !migrated.route.hold, migrated);
+
 // Real tick -> detached runner -> next tick, with the route file relative to the original caller.
 // The CLI is node (never a paid tool); fake GitHub stays inherited by every detached process.
 const pipelineRules = join(root, "rules.md"); writeFileSync(pipelineRules, "Use `Read` and `Edit` if those tools exist.");

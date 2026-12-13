@@ -1,9 +1,9 @@
 // Provider-neutral routing. Tier is a property of a model; capacity is a property of a provider.
-import { providersFor, roleFor, rolePick, ROLES } from './providers.mjs';
+import { providersFor, roleFor, rolePick, ROLES, quickPrompt } from './providers.mjs';
 import { pacePlan, SLOWNESS } from './pace.mjs';
 
 const build = { words: { tier: 3, floor: 3 }, light: { tier: 3, floor: 3 }, screens: { tier: 4, floor: 3, needs: ['pen'] }, critical: { tier: 4, floor: 4 }, '*': { tier: 4, floor: 4 } };
-export const REQUIREMENTS = { build, fix: build, finish: build, check: build, review: { ...build, screens: { tier: 4, floor: 4, needs: ['pen'] } }, live: { '*': { tier: 4, floor: 4 } }, quick: { '*': { tier: 1, floor: 1 } } };
+export const REQUIREMENTS = { build, fix: build, finish: build, check: build, held: build, review: { ...build, screens: { tier: 4, floor: 4, needs: ['pen'] } }, live: { '*': { tier: 4, floor: 4 } }, quick: { '*': { tier: 1, floor: 1 } } };
 const pc = (n) => `${Math.round(n * 100)}%`;
 const iso = (n) => new Date(n).toISOString();
 
@@ -27,6 +27,8 @@ export function providerRooms(config, usage, now, history = []) {
     caps: Object.fromEntries(providers.map((p) => [p.id, config.reserve?.account === p.id ? config.reserve.week / 100 : (p.caps?.week ?? 100) / 100])) });
   return providers.map((p) => {
     const a = readings[p.id];
+    const paused = Date.parse(usage?.providerPauses?.[p.id]);
+    if (paused > now) return { p, paused, summary: `usage limit until ${iso(paused)}` };
     const unknown = !a && p.meter === 'unknown';
     const at = Date.parse(a?.at ?? a?.readAt ?? usage?.at);
     const valid = a && !a.error && Number.isFinite(at) && at <= now + 60000 && now - at <= (config.staleMinutes ?? 70) * 60000
@@ -40,6 +42,7 @@ export function providerRooms(config, usage, now, history = []) {
 }
 
 function availability(row, model, config, now) {
+  if (row.paused) return { fits: false, until: row.paused, room: 0 };
   if (row.unknown) return { fits: true, until: null, room: 0 };
   if (!row.valid) return { fits: false, until: null, room: 0 };
   const caps = { fiveHour: 90, week: 95, ...config.caps, ...row.p.caps, ...config.caps?.byModel?.[model.id], ...row.p.caps?.byModel?.[model.id] };
@@ -103,6 +106,7 @@ export function peerRoute(job, { config, usage, now, history = [], running = 0 }
     return x;
   }));
   const incompatible = ({ row, m }) => {
+    if (row.p.legworkOnly && !quickPrompt(job)) return 'only public or synthetic check counts are allowed';
     const missing = needed.needs.filter((t) => !row.p.tools.includes(t));
     if (missing.length) return `missing required tools: ${missing.join(', ')}`;
     if (role === 'reviewer' && config.providers && row.p.kind === 'claude' && needed.needs.some((t) => !['read', 'edit', 'shell'].includes(t)) && !row.p.reviewAllowedTools?.length) return 'required reviewer tools need local reviewAllowedTools';
@@ -117,7 +121,7 @@ export function peerRoute(job, { config, usage, now, history = [], running = 0 }
   // or above; its strongest fitting model does the check. Providers without checkedBy need no checker.
   const checkerFor = (row) => {
     if (!row.p.checkedBy) return null;
-    return pairs.filter((y) => row.p.checkedBy.includes(y.row.p.id) && y.fits && y.m.tier >= needed.floor && !(y.m.kinds && !y.m.kinds.includes(job.kind)))
+    return pairs.filter((y) => row.p.checkedBy.includes(y.row.p.id) && !y.row.p.legworkOnly && !incompatible(y) && y.fits && y.m.tier >= needed.floor)
       .sort((a, b) => Number(a.row.unknown) - Number(b.row.unknown) || b.m.tier - a.m.tier || (capOf(b.m) ?? 0) - (capOf(a.m) ?? 0) || b.room - a.room)[0] ?? null;
   };
   const unchecked = (x) => x.row.p.checkedBy && !checkerFor(x.row);
@@ -182,12 +186,12 @@ export function peerRoute(job, { config, usage, now, history = [], running = 0 }
   return hold(waiting, `${fallback}No provider fits tier ${needed.tier} (floor ${needed.floor})${needed.needs.length ? ` with ${needed.needs.join(', ')}` : ''}; ${[...rows.map((r) => `${r.p.label}: ${r.summary}`), ...exclusions].join('; ')}`, null, extra);
 }
 
-export const ROLE_JOBS = { builder: { kind: 'build', size: 'light' }, reviewer: { kind: 'review', size: 'screens' }, quick: { kind: 'merge' }, live: { kind: 'live' } };
+export const ROLE_JOBS = { builder: { kind: 'build', size: 'light' }, reviewer: { kind: 'review', size: 'screens' }, quick: { kind: 'quick', task: 'summarize-counts', source: 'synthetic', counts: { passed: 4, failed: 1, pending: 0 } }, live: { kind: 'live' } };
 export function peerState(config, usage, now, history, route) {
   const rows = providerRooms(config, usage, now, history);
   return { providers: rows.map(({ p, summary }) => ({ id: p.id, label: p.label, kind: p.kind, models: p.models.map(({ id, tier }) => ({ id, tier })), tools: p.tools, room: summary })),
     roles: Object.fromEntries(ROLES.map((role) => {
-      const pick = rolePick(config, role), auto = route({ ...ROLE_JOBS[role], role }, { config: { ...config, roles: { ...config.roles, [role]: 'auto' } }, usage, now, history });
+      const pick = rolePick(config, role), auto = route(ROLE_JOBS[role], { config: { ...config, roles: { ...config.roles, [role]: 'auto' } }, usage, now, history });
       const { provider, model, builder, account, role: autoRole, kind, size, rung, hold, why, waitUntil, pace } = auto;
       return [role, { pick: pick === 'auto' ? 'auto' : `${pick.provider}/${pick.model}`, fallbackToAuto: pick?.fallbackToAuto === true,
         auto: { provider, model, builder, account, role: autoRole, kind, size, rung, hold, why, waitUntil, ...(pace ? { pace } : {}) } }];

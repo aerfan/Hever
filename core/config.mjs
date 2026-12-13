@@ -49,7 +49,10 @@ const merge = (a, b) => {
 export function loadRouteConfig(file) {
   const f = file || process.env.PITWALL_ROUTE_CONFIG || join(CORE_DIR, "route.config.json");
   let raw = {};
-  try { raw = JSON.parse(readFileSync(f, "utf8")); } catch {}
+  try { raw = JSON.parse(readFileSync(f, "utf8")); }
+  catch (e) {
+    if (e.code !== "ENOENT" || file || process.env.PITWALL_ROUTE_CONFIG) throw new Error("Cannot read the selected provider configuration");
+  }
   const c = merge(DEFAULTS, raw);
   if (!Array.isArray(raw.accounts) || !raw.accounts.length) c.accounts = DEFAULTS.accounts;
   c.accounts = c.accounts.filter((a) => a && a.key).map((a) => ({ key: String(a.key), label: a.label || String(a.key), configDir: expand(a.configDir || "~/.claude"), tokenEnv: a.tokenEnv || "" }));

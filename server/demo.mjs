@@ -180,6 +180,11 @@ export function state() {
   const st = (p) => ({ state: W.control[p], since: iso(T0 - 3 * H) });
   return {
     control: { reviews: st("reviews"), builder: st("builder"), base: st("base"), docker: st("docker"), buildFirst: W.queue, reviewFirst: W.reviewFirst },
+    prs: [
+      { n: 1188, title: "Invoices: show the tax line per country", url: "https://github.com/example/storefront/pull/1188", base: "development", draft: false, decision: "CHANGES_REQUESTED", ci: "green", changesBy: ["sam"] },
+      { n: 1196, title: "Dashboard: weekly revenue chart", url: "https://github.com/example/storefront/pull/1196", base: "development", draft: false, decision: "APPROVED", ci: "waiting", changesBy: [] },
+      { n: 1200, title: "Shipping: adjust the packing label", url: "https://github.com/example/storefront/pull/1200", base: "development", draft: false, decision: "APPROVED", ci: "green", changesBy: [] },
+    ],
     issueSync: syncView(W.sync, hhmm),
     // Up next: what you put first, in your order, with what happens to each (the brain's upNext).
     upNext: {
@@ -329,9 +334,10 @@ export function act(verb, args) {
     W.needs = W.needs.filter((n) => n.key !== `build-${a}`);
     const title = row?.title ?? ISSUES[a] ?? "Issue " + a;
     drop();
-    if (!W.job) W.job = { kind: "build", target: Number(a), title, start: Date.now(), step: "reading the issue and the docs", runDir: "run-" + a };
+    if (!W.job && W.control.builder === "on") W.job = { kind: "build", target: Number(a), title, start: Date.now(), step: "reading the issue and the docs", runDir: "run-" + a };
     else W.queue = [Number(a), ...W.queue.filter((x) => x !== Number(a))]; // first, like the real brain
     note(`build ${a}`);
+    if (W.control.builder !== "on" && W.job?.target !== Number(a)) return { ok: true, output: `Issue ${a} queued. The builder is ${W.control.builder}. (demo)` };
     return { ok: true, output: W.job.target === Number(a) ? `Building issue ${a} now. (demo)` : `Issue ${a} is next in line after the current job. (demo)` };
   }
   if (verb === "review") {
@@ -361,6 +367,7 @@ export function act(verb, args) {
   }
   if (verb === "review-stop") {
     const n = Number(a), was = W.reviews.some((r) => r.n === n);
+    W.reviewFirst = W.reviewFirst.filter((p) => p !== n);
     W.reviews = W.reviews.filter((r) => r.n !== n); W.waiting = W.waiting.filter((r) => r.n !== n); note(`review-stop ${a}`);
     return { ok: true, output: `${was ? "Stopped" : "Skipped"} the review of PR ${a} until its next push. (demo)` };
   }

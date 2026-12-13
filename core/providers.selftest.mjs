@@ -26,7 +26,32 @@ r = run(critical, { main: reading(.1), codex: reading(.4) }, { roles: fixed }); 
 r = run(critical, { main: reading(.1), codex: reading(.99) }, { roles: fixed }); assert.equal(r.hold, true); assert.equal(r.provider, 'codex'); assert.match(r.why, /fixed/i);
 r = run(critical, { main: reading(.1), codex: reading(.99) }, { roles: { builder: { ...fixed.builder, fallbackToAuto: true } } }); assert.equal(r.provider, 'main'); assert.equal(r.hold, false);
 r = run({ kind: 'review', size: 'screens' }, { main: reading(.1), codex: reading(.1) }, { roles: { reviewer: fixed.builder } }); assert.equal(r.hold, true); assert.match(r.why, /pen/);
-r = run({ kind: 'merge' }, { main: reading(.4), codex: reading(.1), router: reading(.1) }); assert.equal(r.model, 'flash');
+// Merge readiness is determined locally, never offered to the Quick model.
+for (const kind of ['merge', 'fold', 'approved', 'can-merge']) {
+  r = run({ kind }, { main: reading(.4), codex: reading(.1), router: reading(.1) });
+  assert.ok(r.hold && !r.provider && /local/i.test(r.why), kind);
+}
+r = run({ kind: 'held' }, { main: reading(.4), codex: reading(.1), router: reading(.1) });
+assert.equal(r.role, 'builder'); assert.notEqual(r.model, 'flash');
+const { quickPrompt, providerInvocation } = await import('./providers.mjs');
+const cheap = { ...config.providers[2], id: 'openrouter' };
+const chores = { providers: [cheap] };
+const task = { kind: 'quick', task: 'summarize-counts', source: 'public', counts: { passed: 4, failed: 2, pending: 1 } };
+for (const source of ['synthetic', 'public']) {
+  const job = { ...task, source };
+  r = run(job, {}, chores); assert.equal(r.provider, cheap.id); assert.equal(r.hold, false);
+  assert.match(quickPrompt(job), /4 passed, 2 failed, 1 pending/);
+  assert.throws(() => providerInvocation(chores, r, { promptFile: 'private.md' }), /legwork/i);
+}
+for (const job of [critical, { kind: 'review', size: 'words' }, { kind: 'quick' }, { ...task, source: 'private' },
+  { ...task, prompt: 'extra text' }, { ...task, counts: { ...task.counts, failed: -1 } },
+  { ...task, counts: { ...task.counts, passed: 1e9 } }, { ...task, counts: { ...task.counts, title: 'private' } }]) {
+  assert.equal(quickPrompt(job), null);
+  const fixed = { provider: cheap.id, model: 'flash' };
+  assert.ok(run(job, {}, { ...chores, roles: { builder: fixed, quick: fixed, reviewer: fixed } }).hold);
+}
+assert.ok(run(task, {}, { providers: [{ ...cheap, tools: ['shell'] }] }).hold);
+assert.ok(run({ kind: 'review', size: 'words' }, {}, { providers: [{ ...cheap, id: 'other', legworkOnly: true }], roles: { reviewer: { provider: 'other', model: 'flash' } } }).hold);
 r = run({ kind: 'live' }, { main: reading(.99), codex: reading(.1) }); assert.equal(r.provider, 'codex'); assert.equal(r.role, 'live');
 r = run(critical, { main: reading(.4) }); assert.equal(r.provider, 'main');
 r = run(critical, { main: reading(.99) }); assert.equal(r.provider, 'codex'); assert.match(r.why, /unknown/i);

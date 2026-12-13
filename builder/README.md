@@ -150,7 +150,7 @@ After folding, the base gets a comment saying it now carries the stacked PR, wit
 
 ## Provider routing
 
-Set `router: true` in the builder config and define `providers` **in your local `core/route.config.json`**, or the file named by `PITWALL_ROUTE_CONFIG`. Claude, Codex, OpenRouter and other configured CLIs are peers. The selected provider completes the job with the same checkout, prompt, steering notes, log, heartbeat and `result.json` contract.
+Set `router: true` in the builder config and define `providers` **in your local `core/route.config.json`**, or the file named by `PITWALL_ROUTE_CONFIG`. Claude accounts and capable local CLIs such as Codex are peers. An explicit provider quota reset pauses only that peer. [Legwork-only providers](../core/README.md#short-tasks-and-local-decisions) cannot take builder jobs. The selected provider completes the job with the same checkout, prompt, steering notes, log, heartbeat and `result.json` contract.
 
 ```json
 "roles": {
@@ -204,3 +204,23 @@ A job can add `"lessons"` to its `result.json`: up to 3 notes with a slug, title
 | `selftest.mjs` | `node builder/selftest.mjs`: the issue query, the limit pause, the Settings caps and the self-review step, with a fake `gh` (no GitHub, no Claude). |
 | `lessons.mjs`, `common.mjs`, `jobkit.mjs` | Lessons, shared helpers, failure classes, prompt assembly and the receipt. |
 | `prompts/` | `common.md`, `build.md` and `fix.md`. Edit them to taste. |
+
+
+## Open a verified PR for review automatically
+
+The Builder tick can use a separate delivery queue. It can open a normal PR as soon as a trusted verification process hands it a checked commit. This step never approves, merges, promotes an existing draft, changes an issue's label, or asks specific people to review. Your normal GitHub review and CI requirements still apply. It works during model quota holds because this step does not call a model.
+
+1. Create `review-delivery/` in the Builder data directory, with subdirectories `policies/`, `verified/`, `worktrees/` and `results/`. Keep it outside all model-writable job sandboxes. Do not give provider prompts direct write access to it. Only a trusted local verifier should put files in `verified/`.
+2. In `config.json`, set `{"enabled":true,"repo":"YOUR-OWNER/YOUR-PRIVATE-REPO"}`. For each supported issue, put its separately approved policy in `policies/ISSUE.json`: `repo`, `base`, `prefix: "fix/"`, exact `paths`, `owner`, `issue` and `publication: "review"`. The issue must still be open and assigned to that owner, with no blocking label.
+3. The verifier stages a clean single-commit checkout at `worktrees/ISSUE-HEAD12`. Only after real checks and a different review model both pass on that exact commit does it save `verified/ISSUE.json`. See the existing draft receipt format. Add the numeric `issue`, ISO `verifiedAt`, branch `fix/pitwall-review-ISSUE-SLUG`, and a factual description that references `Part of #ISSUE.` without mentions or auto-closing the issue. An old base or a changed commit needs new checks.
+4. The scheduled tick does the GitHub work and saves `results/ISSUE.json`. It refuses duplicates, a moved base, a changed branch, an existing draft, or an out-of-scope edit. Unverified legacy patches stay local; do not turn them into receipts just because a model reported it finished. Manual Pause and Stop still stop delivery.
+
+### Provider-neutral draft delivery (local opt-in)
+
+`node builder/draft-delivery-cli.mjs <trusted-policy.json> <trusted-receipt.json> <checkout>` checks a candidate without pushing. Append `--execute` only in a trusted runner with prior repository/branch authority. The endpoint is intentionally **not wired to the panel** or enabled for existing jobs. Keep the policy and receipt outside the model's writable checkout. Never trust a model-authored JSON as a passing test or review receipt: the runner must observe the real required test command and the separate review output against the immutable candidate. Different models on one provider are valid; selecting two aliases of the same model is not the intended policy.
+
+The trusted policy specifies `repo`, `base`, `prefix: "pitwall/draft/"`, (or a repository-approved conventional prefix such as `fix/`), and exact allowlisted changed `paths`. The trusted receipt binds `repo, base, branch, baseSha, head, codes:{provider,model}, checks:{head,passed}, review:{provider,model,head,verdict}, title, body`. Draft delivery rechecks the private repo, both Git remotes, one-parent commit, allowed changed paths, clean tree, exact reviewed head and base before mutation, then verifies the remote head and resulting draft. It never approves, merges, writes to the base, or overwrites a different draft head. This first transport only acts on private GitHub repos; normal jobs remain unchanged until a trusted integration is enabled.
+
+Run `node builder/draft-delivery.selftest.mjs` for the same-provider/two-model acceptance and all blocking cases.
+
+For a private draft only, a trusted policy may explicitly opt into a single writer by setting `publication` to `draft` and `allowSelfReview` to true. The receipt must record the identical provider and model under codes and review, with review.mode set to self. Checks and review must pass on the pinned head. The draft is labelled self-reviewed. The default still requires different models, as do policies with requireIndependentReview and all ready-for-review publications.

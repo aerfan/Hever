@@ -9,6 +9,7 @@ import { join, basename, dirname, isAbsolute } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
 import { startDoor } from "./door.mjs";
+import { projectFollowUp } from "./follow-up.mjs";
 import { parseBuildLine, FAILED, NOT_RESULT } from "./buildlog.mjs";
 import { loadRouteConfig } from "../core/config.mjs";
 import { validateRoleSetting } from "../core/provider-settings.mjs";
@@ -175,7 +176,8 @@ function allVerdicts() {
       if (!m) continue;
       const f = join(REVIEW_RUNS, d, `send-${m[2]}.json`);
       if (!existsSync(f)) continue;
-      out.push({ repo: m[1], n: Number(m[2]), event: readJson(f, {}).event ?? "?", t: new Date(statSync(f).mtimeMs).toISOString(), url: fill(UI.links.pr, { repo: m[1], n: m[2] }) });
+      // A send payload is written before the GitHub request; it is not a posting receipt.
+      out.push({ repo: m[1], n: Number(m[2]), event: "SAVED", verdict: readJson(f, {}).event ?? "?", posted: false, publication: "unverified", t: new Date(statSync(f).mtimeMs).toISOString(), url: fill(UI.links.pr, { repo: m[1], n: m[2] }) });
     }
   } catch {}
   verdictCache = { at: Date.now(), v: out.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)) };
@@ -193,7 +195,7 @@ function stats(vs, bs) {
   const days = [];
   for (let i = 13; i >= 0; i--) days.push(localDay(Date.now() - i * 864e5));
   const row = Object.fromEntries(days.map((d) => [d, { approve: 0, changes: 0, comment: 0, ok: 0, failed: 0 }]));
-  for (const v of vs) { const r = row[localDay(Date.parse(v.t))]; if (r) r[v.event === "APPROVE" ? "approve" : v.event === "REQUEST_CHANGES" ? "changes" : "comment"]++; }
+  for (const v of vs) { if (v.posted === false || v.event === "SAVED") continue; const r = row[localDay(Date.parse(v.t))]; if (r) r[v.event === "APPROVE" ? "approve" : v.event === "REQUEST_CHANGES" ? "changes" : "comment"]++; }
   // failed, error, timeout and timed (timed out) count as failed; held, stopped, retry (and skipped, cancelled) are not results and are left out; the rest counts as ok.
   for (const b of bs) { const r = row[localDay(Date.parse(b.t))]; if (r && !NOT_RESULT.has(b.outcome)) r[FAILED.has(b.outcome) ? "failed" : "ok"]++; }
   return days.map((d) => ({ day: d, ...row[d] }));
@@ -242,7 +244,7 @@ async function build() {
     const vs = own.verdicts ?? allVerdicts(), bs = own.builds ?? builds();
     const extra = { verdicts: vs.slice(0, 40), builds: bs.slice(0, 40), stats: own.stats ?? stats(vs, bs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? activity(), keeper: own.keeper ?? k,
       at: new Date().toISOString(), port: PORT };
-    cache = { at: Date.now(), data: { ...ap, needsYou: DEMO ? ap.needsYou : stampNeeds(ap.needsYou), extra }, error: null };
+    cache = { at: Date.now(), data: { ...ap, prFollowUp: projectFollowUp(ap), needsYou: DEMO ? ap.needsYou : stampNeeds(ap.needsYou), extra }, error: null };
   }
   else cache = { ...cache, error: `the brain's --json gave no data: ${r.output.slice(0, 200)}` };
   push();
@@ -272,6 +274,7 @@ function argsFor(verb, args) {
   const a = (Array.isArray(args) ? args : []).map(String);
   if (["pause", "resume"].includes(verb)) return a.length === 1 && ["reviews", "builder", "base", "docker", "all"].includes(a[0]) ? a : null;
   if (verb === "stop") return a.length === 1 && ["reviews", "builder", "base", "all"].includes(a[0]) ? a : null;
+  if (["review", "review-stop"].includes(verb) && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}@[a-f0-9]{40}$/.test(a[0])) return a;
   if (["review", "review-stop", "build"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
   // Held merges (2.12): the Merge and track and Hold buttons of a held-merge card take one PR number. The brain acts only
   // on the commit the card was raised for, and its tick re-checks approval, green checks and open threads first.
@@ -489,7 +492,7 @@ const server = http.createServer(async (req, res) => {
     // Setup: only on this PC (never through the phone door), never in the demo.
     if (url.pathname === "/api/setup") {
       if (DEMO || !setup) return send(res, 404, { error: "no setup in the demo" });
-      if (viaTailnet(req) || !/^(::ffff:)?127.0.0.1$/.test(String(req.socket.remoteAddress ?? ""))) return send(res, 403, { error: "Setup works only on this PC. Open the panel at 127.0.0.1 there." });
+      if (viaTailnet(req) || viaServe(req) || !/^(::ffff:)?127.0.0.1$/.test(String(req.socket.remoteAddress ?? ""))) return send(res, 403, { error: "Setup works only on this PC. Open the panel at 127.0.0.1 there." });
       if (req.method === "GET") return send(res, 200, await setup.status(url.searchParams.get("fresh") === "1"));
       if (req.method !== "POST") return send(res, 405, { error: "GET or POST" });
       if (!originOk(req)) return send(res, 403, { error: "bad origin" });
@@ -508,13 +511,14 @@ const server = http.createServer(async (req, res) => {
       let body; try { body = JSON.parse(raw); } catch { return send(res, 400, { error: "bad json" }); }
       const args = argsFor(String(body.verb), body.args);
       if (!args) return send(res, 400, { ok: false, output: `not allowed: ${String(body.verb).slice(0, 20)}` });
-      if (DEMO) { // change the made-up state, then push a fresh payload a moment later (the page ignores pushes older than the click)
-        const r = demo.act(String(body.verb), args);
-        setTimeout(() => refresh(true).catch(() => {}), 300);
-        return send(res, 200, r);
+      const r = DEMO ? demo.act(String(body.verb), args) : await runAp([String(body.verb), ...args], 330_000);
+      // Start after any in-flight read so a pre-action snapshot cannot confirm the switch.
+      const fresh = inflight ? inflight.then(() => refresh(true)) : refresh(true);
+      if (r.ok && ["resume", "pause", "stop"].includes(body.verb)) {
+        await fresh;
+        return send(res, 200, { ...r, state: payload() });
       }
-      const r = await runAp([String(body.verb), ...args], 330_000);
-      (inflight ? inflight.then(() => refresh(true)) : refresh(true)).catch(() => {}); // a fresh read that starts after the change
+      fresh.catch(() => {});
       return send(res, 200, r);
     }
     send(res, 404, { error: "not found" });

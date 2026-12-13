@@ -93,17 +93,22 @@ if (verb && verb !== "--json") {
     appendLog(cfg, `panel: ${verb} reviews`);
     say(true, verb === "stop" ? "Reviewer stopped; running reviews were ended." : verb === "pause" ? "Reviewer paused: running reviews finish, nothing new starts." : "Reviewer is back on.");
   }
-  if (verb === "review") {
-    const n = Number(arg);
-    if (!Number.isInteger(n) || n <= 0) say(false, "review needs a PR number");
-    saveControl({ ...control, reviewFirst: [...new Set([...(control.reviewFirst ?? []).map(Number), n])] });
-    say(true, `PR ${n} goes first on the next tick (it must be open, not a draft, and from a trusted author).`);
-  }
-  if (verb === "review-stop") {
-    const n = Number(arg);
-    if (!Number.isInteger(n) || n <= 0) say(false, "review-stop needs a PR number");
-    saveControl({ ...control, stopPr: [...new Set([...(control.stopPr ?? []).map(Number), n])] });
-    say(true, `PR ${n}: its running review ends, or it is skipped until its next push.`);
+  if (verb === "review" || verb === "review-stop") {
+    const stop = verb === "review-stop";
+    const targets = new Set([
+      ...(state.jobs ?? []).map(j => `${j.repo}#${j.number}@${j.head}`),
+      ...(state.lastReport ?? []).filter(r => r.ok && r.head).map(r => `${r.key}@${r.head}`),
+    ]);
+    let target = arg;
+    if (/^[1-9]\d{0,8}$/.test(arg) && cfg.repos.length === 1) {
+      target = [...targets].find(x => x.startsWith(`${cfg.repos[0]}#${arg}@`)) ?? Number(arg);
+    }
+    if (!(typeof target === "number" && !stop) &&
+        (!targets.has(target) || !cfg.repos.includes(target.split("#")[0]) || !/@[0-9a-f]{40}$/.test(target)))
+      say(false, "Choose a current PR row with its repository and commit.");
+    const key = stop ? "stopPr" : "reviewFirst";
+    saveControl({ ...control, [key]: [...new Set([target, ...(control[key] ?? [])])] });
+    say(true, `${String(target).split("@")[0]}: ${stop ? "stop or skip requested for this commit" : "requested first on the next tick"}.`);
   }
   if (verb === "set") setRule(arg, arg2 ?? "");
   if (verb === "defaults") resetRules();
@@ -134,7 +139,6 @@ const running = (state.jobs ?? []).filter((j) => j.pid && pidUp(j.pid));
 const ctl = control.state ?? "on";
 const checkedMin = min(state.checkedAt);
 const history = state.history ?? [];
-const eventOf = { LOOKS_GOOD: "APPROVE", BLOCKERS: "REQUEST_CHANGES" }; // the panel's words for the review's own verdict; the reviewer only ever comments
 
 const logLines = tailLines(P.log, 256 * 1024);
 const activity = logLines.map((l) => /^(\S+Z) (.*)$/.exec(l)).filter((m) => m && Date.parse(m[1]) > Date.now() - 2 * 864e5).map((m) => ({ t: m[1], src: "reviews", text: m[2].slice(0, 200) })).reverse();
@@ -162,13 +166,13 @@ const values = Object.fromEntries(CATALOG.map((r) => [r.key, r.key.replace(/^rev
 
 const out = {
   ...(cfg.router ? { providerRouting: routingState() } : {}),
-  control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).map(Number) },
+  control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {
     headline: ctl !== "on" ? `Reviewer ${ctl}` : running.length ? `Reviewing ${running.length} PR${running.length === 1 ? "" : "s"}${queued.length ? ` · ${queued.length} waiting` : ""}` : queued.length ? `${queued.length} waiting to start` : "Nothing to review",
     checkedMin, held: 0,
   },
-  watcher: { prs: running.map((j) => ({ n: j.number, repo: j.repo, title: j.title, status: "active", step: step(j), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
-  upNext: { review: queued.slice(0, 8).map((r) => ({ n: Number(String(r.key).split("#")[1]), title: r.title ?? "", why: r.wait ?? "Starts on the next tick.", stuck: false })) },
+  watcher: { prs: running.map((j) => ({ n: j.number, repo: j.repo, target: `${j.repo}#${j.number}@${j.head}`, title: j.title, status: "active", step: step(j), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
+  upNext: { review: queued.slice(0, 8).map((r) => ({ repo: r.key.split("#")[0], target: r.head ? `${r.key}@${r.head}` : null, n: Number(String(r.key).split("#")[1]), title: r.title ?? "", why: r.wait ?? "Starts on the next tick.", stuck: false })) },
   health: [
     { name: "Reviewer tick", color: checkedMin == null ? "a" : checkedMin > 30 ? "r" : "g", text: checkedMin == null ? "no tick yet" : `${checkedMin} min ago` },
     { name: "Posting", color: cfg.post ? "g" : "a", text: cfg.post ? "on: comments are posted" : "dry run: nothing is posted" },
@@ -179,7 +183,7 @@ const out = {
   rules: { reset: true, catalog: CATALOG, values },
   settings: {},
   extra: {
-    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, event: eventOf[h.verdict] ?? "COMMENT" })),
+    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, posted: h.posted === true, event: h.posted ? "COMMENT" : "SAVED" })),
     activity,
   },
 };
