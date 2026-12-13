@@ -904,6 +904,53 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
 .mpeff .seg{display:flex;width:100%}.mpeff .seg button{flex:1;padding:0 6px}
 #modelsR{container-type:inline-size}
 @container (max-width:820px){.mpgrid{grid-template-columns:1fr}.mpgrid>.mph{display:none}.mpgrid>div{border-top:0;padding:5px 12px}.mpgrid>.mplane{border-top:1px solid var(--line2);padding-top:14px}.mpgrid>.mplane:first-of-type{border-top:0}.mpcell::before{content:attr(data-c);width:110px;flex:none;font-size:12px;color:var(--dim)}}
+
+:root{--destructive:oklch(0.637 0.237 25.3);--input:oklch(1 0 0 / .15)}
+:root[data-theme=light]{--destructive:oklch(0.577 0.245 27.3);--input:oklch(0.922 0 0)}
+@media (prefers-color-scheme:light){:root[data-theme=auto]{--destructive:oklch(0.577 0.245 27.3);--input:oklch(0.922 0 0)}}
+button,.btn{color:var(--fg);background:var(--bg);border:1px solid var(--line)}
+:root:not([data-theme=light]) button,:root:not([data-theme=light]) .btn{background:var(--input);border-color:var(--input)}
+button:hover,.btn:hover{background:var(--raise);color:var(--fg);text-decoration:none}
+:root:not([data-theme=light]) button:hover,:root:not([data-theme=light]) .btn:hover{background:oklch(1 0 0 / .22)}
+button i.ph,.btn i.ph{font-size:16px}
+button.small i.ph,.btn.small i.ph{font-size:14px}
+button.primary,.btn.primary,a.btn.primary,:root:not([data-theme=light]) button.primary,:root:not([data-theme=light]) .btn.primary{background:var(--accent);border-color:transparent;color:var(--on-accent)}
+button.primary:hover,.btn.primary:hover,:root:not([data-theme=light]) button.primary:hover,:root:not([data-theme=light]) .btn.primary:hover{background:color-mix(in oklch,var(--accent) 90%,transparent);color:var(--on-accent)}
+button.go,:root:not([data-theme=light]) button.go{background:var(--raise);border-color:transparent;color:var(--fg)}
+button.go:hover,:root:not([data-theme=light]) button.go:hover{background:color-mix(in oklch,var(--raise) 80%,var(--line))}
+button.stop:not(.ghost),:root:not([data-theme=light]) button.stop:not(.ghost){background:var(--destructive);border-color:transparent;color:oklch(1 0 0)}
+:root:not([data-theme=light]) button.stop:not(.ghost){background:color-mix(in oklch,var(--destructive) 60%,transparent)}
+button.stop:not(.ghost):hover{background:color-mix(in oklch,var(--destructive) 90%,transparent);color:oklch(1 0 0)}
+button.ghost,:root:not([data-theme=light]) button.ghost{background:transparent;border-color:transparent;box-shadow:none}
+button.ghost:hover,:root:not([data-theme=light]) button.ghost:hover{background:var(--raise)}
+button.stop.ghost{color:var(--destructive)}
+button.stop.ghost:hover{background:color-mix(in oklch,var(--destructive) 12%,transparent);color:var(--destructive)}
+button.lnk,:root:not([data-theme=light]) button.lnk{background:none;border:0;box-shadow:none;color:var(--accent);padding:0;height:auto;min-height:0;text-underline-offset:4px}
+button.lnk:hover{background:none;text-decoration:underline}
+button:disabled,.btn[aria-disabled=true]{opacity:.5;pointer-events:none}
+.seg button,.seg button:hover,:root:not([data-theme=light]) .seg button{background:transparent;border-color:transparent;box-shadow:none}
+.seg button.sel,:root:not([data-theme=light]) .seg button.sel{background:var(--panel);box-shadow:0 1px 2px var(--shadow,oklch(0 0 0 / .3)),0 0 0 1px var(--line2)}
+:root:not([data-theme=light]) .seg button.sel{background:var(--input)}
+.nf>button,:root:not([data-theme=light]) .nf>button{background:transparent;border-color:var(--line);border-top:0;border-bottom:0}
+.nf>button:first-child{border-left:0}.nf>button:last-child{border-right:0}
+.smenu-list button,.wmore-list button,.wmore-list a,.cki,:root:not([data-theme=light]) .smenu-list button,:root:not([data-theme=light]) .wmore-list button{background:transparent;border:0;box-shadow:none;border-radius:6px;height:32px;min-height:32px;padding:0 8px;font-size:13.5px}
+.smenu-list button:hover,.wmore-list button:hover,.wmore-list a:hover{background:var(--raise)}
+.smenu-list button.stop{color:var(--destructive);background:transparent}
+.smenu-list,.wmore-list{padding:4px;border-radius:10px}
+#toast .x,#toast .x:hover,.dx,.mreset,.wexp,.railbtn,.lookq,:root:not([data-theme=light]) #toast .x,:root:not([data-theme=light]) .mreset,:root:not([data-theme=light]) .wexp,:root:not([data-theme=light]) .railbtn,:root:not([data-theme=light]) .lookq{background:transparent;border-color:transparent;box-shadow:none}
+.railbtn:hover,.lookq:hover,:root:not([data-theme=light]) .railbtn:hover,:root:not([data-theme=light]) .lookq:hover{background:var(--raise)}
+.mpchip,:root:not([data-theme=light]) .mpchip{background:transparent;border-color:var(--line)}
+:root:not([data-theme=light]) .mpchip{background:var(--input);border-color:var(--input)}
+.mpchip.na,:root:not([data-theme=light]) .mpchip.na{background:none;border:0}
+.tsw,:root:not([data-theme=light]) button.tsw{background:var(--input);border-color:transparent}
+button.tsw[aria-checked=true],:root:not([data-theme=light]) button.tsw[aria-checked=true]{background:var(--accent)}
+.kbtn,:root:not([data-theme=light]) .kbtn{background:var(--raise);border-color:var(--line2)}
+dialog{border-radius:12px;padding:24px;border:1px solid var(--line);box-shadow:0 20px 50px oklch(0 0 0 / .35)}
+dialog::backdrop{background:oklch(0 0 0 / .55)}
+#cfm b#cfmTitle{font-size:17px;font-weight:600;display:block}
+#cfm p{font-size:14px}
+#cfm .row{gap:8px;margin-top:20px}
+#cmdk{padding:0}
 </style>
 </head>
 <body class="loading">
@@ -2939,7 +2986,7 @@ function ask({ title, body = "", yes, no = "Cancel", danger = false, list = null
     $("cfmList").hidden = !list; $("cfmList").innerHTML = list ?? ""; d.classList.toggle("wide", !!(list || comment));
     $("cfmComment").hidden = !comment; $("cfmErr").textContent = "";
     if (comment) { $("cfmLabel").textContent = comment.label; $("cfmBody").value = comment.value; }
-    $("cfmYes").textContent = yes; $("cfmYes").className = danger ? "stop" : "go"; $("cfmNo").textContent = no;
+    $("cfmYes").textContent = yes; $("cfmYes").className = danger ? "stop" : "primary"; $("cfmNo").textContent = no;
     $("cfmYes").onclick = () => {
       if (comment) { const t = $("cfmBody").value.replace(/\s+/g, " ").trim(); if (!t) { $("cfmErr").textContent = "Write a short comment first."; $("cfmBody").focus(); return; } out = t; } else out = true;
       d.close();
