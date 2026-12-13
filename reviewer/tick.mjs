@@ -91,16 +91,16 @@ function finish(j, done) {
     const file = join(j.runDir, "review.md");
     writeFileSync(file, text);
     let pub;
-    try { pub = publishReview({ cfg, repo: j.repo, number: j.number, file, ghFn: gh }); }
+    try { pub = publishReview({ cfg, repo: j.repo, number: j.number, file, ghFn: gh, verdict }); }
     catch (e) {
       if (isLimitError(e)) { noteLimit(e, "reviewer"); log(`review ${key} is finished but GitHub's limit is used up: posting waits until it refills`); return "defer"; }
       return failed(j, st, "post failed", oneLine(e.message), ms);
     }
     st.lastHead = j.head;
-    st.lastReview = { at: now(), verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", file, posted: pub.posted, second: Boolean(second), minutes };
+    st.lastReview = { at: now(), verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", file, posted: pub.posted, approved: Boolean(pub.approved), second: Boolean(second), minutes };
     delete st.retry;
-    state.history = [{ at: now(), repo: j.repo, number: j.number, title: j.title, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", posted: pub.posted, file, minutes }, ...state.history].slice(0, 50);
-    log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.posted ? "" : " [not posted: dry run]"} after ${took(ms)}`);
+    state.history = [{ at: now(), repo: j.repo, number: j.number, title: j.title, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", posted: pub.posted, approved: Boolean(pub.approved), file, minutes }, ...state.history].slice(0, 50);
+    log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.approved ? " [approved]" : pub.posted ? "" : " [not posted: dry run]"} after ${took(ms)}`);
     return;
   }
   const why = parsed.limit ? "provider usage or API limit" : primary?.reason === "timeout" ? "hard time limit" : primary?.reason === "silence" ? `silent for ${cfg.caps.silenceMinutes} minutes` : primary?.reason === "stopped" ? "stopped" : parsed.error ? "provider error" : "no review came back";

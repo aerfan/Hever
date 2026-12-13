@@ -89,8 +89,15 @@ export function composeReview({ head, mode, lane, model, body, second }) {
 
 // Dry run by default: the review is saved to a file and nothing is posted unless cfg.post is true.
 // Even then it is a plain comment, never an approval or a change request. ghFn runs a gh command (injected, so tests need no network).
-export function publishReview({ cfg, repo, number, file, ghFn }) {
+export function publishReview({ cfg, repo, number, file, ghFn, verdict }) {
   if (cfg.post !== true) return { posted: false, why: "post is off (dry run): the review is saved to a file only" };
-  ghFn(["pr", "review", String(number), "-R", repo, "--comment", "--body-file", file]);
+  const base = ["pr", "review", String(number), "-R", repo];
+  if (cfg.approve === true && verdict === "LOOKS_GOOD") {
+    try { ghFn([...base, "--approve", "--body-file", file]); return { posted: true, approved: true, why: "posted as an approval" }; }
+    catch (e) { if (!/own pull request/i.test(String(e?.message ?? e))) throw e; }
+    ghFn([...base, "--comment", "--body-file", file]);
+    return { posted: true, why: "posted as a comment: GitHub does not let you approve your own pull request" };
+  }
+  ghFn([...base, "--comment", "--body-file", file]);
   return { posted: true, why: "posted as a comment" };
 }
