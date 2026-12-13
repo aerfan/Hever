@@ -1,8 +1,9 @@
 // How much of the Codex week is used, read from Codex's own saved sessions (no call, no tokens).
 // Codex writes the plan's rate limits into each session file under $CODEX_HOME/sessions (default ~/.codex/sessions).
 // The newest "rate_limits" line has a weekly window: used_percent and resets_at (seconds since the epoch).
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { tailText } from "../builder/common.mjs";
 
@@ -22,6 +23,21 @@ export function parseCodexWeek(text, nowMs = Date.now()) {
     if (!week || typeof week.used_percent !== "number") continue;
     const resetsAt = week.resets_at ? week.resets_at * 1000 : null;
     return { weekUsedPct: resetsAt && resetsAt <= nowMs ? 0 : week.used_percent, resetsAt };
+  }
+  return null;
+}
+
+export function parseCodexStatus(text, nowMs = Date.now()) {
+  const lines = String(text).split("\n").filter((l) => l.includes('"rate_limits"'));
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let row, rl; try { row = JSON.parse(lines[i]); rl = findKey(row, "rate_limits"); } catch { continue; }
+    if (!rl || typeof rl !== "object") continue;
+    const win = (m) => [rl.primary, rl.secondary].find((w) => w && w.window_minutes === m && typeof w.used_percent === "number");
+    const part = (w) => { if (!w) return { used: null, resets: null }; const resets = w.resets_at ? w.resets_at * 1000 : null; return { used: resets && resets <= nowMs ? 0 : w.used_percent / 100, resets }; };
+    const five = part(win(300)), week = part(win(10080));
+    const c = rl.credits && typeof rl.credits === "object" ? rl.credits : {};
+    const n = Number(c.balance);
+    return { at: typeof row.timestamp === "string" ? row.timestamp : null, five: five.used, fiveResets: five.resets, week: week.used, weekResets: week.resets, plan: typeof rl.plan_type === "string" ? rl.plan_type : null, blocked: typeof rl.rate_limit_reached_type === "string" ? rl.rate_limit_reached_type : null, credits: { hasCredits: typeof c.has_credits === "boolean" ? c.has_credits : null, unlimited: c.unlimited === true, balance: c.balance != null && Number.isFinite(n) ? n : null } };
   }
   return null;
 }
@@ -72,6 +88,26 @@ export function readCodexCredits({ codexHome = process.env.CODEX_HOME || join(ho
     if (r) return r;
   }
   return null;
+}
+
+
+export function readCodexStatus({ codexHome = process.env.CODEX_HOME || join(homedir(), ".codex"), nowMs = Date.now() } = {}) {
+  const root = join(codexHome, "sessions");
+  if (!existsSync(root)) return null;
+  for (const f of recentSessions(root)) {
+    const r = parseCodexStatus(tailText(f, 400_000), nowMs);
+    if (r) return { ...r, at: r.at ?? new Date(statSync(f).mtimeMs).toISOString() };
+  }
+  return null;
+}
+
+export function probeCodex({ command = "codex", model, timeoutMs = 120_000 } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "pitwall-codex-"));
+  try {
+    const args = ["exec", ...(model ? ["-m", model] : []), "-c", "model_reasoning_effort=low", "-s", "read-only", "-C", dir, "--skip-git-repo-check", "Reply with OK"];
+    const r = spawnSync(command, args, { encoding: "utf8", timeout: timeoutMs, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    return { ok: r.status === 0, why: r.error ? r.error.message : r.status === 0 ? "" : String(r.stderr || r.stdout || "").trim().split(/\r?\n/).slice(-1)[0] };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 if (/codexmeter\.mjs$/.test(process.argv[1] ?? "")) console.log(JSON.stringify(readCodexWeek()));

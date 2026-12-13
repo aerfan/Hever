@@ -44,7 +44,7 @@ export function route(verb, args) {
     return { error: kind === undefined ? `log needs a kind: "review" or "builder"` : `this brain shows the "review" and "builder" logs, not "${oneLine(kind)}"` };
   }
   if (Object.hasOwn(ROUTES, String(verb))) return [{ name: ROUTES[verb], args: [verb, ...args] }];
-  if (verb === "meter") return [{ name: "builder", args: ["meter"] }];
+  if (verb === "meter") return [{ name: "builder", args: ["meter"] }, { name: "reviewer", args: ["meter"] }];
   return { error: `${verb} is not supported by this brain` };
 }
 

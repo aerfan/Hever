@@ -654,7 +654,7 @@ a.qh{width:24px;height:24px}
       <div class="card" id="routingCard"><div class="sh"><h2>Model selection examples</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a></div><div id="routing"></div>
         <div class="row addf" id="readRow"><span class="dim small" id="readAge"></span><span class="sp"></span><button id="meterBtn" data-meter="1">Read limits now</button><span class="dim small">at most once per 5 min</span></div></div>
       <div class="card" id="wiwCard" hidden><div class="sh"><h2>Usage by task</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><span class="note" id="wiwNote">which jobs used each limit</span></div><div id="wiw"></div></div>
-      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span><span class="sp"></span><button id="useRefresh" title="Read the limits again and reload the usage views">Refresh</button></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
+      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span><span class="sp"></span><button data-refresh-usage="1" title="Read Claude and Codex again and reload the usage views">Refresh</button></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
     </section>
 
     <section class="page" id="p-activity">
@@ -1354,7 +1354,7 @@ function orCard(u, p, v) {
 function accounts(x) {
   const u = S.usage, rt = S.routing ?? {}, pf = rt.prefs ?? {};
   const col = (v, cap) => v == null ? "var(--dim)" : v > .85 || (cap < 100 && v >= cap / 100) ? "var(--bad)" : v >= .6 ? "var(--warn)" : "var(--ok)";
-  const cxCredits = (c) => { if (!c) return ""; const out = c.blocked === "workspace_member_credits_depleted" || (c.hasCredits === false && !c.unlimited); const amt = c.unlimited ? "Unlimited" : c.balance != null ? c.balance.toLocaleString() : out ? "0" : "?"; return `<div style="font:600 26px 'Segoe UI Variable Display','Segoe UI';margin-top:6px;font-variant-numeric:tabular-nums">${esc(amt)} <span class="small dim" style="font-weight:400">credits left</span></div>${out ? '<div class="small" style="color:var(--bad)">Out of credits: Codex second looks fail until the workspace is topped up.</div>' : ""}${c.plan ? `<div class="small dim">Plan: ${esc(c.plan)}</div>` : ""}`; };
+  const cxExtra = (x) => { const c = x.credits ?? {}, out = /credits_depleted/.test(x.blocked ?? ""), amt = c.unlimited ? "Unlimited" : c.balance != null ? c.balance.toLocaleString() : null; return `${amt != null ? `<div class="small" style="margin-top:8px"><b>${esc(amt)}</b> <span class="dim">extra credits</span></div>` : ""}${out ? '<div class="small" style="color:var(--bad);margin-top:8px">Out of credits: Codex second looks fail until the workspace is topped up.</div>' : x.blocked ? `<div class="small" style="color:var(--warn);margin-top:8px">Limit reached (${esc(x.blocked.replace(/_/g, " "))}).</div>` : ""}`; };
   const lbar = (label, v, cap, resets) => { const p = v == null ? 0 : Math.round(v * 100), c = col(v, cap); return `<div class="lb"><span class="small dim">${label}</span><div class="track" role="img" aria-label="${label}: ${v == null ? "not read" : p + "% used"}"><i style="width:${p}%;background:${c}"></i>${cap < 100 ? `<u style="left:calc(${cap}% - 1px)" title="cap ${cap}%"></u>` : ""}</div><div class="lbt">${v == null ? "not read" : `<b style="color:${c}">${p}% used</b>`}${cap < 100 ? ` · cap ${cap}%` : ""} · resets ${resets ? when(resets) : "?"}</div></div>`; };
   const step = (key, val, lo, hi, label) => `<div class="step"><span class="small dim" style="width:86px">${label}</span><button data-set2="${key}:${Math.max(lo, val - 5)}" ${val <= lo ? "disabled" : ""} aria-label="Lower ${label} by 5">−</button><b>${val}%</b><button data-set2="${key}:${Math.min(hi, val + 5)}" ${val >= hi ? "disabled" : ""} aria-label="Raise ${label} by 5">+</button></div>`;
   const HELP = { auto: "Pitwall chooses automatically.", prefer: "Prefer this account when available.", avoid: "Use only if other accounts are unavailable.", off: "Never used." };
@@ -1363,8 +1363,8 @@ function accounts(x) {
     // The fix command comes from config.json ui.tokenHint ({dir} {email} {key} are filled in); without one, a plain sentence.
     const hint = UI.tokenHint ? String(UI.tokenHint).replace(/\{(dir|email|key)\}/g, (_, k) => (k === "email" ? a.email ?? "that account" : a[k]) ?? "") : null;
     const fix = bad ? `<div class="small" style="color:var(--bad);margin-top:6px">Login expired.${hint ? " Fix it with:" : " Sign in again for this account."}</div>${hint ? `<pre class="cmd">${esc(hint)}</pre>` : ""}` : "";
-    return `<div class="card acct"><div class="row"><h2>Claude ${esc(a.key)}</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">${a.role === "builder" ? "builder" : "reviews"}</span><span class="sp"></span>${dot(bad ? "r" : "g")}<span class="small dim">${bad ? "login expired" : "signed in"}</span></div>
-      <div class="small dim">${esc(a.email ?? "")} · ${(a.doingNow ?? []).length ? "doing: " + esc(a.doingNow.join(", ")) : "idle"}</div>
+    return `<div class="card acct"><div class="row"><h2>Claude ${esc(a.key)}</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">${a.role === "builder" ? "builder" : "reviews"}</span><span class="sp"></span>${dot(bad ? "r" : "g")}<span class="small dim">${bad ? "login expired" : "signed in"}</span>${refreshBtn()}</div>
+      <div class="small dim">${a.email ? esc(a.email) + " · " : ""}${(a.doingNow ?? []).length ? "doing: " + esc(a.doingNow.join(", ")) : "idle"}</div>
       ${a.usageError ? `<div class="small" style="color:var(--bad)">Usage not readable: ${esc(a.usageError)}</div>` : ""}
       ${lbar("5 h", a.usageError ? null : a.fiveHour, p.fiveCap, a.fiveResets)}${lbar("Week", a.usageError ? null : a.week, p.weekCap, a.weekResets)}
       ${hidesLimits() ? '<div class="small dim" style="margin-top:12px">Choose its roles in <a href="#settings">Who does what</a>.</div>' : `<div class="row" style="margin-top:12px"><div class="seg cap" role="group" aria-label="Claude ${esc(a.key)} mode">${["auto", "prefer", "avoid", "off"].map((m) => `<button class="${m === p.mode ? "sel" : ""}" data-set2="route.${esc(a.key)}.mode:${m}" aria-pressed="${m === p.mode}" title="${HELP[m]}">${m}</button>`).join("")}</div><span class="small dim">${HELP[p.mode]}</span></div>
@@ -1373,7 +1373,10 @@ function accounts(x) {
   };
   const cxCap = pf.codex?.weekCap ?? 60;
   if (document.activeElement?.matches?.("select") && $("accts").contains(document.activeElement)) { /* a menu is open: do not redraw under it */ } else V("accts").html = u || S.accounts?.length ? (S.accounts ?? []).map(acct).join("")
-    + (u ? (u.codex == null ? "" : `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">provider</span></div><div class="small dim">${hidesLimits() ? 'Choose its roles in <a href="#settings">Who does what</a>.' : "Available for eligible tasks."}</div>${cxCredits(u.codex?.credits)}${lbar("Week", u.codex?.week, cxCap, u.codex?.weekResets)}${hidesLimits() ? "" : `<div style="margin-top:8px">${step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`)
+    + (u ? (u.codex == null ? "" : (() => { const x = u.codex, out = /credits_depleted/.test(x.blocked ?? ""); return `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">reviews</span><span class="sp"></span>${dot(out ? "r" : "g")}<span class="small dim">${out ? "out of credits" : "signed in"}</span>${refreshBtn()}</div>
+      <div class="small dim">${x.plan ? esc(x.plan[0].toUpperCase() + x.plan.slice(1)) + " plan · " : ""}${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
+      ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cxCap, x.weekResets)}${cxExtra(x)}
+      ${hidesLimits() ? '<div class="small dim" style="margin-top:12px">Choose its roles in <a href="#settings">Who does what</a>.</div>' : `<div style="margin-top:12px">${step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`; })())
     + orCard(u, pf.openrouter, S.openrouter) : "")
     : `<div class="empty">No provider usage has been reported yet.</div>`;
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
@@ -2737,10 +2740,14 @@ async function loadUsage(force) {
   renderWiw();
 }
 document.addEventListener("click", (ev) => { const t = ev.target.closest("[data-wiw]"); if (!t) return; ev.preventDefault(); const id = t.dataset.wiw; if (wiwOpen.has(id)) wiwOpen.delete(id); else wiwOpen.add(id); renderWiw(); });
-$("useRefresh").onclick = async (e) => {
-  const b = e.currentTarget; b.disabled = true; b.textContent = "Refreshing (1 to 3 min)…";
-  try { await act("meter", []); } finally { effAt = 0; await loadUsage(true); b.disabled = false; b.textContent = "Refresh"; }
-};
+var usageBusy = false;
+function refreshBtn() { return `<button class="small" data-refresh-usage="1" style="margin-left:10px" ${usageBusy ? "disabled" : ""} title="Read Claude and Codex again">${usageBusy ? "Refreshing…" : "Refresh"}</button>`; }
+const markRefresh = () => document.querySelectorAll("[data-refresh-usage]").forEach((b) => { b.disabled = usageBusy; b.textContent = usageBusy ? "Refreshing…" : "Refresh"; });
+document.addEventListener("click", async (ev) => {
+  const t = ev.target.closest("[data-refresh-usage]"); if (!t || usageBusy) return;
+  ev.preventDefault(); usageBusy = true; markRefresh();
+  try { await act("meter", []); } finally { usageBusy = false; effAt = 0; await loadUsage(true); render(); markRefresh(); }
+});
 addEventListener("hashchange", () => loadUsage()); setInterval(() => loadUsage(), 10_000); document.addEventListener("visibilitychange", () => loadUsage()); loadUsage();
 loadLadder(); setInterval(() => { if (!document.hidden) loadLadder(); }, 30_000); document.addEventListener("visibilitychange", () => { if (!document.hidden) loadLadder(); });
 const es = new EventSource("/api/events");

@@ -17,7 +17,7 @@ import { loadRouteConfig } from '../core/config.mjs';
 import { routingState } from '../core/route.mjs';
 import { setRoleSetting, resetRoleSettings } from '../core/provider-settings.mjs';
 import { activeLimit, limitCard } from "../core/ghlimit.mjs";
-import { readCodexCredits, readCodexWeek } from "./codexmeter.mjs";
+import { probeCodex, readCodexStatus } from "./codexmeter.mjs";
 import { appendLog, killTree, loadConfig, now, paths, pidUp, readJson, readText, tailText, writeJsonAtomic } from "./common.mjs";
 
 const cfg = loadConfig();
@@ -132,7 +132,12 @@ if (verb && verb !== "--json") {
   }
   if (verb === "set") setRule(arg, arg2 ?? "");
   if (verb === "defaults") resetRules();
-  if (verb === "meter") say(true, "This brain has no usage meters.");
+  if (verb === "meter") {
+    if (!cfg.codex?.enabled) say(true, "Codex is off.");
+    const r = probeCodex({ command: cfg.codex.command || "codex", model: cfg.codex.models?.light || cfg.codex.model });
+    const s = readCodexStatus();
+    say(true, r.ok ? "Codex read." : `Codex could not be read: ${String(r.why).slice(0, 160)}${s?.at ? `; last reading ${s.at}` : ""}.`);
+  }
   say(false, `${verb} is not supported by this brain`);
 }
 
@@ -211,10 +216,9 @@ const posted = history.filter((h) => h.posted === true);
 const saved = history.filter((h) => h.posted !== true);
 const values = Object.fromEntries(CATALOG.map((r) => [r.key, r.key.replace(/^reviewer\./, "").split(".").reduce((o, p) => o?.[p], cfg)]).filter(([, v]) => v !== undefined));
 
-const codexWeek = cfg.codex?.enabled ? readCodexWeek() : null;
-const codexCredits = cfg.codex?.enabled ? readCodexCredits() : null;
+const codexStatus = cfg.codex?.enabled ? readCodexStatus() : null;
 const out = {
-  ...(codexWeek || codexCredits ? { usage: { codex: { week: codexWeek ? codexWeek.weekUsedPct / 100 : null, weekResets: codexWeek?.resetsAt ?? null, credits: codexCredits } } } : {}),
+  ...(codexStatus ? { usage: { codex: codexStatus } } : {}),
   ...(cfg.router ? { providerRouting: routingState({ usage: { ...readCache(), providerPauses: state.providerPauses } }) } : {}),
   control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {
