@@ -270,6 +270,7 @@ function startJob(p) {
   const fixed = readFixed("review.md");
   if (p.route?.provider) header += `\n\n${missingToolsPrompt(loadRouteConfig(), p.route, `${fixed}\n${header}`)}`;
   if (p.route?.builder === "cli") header += `\n\nReturn the final review as plain text beginning with VERDICT: on stdout. If the local command captures a final-answer file, its path is ${runDir}/primary.md. Progress messages do not count as a review.`;
+  if (p.route?.fallback && (cfg.fallback.noShell ?? []).includes(p.route.provider)) header += "\n\nRead files only with your file-reading tools. Do not run terminal or shell commands: they are not allowed here and would end the review with no answer.";
   const tip = hint(repo, "review");
   header += tip;
   const prompt = assemble(fixed, header);
