@@ -717,18 +717,58 @@ body.loading .page .card{min-height:110px;background:linear-gradient(90deg,var(-
 body.loading .page .card>*{visibility:hidden}
 body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius:12px;background:linear-gradient(90deg,var(--panel),var(--raise),var(--panel));background-size:200% 100%;animation:sk 1.2s infinite linear}
 #p-overview #providerSummary{display:none!important}
+
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;gap:4px;padding:16px 18px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--fg)}
+.tile:hover{text-decoration:none;border-color:var(--line)}
+.tile .tl{font-size:12.5px;color:var(--dim)}.tile b{font:600 20px var(--sans);font-variant-numeric:tabular-nums}
+.tile span:last-child:not(.tl){font-size:12px;color:var(--dim)}.tile .up{color:var(--ok)!important}.tile .dn{color:var(--bad)!important}
+@media (max-width:820px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.acards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:820px){.acards{grid-template-columns:1fr}}
+.acard{display:flex;flex-direction:column;gap:10px}
+.ach{display:flex;align-items:center;gap:10px}.ach b{font-size:15px}
+.aic{width:30px;height:30px;border-radius:8px;background:var(--raise);display:flex;align-items:center;justify-content:center}.aic i.ph{font-size:17px;color:var(--accent)}
+.ach button{display:inline-flex;align-items:center;gap:6px}
+.acur{font-size:13.5px;line-height:1.6;overflow-wrap:anywhere}.ameta{font-size:12.5px;color:var(--dim)}
+.whead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wtabs{display:inline-flex}.wtabs a{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:7px;color:var(--dim);font-size:13px;font-weight:500}
+.wtabs a:hover{text-decoration:none;color:var(--fg)}
+.wtabs a.sel{background:var(--panel);color:var(--fg);box-shadow:0 1px 2px var(--shadow,oklch(0 0 0 / .3)),0 0 0 1px var(--line2);font-weight:600}
+.wtab{display:flex;flex-direction:column;gap:20px}
+.qmenu{position:relative}.qmenu>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer}.qmenu>summary::-webkit-details-marker{display:none}
+.qmenu-list{position:absolute;right:0;top:calc(100% + 6px);width:min(380px,90vw);padding:14px;display:flex;flex-direction:column;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px var(--shadow,oklch(0 0 0 / .45));z-index:20}
+.qsec{display:flex;flex-direction:column;gap:6px}.qlab{font-weight:600;font-size:13px}.qsec form{margin:0}
+.wfilters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.fchip2{position:relative;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:99px;padding:0 10px;height:30px;font-size:12.5px;background:var(--panel);cursor:pointer}
+.fchip2>span{color:var(--dim)}.fchip2>span::after{content:":"}
+.fchip2 select{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0 14px 0 0;font:500 12.5px var(--sans);color:var(--fg);cursor:pointer;min-height:0;box-shadow:none}
+.fchip2 i.ph{position:absolute;right:9px;font-size:11px;color:var(--dim);pointer-events:none}
+.wfilters button{display:inline-flex;align-items:center;gap:6px}
+.wrow{display:grid;grid-template-columns:24px 28px minmax(0,1fr) auto 32px;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line2)}
+.wlistd>.wrow:first-child{border-top:0}
+.wexp{width:24px;height:24px;padding:0;border:0;background:none;box-shadow:none;display:flex;align-items:center;justify-content:center;color:var(--dim);min-height:0}
+.wexp:disabled{opacity:.3;cursor:default}.wexp i.ph{transition:transform .15s}.wrow.open .wexp i.ph{transform:rotate(90deg)}
+.wic{width:28px;height:28px;border-radius:8px;background:var(--raise);display:flex;align-items:center;justify-content:center;color:var(--dim)}
+.wmain{min-width:0}.wt{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wm{font-size:12.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wmore{position:relative}.wmore>summary{list-style:none;width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--dim)}.wmore>summary::-webkit-details-marker{display:none}.wmore>summary:hover{background:var(--raise);color:var(--fg)}
+.wmore-list{position:absolute;right:0;top:calc(100% + 4px);min-width:180px;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px var(--shadow,oklch(0 0 0 / .45));z-index:15}
+.wmore-list button,.wmore-list a{display:flex;align-items:center;gap:8px;border:0;box-shadow:none;background:none;padding:7px 10px;border-radius:7px;color:var(--fg);font-size:13px;text-align:left;width:100%}
+.wmore-list button:hover,.wmore-list a:hover{background:var(--raise);text-decoration:none}
+.wlog{margin:0 0 10px 62px;max-height:320px;overflow:auto;background:var(--raise);border-radius:8px;padding:10px 12px;font-size:12px;white-space:pre-wrap}
+@media (max-width:820px){.fchip2 select{min-height:0}.fchip2{height:34px}.wfilters .sp{display:none}
+  .wrow{grid-template-columns:24px minmax(0,1fr) 36px;row-gap:4px}.wrow .wic{display:none}.wrow .wexp{grid-row:1}.wrow .wmain{grid-column:2;grid-row:1}.wrow .pill{grid-column:2;grid-row:2;justify-self:start}.wrow .wmore{grid-column:3;grid-row:1 / span 2}.wmore>summary{min-height:36px;width:36px}.wlog{margin-left:0}}
 </style>
 </head>
 <body class="loading">
 <div class="app">
 <nav aria-label="Pages">
   <div class="brand"><span class="lamp" id="lamp"></span><span id="brandName">Pitwall</span></div>
-  <a href="#overview" data-p="overview"><i class="ph ph-squares-four" aria-hidden="true"></i><span class="full">Overview</span><span class="short">Overview</span><span class="cnt" id="navNeeds" role="img" hidden></span></a>
+  <a href="#overview" data-p="overview"><i class="ph ph-house" aria-hidden="true"></i><span class="full">Home</span><span class="short">Home</span><span class="cnt" id="navNeeds" role="img" hidden></span></a>
+  <a href="#work" data-p="work"><i class="ph ph-list-checks" aria-hidden="true"></i><span class="full">Work</span><span class="short">Work</span></a>
   <a href="#reviews" data-p="reviews"><i class="ph ph-check-square" aria-hidden="true"></i><span class="full">Reviews</span><span class="short">Reviews</span></a>
   <a href="#builder" data-p="builder"><i class="ph ph-wrench" aria-hidden="true"></i><span class="full">Builder</span><span class="short">Builder</span></a>
-  <a href="#follow-up" data-p="follow-up" aria-label="PR follow-up"><i class="ph ph-git-pull-request" aria-hidden="true"></i><span class="full">PR follow-up</span><span class="short">PRs</span></a>
   <a href="#accounts" data-p="accounts"><i class="ph ph-chart-bar" aria-hidden="true"></i><span class="full">Accounts and limits</span><span class="short">Limits</span></a>
-  <a href="#activity" data-p="activity"><i class="ph ph-pulse" aria-hidden="true"></i><span class="full">Activity</span><span class="short">Activity</span></a>
   <a href="#setup" data-p="setup" id="navSetup" hidden><i class="ph ph-sliders-horizontal" aria-hidden="true"></i><span class="full">Setup</span><span class="short">Setup</span></a>
   <div class="sep"></div>
   <a href="#settings" data-p="settings"><i class="ph ph-gear-six" aria-hidden="true"></i><span class="full">Settings</span><span class="short">Settings</span></a>
@@ -741,7 +781,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
   <div id="banner" role="status" hidden></div>
   <header class="top">
     <div class="tl">
-      <div class="crumbs" role="navigation" aria-label="Breadcrumb"><a href="#overview">Pitwall</a><span aria-hidden="true">›</span><h1 id="ptitle">Overview</h1></div>
+      <div class="crumbs" role="navigation" aria-label="Breadcrumb"><a href="#overview">Pitwall</a><span aria-hidden="true">›</span><h1 id="ptitle">Home</h1></div>
       <span class="pill info" id="demoPill" hidden title="Made-up data: nothing here is real and the buttons change only this demo">Demo data</span>
       <span class="live"><span class="dot" id="liveDot"></span><span id="upd">Loading…</span></span>
     </div>
@@ -762,26 +802,55 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
     <section class="page" id="p-overview">
       <div><div class="sh"><h2>Needs you</h2><a class="qh" href="#help/needs-you" aria-label="How Needs you works" title="How Needs you works">?</a><span class="note" id="needsNote"></span></div><div class="needs" id="needs" aria-live="polite"></div>
         <details class="more" id="needsMore" hidden><summary id="needsMoreSum"></summary><div class="needs" id="needsQuiet"></div></details></div>
-      <div class="card"><div class="sh"><h2>Running now</h2><a class="qh" href="#help/running-now" aria-label="How Running now works" title="How Running now works">?</a></div><div class="list" id="running"></div></div>
+      <div class="acards" id="agentCards"></div>
+      <div hidden><div class="list" id="running"></div></div>
+      <div class="tiles" id="kpis"></div>
       <div id="providerSummary" hidden></div>
       <div><div class="sh"><h2>Limits</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><a class="note" href="#accounts">Usage by account</a></div><div class="mrow" id="meters"></div><div class="lline" id="limitLine" aria-live="polite" hidden></div><div class="lline" id="prLine" hidden></div></div>
       <div><div class="sh"><h2>Health</h2><a class="qh" href="#help/health" aria-label="How Health works" title="How Health works">?</a></div><div id="health"></div></div>
       <div class="card" id="placesCard" hidden><div class="sh"><h2>Open the apps</h2><span class="note">Local and remote links</span></div><div id="places"></div></div>
-      <div class="k2" id="kpis"></div>
       <div class="grid2">
         <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note">posted · last 14 days</span></div><div class="legend"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes requested</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div><div class="chsum" id="chRevSum"></div></div>
         <div class="card"><div class="sh"><h2>Builder jobs per day</h2><span class="note">last 14 days</span></div><div class="legend"><span><i style="background:var(--ok)"></i>finished</span><span><i style="background:var(--bad)"></i>failed</span></div><div id="chBuild"></div><div class="chsum" id="chBuildSum"></div></div>
       </div>
     </section>
+    <section class="page" id="p-work">
+      <div class="whead"><span class="seg wtabs" role="tablist" aria-label="Work"><a role="tab" href="#work/running" data-wt="running">Running<span class="wct" id="wctRun"></span></a><a role="tab" href="#work/upnext" data-wt="upnext">Up next<span class="wct" id="wctUp"></span></a><a role="tab" href="#work/done" data-wt="done">Done</a></span><span class="sp"></span>
+        <details class="qmenu" id="qmenu"><summary class="btn primary"><i class="ph ph-plus" aria-hidden="true"></i>Queue</summary><div class="qmenu-list">
+          <div class="qsec"><label class="qlab" for="revPr">Review a PR</label><p id="revReadOnly" class="dim" hidden>Monitoring only. Open the dashboard connected to your review controller to request a review.</p><form class="row addf" id="reviewForm" style="flex-wrap:wrap" onsubmit="return false"><select aria-label="Review repository" id="revRepo" style="max-width:100%" hidden></select><input id="revPr" type="text" style="flex:1 1 180px;min-width:0;width:100%" placeholder="PR number" autocomplete="off"><button type="submit" data-act="review">Queue review</button><span class="dim small" id="revHint" aria-live="polite"></span></form></div>
+          <div class="qsec"><label class="qlab" for="bldIssue">Build an issue</label><form class="row addf" onsubmit="return false"><label class="sr" for="bldIssue">Issue number</label><input id="bldIssue" type="number" inputmode="numeric" min="1" placeholder="Issue number"><button type="button" data-act="build">Build next</button><span class="dim small" id="bldQueue"></span></form></div>
+        </div></details></div>
+      <div class="wtab" data-wtab="running">
+      <div class="card"><div class="sh"><h2>Reviews</h2><span class="note" id="revRunningCount"></span></div><div id="revRunning" class="list"></div></div>
+      <div class="card"><div class="sh"><h2>Builder</h2></div><div class="list" id="bldJob"></div><div class="list" id="bldProgress"></div>
+        <form class="row addf" id="bldNoteRow" onsubmit="return false" hidden><label class="sr" for="bldNote">Note for the running job</label><input id="bldNote" type="text" maxlength="500" placeholder="Tell the running job something" style="flex:1;min-width:160px"><button type="button" data-act="note">Send note</button></form></div>
+      </div>
+      <div class="wtab" data-wtab="upnext">
+      <div class="card"><div class="sh"><h2>Reviews up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a></div><div id="revUp"></div></div>
+      <div class="card"><div class="sh"><h2>Waiting reviews</h2></div><div class="list" id="revList"></div>
+      </div>
+      <div class="card"><div class="sh"><h2 id="bldUpH">Build queue</h2><a class="qh" href="#help/build-queue" aria-label="How the Build queue works" title="How the Build queue works">?</a><span class="note" id="bldUpNote">Next jobs first</span></div><div id="bldUp"></div></div>
+      <div class="card"><div class="sh"><h2 id="bldNextH">Issues on hold</h2><a class="qh" href="#help/issues-the-builder-holds-back" aria-label="Why issues wait" title="Why issues wait">?</a><span class="note" id="bldQNote"></span></div><div class="list" id="bldNext"></div><details class="skips" id="bldSkipWrap" open><summary id="bldSkipSum"></summary><div id="bldSkip"></div></details></div>
+      <div class="card"><div class="sh"><h2>Pending pull requests</h2><a class="qh" href="#help/pr-follow-up" aria-label="How PR follow-up works">?</a></div>
+        <p class="dim small"></p>
+        <div class="dim small" id="followSummary"></div><div class="list" id="followRows"></div>
+      </div>
+      <div class="card" id="followWorkCard" hidden><div class="sh"><h2>Queued follow-ups</h2></div><div class="list" id="followWork"></div></div>
+      </div>
+      <div class="wtab" data-wtab="done">
+      <div class="card"><div class="filters wfilters" id="wfilters"></div><div class="wlistd" id="wdone"></div></div>
+      <div class="card"><div class="sh"><h2>Activity</h2></div>      <div class="filters" id="filters"></div>
+      <div class="tablewrap"><table id="actTable"><colgroup><col class="c1"><col class="c2"><col></colgroup><tbody id="act"></tbody></table></div><div class="row addf" id="actMore"></div></div>
+      <div hidden>
+      <div class="card"><div class="sh"><h2>Review history</h2><span class="note" id="verdictsNote">newest first</span></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>PR</th><th>Verdict</th></tr></thead><tbody id="verdicts"></tbody></table></div></div>
+      <div class="card"><div class="sh"><h2>Recent jobs</h2></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>Job</th><th>Result</th><th>Duration</th></tr></thead><tbody id="bldRecent"></tbody></table></div></div>
+      </div>
+      </div>
+    </section>
+
 
     <section class="page" id="p-reviews">
-      <div class="card"><div class="sh"><h2>Running now</h2><span class="note" id="revRunningCount"></span></div><div id="revRunning" class="list"></div></div>
-      <div class="card"><div class="sh"><h2><label for="revPr">Review a pull request</label></h2></div><p id="revReadOnly" class="dim" hidden>Monitoring only. Open the dashboard connected to your review controller to request a review.</p><form class="row addf" id="reviewForm" style="flex-wrap:wrap" onsubmit="return false"><select aria-label="Review repository" id="revRepo" style="max-width:100%" hidden></select><input id="revPr" type="text" style="flex:1 1 180px;min-width:0;width:100%" placeholder="PR number" autocomplete="off"><button type="submit" data-act="review">Queue review</button><span class="dim small" id="revHint" aria-live="polite"></span></form></div>
       <div class="card part"><div class="ph"><h2>Auto reviews</h2><a class="qh" href="#help/auto-reviews" aria-label="How Auto reviews works" title="How Auto reviews works">?</a><span id="revState"></span><span class="dim small" id="revHead"></span></div><div id="revCtl"></div></div>
-      <div class="card"><div class="sh"><h2>Up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a></div><div id="revUp"></div></div>
-      <div class="card"><div class="sh"><h2>Review queue</h2></div><div class="list" id="revList"></div>
-      </div>
-      <div class="card"><div class="sh"><h2>Review history</h2><span class="note" id="verdictsNote">newest first</span></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>PR</th><th>Verdict</th></tr></thead><tbody id="verdicts"></tbody></table></div></div>
     </section>
 
     <section class="page" id="p-builder">
@@ -794,26 +863,12 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
         <div class="small dim" id="syncHelp" style="margin-top:4px"></div><div id="syncReport" aria-live="polite"></div>
         <details class="skg" id="syncDet" hidden><summary><b>What it found</b><span class="gd" id="syncSum"></span></summary><div class="skbody" id="syncItems"></div></details>
       </div>
-      <div class="card"><div class="sh"><h2>Working on</h2></div><div class="list" id="bldJob"></div><div class="list" id="bldProgress"></div>
-        <form class="row addf" id="bldNoteRow" onsubmit="return false" hidden><label class="sr" for="bldNote">Note for the running job</label><input id="bldNote" type="text" maxlength="500" placeholder="Tell the running job something" style="flex:1;min-width:160px"><button type="button" data-act="note">Send note</button></form>
-        <form class="row addf" onsubmit="return false"><label class="sr" for="bldIssue">Issue number</label><input id="bldIssue" type="number" inputmode="numeric" min="1" placeholder="Issue number"><button type="button" data-act="build">Build next</button><span class="dim small" id="bldQueue"></span></form></div>
-      <div class="card"><div class="sh"><h2 id="bldUpH">Build queue</h2><a class="qh" href="#help/build-queue" aria-label="How the Build queue works" title="How the Build queue works">?</a><span class="note" id="bldUpNote">Next jobs first</span></div><div id="bldUp"></div></div>
-      <div class="card"><div class="sh"><h2 id="bldNextH">Issues on hold</h2><a class="qh" href="#help/issues-the-builder-holds-back" aria-label="Why issues wait" title="Why issues wait">?</a><span class="note" id="bldQNote"></span></div><div class="list" id="bldNext"></div><details class="skips" id="bldSkipWrap" open><summary id="bldSkipSum"></summary><div id="bldSkip"></div></details></div>
-      <div class="card"><a href="#follow-up">See pending PRs in PR follow-up</a></div>
-      <div class="card"><div class="sh"><h2>Recent jobs</h2></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>Job</th><th>Result</th><th>Duration</th></tr></thead><tbody id="bldRecent"></tbody></table></div></div>
       <div class="grid2">
         <div class="card part"><div class="ph"><h2>Review base</h2><span id="baseState"></span><span class="dim small" id="baseLine"></span></div><div class="swhelp" style="margin:-6px 0 10px">Code used for comparison.</div><div id="baseCtl"></div></div>
         <div class="card part"><div class="ph"><h2>Docker auto-start</h2><span id="dockState"></span></div><div id="dockCtl"></div></div>
       </div>
     </section>
 
-    <section class="page" id="p-follow-up">
-      <div class="card"><div class="sh"><h2>Pending pull requests</h2><a class="qh" href="#help/pr-follow-up" aria-label="How PR follow-up works">?</a></div>
-        <p class="dim small"></p>
-        <div class="dim small" id="followSummary"></div><div class="list" id="followRows"></div>
-      </div>
-      <div class="card" id="followWorkCard" hidden><div class="sh"><h2>Queued follow-ups</h2></div><div class="list" id="followWork"></div></div>
-    </section>
     <section class="page" id="p-accounts">
       <div class="grid2" id="accts"></div>
       <div class="card" id="effCard">
@@ -832,10 +887,6 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
       <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span><span class="sp"></span><button data-refresh-usage="1" title="Read Claude, Codex and Antigravity again and reload the usage views">Refresh</button></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span><span><i style="background:var(--ok)"></i>Antigravity</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
     </section>
 
-    <section class="page" id="p-activity">
-      <div class="filters" id="filters"></div><p class="dim small"></p>
-      <div class="card"><div class="tablewrap"><table id="actTable"><colgroup><col class="c1"><col class="c2"><col></colgroup><tbody id="act"></tbody></table></div><div class="row addf" id="actMore"></div></div>
-    </section>
 
     <section class="page" id="p-help"><div class="hv">
       <div class="card hero">
@@ -960,7 +1011,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 <script>
 // Title, links and time zone come from the server (config.json "ui"); these are the neutral defaults.
 let UI = { title: "Pitwall", tzOffsetHours: 0, tzLabel: "UTC", tzName: "UTC", links: {} };
-const PAGES = { overview: "Overview", reviews: "Reviews", builder: "Builder", "follow-up": "PR follow-up", accounts: "Accounts and limits", activity: "Activity", settings: "Settings", help: "How it works", setup: "Setup" };
+const PAGES = { overview: "Home", work: "Work", reviews: "Reviews", builder: "Builder", accounts: "Accounts and limits", settings: "Settings", help: "How it works", setup: "Setup" };
 // The address is "#page", or "#help/section" for a part of the How it works page. Anything else is the Overview.
 const route = () => { const [p, sec] = location.hash.slice(1).split("/"); return { p: Object.hasOwn(PAGES,p) ? p : "overview", sec: /^[a-z0-9-]{1,60}$/.test(sec ?? "") ? sec : "" }; };
 // Setup was opened by the page (brain not answering), not by you: kept across reloads, since the app window reopens its last address.
@@ -1176,7 +1227,7 @@ function prLine() {
   const parts = [`${appr.length} approved` + (appr.length ? ` (${[green ? `${green} with green CI` : "", stacked.length ? `${stacked.length} stacked on another PR` : "", other ? `${other} with CI pending, failing or unknown` : ""].filter(Boolean).join(", ")})` : ""),
     changes ? `${changes} with changes requested` : "", review ? `${review} waiting for review` : "", drafts ? `${drafts} draft${drafts > 1 ? "s" : ""}` : ""].filter(Boolean);
   const repo = (ps[0]?.url ?? "").match(/github\.com\/([^/]+\/[^/]+)\//)?.[1];
-  const link = new Set(ps.map(p=>p.url?.split("/pull/")[0])).size>1?'<a href="#follow-up">View all repositories</a>':repo ? `<a href="https://github.com/${esc(repo)}/pulls/@me" target="_blank" rel="noopener">open on GitHub</a>` : "";
+  const link = new Set(ps.map(p=>p.url?.split("/pull/")[0])).size>1?'<a href="#work/upnext">View all repositories</a>':repo ? `<a href="https://github.com/${esc(repo)}/pulls/@me" target="_blank" rel="noopener">open on GitHub</a>` : "";
   el.innerHTML = `<div class="allgood ${other > 0 ? "stale" : ""}">${ICON[other > 0 ? "warn" : "ok"]}<span>${esc(`Your open PRs: ${ps.length}. ${parts.join(", ")}.`)}</span>${link}</div>`;
   el.hidden = false;
 }
@@ -1248,10 +1299,12 @@ function overview(x) {
   const s7 = (x.stats ?? []).slice(-7), sum = (k) => s7.reduce((a, d) => a + num(d, k), 0);
   const rv = sum("approve") + sum("changes") + sum("comment"), bj = sum("ok") + sum("failed");
   const waiting = (S.builderDetail?.openPrs ?? []).length;
-  const kp = (p, n, label, c) => `<a href="#${p}"><b style="${c ? "color:" + c : ""}">${n}</b>${esc(label)}</a>`;
-  V("kpis").html = kp("reviews", rv, `reviews in 7 days (${sum("approve")} approved, ${sum("changes")} changes requested)`)
-    + kp("builder", bj, `builder jobs in 7 days (${sum("ok")} finished, ${sum("failed")} failed)`, sum("failed") > sum("ok") ? "var(--warn)" : "")
-    + kp("follow-up", waiting, "PRs tracked by Builder", S.ci?.blocked && waiting ? "var(--bad)" : "");
+  const td = (x.stats ?? []).at(-1) ?? {}, prev = (x.stats ?? []).slice(-8, -1);
+  const avg = (k) => prev.length ? prev.reduce((a, d) => a + num(d, k), 0) / prev.length : null;
+  const tl = (label, keys, href) => { const n = keys.reduce((a, k) => a + num(td, k), 0), av = prev.length ? keys.reduce((a, k) => a + avg(k), 0) : null;
+    const d = av == null || !x.stats?.length ? "" : n > av ? `<span class="up">↑ ${(n - av).toFixed(1).replace(/\.0$/, "")} vs 7-day avg</span>` : n < av ? `<span class="dn">↓ ${(av - n).toFixed(1).replace(/\.0$/, "")} vs 7-day avg</span>` : '<span>same as 7-day avg</span>';
+    return `<a class="tile" href="${href}"><span class="tl">${esc(label)}</span><b>${x.stats?.length ? n : "—"}</b>${d}</a>`; };
+  V("kpis").html = tl("Reviews today", ["approve", "changes", "comment"], "#work/done") + tl("Approved", ["approve"], "#work/done") + tl("Changes requested", ["changes"], "#work/done") + tl("Builds", ["ok", "failed"], "#work/done");
 
   if (x.stats) {
     V("chRev").html = bars(x.stats, ["approve", "changes", "comment"], [css("--ok"), css("--warn"), css("--info")]);
@@ -1267,7 +1320,7 @@ function overview(x) {
   for (const p of (S.watcher?.prs ?? [])) if(p.status==="active") r += reviewRow(p);
   const j = S.builderDetail?.job ?? S.builder?.job;
   r += j ? jobRow(j) : localWork(S) ? `<div class="item"><span class="pill info">local</span><div>${esc(localWork(S))}${S.builderDetail.localWork.state==="running" ? jobMeter({...S.builderDetail.localWork,kind:"build"}) : ""}</div></div>` : `<div class="item"><span class="pill ${S.builder?.capped ? "warn" : "mute"}">builder</span><div>${S.builder?.capped ? `Daily limit reached (${S.builder.capped.starts} job starts in 24 h). The next can start at ${esc(S.builder.capped.freesAt)}.` : `Idle${S.builder?.eligible ? `, ${plural(S.builder.eligible, "issue")} can be built` : ", no active build reported"}`}</div><div class="meta stamp">checked ${ago(S.builder?.checkedMin)}</div></div>`;
-  if (!(S.watcher?.prs ?? []).some(p=>p.status==="active")) r = `<div class="item"><span class="pill mute">reviews</span><div>No review running. <a href="#reviews">View queue</a></div><div class="meta stamp">checked ${ago(S.reviews?.checkedMin)}</div></div>` + r;
+  if (!(S.watcher?.prs ?? []).some(p=>p.status==="active")) r = `<div class="item"><span class="pill mute">reviews</span><div>No review running. <a href="#work/upnext">View queue</a></div><div class="meta stamp">checked ${ago(S.reviews?.checkedMin)}</div></div>` + r;
   V("running").html = r + (S.projects??[]).filter(p=>p.work?.stage==="running").map(projectInfo).join("") + progressSummary();
 }
 // Which model on which account runs a job (2026-12-03).
@@ -1425,7 +1478,7 @@ function progressNote(p, compact = false) {
   const old = notLive() || (["analysis","repair"].includes(x.stage) && (elapsed == null || elapsed >= 15));
   const title = (old ? "Last reported · " : "") + labels[x.stage];
   const meta = [x.provider, x.model, x.passed ? plural(x.passed, "test") + " passed" : "", elapsed == null ? "" : ago(elapsed)].filter(Boolean);
-  const link = compact ? '<a href="#follow-up">PR #' + p.n + '</a> · ' : "";
+  const link = compact ? '<a href="#work/upnext">PR #' + p.n + '</a> · ' : "";
   return '<div class="progress-note">' + link + '<b>' + esc(title) + '</b><div class="sub">' +
     esc(meta.join(" · ")) + '</div>' + esc(x.detail) + (!old && ["analysis","repair"].includes(x.stage) ? workMeter(x) : "") + '</div>';
 }
@@ -1435,7 +1488,7 @@ function progressSummary() {
   if (!rows.length) return "";
   return '<div class="item" style="display:block"><b>Latest PR work</b>' +
     rows.slice(0,3).map(p => progressNote(p,true)).join("") +
-    '<div class="sub"><a href="#follow-up">All PRs and blockers</a></div></div>';
+    '<div class="sub"><a href="#work/upnext">All PRs and blockers</a></div></div>';
 }
 function followUp() {
   const f = S.prFollowUp ?? {}, stale = notLive();
@@ -1483,7 +1536,7 @@ function builder(x) {
   $("bldHead").textContent = `${work}${b.pausedUntil && !c.quotaLimited ? " · New jobs paused until " + b.pausedUntil + " " + UI.tzLabel : ""}${b.capped ? `, ${b.capped.starts} of ${b.capped.max} job starts used in 24 h: the next can start at ${b.capped.freesAt}` : ""} · ${b.eligible == null ? "Eligibility not checked" : plural(b.eligible, "eligible issue")}`;
   V("bldCtl").html = ctl("builder") + (S.builderChecks?.length ? '<h3>Local changes awaiting publication</h3><div class="list" aria-label="Prepared changes">'+S.builderChecks.map(x=>'<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><strong>Issue #'+esc(x.n)+'</strong><div class="sub">'+esc(x.phase)+'</div>'+(x.by?'<details class="more"><summary>Models</summary>'+esc([x.by,x.checker].filter(Boolean).join(" → "))+'</details>':"")+'</div></div>').join("")+'</div>' : "");
   $("bldNoteRow").hidden = !d.job;
-  V("bldJob").html = isPrWork(job) ? '<div class="empty">Working on an open pull request. <a href="#follow-up">See PR follow-up</a>.</div>' : job ? jobRow(job) : local ? `<div class="empty">${esc(local)}${d.localWork.state==="running" ? jobMeter({...d.localWork,kind:"build"}) : ""}</div>` : c.state === "paused" ? `<div class="empty">Paused</div>` : `<div class="empty">Nothing building</div>`;
+  V("bldJob").html = isPrWork(job) ? '<div class="empty">Working on an open pull request. <a href="#work/upnext">See PR follow-up</a>.</div>' : job ? jobRow(job) : local ? `<div class="empty">${esc(local)}${d.localWork.state==="running" ? jobMeter({...d.localWork,kind:"build"}) : ""}</div>` : c.state === "paused" ? `<div class="empty">Paused</div>` : `<div class="empty">Nothing building</div>`;
   V("bldProgress").html = progressSummary();
   V("bldQueue").html = S.upNext ? "" : b.buildFirst?.length ? "Picked first: " + b.buildFirst.map((n) => isL(n)).join(", ") : "";
   // The builder's own order from its last check.
@@ -1912,8 +1965,8 @@ function render() {
   setTitle();
   $("foot").innerHTML = `Phone: ${esc(S.phone?.url ?? "off")}<br>PC: 127.0.0.1:${esc(x.port ?? 47800)}`;
   const views = {
-    overview: [overview, providerRoutingView], reviews: [reviews], builder: [builder],
-    "follow-up": [followUp], accounts: [accounts, providerRoutingView], activity: [activity],
+    overview: [overview, providerRoutingView, agentCards], reviews: [reviews], builder: [builder],
+    work: [reviews, builder, followUp, activity, workDone], accounts: [accounts, providerRoutingView],
     settings: [settingsNav, providerRoutingView, settings, rulesPage, lookCard],
   };
   for (const f of views[route().p] ?? []) { try { f(x); } catch (e) { console.error(f.name, e); } }
@@ -1927,6 +1980,79 @@ function banner(text, key) {
   b.innerHTML = `<i class="ph ph-warning" aria-hidden="true"></i><span>${esc(text)}</span><button type="button" class="x" aria-label="Dismiss"><i class="ph ph-x" aria-hidden="true"></i></button>`;
   b.querySelector(".x").onclick = () => { bannerShut = key; b.hidden = true; };
 }
+function agentCards() {
+  const one = (part, name, icon, cur, checked) => {
+    const c = S.control?.[part]; if (!c) return "";
+    const st = c.state ?? "?", tone = st === "on" ? "ok" : st === "paused" ? "warn" : st === "stopped" ? "bad" : "mute";
+    const btn = metered(c) ? '<span class="pill warn">Quota pause</span>' : st === "on" ? `<button class="small" data-do="pause:${part}"><i class="ph ph-pause" aria-hidden="true"></i>Pause</button>` : `<button class="small go" data-do="resume:${part}"><i class="ph ph-play" aria-hidden="true"></i>Resume</button>`;
+    return `<div class="card acard"><div class="ach"><span class="aic"><i class="ph ${icon}" aria-hidden="true"></i></span><b>${name}</b><span class="pill ${tone}">${st === "on" ? "Running" : esc(st[0].toUpperCase() + st.slice(1))}</span><span class="sp"></span>${btn}</div><div class="acur">${cur}</div><div class="ameta">${checked != null ? "Checked " + ago(checked) + " · " : ""}<a href="#work/running">Work</a></div></div>`;
+  };
+  const prs = (S.watcher?.prs ?? []).filter((p) => p.status === "active");
+  const rv = prs.length ? prs.map((p) => `${p.repo ? lk("https://github.com/" + p.repo + "/pull/" + p.n, esc(p.repo.split("/").pop() + " #" + p.n)) : prL(p.n)} <span class="dim">${esc(tidy(p.title ?? ""))}</span>`).join("<br>") : '<span class="dim">Idle</span>';
+  const j = S.builderDetail?.job ?? S.builder?.job, lw = localWork(S);
+  const bd = j ? `${esc(j.kind)} ${j.repo ? esc(j.repo.split("/").pop()) + " " : ""}#${esc(j.target)} <span class="dim">${esc(tidy(j.title ?? j.step ?? ""))}</span>` : lw ? esc(lw) : S.builder?.capped ? '<span class="dim">Daily cap reached</span>' : '<span class="dim">Idle</span>';
+  V("agentCards").html = one("reviews", "Reviewer", "ph-check-square", rv, S.reviews?.checkedMin) + one("builder", "Builder", "ph-wrench", bd, S.builder?.checkedMin);
+}
+const WF = { agent: "all", status: "all", repo: "all", days: "7" }, wOpen = new Set(), wLog = new Map();
+const W_STATUS = { all: "All", approved: "Approved", changes: "Changes requested", comment: "Comment", finished: "Finished", failed: "Failed" };
+function doneRows(x) {
+  const out = [];
+  for (const v of x.verdicts ?? []) {
+    const ev = String(v.event ?? "comment"), st = ev === "APPROVE" ? "approved" : ev === "REQUEST_CHANGES" ? "changes" : "comment";
+    const posted = v.publication === "unverified" ? "not verified" : v.posted === false ? "saved locally" : "";
+    const ok = /^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") && Number.isInteger(v.n);
+    out.push({ key: "r" + v.t + v.n, t: v.t, agent: "Reviewer", icon: "ph-check-square", repo: v.repo ?? repoOf(null), status: st, tone: st === "approved" ? "ok" : st === "changes" ? "warn" : "info",
+      word: { approved: "Approved", changes: "Changes requested", comment: "Comment" }[st] + (posted ? " · " + posted : ""),
+      title: ok ? lk("https://github.com/" + v.repo + "/pull/" + v.n, esc(v.repo.split("/").pop() + " #" + v.n)) : prL(v.n, v.repo), plain: (v.repo ?? "") + "#" + v.n,
+      url: ok ? "https://github.com/" + v.repo + "/pull/" + v.n : "", again: ok && !S.monitoring ? v.repo + "#" + v.n : "", log: Number.isInteger(v.n) ? "review:" + v.n : "", meta: "" });
+  }
+  for (const r of x.builds ?? []) {
+    const bad = ["failed", "error", "timeout", "timed"].includes(r.outcome), OUT = { pr: "PR opened", timed: "Timed out", nothing: "Nothing to do", held: "Waiting" };
+    out.push({ key: "b" + r.t + r.target, t: r.t, agent: "Builder", icon: "ph-wrench", repo: r.repo ?? repoOf(null), status: bad ? "failed" : "finished", tone: bad ? "bad" : r.outcome === "held" ? "warn" : r.outcome === "nothing" ? "mute" : "ok",
+      word: OUT[r.outcome] ?? String(r.outcome ?? "").replace(/^./, (c) => c.toUpperCase()), title: `${esc(r.kind)} ${r.label ? lk(r.url, esc(r.label)) : r.kind === "build" ? isL(r.target) : prL(r.target)}`, plain: `${r.kind} ${r.label ?? r.target}`,
+      url: safeUrl(r.url) ?? "", again: "", log: r.runDir ? "run:" + String(r.runDir).split(/[\\/]/).pop() : "", meta: [r.minutes != null ? r.minutes + " min" : "", r.note ? tidy(r.note).slice(0, 120) : ""].filter(Boolean).join(" · ") });
+  }
+  return out.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+}
+function doneVisible(x) {
+  const since = WF.days === "all" ? 0 : Date.now() - +WF.days * 86400000;
+  return doneRows(x).filter((r) => (WF.agent === "all" || r.agent === WF.agent) && (WF.status === "all" || r.status === WF.status) && (WF.repo === "all" || r.repo === WF.repo) && Date.parse(r.t) >= since);
+}
+function workDone(x) {
+  const box = $("wdone");
+  if (box.querySelector("details[open]") || $("wfilters").contains(document.activeElement)) return;
+  const all = doneRows(x), repos = [...new Set(all.map((r) => r.repo).filter(Boolean))];
+  const chip = (k, label, opts) => `<label class="fchip2"><span>${label}</span><select data-wf="${k}">${Object.entries(opts).map(([v, l]) => `<option value="${esc(v)}"${WF[k] === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><i class="ph ph-caret-down" aria-hidden="true"></i></label>`;
+  V("wfilters").html = chip("agent", "Agent", { all: "All", Reviewer: "Reviewer", Builder: "Builder" }) + chip("status", "Status", W_STATUS)
+    + (repos.length > 1 ? chip("repo", "Repo", Object.fromEntries([["all", "All"], ...repos.map((r) => [r, r.split("/").pop()])])) : "")
+    + chip("days", "Date", { "1": "Today", "7": "7 days", "30": "30 days", all: "All" }) + '<span class="sp"></span><button class="small" data-wcsv="1"><i class="ph ph-download-simple" aria-hidden="true"></i>Export CSV</button>';
+  const rows = doneVisible(x);
+  V("wdone").html = rows.map((r) => {
+    const open = wOpen.has(r.key), menu = [r.again ? `<button data-do="review:${esc(r.again)}"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>Review again</button>` : "", r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out" aria-hidden="true"></i>Open on GitHub</a>` : "", r.log ? `<button data-log="${esc(r.log)}"><i class="ph ph-file-text" aria-hidden="true"></i>Full log</button>` : ""].join("");
+    return `<div class="wrow${open ? " open" : ""}"><button class="wexp" data-wexp="${esc(r.key)}" data-wlog="${esc(r.log)}" aria-expanded="${open}" aria-label="Show log"${r.log ? "" : " disabled"}><i class="ph ph-caret-right" aria-hidden="true"></i></button><span class="wic"><i class="ph ${r.icon}" aria-hidden="true"></i></span><div class="wmain"><div class="wt">${r.title}</div><div class="wm">${esc(r.agent)} · ${esc(when(r.t))}${r.meta ? " · " + esc(r.meta) : ""}</div></div><span class="pill ${r.tone}">${esc(r.word)}</span>${menu ? `<details class="wmore"><summary aria-label="More actions"><i class="ph ph-dots-three" aria-hidden="true"></i></summary><div class="wmore-list">${menu}</div></details>` : '<span class="wmore"></span>'}</div>${open ? `<pre class="wlog">${esc(wLog.get(r.key) ?? "Loading…")}</pre>` : ""}`;
+  }).join("") || '<div class="empty">Nothing done yet</div>';
+}
+async function wExpand(key, log) {
+  if (wOpen.has(key)) { wOpen.delete(key); return workDone(S.extra ?? {}); }
+  wOpen.add(key); workDone(S.extra ?? {});
+  if (wLog.has(key)) return;
+  try { const [kind, id] = log.split(":"); const j = await (await fetch(`/api/log?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`)).json(); wLog.set(key, Array.isArray(j.lines) && j.lines.length ? readable(j.lines.slice(-60)) : (j.error ?? "No log yet.")); }
+  catch { wLog.set(key, "Could not load the log."); }
+  workDone(S.extra ?? {});
+}
+function wCsv() {
+  const q = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+  const rows = doneVisible(S.extra ?? {}).map((r) => [r.t, r.agent, r.repo, r.plain, r.word, r.meta].map(q).join(","));
+  const blob = new Blob([["time,agent,repo,item,status,detail", ...rows].join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "pitwall-done.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+document.addEventListener("click", (ev) => {
+  const e = ev.target.closest("[data-wexp]"); if (e) { ev.preventDefault(); return wExpand(e.dataset.wexp, e.dataset.wlog); }
+  if (ev.target.closest("[data-wcsv]")) { ev.preventDefault(); return wCsv(); }
+  document.querySelectorAll("details.wmore[open],details.qmenu[open]").forEach((d) => { if (!d.contains(ev.target) || ev.target.closest(".wmore-list button,.wmore-list a")) setTimeout(() => { d.open = false; }, 0); });
+});
+document.addEventListener("change", (ev) => { const k = ev.target.dataset?.wf; if (k) { WF[k] = ev.target.value; ev.target.blur(); workDone(S.extra ?? {}); } });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelectorAll("details.wmore[open],details.qmenu[open]").forEach((d) => { d.open = false; }); });
 // The tab title carries how many things need you: "(2) Pitwall".
 function setTitle() {
   const p = route().p, n = (S?.needsYou ?? []).filter((q) => !quiet(q)).length;
@@ -1984,11 +2110,17 @@ async function loadHelp() {
   helpScroll();
 }
 function crumbs(p) {
-  const sub = p === "settings" ? SET_ALL.find(([id]) => id === setSub()) : null;
-  $("ptitle").innerHTML = sub ? `<a href="#settings">${esc(PAGES[p])}</a><span aria-hidden="true">›</span><span>${esc(sub[1])}</span>` : esc(PAGES[p]);
+  const sub = p === "settings" ? SET_ALL.find(([id]) => id === setSub()) : p === "work" ? [workTab(), WORK_TABS[workTab()]] : null;
+  $("ptitle").innerHTML = sub ? `<a href="#${p}">${esc(PAGES[p])}</a><span aria-hidden="true">›</span><span>${esc(sub[1])}</span>` : esc(PAGES[p]);
 }
+const OLD_PAGES = { "follow-up": "work/upnext", activity: "work/done" };
+const WORK_TABS = { running: "Running", upnext: "Up next", done: "Done" };
+const workTab = () => Object.hasOwn(WORK_TABS, route().sec) ? route().sec : "running";
 function show(keepScroll) {
+  const old = OLD_PAGES[location.hash.slice(1).split("/")[0]];
+  if (old) { location.replace("#" + old); return; }
   const p = route().p;
+  if (p === "work") { const wt = workTab(); document.querySelectorAll("[data-wtab]").forEach((e) => { e.hidden = e.dataset.wtab !== wt; }); document.querySelectorAll("[data-wt]").forEach((a) => { a.classList.toggle("sel", a.dataset.wt === wt); a.setAttribute("aria-selected", a.dataset.wt === wt); }); }
   document.querySelectorAll(".page").forEach((s) => s.classList.toggle("on", s.id === "p-" + p));
   document.querySelectorAll("nav a").forEach((a) => { a.classList.toggle("cur", a.dataset.p === p); if (a.dataset.p === p) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   crumbs(p); setTitle();
@@ -2148,7 +2280,7 @@ function upNext(kind) {
   if (typing) return; // the 5-second refresh would wipe the number being typed
   if (kind === "build" && S?.buildQueue) return buildQueueView();
   const box = $(kind === "build" ? "bldUp" : "revUp");
-  if (kind === "build") { $("bldUpH").textContent = "Up next"; $("bldUpNote").textContent = "in your order"; }
+  if (kind === "build") { $("bldUpH").textContent = "Builds up next"; $("bldUpNote").textContent = ""; }
   box.closest(".card").hidden = !S?.upNext;
   if (!S?.upNext) return;
   const L = unList(kind), last = L.length - 1;

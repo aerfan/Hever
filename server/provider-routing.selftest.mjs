@@ -283,7 +283,7 @@ assert.match(progressUi({progress:{stage:"repair",at:"2020-01-01T00:00:00Z"}}), 
 }
 
 {
-  const reviewsPage = page.split('id="p-reviews"')[1].split("</section>")[0];
+  const reviewsPage = page.split('id="p-work"')[1].split("</section>")[0];
   assert.match(reviewsPage, /id="revPr"[\s\S]*id="revUp"[\s\S]*id="revList"/, "Long queues must never push the manual review form off screen");
 }
 
