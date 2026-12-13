@@ -1273,7 +1273,7 @@ function projectInfo(p){
   if(p.error)return '<div class="item">'+esc(p.repo??"Repositories")+' · '+esc(p.error)+'</div>';
   const w=p.work;
   const work=w?'<div class="sub">'+lk("https://github.com/"+p.repo+(w.kind==="pr"?"/pull/":"/issues/")+Number(w.n),esc((w.kind==="pr"?"PR":"Issue")+" #"+w.n))+' · '+esc(w.stage)+' · '+esc(when(w.at))+(w.detail?' · '+esc(w.detail):'')+'</div>':"";
-  return '<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><b>'+esc(p.repo)+'</b> · '+esc(p.branch)+'<div class="sub">'+(p.mode==="draft"?"Local drafts only":"Monitoring")+' · '+p.assigned.length+' assigned · '+p.prs.length+' of your PRs'+(p.partial?' · partial list':'')+' · '+esc(when(p.checkedAt))+'</div>'+work+p.assigned.map(i=>'<div class="sub">'+lk("https://github.com/"+p.repo+"/issues/"+i.n,"#"+Number(i.n))+' '+esc(i.title)+' · '+esc(i.author||"Unknown author")+(i.hold?' · '+esc(i.hold):'')+'</div>').join("")+'</div></div>';
+  return '<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><b>'+esc(p.repo)+'</b> · '+esc(p.branch)+'<div class="sub">'+(p.mode==="draft"?"Local drafts only":"Monitoring")+' · '+p.assigned.length+' assigned · '+p.prs.length+' of your PRs'+(p.partial?' · partial list':'')+' · '+esc(when(p.checkedAt))+'</div>'+work+p.assigned.map(i=>'<div class="sub">'+lk("https://github.com/"+p.repo+"/issues/"+i.n,"#"+Number(i.n))+' '+esc(i.title)+' · '+esc(i.author||"Unknown author")+(i.hold?' · '+esc(i.hold):p.mode==='draft'&&i.author!==p.me?' · Monitoring only':'')+'</div>').join("")+'</div></div>';
 }
 function builder(x) {
   $("projectCard").hidden=!S.projects?.length;
@@ -1994,7 +1994,7 @@ function issueSync() {
   const next = y.on ? `next automatic run ${y.at} ${UI.tzLabel}` : "daily run is off in Settings";
   $("syncWhen").textContent = running ? `started ${y.startedAt ? when(y.startedAt) : "just now"}${y.phase ? " · " + y.phase : ""}` : y.finishedAt ? `last run ${when(y.finishedAt)} · ${next}` : next;
   $("syncNote").textContent = y.docsSha ? `docs ${y.docsSha} · development ${y.devSha ?? "?"}` : "";
-  const btn = $("syncBtn"); btn.disabled = running; btn.textContent = running ? "Running…" : "Sync now";
+  const btn = $("syncBtn"); btn.disabled = running || (y.scope && !y.on); btn.textContent = running ? "Running…" : y.scope && !y.on?"Paused in Settings":"Sync now";
   V("syncLine").html = running ? workMeter(y.progress ?? y) + (y.previous?.line ? `<span class="dim">Last time: ${esc(y.previous.line)}</span>` : "") : y.status === "failed" ? `<span class="sy-bad">${esc(y.error ?? "The last run stopped before it finished.")}</span>` : y.line ? esc(y.line) + (y.dry ? ' <span class="dim">(trial run: nothing was posted)</span>' : "") : '<span class="dim">It has not run yet. Press Sync now, or it runs by itself at ' + esc(y.at) + ".</span>";
   $("syncHelp").textContent = "Checks every open issue you created, are assigned to or are involved in against the newest docs and development. " + (y.post ? "It comments when it is sure." : "It only proposes: each change waits for your Okay.") + (y.rewrite === false ? "" : " When a docs line under one of your own issues changed, it rewrites the issue to the new line (the old wording stays in a collapsed block).") + " It never closes an issue by itself and never builds.";
   if (y.scope) {
@@ -2021,7 +2021,7 @@ function issueSync() {
   put("syncItems", order.map((v) => {
     const rows = items.filter((i) => i.verdict === v); if (!rows.length) return "";
     return `<div class="skwho">${esc(SYV[v][0])} (${rows.length}) <span style="text-transform:none;font-weight:400;letter-spacing:0">${esc(SYV[v][1])}</span></div>` + rows.map((i) => {
-      const num = lk(i.url, `${i.repo === "docs" ? "Docs " : "issue "}${+i.issue}`), ev = i.evidence ? (i.evidence.url ? lk(i.evidence.url, esc(i.evidence.label || i.evidence.ref)) : esc(i.evidence.label || i.evidence.ref)) : "";
+      const num = lk(i.url, `${i.repo === "docs" ? "Docs " : i.repo==="mono"?"issue ":esc(i.repo)+" #"}${+i.issue}`), ev = i.evidence ? (i.evidence.url ? lk(i.evidence.url, esc(i.evidence.label || i.evidence.ref)) : esc(i.evidence.label || i.evidence.ref)) : "";
       const act = i.action === "done" ? `<span class="sy-ok">✓ ${esc(i.actionNote)}</span>` : i.action === "proposed" ? `<span class="sy-warn">Waiting for your Okay${i.newText ? ": " + SYK[i.kind ?? "plain"] : ""}</span>${i.actionNote && !/^Waiting for your Okay/.test(i.actionNote) ? ` <span class="dim">· ${esc(i.actionNote)}</span>` : ""}` : i.action === "close-proposed" ? `<span class="sy-warn">Waiting for your Okay to close it, in ${skipName()} under Close it.</span>` : i.action === "failed" ? `<span class="sy-bad">${esc(i.actionNote || "Not finished")}</span>` : i.action === "skipped" ? `<span class="dim">Nothing posted: ${esc(i.actionNote)}</span>` : `<span class="dim">${esc(i.actionNote || "No change on GitHub.")}</span>`;
       const okay = (i.action === "proposed" && i.newText ? `<details><summary class="small">The new issue text</summary><div class="sy-comment">${esc(i.newText)}</div></details>` : "") + (i.action === "proposed" && i.comment ? `<div class="sy-comment">${esc(i.comment)}</div>` : "");
       return `<div class="skrow"><div class="skmain"><div class="t">${num} · ${esc(i.title ?? "")}${i.his ? "" : ' <span class="dim">(not yours)</span>'}</div><div class="skline">${esc(i.why ?? "")}${ev ? " · " + ev : ""}</div><div class="small" style="margin-top:4px">${act}</div>${okay}</div>${i.action === "proposed" && (i.comment || i.newText) ? `<div class="skact"><button type="button" data-sync="apply:${esc(i.repo)}:${+i.issue}">${i.newText ? "Okay: update the issue" : "Okay: post this comment"}</button></div>` : ""}</div>`;
@@ -2040,7 +2040,8 @@ document.addEventListener("click", async (ev) => {
   }
   if (verb === "apply") {
     const it = (S?.issueSync?.items ?? []).find((i) => i.repo === repo && +i.issue === +num); if (!it) return;
-    const what = it.newText ? `Update ${repo === "docs" ? "Docs" : "issue"} ${num}?` : `Post this comment on ${repo === "docs" ? "Docs" : "issue"} ${num}?`;
+    const label=repo==="mono"?"issue":repo==="docs"?"Docs":repo+" issue";
+    const what = it.newText ? `Update ${label} ${num}?` : `Post this comment on ${label} ${num}?`;
     const body = it.newText ? `It rewrites the issue to the new docs line and keeps the old wording in a collapsed block. Then: ${SYK[it.kind ?? "plain"]}.${it.comment ? " It also posts: " + it.comment : ""}` : (it.verdict === "answered" && it.his ? "It takes Blocked off the issue and posts: " : "It posts: ") + it.comment;
     const preview = JSON.stringify(it);
     if (!(await skConfirm(what, (it.newText ? it.newText + "\n\n" : "") + body, it.newText ? "Update issue" : "Post comment"))) return;
@@ -2464,7 +2465,7 @@ function setupPage() {
     <div class="row suact">${SU.on ? `<a class="btn primary" href="#builder">Open the builder</a><button class="stop ghost" data-su="disable" ${dis}>${busy("disable") ? "Turning off…" : "Turn it off"}</button>`
       : `<button class="primary" data-su="enable" ${dis || (dryState !== "ok" ? "disabled" : "")}>${busy("enable") ? "Turning on…" : "Enable builder"}</button>${dryState !== "ok" ? `<span class="small dim">Preview next build first.</span>` : ""}${SC.exists || SU.brainOn ? `<button class="small ghost" data-su="disable" ${dis}>Remove the old schedule</button>` : ""}`}</div>
     ${msg("enable")}${msg("disable")}`;
-  box.innerHTML = `<div class="suintro"><h2>Connect a repository</h2><p class="dim">Choose monitoring or automatic builds. Saving runs a preview. You decide when to enable builds.</p></div>
+  box.innerHTML = `<div class="suintro"><h2>Connect a repository</h2><p class="dim">${SU.managedPrimary?"Manage additional repositories here.":"Choose monitoring or automatic builds. Saving runs a preview. You decide when to enable builds."}</p></div>
     ${fails}
     <section class="card"><h2>Repositories</h2>
     ${SU.primary?'<div>Primary · '+esc(SU.primary)+'</div>':""}
@@ -2473,9 +2474,9 @@ function setupPage() {
     <div class="row suact"><label for="newProject">Additional repository</label><input id="newProject" placeholder="owner/name" autocomplete="off"><button data-su="addProject" ${dis}>Add repository</button></div>
     ${["add","remove","draft","monitor"].map(k=>msg(k+"Project")).join("")}</section>
     ${step(1, "Check the tools", T.ok ? "ok" : "need", toolsBody)}
-    ${step(2, "Your project", projState, projBody)}
-    ${step(3, "Dry run", dryState, dryBody)}
-    ${step(4, "Enable builder", onState, onBody)}`;
+    ${SU.managedPrimary ? '<p class="sub">Your controller manages the primary repository. Use Builder to pause or resume work.</p>' : step(2, "Your project", projState, projBody)}
+    ${SU.managedPrimary?"":step(3, "Dry run", dryState, dryBody)}
+    ${SU.managedPrimary?"":step(4, "Enable builder", onState, onBody)}`;
 }
 document.addEventListener("input", (ev) => { const k = ev.target.dataset?.suf; if (k) suDraft = { ...(suDraft ?? {}), [k]: ev.target.value }; });
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.suf; if (k) suDraft = { ...(suDraft ?? {}), [k]: ev.target.value }; });

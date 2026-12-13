@@ -19,9 +19,9 @@ const rows=["org/a","org/b"].map(row);
 assert.equal(reviewFile(rows,"run-stamp-b-7.log"),"run-stamp-b-7.log");
 for(const bad of ["run-stamp-z-7.log","../run-stamp-b-7.log","run-stamp-a-8.log"])assert.equal(reviewFile(rows,bad),null);
 assert.equal(reviewFile([...rows,rows[1]],"run-stamp-b-7.log"),null);
-const data=await readRepo("org/b",async ([k])=>k==="issue"?[{number:7,labels:[{name:"Blocked"}]},{number:9,labels:[]}]:k==="pr"?[{number:7,closingIssuesReferences:[{number:9}]}]:{nameWithOwner:"org/b",defaultBranchRef:{name:"stable"}});
+const data=await readRepo("org/b",async ([k])=>k==="issue"?[{number:7,labels:[{name:"Blocked"}]},{number:9,labels:[]},{number:10,labels:[],title:"[Design] frame"}]:k==="pr"?[{number:7,closingIssuesReferences:[{number:9}]}]:{nameWithOwner:"org/b",defaultBranchRef:{name:"stable"}});
 assert.equal(data.assigned[0].hold,"Blocked");assert.equal(data.assigned[1].hold,"Linked PR open");
-assert.equal(data.prs[0].url,"https://github.com/org/b/pull/7");assert.equal(data.branch,"stable");
+assert.equal(data.prs[0].url,"https://github.com/org/b/pull/7");assert.equal(data.branch,"stable");assert.equal(data.assigned[2].hold,"Design tools required");
 console.log("Repository isolation checks passed");
 }finally{rmSync(dir,{recursive:true,force:true})}
 import {candidates,acceptable,prepare} from "../builder/project-worker.mjs";

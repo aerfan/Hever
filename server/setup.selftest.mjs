@@ -38,6 +38,9 @@ try {
     /bin/cat > "$HOME/jobs"
   fi`);
   const jobs = join(root,"jobs");
+  writeFileSync(join(DATA,"config.json"),JSON.stringify({primaryRepo:"owner/primary"}));
+  for(const action of ["enable","disable","watch","clone","save","dry","unwatch"])assert.equal((await setup.handle(action,form)).code,409);
+  rmSync(join(DATA,"config.json"));
   writeFileSync(jobs,"# other jobs\n");
   writeFileSync(join(root,"repo","builder","tick.mjs"),'if(process.argv.includes("--dry")) console.log(JSON.stringify({wouldStart:{kind:"build",target:7},route:{hold:true,why:"waiting for room"}}))');
   assert.equal((await step("save",form)).ok,false);

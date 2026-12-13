@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- Protect controller-managed primary repositories in Setup and identify design work that requires a separate tool.
+
 - Connect additional repositories in local Setup. Track assigned issues and PRs by repository. Show review authors and exact run logs or activity on Overview and Reviews.
 
 - Show issue sync scope, selected work, model use and new issue discovery. Add optional controller policies for bounded review, evidence checks and duplicate detection.

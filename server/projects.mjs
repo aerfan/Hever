@@ -52,9 +52,10 @@ export async function readRepo(repo,query=async args=>JSON.parse((await run("gh"
   });
   const assigned=issues.map(i=>{
     const blocked=i.labels.some(l=>/blocked|needs review|on hold|wontfix|do not build|needs decision/i.test(l.name));
+    const design=/^\[design\]|\.pen\b/i.test(i.title);
     const linked=pulls.some(p=>p.closingIssuesReferences?.some(r=>r.number===i.number));
     return {n:i.number,title:i.title,author:i.author?.login,updated:i.updatedAt,
-      hold:blocked?"Blocked":linked?"Linked PR open":pulls.length>=200?"PR list incomplete":null};
+      hold:blocked?"Blocked":linked?"Linked PR open":design?"Design tools required":pulls.length>=200?"PR list incomplete":null};
   });
   return {repo,checkedAt,branch,assigned,prs,partial:pulls.length>=200||issues.length>=200};
 }
