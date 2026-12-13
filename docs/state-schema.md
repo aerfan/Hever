@@ -441,3 +441,7 @@ Local Setup stores a verified list in projects.json under the data directory. Ea
 A review may provide author and progress.logFile for an active run. Use the exact basename run-...-NUMBER.log from the configured watcher runs directory. A single active full repository, number and commit target must own the file. No number-only lookup is used on catalog rows.
 
 Setup reports managedPrimary when primaryRepo is configured. Starter actions that would change the primary controller are then refused. Additional work requiring a design tool stays visible with a hold.
+
+### Assigned builds
+
+Local config projectBuildTargets maps owner/name to an integration branch. Only advertise entries supported by your installed adapter. With projectDrafts enabled, local Setup can switch those entries to build mode. The projects record includes base. The project worker requires a controller-supplied publish callback. It receives a job, folder, verified result and current() guard. The controller must verify identity, branch, claims, checks, assignment and no existing work again before pushing a new branch or creating a PR. Return a confirmed PR number. No merge is requested. A local-only result cannot be promoted automatically.

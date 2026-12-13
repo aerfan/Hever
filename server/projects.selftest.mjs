@@ -45,3 +45,28 @@ try{
  await prepare({...opts,enabled:()=>false});await prepare({...opts,claim:()=>false});await prepare({...opts,preview:true});assert.equal(calls,0);
  await prepare(opts);await prepare(opts);assert.equal(calls,1);assert.equal(released,1);
 }finally{rmSync(dataDir,{recursive:true,force:true})}
+
+for(const scenario of ["ok","pause","claim","unassigned","badDigest","same","monitor","blocked","draft","missingAdapter"]){
+ const dir=mkdtempSync(join(tmpdir(),"pw-build-"));
+ try{
+   const targets={[repo]:"main"};
+   change(dir,repo,"add");
+   assert.throws(()=>change(dir,repo,"build",null,true));
+   change(dir,repo,"build",null,true,targets);
+   assert.equal(projects(dir)[0].base,"main");
+   let live=true,count=0,rowChanged=false;
+   const it={n:44,author:"teammate",updated:new Date().toISOString(),hold:scenario==="blocked"?"blocked":null};
+   const opts={dir,login:user,enabled:()=>live,claim:()=>scenario!=="claim",release:()=>{},
+    inspect:async()=>({...row,branch:"main",assigned:rowChanged?[]:[it]}),build:async(j,folder)=>{
+      writeFileSync(join(folder,"change.patch"),patch);
+      if(scenario==="pause")live=false;
+      if(scenario==="unassigned")rowChanged=true;
+      if(scenario==="monitor")change(dir,repo,"monitor");
+      return {writer:"A",checker:scenario==="same"?"a":"B",verified:true,digest:scenario==="badDigest"?"x":createHash("sha256").update(patch).digest("hex")};
+    },publish:scenario==="missingAdapter"?undefined:async(j,d,r,current)=>{assert(await current());assert.equal(j.n,44);count++;return 89}};
+   if(scenario==="draft")change(dir,repo,"draft",null,true);
+   await prepare({...opts,preview:true});assert.equal(count,0);
+   await prepare(opts);await prepare(opts);assert.equal(count,scenario==="ok"?1:0,scenario);
+ }finally{rmSync(dir,{recursive:true,force:true})}
+}
+console.log("Build authorization and handoff tests passed");

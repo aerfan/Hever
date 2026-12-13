@@ -365,7 +365,7 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain }) {
     const d = readJson(SAVED, {}).dry ?? null;
     const dryState = !d ? "need" : d.revision !== digest() || d.configAt !== mtime(BCFG) ? "old" : d.ok ? "ok" : "fail";
     const s = await schedule();
-    return { managedPrimary:!!readConfig().primaryRepo,projects:projects(DATA),primary:readConfig().primaryRepo||p.values.repo,adapter:readConfig().projectDrafts===true,tools: t, watching:watching(), project: p, dry: d && { ...d, state: dryState }, schedule: s, brainOn: brainOn(), on: brainOn() && s.exists,
+    return { buildTargets:readConfig().projectBuildTargets??{},managedPrimary:!!readConfig().primaryRepo,projects:projects(DATA),primary:readConfig().primaryRepo||p.values.repo,adapter:readConfig().projectDrafts===true,tools: t, watching:watching(), project: p, dry: d && { ...d, state: dryState }, schedule: s, brainOn: brainOn(), on: brainOn() && s.exists,
       platform: process.platform, data: DATA, models: MODELS };
   }
 
@@ -384,11 +384,11 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain }) {
           repo=verified;
         }
         mkdirSync(DATA,{recursive:true});
-        change(DATA,repo,action,primary,cfg.projectDrafts===true);
+        change(DATA,repo,action,primary,cfg.projectDrafts===true,cfg.projectBuildTargets??{});
         return {ok:true,output:"Repository list updated."};
       }catch(e){return {ok:false,output:e.message}}
     }
-    const steps = { addProject:()=>projectAction("add"),removeProject:()=>projectAction("remove"),monitorProject:()=>projectAction("monitor"),draftProject:()=>projectAction("draft"),unwatch, watch: () => watch(body), check: () => status(true), save: () => save(body), clone: () => clone(body), dry, enable, disable };
+    const steps = { buildProject:()=>projectAction("build"),addProject:()=>projectAction("add"),removeProject:()=>projectAction("remove"),monitorProject:()=>projectAction("monitor"),draftProject:()=>projectAction("draft"),unwatch, watch: () => watch(body), check: () => status(true), save: () => save(body), clone: () => clone(body), dry, enable, disable };
     if (!Object.hasOwn(steps,step)) return { code: 400, body: { ok: false, output: "unknown setup step" } };
     if(readConfig().primaryRepo&&["enable","disable","watch","unwatch","save","clone","dry"].includes(step))return {code:409,body:{ok:false,output:"Primary repository managed by the existing controller."}};
     if (busy) return { code: 409, body: { ok: false, output: `Still busy with "${busy}". Wait for it to finish.` } };

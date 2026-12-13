@@ -1273,7 +1273,7 @@ function projectInfo(p){
   if(p.error)return '<div class="item">'+esc(p.repo??"Repositories")+' · '+esc(p.error)+'</div>';
   const w=p.work;
   const work=w?'<div class="sub">'+lk("https://github.com/"+p.repo+(w.kind==="pr"?"/pull/":"/issues/")+Number(w.n),esc((w.kind==="pr"?"PR":"Issue")+" #"+w.n))+' · '+esc(w.stage)+' · '+esc(when(w.at))+(w.detail?' · '+esc(w.detail):'')+'</div>':"";
-  return '<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><b>'+esc(p.repo)+'</b> · '+esc(p.branch)+'<div class="sub">'+(p.mode==="draft"?"Local drafts only":"Monitoring")+' · '+p.assigned.length+' assigned · '+p.prs.length+' of your PRs'+(p.partial?' · partial list':'')+' · '+esc(when(p.checkedAt))+'</div>'+work+p.assigned.map(i=>'<div class="sub">'+lk("https://github.com/"+p.repo+"/issues/"+i.n,"#"+Number(i.n))+' '+esc(i.title)+' · '+esc(i.author||"Unknown author")+(i.hold?' · '+esc(i.hold):p.mode==='draft'&&i.author!==p.me?' · Monitoring only':'')+'</div>').join("")+'</div></div>';
+  return '<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><b>'+esc(p.repo)+'</b> · '+esc(p.mode==="build"?p.base:p.branch)+'<div class="sub">'+(p.mode==="build"?"Build assigned issues and open PRs":p.mode==="draft"?"Local drafts only":"Monitoring")+' · '+p.assigned.length+' assigned · '+p.prs.length+' of your PRs'+(p.partial?' · partial list':'')+' · '+esc(when(p.checkedAt))+'</div>'+work+p.assigned.map(i=>'<div class="sub">'+lk("https://github.com/"+p.repo+"/issues/"+i.n,"#"+Number(i.n))+' '+esc(i.title)+' · '+esc(i.author||"Unknown author")+(i.hold?' · '+esc(i.hold):p.mode==='draft'&&i.author!==p.me?' · Monitoring only':'')+'</div>').join("")+'</div></div>';
 }
 function builder(x) {
   $("projectCard").hidden=!S.projects?.length;
@@ -2469,10 +2469,15 @@ function setupPage() {
     ${fails}
     <section class="card"><h2>Repositories</h2>
     ${SU.primary?'<div>Primary · '+esc(SU.primary)+'</div>':""}
-    <p class="sub">Additional repositories track your assigned issues and open PRs. ${SU.adapter?"Local drafts can prepare patches. They cannot publish or deploy.": "Local drafts require a controller that supports them."}</p>
-    ${(SU.projects||[]).map(p=>'<div class="row suact"><strong>'+esc(p.repo)+'</strong><span>'+(p.mode==="draft"?"Local drafts":"Monitoring")+'</span>'+(SU.adapter?'<button data-su="'+(p.mode==="draft"?"monitorProject":"draftProject")+'" data-project="'+esc(p.repo)+'" '+dis+'>'+(p.mode==="draft"?"Monitor only":"Enable local drafts")+'</button>':'')+'<button data-su="removeProject" data-project="'+esc(p.repo)+'" '+dis+'>Disconnect</button></div>').join("")}
+    <p class="sub">Additional repositories track your assigned issues and open PRs. ${SU.adapter?"Build opens PRs for verified assigned work. Local drafts stay on this PC.": "Local drafts require a controller that supports them."}</p>
+    ${(SU.projects||[]).map(p=>{
+      const target=SU.buildTargets?.[p.repo];
+      const btn=(step,label)=>'<button data-su="'+step+'Project" data-project="'+esc(p.repo)+'" '+dis+'>'+esc(label)+'</button>';
+      return '<div class="row suact"><strong>'+esc(p.repo)+'</strong><span>'+esc(p.mode==="build"?"Build → "+p.base:p.mode==="draft"?"Local drafts":"Monitoring")+'</span>'+
+        (target&&p.mode!=="build"&&SU.adapter?btn("build","Build and open PRs"):"")+(p.mode!=="draft"&&SU.adapter?btn("draft","Local drafts only"):"")+(p.mode!=="monitor"?btn("monitor","Monitor only"):"")+btn("remove","Disconnect")+'</div>';
+    }).join("")}
     <div class="row suact"><label for="newProject">Additional repository</label><input id="newProject" placeholder="owner/name" autocomplete="off"><button data-su="addProject" ${dis}>Add repository</button></div>
-    ${["add","remove","draft","monitor"].map(k=>msg(k+"Project")).join("")}</section>
+    ${["add","remove","draft","monitor","build"].map(k=>msg(k+"Project")).join("")}</section>
     ${step(1, "Check the tools", T.ok ? "ok" : "need", toolsBody)}
     ${SU.managedPrimary ? '<p class="sub">Your controller manages the primary repository. Use Builder to pause or resume work.</p>' : step(2, "Your project", projState, projBody)}
     ${SU.managedPrimary?"":step(3, "Dry run", dryState, dryBody)}
@@ -2488,6 +2493,7 @@ document.addEventListener("click", async (ev) => {
   if(s.endsWith("Project")){
     const repo=t.dataset.project||$("newProject").value.trim();
     if(s==="removeProject"&&!await ask({title:"Disconnect "+repo+"?",body:"Stop tracking new work. Local drafts and GitHub work stay intact.",yes:"Disconnect",danger:true}))return;
+    if(s==="buildProject"&&!await ask({title:"Build assigned issues in "+repo+"?",body:"Pitwall may push a new branch and open PRs into "+SU.buildTargets[repo]+" after verification. Review and CI still apply. No automatic merges.",yes:"Enable builds"}))return;
     if(s==="draftProject"&&!await ask({title:"Prepare local changes for "+repo+"?",body:"Eligible work can use your AI quota. No automatic GitHub writes.",yes:"Enable local drafts"}))return;
     return setupStep(s,{repo});
   }

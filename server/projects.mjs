@@ -8,12 +8,12 @@ export function projects(dir){
   const path=join(dir,"projects.json");
   if(!existsSync(path))return [];
   const list=JSON.parse(readFileSync(path,"utf8"));
-  if(!Array.isArray(list)||list.length>20||list.some(p=>!validRepo(p?.repo)||!["monitor","draft"].includes(p.mode))||
+  if(!Array.isArray(list)||list.length>20||list.some(p=>!validRepo(p?.repo)||!["monitor","draft","build"].includes(p.mode))||
     new Set(list.map(p=>p.repo.toLowerCase())).size!==list.length)throw Error("Invalid projects.json");
   return list;
 }
-export function change(dir,repo,action,primary,adapter){
-  if(!validRepo(repo)||!["add","draft","monitor","remove"].includes(action))throw Error("Invalid repository or mode");
+export function change(dir,repo,action,primary,adapter,targets={}){
+  if(!validRepo(repo)||!["add","draft","monitor","remove","build"].includes(action))throw Error("Invalid repository or mode");
   const rows=projects(dir), match=p=>p.repo.toLowerCase()===repo.toLowerCase(),found=rows.find(match);
   if(action==="add"){
     if(found||primary?.toLowerCase()===repo.toLowerCase()||rows.length>=20)throw Error("Already connected or repository limit reached");
@@ -21,6 +21,11 @@ export function change(dir,repo,action,primary,adapter){
   }else{
     if(!found)throw Error("Repository is no longer connected");
     if(action==="draft"&&!adapter)throw Error("No local preparation adapter");
+    if(action==="build"){
+      const base=Object.hasOwn(targets,found.repo)?targets[found.repo]:null;
+      if(adapter!==true||typeof base!=="string"||!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(base))throw Error("No build adapter for this repository");
+      found.base=base;
+    }else delete found.base;
     if(action==="remove")rows.splice(rows.indexOf(found),1);
     else found.mode=action;
   }
@@ -37,7 +42,7 @@ export async function readRepo(repo,query=async args=>JSON.parse((await run("gh"
   if(!validRepo(repo))throw Error("Invalid project");
   const [issues,pulls,meta]=await Promise.all([
     query(["issue","list","-R",repo,"--assignee","@me","--state","open","--limit","200","--json","number,title,labels,author,updatedAt"]),
-    query(["pr","list","-R",repo,"--state","open","--limit","200","--json","number,title,author,headRefOid,baseRefName,isDraft,reviewDecision,statusCheckRollup,mergeable,closingIssuesReferences"]),
+    query(["pr","list","-R",repo,"--state","open","--limit","200","--json","number,title,author,headRefName,headRefOid,baseRefName,isDraft,reviewDecision,statusCheckRollup,mergeable,closingIssuesReferences"]),
     query(["repo","view",repo,"--json","defaultBranchRef,viewerPermission,nameWithOwner"])
   ]);
   if(meta.nameWithOwner.toLowerCase()!==repo.toLowerCase()||!meta.defaultBranchRef?.name)throw Error("Repository identity changed");
@@ -53,7 +58,9 @@ export async function readRepo(repo,query=async args=>JSON.parse((await run("gh"
   const assigned=issues.map(i=>{
     const blocked=i.labels.some(l=>/blocked|needs review|on hold|wontfix|do not build|needs decision/i.test(l.name));
     const design=/^\[design\]|\.pen\b/i.test(i.title);
-    const linked=pulls.some(p=>p.closingIssuesReferences?.some(r=>r.number===i.number));
+    const linked=pulls.some(p=>p.closingIssuesReferences?.some(r=>r.number===i.number)||
+      new RegExp("(?:^|[/_-])(?:issue[-_])?"+i.number+"(?:$|[/_-])","i").test(p.headRefName??"")||
+      new RegExp("#"+i.number+"(?![0-9])").test(p.title??""));
     return {n:i.number,title:i.title,author:i.author?.login,updated:i.updatedAt,
       hold:blocked?"Blocked":linked?"Linked PR open":design?"Design tools required":pulls.length>=200?"PR list incomplete":null};
   });
