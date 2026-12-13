@@ -718,6 +718,21 @@ body.loading .page .card>*{visibility:hidden}
 body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius:12px;background:linear-gradient(90deg,var(--panel),var(--raise),var(--panel));background-size:200% 100%;animation:sk 1.2s infinite linear}
 #p-overview #providerSummary{display:none!important}
 
+.kbtn{display:inline-flex;align-items:center;gap:8px;color:var(--dim);min-width:180px;justify-content:flex-start;box-shadow:none;background:var(--raise);border-color:var(--line2)}
+.kbtn span{flex:1;text-align:left}.kbtn kbd,.ckin kbd{font:500 11px var(--sans);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--dim);background:var(--panel)}
+@media (max-width:820px){.kbtn{min-width:0}.kbtn span,.kbtn kbd{display:none}}
+#cmdk{width:min(600px,94vw);max-height:min(520px,80vh);padding:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);box-shadow:0 24px 60px var(--shadow,oklch(0 0 0 / .55));margin-top:12vh}
+#cmdk[open]{display:flex;flex-direction:column}
+.ckin{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line2)}.ckin i.ph{font-size:18px;color:var(--dim)}
+.ckin input{flex:1;border:0;background:none;padding:6px 0;font-size:15px;box-shadow:none;outline:none;min-height:0}
+#cmdl{overflow:auto;padding:6px}
+.ckg{font-size:11.5px;color:var(--dim);padding:10px 10px 4px;font-weight:500}
+.cki{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}
+.cki span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cki i.ph{font-size:16px;color:var(--dim)}
+.cki.sel,.cki:hover{background:var(--raise)}.cki.sel i.ph{color:var(--accent)}
+.mcard.flash,tr.flash td,select.flash{box-shadow:0 0 0 2px var(--accent)}tr.flash td{box-shadow:inset 0 0 0 999px var(--ok-bg)}
+.supager{display:flex;align-items:center;gap:8px;padding:4px 2px}
+.supill:hover{text-decoration:none}
 .forow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line2)}.forow:first-of-type{border-top:0}
 .forow.off b{color:var(--dim)}.fon{width:22px;height:22px;border-radius:50%;background:var(--raise);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
 .forow button.small{display:inline-flex;align-items:center;padding:4px 8px}.fsp{width:34px}
@@ -810,6 +825,8 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
       <span class="live"><span class="dot" id="liveDot"></span><span id="upd">Loading…</span></span>
     </div>
     <div class="ctl">
+      <a class="pill warn supill" id="setupPill" href="#setup" hidden></a>
+      <button type="button" class="kbtn" id="kbtn" aria-label="Search and commands"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><span>Search</span><kbd id="kkey">⌘K</kbd></button>
       <details class="smenu" id="smenu"><summary aria-label="Agent status"><span class="allstate" id="allState"></span><i class="ph ph-caret-down" aria-hidden="true"></i></summary>
         <div class="smenu-list">
           <button class="go" id="bResumeAll" data-do="resume:all" hidden><i class="ph ph-play" aria-hidden="true"></i>Resume all</button>
@@ -1043,6 +1060,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 </main>
 </div>
 <div id="toast" hidden></div>
+<dialog id="cmdk" aria-label="Search and commands"><div class="ckin"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input id="cmdq" type="text" placeholder="Search pages, PRs, settings and actions" autocomplete="off" spellcheck="false" role="combobox" aria-controls="cmdl" aria-expanded="true"><kbd>Esc</kbd></div><div id="cmdl" role="listbox"></div></dialog>
 <div class="dscrim" id="dscrim" hidden></div><aside class="drawer" id="drawer" hidden aria-labelledby="drawerT" role="dialog"><div class="dhead"><b id="drawerT"></b><span class="sp"></span><a class="dx" id="drawerX" href="#" aria-label="Close"><i class="ph ph-x" aria-hidden="true"></i></a></div><div class="dbody" id="drawerB"></div><div class="dfoot"><a class="btn primary" id="drawerOk" href="#">Done</a></div></aside>
 <div id="toastLive" class="sr" role="status" aria-live="polite"></div>
 <dialog id="dlg" aria-labelledby="dlgTitle"><div class="row"><b id="dlgTitle">Log</b><span class="sp"></span><button id="dlgClose">Close</button></div><pre id="dlgBody" tabindex="0"></pre></dialog>
@@ -1987,6 +2005,7 @@ function render() {
     $("upd").textContent = "Not set up yet"; $("liveDot").className = "dot a";
     if (!SU && !suLoading) loadSetup(false); else if (!SU) setupPage();
     document.body.classList.remove("loading");
+    setupPill();
     return;
   }
   try { topControls(); } catch (e) { console.error(e); }
@@ -2031,7 +2050,7 @@ const ruleByKey = (k) => (S.rules?.catalog ?? []).find((r) => r.key === k);
 function ruleSelect(k, label) {
   const r = ruleByKey(k); if (!r) return '<span class="dim">—</span>';
   const v = ruleVal(r);
-  return `<select class="rsel" data-rule-choice="${esc(k)}" aria-label="${esc(label ?? r.label)}">${(r.choices ?? []).map((c) => `<option value="${esc(c)}"${String(c) === String(v) ? " selected" : ""}>${esc(r.choiceLabels?.[c] ?? (c === "" ? "Default" : c))}</option>`).join("")}</select>`;
+  return `<select class="rsel" id="r-${esc(k).replace(/\./g, "-")}" data-rule-choice="${esc(k)}" aria-label="${esc(label ?? r.label)}">${(r.choices ?? []).map((c) => `<option value="${esc(c)}"${String(c) === String(v) ? " selected" : ""}>${esc(r.choiceLabels?.[c] ?? (c === "" ? "Default" : c))}</option>`).join("")}</select>`;
 }
 function agentRules(box, secs) {
   const cat = (S.rules?.catalog ?? []).filter((r) => r.key);
@@ -2092,6 +2111,63 @@ function usagePage(x) {
 }
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.caprule; if (!k) return; const v = Math.min(+ev.target.dataset.hi, Math.max(+ev.target.dataset.lo, Math.round(+ev.target.value))); ev.target.value = v; ev.target.blur(); act("set", ["rule." + k, String(v)]); });
 document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-urange]"); if (b) { URANGE = +b.dataset.urange; render(); } });
+document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-supg]"); if (!b) return; suStep = Math.max(0, (suStep ?? 0) + +b.dataset.supg); suPager(); $("scroll").scrollTop = 0; scrollTo(0, 0); });
+const CMD_NAV = [["Home", "#overview", "house"], ["Work › Running", "#work/running", "list-checks"], ["Work › Up next", "#work/upnext", "list-checks"], ["Work › Done", "#work/done", "list-checks"], ["Agents › Reviewer", "#agents/reviewer", "robot"], ["Agents › Builder", "#agents/builder", "robot"], ["Usage › Providers", "#usage/providers", "chart-bar"], ["Usage › Insights", "#usage/insights", "chart-bar"], ["Settings › Appearance", "#settings/appearance", "gear-six"], ["Settings › Advanced", "#settings/setup", "gear-six"], ["How it works", "#help", "question"]];
+let cmdItems = [], cmdSel = 0;
+function cmdDo(attrs) { const b = document.createElement("button"); b.hidden = true; for (const [k, v] of Object.entries(attrs)) b.setAttribute(k, v); document.body.append(b); b.click(); b.remove(); }
+function ruleHome(k) {
+  const f = FEATURES.find((x) => x[1] === k || x[5].includes(k));
+  if (f) return "#agents/reviewer/" + f[0];
+  if (k.startsWith("builder.")) return "#agents/builder";
+  const r = ruleByKey(k), sec = r ? secName(r) : "";
+  return /limits/.test(sec) ? "#usage/providers" : "#agents/reviewer";
+}
+function cmdList() {
+  const out = [];
+  for (const [t, h, i] of CMD_NAV) out.push({ g: "Navigation", t, i, run: () => { location.hash = h; } });
+  const vis = (id) => { const e = $(id); return e && !e.hidden; };
+  if (vis("bPauseAll")) out.push({ g: "Actions", t: "Pause all", i: "pause", run: () => $("bPauseAll").click() });
+  if (vis("bResumeAll")) out.push({ g: "Actions", t: "Resume all", i: "play", run: () => $("bResumeAll").click() });
+  if (vis("bStopAll")) out.push({ g: "Actions", t: "Stop all", i: "stop", run: () => $("bStopAll").click() });
+  out.push({ g: "Actions", t: "Refresh usage", i: "arrow-clockwise", run: () => cmdDo({ "data-refresh-usage": "1" }) });
+  out.push({ g: "Actions", t: "Change colours", i: "circle-half", run: () => $("lookq").click() });
+  out.push({ g: "Actions", t: document.querySelector(".app").classList.contains("rail") ? "Expand sidebar" : "Collapse sidebar", i: "sidebar-simple", run: () => $("railBtn").click() });
+  const seen = new Set();
+  for (const p of S?.watcher?.prs ?? []) if (p.repo && p.n && !seen.has(p.repo + p.n)) { seen.add(p.repo + p.n); out.push({ g: "PRs", t: `${p.repo.split("/").pop()} #${p.n} ${p.title ?? ""}`, i: "git-pull-request", run: () => { location.hash = p.status === "active" ? "#work/running" : "#work/upnext"; } }); }
+  for (const v of S?.extra?.verdicts ?? []) if (/^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") && Number.isInteger(v.n) && !seen.has(v.repo + v.n)) { seen.add(v.repo + v.n); if (!S.monitoring) out.push({ g: "PRs", t: `Review again: ${v.repo.split("/").pop()} #${v.n}`, i: "arrow-clockwise", run: () => cmdDo({ "data-do": `review:${v.repo}#${v.n}` }) }); }
+  for (const r of S?.rules?.catalog ?? []) if (r.key && r.label) out.push({ g: "Settings", t: r.label, i: "sliders-horizontal", run: () => { location.hash = ruleHome(r.key); setTimeout(() => { const e = $("r-" + r.key.replace(/\./g, "-")); if (e) { const c = e.closest(".mcard,tr") ?? e; e.scrollIntoView({ block: "center" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1600); } }, 350); } });
+  return out;
+}
+function cmdMatch(t, q) { if (!q) return 0; t = t.toLowerCase(); let i = 0, score = 0, last = -1; for (const c of q) { const j = t.indexOf(c, i); if (j < 0) return null; score += j - last - 1; last = j; i = j + 1; } return t.includes(q) ? score - 100 : score; }
+function cmdRender() {
+  const q = $("cmdq").value.trim().toLowerCase(), all = cmdList();
+  cmdItems = q ? all.map((x) => [x, cmdMatch(x.t, q)]).filter(([, sc]) => sc !== null).sort((a, b) => a[1] - b[1]).slice(0, 40).map(([x]) => x) : all.filter((x) => x.g !== "Settings" && x.g !== "PRs").concat(all.filter((x) => x.g === "PRs").slice(0, 5));
+  cmdSel = Math.min(cmdSel, Math.max(0, cmdItems.length - 1));
+  let g = "", h = "";
+  cmdItems.forEach((x, i) => { if (x.g !== g) { g = x.g; h += `<div class="ckg">${esc(g)}</div>`; } h += `<div class="cki${i === cmdSel ? " sel" : ""}" role="option" aria-selected="${i === cmdSel}" data-cki="${i}" id="cki-${i}"><i class="ph ph-${x.i}" aria-hidden="true"></i><span>${esc(x.t)}</span></div>`; });
+  $("cmdl").innerHTML = h || '<div class="empty">No matches</div>';
+  $("cmdq").setAttribute("aria-activedescendant", cmdItems.length ? "cki-" + cmdSel : "");
+  $("cki-" + cmdSel)?.scrollIntoView({ block: "nearest" });
+}
+function cmdOpen() { const d = $("cmdk"); if (d.open) return; $("cmdq").value = ""; cmdSel = 0; cmdRender(); d.showModal(); $("cmdq").focus(); }
+function cmdRun(i) { const x = cmdItems[i]; if (!x) return; $("cmdk").close(); x.run(); }
+$("kbtn").onclick = cmdOpen;
+if (!/Mac|iPhone|iPad/.test(navigator.platform)) $("kkey").textContent = "Ctrl K";
+$("cmdq").addEventListener("input", () => { cmdSel = 0; cmdRender(); });
+$("cmdl").addEventListener("click", (ev) => { const e = ev.target.closest("[data-cki]"); if (e) cmdRun(+e.dataset.cki); });
+$("cmdk").addEventListener("click", (ev) => { if (ev.target === $("cmdk")) $("cmdk").close(); });
+$("cmdq").addEventListener("keydown", (ev) => {
+  if (ev.key === "ArrowDown") { ev.preventDefault(); cmdSel = Math.min(cmdItems.length - 1, cmdSel + 1); cmdRender(); }
+  else if (ev.key === "ArrowUp") { ev.preventDefault(); cmdSel = Math.max(0, cmdSel - 1); cmdRender(); }
+  else if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); cmdRun(cmdSel); }
+});
+let gKey = 0;
+document.addEventListener("keydown", (ev) => {
+  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") { ev.preventDefault(); return $("cmdk").open ? $("cmdk").close() : cmdOpen(); }
+  if (ev.metaKey || ev.ctrlKey || ev.altKey || document.activeElement?.matches?.("input,textarea,select,[contenteditable]") || document.querySelector("dialog[open]")) return;
+  if (ev.key === "g") { gKey = Date.now(); return; }
+  if (Date.now() - gKey < 1200) { const h = { h: "#overview", w: "#work", a: "#agents", u: "#usage", s: "#settings" }[ev.key.toLowerCase()]; gKey = 0; if (h) { ev.preventDefault(); location.hash = h; } }
+});
 function agentCards() {
   const one = (part, name, icon, cur, checked) => {
     const c = S.control?.[part]; if (!c) return "";
@@ -2939,7 +3015,28 @@ async function setupStep(step,extra={}) {
   if (step === "clone" && suMsg.ok) return setupStep("save"); // a fresh clone is saved at once
   if (step === "disable" && suMsg.ok) toast(SU?.schedule?.kind === "launchd" ? "Pitwall's cron line is removed. The launchd agent is left as it is." : "The builder is off. Your settings are kept.", "ok");
 }
-function setupPage() {
+let suStep = null;
+function suPager() {
+  const box = $("setup"); if (!box?.querySelectorAll) return;
+  const steps = [...box.querySelectorAll(".sustep")];
+  box.querySelector(".supager")?.remove();
+  if (!S?.setup || steps.length < 2) { steps.forEach((x) => { x.hidden = false; }); setupPill(); return; }
+  if (suStep == null || suStep >= steps.length) { const f = steps.findIndex((x) => !x.querySelector(".sunum.done")); suStep = f < 0 ? steps.length - 1 : f; }
+  steps.forEach((x, i) => { x.hidden = i !== suStep; });
+  const done = !!steps[suStep].querySelector(".sunum.done"), last = suStep === steps.length - 1;
+  const bar = document.createElement("div"); bar.className = "supager";
+  bar.innerHTML = `<span class="dim">Step ${suStep + 1}/${steps.length}</span><span class="sp"></span>${suStep > 0 ? '<button data-supg="-1">Back</button>' : ""}${last ? "" : `<button class="ghost" data-supg="1">Skip for now</button><button class="primary" data-supg="1"${done ? "" : " disabled"}>Continue</button>`}`;
+  steps[suStep].after(bar);
+  setupPill();
+}
+function setupPill() {
+  const pill = $("setupPill"), sb = $("setup"); if (!pill || !sb?.querySelectorAll) return;
+  const steps = [...sb.querySelectorAll(".sustep")], done = steps.filter((x) => x.querySelector(".sunum.done")).length;
+  pill.hidden = !S?.setup;
+  pill.textContent = steps.length ? `Complete your setup · ${done}/${steps.length}` : "Complete your setup";
+}
+function setupPage() { setupPageInner(); suPager(); }
+function setupPageInner() {
   const box = $("setup"); if (!box) return;
   if (!isLocal()) { box.innerHTML = `<div class="card"><h2>Setup works only on the PC itself</h2><p class="dim">Open <span class="mono">http://127.0.0.1:${esc(S?.extra?.port ?? location.port)}</span> on the computer that runs Pitwall to set it up.</p></div>`; return; }
   if (!SU) { box.innerHTML = `<div class="card dim">Checking this PC…</div>`; return; }
