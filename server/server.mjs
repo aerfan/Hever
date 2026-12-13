@@ -74,7 +74,7 @@ let brainFail = null; // why the brain could not start, while it has never given
 // What the page shows: title, links and time zone. Defaults are neutral; personal values go in config.json.
 const UI = {
   title: "Pitwall",
-  tzOffsetHours: 0, tzLabel: "UTC", tzName: "UTC",
+  tzOffsetHours: 0, tzLabel: "UTC", tzName: "UTC", hour12: false,
   links: { pr: null, issue: null, defaultRepo: "" }, // "https://github.com/{owner}/{repo}/pull/{n}" style templates
   tokenHint: null, // optional command shown when a login has expired; {dir} {email} {key} are filled in
   ...(CFG.ui ?? {}),

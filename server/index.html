@@ -795,7 +795,7 @@ const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","
 // Times are shown in the configured zone (a fixed offset), by hand so they never depend on this PC's zone.
 const bdD = (x) => { const ms = typeof x === "number" ? x : Date.parse(x); return ms ? new Date(ms + (Number(UI.tzOffsetHours) || 0) * 3600e3) : null; };
 const dayKey = (x) => bdD(x)?.toISOString().slice(0, 10);
-const hm = (x) => { const d = bdD(x); return d ? `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` : "?"; };
+const hm = (x) => { const d = bdD(x); if (!d) return "?"; const h = d.getUTCHours(), m = pad(d.getUTCMinutes()); return UI.hour12 === true ? `${h % 12 || 12}:${m} ${h < 12 ? "AM" : "PM"}` : `${pad(h)}:${m}`; };
 function when(x) { // "today 15:47", "yesterday 19:14", "25 Nov 17:31"
   const d = bdD(x); if (!d) return "?";
   const k = dayKey(x), t = dayKey(Date.now()), y = dayKey(Date.now() - 864e5);

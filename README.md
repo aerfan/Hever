@@ -110,6 +110,7 @@ Setup works only on the PC itself, never over the phone door. To change the repo
 | `port` | First port to try (default 47800). The next free one is used if it's taken. |
 | `ui.title` | The name in the menu, window and tab. |
 | `ui.tzOffsetHours`, `ui.tzLabel`, `ui.tzName` | The fixed time zone used for every time on the page, e.g. `6`, `"BD"`, `"Bangladesh time"`. Default UTC. |
+| `ui.hour12` | `true` shows times on a 12-hour clock, like `10:47 PM`. Default `false`, a 24-hour clock. |
 | `ui.links.pr`, `ui.links.issue` | Link templates with `{repo}` and `{n}`, e.g. `"https://github.com/your-org/{repo}/pull/{n}"`. Without them, numbers show as plain text. |
 | `ui.links.defaultRepo`, `ui.links.stripPrefix` | The repo used when an item names none, and a prefix trimmed from repo names before they're shown. |
 | `ui.tokenHint` | A command shown when an account's login has expired. `{dir}`, `{email}` and `{key}` are filled in. |

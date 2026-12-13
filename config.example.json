@@ -6,6 +6,7 @@
     "tzOffsetHours": 0,
     "tzLabel": "UTC",
     "tzName": "UTC",
+    "hour12": false,
     "links": {
       "pr": "https://github.com/your-org/{repo}/pull/{n}",
       "issue": "https://github.com/your-org/{repo}/issues/{n}",
