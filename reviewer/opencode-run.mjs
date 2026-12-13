@@ -1,0 +1,26 @@
+import { spawn } from "node:child_process";
+
+const [cmd, ...args] = process.argv.slice(2);
+if (!cmd) { console.error("usage: opencode-run.mjs <opencode> run ..."); process.exit(2); }
+const child = spawn(cmd, [...args, "--format", "json"], { stdio: ["ignore", "pipe", "pipe"] });
+for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, () => { child.kill(sig); });
+const texts = [], errors = [];
+let buf = "";
+const take = (line) => {
+  if (!line.trim()) return;
+  let o;
+  try { o = JSON.parse(line); } catch { errors.push(line); return; }
+  if (o.type === "text" && typeof o.part?.text === "string") texts.push({ msg: o.part.messageID, text: o.part.text });
+  if (o.type === "error" || o.error) errors.push(JSON.stringify(o.error ?? o));
+};
+child.stdout.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 1); } });
+child.stderr.on("data", (d) => process.stderr.write(d));
+child.on("close", (code) => {
+  take(buf);
+  const last = texts.at(-1)?.msg, answer = texts.filter((t) => t.msg === last).map((t) => t.text).join("\n").trim();
+  const verdict = texts.map((t) => t.text).reverse().find((t) => /^\s*VERDICT:/i.test(t));
+  const out = /^\s*VERDICT:/i.test(answer) ? answer : verdict ?? answer;
+  if (out) process.stdout.write(out.trim() + "\n");
+  if (errors.length) process.stderr.write(errors.join("\n") + "\n");
+  process.exit(out ? code ?? 0 : code || 1);
+});

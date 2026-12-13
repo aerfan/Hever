@@ -205,6 +205,11 @@ candidates.sort((a, b) => (picked(b) ? 1 : 0) - (picked(a) ? 1 : 0) || Date.pars
 // Everything a run needs, decided here: the diff (full, or only what changed since the last reviewed head), the lane,
 // the model, whether Codex and the PR map take part.
 const fallbackSeen = new Map();
+function dayStatus(id) {
+  const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10);
+  const n = (state.history ?? []).filter((h) => h.provider === id && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id).length;
+  return { five: null, week: null, day: n, dayCap: cap, blocked: n >= cap ? `daily cap of ${cap} reviews reached` : null };
+}
 function fallbackOptions() {
   let providers = [];
   try { providers = providersFor(loadRouteConfig()); } catch {}
@@ -212,7 +217,7 @@ function fallbackOptions() {
     const provider = providers.find((x) => x.id === id) ?? null;
     if (!fallbackSeen.has(id)) {
       const bin = String(provider?.command?.[0] ?? "").split(/[\\/]/).pop();
-      fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: provider.command[0] }) : null);
+      fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: provider.command[0] }) : id === "opencode" ? dayStatus(id) : null);
     }
     return { id, provider, status: fallbackSeen.get(id), pausedUntil: state.providerPauses?.[id] };
   });

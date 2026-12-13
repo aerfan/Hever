@@ -2063,7 +2063,7 @@ const FEATURES = [
   ["approve", "reviewer.approve", "Approve", "seal-check", "Approves PRs that look good.", []],
   ["second", "reviewer.codex.enabled", "Second look", "eyes", "Codex checks Claude's draft.", ["reviewer.codex.secondLanes", "reviewer.codex.effort", "reviewer.codex.weekCap"]],
   ["docs", "reviewer.codex.words", "Codex on docs PRs", "file-text", "Codex reviews docs-only PRs.", []],
-  ["fallback", "reviewer.fallback.enabled", "Fallback", "arrows-left-right", "Codex, then Antigravity, when Claude is full.", ["reviewer.fallback.order", "reviewer.fallback.approve", "reviewer.fallback.claudeFivePct", "reviewer.fallback.codexWeekCap", "reviewer.fallback.codexFivePct", "reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct"]],
+  ["fallback", "reviewer.fallback.enabled", "Fallback", "arrows-left-right", "Other AIs review when Claude is full.", ["reviewer.fallback.order", "reviewer.fallback.approve", "reviewer.fallback.claudeFivePct", "reviewer.fallback.codexWeekCap", "reviewer.fallback.codexFivePct", "reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct", "reviewer.fallback.opencodeDayCap"]],
   ["prmap", "reviewer.prmap.enabled", "PR map", "tree-structure", "A cheap model maps the PR first.", ["reviewer.prmap.weekCapUsd"]],
 ];
 const LANES = [["words", "Docs only"], ["light", "Small code"], ["screens", "Screens"], ["critical", "Big or risky"]];
@@ -2089,9 +2089,9 @@ function agentsPage() {
     return `<div class="fcard${v ? " on" : ""}"><div class="fch"><span class="aic"><i class="ph ph-${icon}" aria-hidden="true"></i></span><span class="sp"></span><button class="tsw" role="switch" aria-checked="${v}" aria-label="${esc(title)}" data-set2="rule.${esc(k)}:${!v}"><span class="knob"></span></button></div><b>${esc(title)}</b><div class="msub">${esc(sub)}</div>${rel.length ? `<a class="fset" href="#agents/reviewer/${id}"><i class="ph ph-gear-six" aria-hidden="true"></i>Settings</a>` : ""}</div>`;
   }).join("");
   const has = (k) => !!ruleByKey(k);
-  V("modelsR").html = `<div class="mtop"><span class="dim">Claude effort</span>${ruleSelect("reviewer.effort", "Claude effort")}</div><div class="tablewrap"><table class="mtable"><thead><tr><th>PR type</th><th>Claude</th><th>Codex</th><th>Codex effort</th><th>Antigravity</th></tr></thead><tbody>${LANES.map(([l, name]) => `<tr><th scope="row">${name}</th><td>${ruleSelect("reviewer.claudeModel." + l, "Claude for " + name)}</td><td>${ruleSelect("reviewer.codex.laneModel." + l, "Codex for " + name)}</td><td>${ruleSelect("reviewer.codex.laneEffort." + l, "Codex effort for " + name)}</td><td>${has("reviewer.fallback.agyModel." + l) ? ruleSelect("reviewer.fallback.agyModel." + l, "Antigravity for " + name) : '<span class="dim">–</span>'}</td></tr>`).join("")}</tbody></table></div>`;
+  V("modelsR").html = `<div class="mtop"><span class="dim">Claude effort</span>${ruleSelect("reviewer.effort", "Claude effort")}</div><div class="tablewrap"><table class="mtable"><thead><tr><th>PR type</th><th>Claude</th><th>Codex</th><th>Codex effort</th><th>Antigravity</th>${LANES.some(([l]) => has("reviewer.fallback.opencodeModel." + l)) ? "<th>OpenRouter</th>" : ""}</tr></thead><tbody>${LANES.map(([l, name]) => `<tr><th scope="row">${name}</th><td>${ruleSelect("reviewer.claudeModel." + l, "Claude for " + name)}</td><td>${ruleSelect("reviewer.codex.laneModel." + l, "Codex for " + name)}</td><td>${ruleSelect("reviewer.codex.laneEffort." + l, "Codex effort for " + name)}</td><td>${has("reviewer.fallback.agyModel." + l) ? ruleSelect("reviewer.fallback.agyModel." + l, "Antigravity for " + name) : '<span class="dim">–</span>'}</td>${LANES.some(([x]) => has("reviewer.fallback.opencodeModel." + x)) ? `<td>${has("reviewer.fallback.opencodeModel." + l) ? ruleSelect("reviewer.fallback.opencodeModel." + l, "OpenRouter for " + name) : '<span class="dim">–</span>'}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
   agentRules("rulesR", [["Reviewer caps", "Volume and time", "How much it runs, and for how long.", ["reviewer.maxParallel"]], ["Reviewer lanes", "PR sizes", "How PRs are sorted by size."]]);
-  const shown = new Set([...FEATURES.flatMap((f) => [f[1], ...f[5]]), "reviewer.effort", ...LANES.flatMap(([l]) => ["reviewer.claudeModel." + l, "reviewer.codex.laneModel." + l, "reviewer.codex.laneEffort." + l, "reviewer.fallback.agyModel." + l])]);
+  const shown = new Set([...FEATURES.flatMap((f) => [f[1], ...f[5]]), "reviewer.effort", ...LANES.flatMap(([l]) => ["reviewer.claudeModel." + l, "reviewer.codex.laneModel." + l, "reviewer.codex.laneEffort." + l, "reviewer.fallback.agyModel." + l, "reviewer.fallback.opencodeModel." + l])]);
   const placed = new Set(["Reviewer caps", "Reviewer lanes", ...USAGE_SECS.map((x) => x[0])]);
   const left = (S.rules.catalog ?? []).filter((r) => r.key && !r.key.startsWith("builder.") && !shown.has(r.key) && !placed.has(secName(r)) && !isDep(r) && ruleVis(r));
   V("rulesO").html = left.length ? `<section class="msec"><div class="ml"><h3>Other settings</h3></div><div class="mr">${left.map((r) => mCardDeps(r)).join("")}</div></section>` : "";
@@ -2115,7 +2115,7 @@ $("dscrim").onclick = () => { location.hash = "#agents/" + agentTab(); };
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("drawer").hidden) location.hash = "#agents/" + agentTab(); });
 let URANGE = 14;
 const USAGE_SECS = [["Claude limits", "Claude caps", "Reviews and builds stop at these."], ["Codex limits", "Codex caps", ""], ["Antigravity limits", "Antigravity caps", ""], ["OpenRouter limits (PR map)", "OpenRouter caps", ""]];
-const FB_NAME = { codex: "Codex", agy: "Antigravity" };
+const FB_NAME = { codex: "Codex", agy: "Antigravity", opencode: "OpenRouter (free)" };
 function usagePage(x) {
   V("urange").html = [[7, "7 days"], [14, "14 days"]].map(([d, l]) => `<button class="${URANGE === d ? "sel" : ""}" role="radio" aria-checked="${URANGE === d}" data-urange="${d}">${l}</button>`).join("");
   const st = (x.stats ?? []).slice(-URANGE), sm = (k) => st.reduce((a, d) => a + num(d, k), 0);
@@ -2126,7 +2126,7 @@ function usagePage(x) {
   agentRules("rulesU", USAGE_SECS);
   const r = ruleByKey("reviewer.fallback.order");
   if (!r) { $("forder").closest(".card").hidden = true; return; }
-  const cur = String(ruleVal(r) ?? "").split(",").filter(Boolean), all = [...cur, ...Object.keys(FB_NAME).filter((k) => !cur.includes(k))], ok = new Set(r.choices ?? []);
+  const cur = String(ruleVal(r) ?? "").split(",").filter(Boolean), ok = new Set(r.choices ?? []), avail = new Set([...ok].flatMap((c) => c.split(","))), all = [...cur, ...Object.keys(FB_NAME).filter((k) => !cur.includes(k) && avail.has(k))];
   const fb = ruleByKey("reviewer.fallback.enabled"), on = fb ? !!ruleVal(fb) : true;
   const mk = (arr) => arr.join(","), btn = (val, icon, label) => ok.has(val) ? `<button class="small ghost" data-set2="rule.reviewer.fallback.order:${esc(val)}" aria-label="${esc(label)}" title="${esc(label)}"><i class="ph ph-${icon}" aria-hidden="true"></i></button>` : `<button class="small ghost" disabled aria-label="${esc(label)}"><i class="ph ph-${icon}" aria-hidden="true"></i></button>`;
   V("forder").html = (on ? "" : '<div class="msub" style="margin-bottom:8px">Fallback is off. <a href="#agents/reviewer/fallback">Turn on</a></div>') + all.map((k, i) => {
