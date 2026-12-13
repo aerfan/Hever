@@ -280,3 +280,8 @@ assert.match(progressUi({progress:{stage:"repair",at:"2020-01-01T00:00:00Z"}}), 
  assert.throws(()=>resolve("12","",{...catalog,rows:[{...docs,head:"b".repeat(40)}]}));
  assert.throws(()=>resolve("12","",{...catalog,rows:[{...docs,head:"bad",target:docs.repo+"#12@bad"}]}));
 }
+
+{
+  const reviewsPage = page.split('id="p-reviews"')[1].split("</section>")[0];
+  assert.match(reviewsPage, /id="revPr"[\s\S]*id="revUp"[\s\S]*id="revList"/, "Long queues must never push the manual review form off screen");
+}

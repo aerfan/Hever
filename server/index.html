@@ -597,10 +597,11 @@ a.qh{width:24px;height:24px}
     </section>
 
     <section class="page" id="p-reviews">
+      <div class="card"><div class="sh"><h2><label for="revPr">Review a pull request</label></h2></div><p id="revReadOnly" class="dim" hidden>Monitoring only. Open the dashboard connected to your review controller to request a review.</p><form class="row addf" id="reviewForm" style="flex-wrap:wrap" onsubmit="return false"><select aria-label="Review repository" id="revRepo" style="max-width:100%" hidden></select><input id="revPr" type="text" style="flex:1 1 180px;min-width:0;width:100%" placeholder="PR number" autocomplete="off"><button type="submit" data-act="review">Review now</button><span class="dim small" id="revHint" aria-live="polite"></span></form></div>
       <div class="card part"><div class="ph"><h2>Auto reviews</h2><a class="qh" href="#help/auto-reviews" aria-label="How Auto reviews works" title="How Auto reviews works">?</a><span id="revState"></span><span class="dim small" id="revHead"></span></div><div id="revCtl"></div></div>
-      <div class="card"><div class="sh"><h2>Running and waiting</h2></div><div class="list" id="revList"></div>
-        <form class="row addf" id="reviewForm" style="flex-wrap:wrap" onsubmit="return false"><select aria-label="Review repository" id="revRepo" style="max-width:100%" hidden></select><label class="sr" for="revPr">PR number or GitHub URL</label><input id="revPr" type="text" style="flex:1 1 180px;min-width:0;width:100%" placeholder="PR number" autocomplete="off"><button type="submit" data-act="review">Review now</button><span class="dim small" id="revHint" aria-live="polite"></span></form></div>
       <div class="card"><div class="sh"><h2>Up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a><span class="note">reviews you prioritized</span></div><div id="revUp"></div></div>
+      <div class="card"><div class="sh"><h2>Running and waiting</h2></div><div class="list" id="revList"></div>
+      </div>
       <div class="card"><div class="sh"><h2>Review history</h2><span class="note" id="verdictsNote">newest first</span></div><div class="tablewrap"><table><thead><tr><th>Time</th><th>PR</th><th>Verdict</th></tr></thead><tbody id="verdicts"></tbody></table></div></div>
     </section>
 
@@ -1086,6 +1087,7 @@ function reviewTarget(value, repo, catalog) {
 }
 function reviewSelector() {
   const select = $("revRepo"), catalog = S.reviewCatalog;
+  $("revReadOnly").hidden = !S.monitoring;
   select.hidden = !catalog;
   const repos = catalog?.repos ?? [], signature = JSON.stringify(repos);
   if (select.dataset.signature !== signature) {
