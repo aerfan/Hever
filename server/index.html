@@ -1371,12 +1371,12 @@ function accounts(x) {
       <div class="row" style="gap:8px 18px">${step(`route.${a.key}.weekCap`, p.weekCap, 50, 100, "Weekly cap")}${step(`route.${a.key}.fiveCap`, p.fiveCap, 50, 100, "5 h cap")}</div>`}
       ${a.loginExpires ? `<div class="small dim">Token valid until ${esc(a.loginExpires)}</div>` : ""}${fix}</div>`;
   };
-  const cxCap = pf.codex?.weekCap ?? 60;
+  const cxRule = S.rules?.values?.["reviewer.codex.weekCap"], cxCap = Number.isFinite(cxRule) ? cxRule : pf.codex?.weekCap ?? 60;
   if (document.activeElement?.matches?.("select") && $("accts").contains(document.activeElement)) { /* a menu is open: do not redraw under it */ } else V("accts").html = u || S.accounts?.length ? (S.accounts ?? []).map(acct).join("")
     + (u ? (u.codex == null ? "" : (() => { const x = u.codex, out = /credits_depleted/.test(x.blocked ?? ""); return `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">reviews</span><span class="sp"></span>${dot(out ? "r" : "g")}<span class="small dim">${out ? "out of credits" : "signed in"}</span>${refreshBtn()}</div>
       <div class="small dim">${x.plan ? esc(x.plan[0].toUpperCase() + x.plan.slice(1)) + " plan · " : ""}${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cxCap, x.weekResets)}${cxExtra(x)}
-      ${hidesLimits() ? '<div class="small dim" style="margin-top:12px">Choose its roles in <a href="#settings">Who does what</a>.</div>' : `<div style="margin-top:12px">${step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`; })())
+      ${hidesLimits() ? '<div class="small dim" style="margin-top:12px">Choose its roles in <a href="#settings">Who does what</a>.</div>' : `<div style="margin-top:12px">${step(Number.isFinite(cxRule) ? "rule.reviewer.codex.weekCap" : "route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`; })())
     + orCard(u, pf.openrouter, S.openrouter) : "")
     : `<div class="empty">No provider usage has been reported yet.</div>`;
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
