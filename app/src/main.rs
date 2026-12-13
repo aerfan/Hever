@@ -20,7 +20,7 @@ use tauri_plugin_opener::OpenerExt;
 
 #[cfg(windows)]
 const NO_WINDOW: u32 = 0x0800_0000;
-const PAGES: [(&str, &str); 5] = [("overview", "Overview"), ("reviews", "Reviews"), ("builder", "Builder"), ("accounts", "Accounts and limits"), ("activity", "Activity")];
+const PAGES: [(&str, &str); 9] = [("overview", "Overview"), ("reviews", "Reviews"), ("builder", "Builder"), ("accounts", "Accounts and limits"), ("activity", "Activity"), ("follow-up", "PR follow-up"), ("settings", "Settings"), ("help", "How it works"), ("setup", "Setup")];
 // Links that open a new tab go through a normal navigation, which on_navigation sends to the browser.
 const INIT: &str = r#"document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[target=_blank]');if(a&&/^https?:/.test(a.href)){e.preventDefault();location.href=a.href;}},true);"#;
 
@@ -49,7 +49,17 @@ fn get(path: &str) -> Result<Value, String> {
 fn post(verb: &str, args: &[&str]) -> String {
     let body = serde_json::json!({ "verb": verb, "args": args }).to_string();
     match ureq::post(&format!("{}/api/do", base())).header("origin", &base()).header("content-type", "application/json").config().timeout_global(Some(Duration::from_secs(340))).build().send(&body) {
-        Ok(mut r) => r.body_mut().read_json::<Value>().ok().and_then(|v| v["output"].as_str().map(String::from)).unwrap_or_else(|| "Done".into()),
+        Ok(mut r) => match r.body_mut().read_json::<Value>() {
+            Ok(v) if v["ok"] == true && !outdated(&v["state"]) && v["state"]["control"].is_object() => {
+                let expected = if verb == "pause" { "paused" } else { "on" };
+                let parts = &v["state"]["control"];
+                let mismatches = ["reviews","builder","base","docker"].iter().any(|k| parts[*k].is_object() && parts[*k]["state"] != expected);
+                if mismatches { "Some switches did not change. Check Pitwall for details.".into() }
+                else { format!("Switches confirmed: {expected}.") }
+            }
+            Ok(v) if v["ok"] == false => format!("Action failed: {}", s(&v["output"])),
+            _ => "Could not confirm the change. Check Pitwall.".into(),
+        },
         Err(e) => format!("Failed: {e}"),
     }
 }
@@ -146,7 +156,9 @@ fn open(app: &AppHandle, page: Option<&str>) {
         .disable_drag_drop_handler()
         .on_navigation(move |u| {
             let s = u.as_str();
-            if s.starts_with(&base()) || s.starts_with("about:") { true } else { let _ = app2.opener().open_url(s, None::<&str>); false }
+            if s.starts_with(&format!("{}/", base())) || s == "about:blank" { return true; }
+            if matches!(u.scheme(), "http" | "https") { let _ = app2.opener().open_url(s, None::<&str>); }
+            false
         })
         .build();
     if let Ok(w) = built { let _ = w.set_focus(); }
@@ -157,15 +169,36 @@ fn s(v: &Value) -> String { v.as_str().unwrap_or("").to_string() }
 fn need_key(n: &Value) -> String { [&n["link"], &n["fix"], &n["text"]].iter().map(|v| s(v)).find(|x| !x.is_empty()).unwrap_or_default() }
 fn short(t: &str, n: usize) -> String { if t.chars().count() > n { format!("{}…", t.chars().take(n - 1).collect::<String>()) } else { t.to_string() } }
 
+fn outdated(v: &Value) -> bool {
+    !(v["stale"].is_null() || v["stale"] == false) || v["setup"].is_object() || v["setup"].is_string()
+}
+
 fn status_lines(v: &Value) -> (Vec<String>, Vec<String>) {
     let needs: Vec<String> = v["needsYou"].as_array().map(|a| a.iter().map(|n| s(&n["text"])).collect()).unwrap_or_default();
-    let ctl = |p: &str| s(&v["control"][p]["state"]);
+    if outdated(v) {
+        return (needs, vec!["Status unavailable".into(), "Open Pitwall to reconnect".into()]);
+    }
+    let ctl = |p: &str| v["control"][p]["state"].as_str().unwrap_or("unavailable");
     let prs: Vec<String> = v["watcher"]["prs"].as_array().map(|a| a.iter().filter(|p| p["status"] == "active").map(|p| p["n"].to_string()).collect()).unwrap_or_default();
-    let rev = if ctl("reviews") != "on" { format!("Reviews {}", ctl("reviews")) } else if !prs.is_empty() { format!("Reviewing PR {}", prs.join(", ")) } else { "Reviews idle".into() };
+    let rev = if !prs.is_empty() { format!("Reviewing PR {}", prs.join(", ")) } else { format!("Reviews {}", ctl("reviews")) };
     let j = &v["builderDetail"]["job"];
-    let bld = if ctl("builder") != "on" { format!("Builder {}", ctl("builder")) } else if j.is_object() { format!("{} {} · {} min", s(&j["kind"]), j["target"].as_str().map(String::from).unwrap_or(j["target"].to_string()), j["elapsed"]) } else { "Builder idle".into() };
-    let top = v["accounts"].as_array().map(|a| a.iter().filter_map(|x| x["week"].as_f64()).fold(0.0, f64::max)).unwrap_or(0.0);
-    (needs, vec![rev, bld, format!("Claude week up to {}%", (top * 100.0).round())])
+    let local = &v["builderDetail"]["localWork"];
+    let work = v["prFollowUp"]["rows"].as_array().into_iter().flatten();
+    let pending = work.clone().filter(|p| p["progress"]["stage"] == "tested").count();
+    let mut bld = format!("Builder {}", ctl("builder"));
+    if v["control"]["builder"]["quotaLimited"] == true { bld.push_str(" · limited"); }
+    if j.is_object() {
+        bld.push_str(&format!(" · {} {}", s(&j["kind"]), j["target"].as_str().map(String::from).unwrap_or_else(|| j["target"].to_string())));
+    } else if local["state"] == "running" {
+        bld.push_str(" · local work");
+    } else if let Some(row) = work.into_iter().find(|p| matches!(p["progress"]["stage"].as_str(), Some("repair" | "analysis"))) {
+        bld.push_str(&format!(" · PR #{} follow-up", row["n"]));
+    } else if pending > 0 || local["state"] == "review-patch-ready" {
+        bld.push_str(" · local work awaiting review");
+    }
+    let top = v["accounts"].as_array().into_iter().flatten().filter_map(|x| x["week"].as_f64()).reduce(f64::max);
+    let usage = top.map(|x| format!("Highest reported weekly usage: {:.0}%", x * 100.0)).unwrap_or_else(|| "Weekly usage unavailable".into());
+    (needs, vec![rev, bld, usage])
 }
 
 fn build_menu(app: &AppHandle, v: Option<&Value>) -> tauri::Result<Menu<tauri::Wry>> {
@@ -178,7 +211,7 @@ fn build_menu(app: &AppHandle, v: Option<&Value>) -> tauri::Result<Menu<tauri::W
         }
         Some(v) => {
             let (needs, lines) = status_lines(v);
-            let head = if needs.is_empty() { "All fine, nothing needs you".to_string() } else { format!("{} thing{} need you", needs.len(), if needs.len() > 1 { "s" } else { "" }) };
+            let head = if outdated(v) { "Check the connection or setup".to_string() } else { format!("Needs your attention: {}", needs.len()) };
             m.append(&MenuItem::with_id(app, "x0", head, false, None::<&str>)?)?;
             for (i, n) in needs.iter().take(4).enumerate() { m.append(&MenuItem::with_id(app, format!("n{i}"), format!("   {}", short(n, 70)), true, None::<&str>)?)?; }
             m.append(&PredefinedMenuItem::separator(app)?)?;
@@ -191,8 +224,16 @@ fn build_menu(app: &AppHandle, v: Option<&Value>) -> tauri::Result<Menu<tauri::W
     for (p, l) in PAGES { go.append(&MenuItem::with_id(app, format!("p:{p}"), l, true, None::<&str>)?)?; }
     m.append(&go)?;
     m.append(&PredefinedMenuItem::separator(app)?)?;
-    m.append(&MenuItem::with_id(app, "pause", "Pause all", true, None::<&str>)?)?;
-    m.append(&MenuItem::with_id(app, "resume", "Resume all", true, None::<&str>)?)?;
+    let can_change = |resume: bool| v.is_some_and(|state| {
+        !outdated(state) && state["control"].as_object().is_some_and(|parts| {
+            ["builder", "reviews", "base", "docker"].iter().filter_map(|key| parts.get(*key)).any(|c| {
+                if resume { c["state"] == "stopped" || (c["state"] == "paused" && c["by"] != "meter") }
+                else { c["state"] == "on" }
+            })
+        })
+    });
+    m.append(&MenuItem::with_id(app, "pause", "Pause all", can_change(false), None::<&str>)?)?;
+    m.append(&MenuItem::with_id(app, "resume", "Resume all", can_change(true), None::<&str>)?)?;
     m.append(&PredefinedMenuItem::separator(app)?)?;
     let notify = STATE.lock().unwrap().notify;
     m.append(&CheckMenuItem::with_id(app, "notify", "Notifications", true, notify, None::<&str>)?)?;
@@ -214,14 +255,14 @@ fn poll(app: &AppHandle) {
     match &res {
         Ok(v) => {
             let needs = v["needsYou"].as_array().cloned().unwrap_or_default();
-            let level = if needs.iter().any(|n| n["severity"] == "high") { "bad" } else if !needs.is_empty() { "warn" } else { "ok" };
+            let level = if needs.iter().any(|n| n["severity"] == "high") { "bad" } else if outdated(v) || !needs.is_empty() { "warn" } else { "ok" };
             let keys: HashSet<String> = needs.iter().map(need_key).collect();
             let fresh: Vec<&Value> = { let st = STATE.lock().unwrap(); match &st.seen { Some(seen) => needs.iter().filter(|n| !seen.contains(&need_key(n))).collect(), None => vec![] } };
             for n in fresh { toast(app, if n["severity"] == "high" { "Pitwall: something broke" } else { "Pitwall: needs you" }, &short(&s(&n["text"]), 240), false); }
             { let mut st = STATE.lock().unwrap(); st.seen = Some(keys); st.level = level; }
             let _ = tray.set_icon(Some(tray_img(level)));
             let (nl, lines) = status_lines(v);
-            let tip = format!("Pitwall\n{}\n{}\n{}", if nl.is_empty() { "All fine".to_string() } else { format!("{} need you", nl.len()) }, lines[0], lines[1]);
+            let tip = format!("Pitwall\n{}\n{}\n{}", if outdated(v) { "Check connection or setup".to_string() } else if nl.is_empty() { "No alerts".to_string() } else { format!("{} need you", nl.len()) }, lines[0], lines[1]);
             let _ = tray.set_tooltip(Some(short(&tip, 127)));
             if let Some(w) = app.get_webview_window("main") { let _ = w.set_title(&if nl.is_empty() { "Pitwall".to_string() } else { format!("Pitwall ({} need you)", nl.len()) }); }
         }

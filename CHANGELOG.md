@@ -2,7 +2,13 @@
 
 What changed in each release. Installers for every version are on the [Releases](https://github.com/suv0/pitwall/releases) page. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 2.22.0
+
+- Add all panel pages to the desktop tray and reflect provider limits, local reviews, offline status and confirmed switches.
+
+- Show recent local PR work, provider, model, test counts and remaining steps when reported by the controller. Keep GitHub checks separate.
+- Clarify quota limits, improve mobile PR rows and keyboard access, and keep read-only switches locked.
+- Restore Activity and Help retries, confirm Stop even between scans and show Setup progress.
 
 - Continue PR checks and eligible local merges during a Claude quota pause. Skip unavailable PR routes without changing the required checker.
 - Wait for GitHub merge clearance and resolved threads even when a reviewer has approved. Honor blocked labels.

@@ -211,6 +211,10 @@ With no brain set, the panel opens on **Setup**: check the tools, save your proj
 
 ## PR follow-up
 
+**Latest PR work** shows what your local worker reported for the current commit. A tested patch may still be on your computer. Read its next step before assuming the PR was updated. GitHub checks and approvals appear separately. A local test result never counts as approval.
+
+**Provider limits** means a provider has limited capacity while the switch remains on. Depending on your controller, another provider can still inspect feedback or prepare local fixes. Required checks still apply before publication. Accounts and limits shows the latest available usage. An unavailable reading does not mean zero usage.
+
 - **Reviews** looks at other people's eligible pull requests and shows review work in progress.
 - **Builder** picks up eligible issues assigned to you and prepares a change. An existing pull request belongs in follow-up instead of starting the same issue again.
 - **PR follow-up** checks open pull requests outside the issue queue. It tells you if a draft, a review, checks or conflicts are blocking the PR. If data is missing, it says so. It can show a fix or merge job already planned by your brain, but it does not start that job, approve anything, or merge anything.

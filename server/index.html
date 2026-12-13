@@ -317,7 +317,7 @@ details.pdec{border-top:1px solid var(--line2);padding:7px 0;min-width:0}details
 .allstate{display:flex;gap:6px;flex-wrap:wrap}
 
 /* toast, dialogs */
-#toast{position:fixed;right:18px;bottom:18px;max-width:min(460px,calc(100vw - 32px));background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:10px 10px 10px 14px;display:flex;gap:10px;align-items:flex-start;white-space:pre-wrap;z-index:9;font-size:13px;box-shadow:0 8px 28px var(--shadow,oklch(0 0 0 / .45));animation:rise .2s var(--ease)}
+#toast{flex:1 0 100%;min-width:0;max-height:25vh;overflow:auto;overflow-wrap:anywhere;background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:10px 10px 10px 14px;display:flex;gap:10px;align-items:flex-start;white-space:pre-wrap;z-index:9;font-size:13px;box-shadow:0 8px 28px var(--shadow,oklch(0 0 0 / .45));animation:rise .2s var(--ease)}
 #toast.ok{border-color:oklch(0.76 0.14 155 / .5)}#toast.bad{border-color:oklch(0.7 0.17 25 / .6)}
 #toast>span{flex:1;padding-top:3px}
 #toast .x{background:transparent;border-color:transparent;color:var(--dim);padding:3px 8px}
@@ -490,7 +490,8 @@ details.hsec[open]{padding-bottom:12px}
   .list .meta{justify-content:space-between}
   .addf input{flex:1;min-width:0}
   #actTable col.c2{width:70px}
-  #toast{left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));bottom:calc(80px + env(safe-area-inset-bottom))}
+  html{scroll-padding-block:110px calc(84px + env(safe-area-inset-bottom))}
+  html:has(#toast:not([hidden])){scroll-padding-top:calc(115px + 25vh)}
 }
 /* setup (first run) */
 #p-setup{max-width:880px}
@@ -529,6 +530,18 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 .monitoring .addf,.monitoring [data-do^="review-stop:"],.monitoring [data-log^="review:"]{display:none}
 .monitoring #demoPill{white-space:normal;overflow-wrap:anywhere}
+a.qh{width:24px;height:24px}
+.progress-note{margin-top:8px;border-left:3px solid var(--info);padding:4px 12px;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
+.progress-note .sub{margin-top:3px}
+#followRows .item{grid-template-columns:auto minmax(0,1fr);align-items:start}
+#followRows summary{cursor:pointer;min-height:28px;padding-top:4px}
+#followRows .title2{display:block;overflow-wrap:anywhere}
+@media(max-width:600px){
+ #followRows .item{grid-template-columns:minmax(0,1fr);padding:16px 0}
+ a.qh{width:28px;height:28px}
+ .seg{max-width:100%;flex-wrap:wrap}
+}
+
 </style>
 </head>
 <body>
@@ -563,6 +576,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
       <span class="vsep" id="stopSep" hidden></span>
       <button class="stop ghost" id="bStopAll" data-do="stop:all" hidden>Stop all</button>
     </div>
+    <div id="toast" hidden></div>
   </header>
   <div class="scroll" id="scroll">
     <div class="control-note" id="controlNote" role="status" hidden></div>
@@ -599,7 +613,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
         <div class="small dim" id="syncHelp" style="margin-top:4px"></div>
         <details class="skg" id="syncDet" hidden><summary><b>What it found</b><span class="gd" id="syncSum"></span></summary><div class="skbody" id="syncItems"></div></details>
       </div>
-      <div class="card"><div class="sh"><h2>Working on</h2></div><div class="list" id="bldJob"></div>
+      <div class="card"><div class="sh"><h2>Working on</h2></div><div class="list" id="bldJob"></div><div class="list" id="bldProgress"></div>
         <form class="row addf" id="bldNoteRow" onsubmit="return false" hidden><label class="sr" for="bldNote">Note for the running job</label><input id="bldNote" type="text" maxlength="500" placeholder="Tell the running job something" style="flex:1;min-width:160px"><button type="button" data-act="note">Send note</button></form>
         <form class="row addf" onsubmit="return false"><label class="sr" for="bldIssue">Issue number</label><input id="bldIssue" type="number" inputmode="numeric" min="1" placeholder="Issue number"><button type="button" data-act="build">Build next</button><span class="dim small" id="bldQueue"></span></form></div>
       <div class="card"><div class="sh"><h2 id="bldUpH">Build queue</h2><a class="qh" href="#help/build-queue" aria-label="How the Build queue works" title="How the Build queue works">?</a><span class="note" id="bldUpNote">in the order the builder takes them</span></div><div id="bldUp"></div></div>
@@ -663,7 +677,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
 
       <div class="parts">
         <div class="pcard" id="hv-needs-you"><h2>Needs you</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Overview</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Overview</span>
             <div class="need warn" style="grid-template-columns:minmax(0,1fr) auto"><div><b>Issue 409 failed 3 builds and is waiting.</b><p>Fix the cause, then build it again.</p></div><span class="since">50 min</span></div>
             <div class="mrowx"><span class="co">1</span><button class="small" tabindex="-1">Build again now</button><span class="co">2</span><span class="dim">how long it has waited</span></div>
           </div>
@@ -671,7 +685,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
           <a class="more" href="#help/full-needs-you">Full details</a></div>
 
         <div class="pcard" id="hv-running-now"><h2>Running now</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Overview</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Overview</span>
             <div class="mrowx"><b>PR 1203</b><span class="pill info">review</span><span class="dim">opus · step: reading the files</span></div>
             <div class="mrowx"><span class="co">1</span><div class="mbar"><i style="--a:35%;--b:70%;background:var(--accent)"></i></div><span class="dim">14 of ~25 min</span></div>
           </div>
@@ -679,7 +693,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
           <a class="more" href="#help/full-running-now">Full details</a></div>
 
         <div class="pcard" id="hv-auto-reviews"><h2>Auto reviews</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Reviews</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Reviews</span>
             <div class="mrowx"><span class="seg sw"><button class="sel on" tabindex="-1">On</button><button tabindex="-1">Paused</button><button tabindex="-1">Stopped</button></span><span class="co">1</span></div>
             <div class="mrowx"><b>PR 1188</b><span class="pill ok">approved</span><span class="co">2</span><span class="dim">12:40</span></div>
           </div>
@@ -687,7 +701,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
           <a class="more" href="#help/full-auto-reviews">Full details</a></div>
 
         <div class="pcard" id="hv-issue-builder"><h2>Issue builder</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Builder</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Builder</span>
             <div class="mrowx"><b>Building issue 418</b><span class="dim">running the unit tests it touched</span></div>
             <div class="mrowx"><span class="co">1</span><span class="dim">Up next:</span><span class="pill mute">433</span><span class="pill mute">421</span><span class="co">2</span><button class="small" tabindex="-1">Tell the builder</button></div>
           </div>
@@ -695,7 +709,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
           <a class="more" href="#help/full-issue-builder">Full details</a></div>
 
         <div class="pcard" id="hv-accounts-and-limits"><h2>Accounts and limits</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Accounts and limits</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Accounts and limits</span>
             <div class="mrowx"><span style="width:62px" class="dim">5 hours</span><div class="mbar"><i style="--a:30%;--b:45%;background:var(--ok)"></i></div></div>
             <div class="mrowx"><span style="width:62px" class="dim">Week</span><div class="mbar"><i style="--a:62%;--b:68%;background:var(--warn)"></i></div><span class="co">1</span></div>
             <div class="mrowx"><span class="seg cap"><button class="sel" tabindex="-1">auto</button><button tabindex="-1">prefer</button><button tabindex="-1">avoid</button><button tabindex="-1">off</button></span><span class="co">2</span></div>
@@ -704,7 +718,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
           <a class="more" href="#help/full-accounts-and-limits">Full details</a></div>
 
         <div class="pcard" id="hv-pause-all-stop-all-and-undo"><h2>Pause all and Stop all</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Top bar</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Top bar</span>
             <div class="mrowx"><button class="small" tabindex="-1">Pause all</button><span class="co">1</span><button class="small stop" tabindex="-1">Stop all</button><span class="co">2</span></div>
             <div class="mrowx dim">Paused. <button class="small" tabindex="-1">Undo</button><span class="co">3</span></div>
           </div>
@@ -712,7 +726,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
           <a class="more" href="#help/full-pause-all-stop-all-and-undo">Full details</a></div>
 
         <div class="pcard" id="hv-settings"><h2>Settings</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Settings</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Settings</span>
             <div class="mrowx" style="justify-content:space-between"><b>Skip issues labelled Blocked</b><button class="tsw" role="switch" aria-checked="true" tabindex="-1"><span class="knob"></span></button></div>
             <div class="eff"><div class="now on"><i>On</i>Blocked issues wait until the label comes off.</div><div><i>Off</i>Blocked issues are built too.</div></div>
             <div class="mrowx"><span class="badge">Changed</span><span class="co">1</span><button class="small" tabindex="-1">Reset all to defaults</button><span class="co">2</span></div>
@@ -721,7 +735,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
           <a class="more" href="#help/full-settings">Full details</a></div>
 
         <div class="pcard" id="hv-activity"><h2>Activity</h2>
-          <div class="mock" aria-hidden="true"><span class="mcap">Activity</span>
+          <div class="mock" inert aria-hidden="true"><span class="mcap">Activity</span>
             <div class="mrowx"><span class="dim mono">12:40</span><span class="src reviews">reviews</span><span>PR 1188 approved</span></div>
             <div class="mrowx"><span class="dim mono">12:31</span><span class="src builder">builder</span><span>issue 418: build started</span><span class="co">1</span></div>
           </div>
@@ -745,7 +759,6 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
 </main>
 </div>
 <div id="toastLive" class="sr" role="status" aria-live="polite"></div>
-<div id="toast" hidden></div>
 <dialog id="dlg" aria-labelledby="dlgTitle"><div class="row"><b id="dlgTitle">Log</b><span class="sp"></span><button id="dlgClose">Close</button></div><pre id="dlgBody" tabindex="0"></pre></dialog>
 <dialog id="cfm" aria-labelledby="cfmTitle"><b id="cfmTitle"></b><p id="cfmText"></p><ul id="cfmList" hidden></ul><div id="cfmComment" hidden><label class="small dim" for="cfmBody" id="cfmLabel"></label><textarea id="cfmBody" maxlength="500"></textarea></div><div class="err" id="cfmErr" role="alert"></div><div class="row" style="justify-content:flex-end"><button id="cfmNo" autofocus></button><button id="cfmYes"></button></div></dialog>
 
@@ -754,7 +767,7 @@ body.setupmode nav a:not([data-p=setup]),body.setupmode nav .sep,body.setupmode 
 let UI = { title: "Pitwall", tzOffsetHours: 0, tzLabel: "UTC", tzName: "UTC", links: {} };
 const PAGES = { overview: "Overview", reviews: "Reviews", builder: "Builder", "follow-up": "PR follow-up", accounts: "Accounts and limits", activity: "Activity", settings: "Settings", help: "How it works", setup: "Setup" };
 // The address is "#page", or "#help/section" for a part of the How it works page. Anything else is the Overview.
-const route = () => { const [p, sec] = location.hash.slice(1).split("/"); return { p: PAGES[p] ? p : "overview", sec: /^[a-z0-9-]{1,60}$/.test(sec ?? "") ? sec : "" }; };
+const route = () => { const [p, sec] = location.hash.slice(1).split("/"); return { p: Object.hasOwn(PAGES,p) ? p : "overview", sec: /^[a-z0-9-]{1,60}$/.test(sec ?? "") ? sec : "" }; };
 // Setup was opened by the page (brain not answering), not by you: kept across reloads, since the app window reopens its last address.
 let forcedSetup = (() => { try { return localStorage.getItem("pw.forcedSetup") === "1"; } catch { return false; } })();
 const setForced = (v) => { forcedSetup = v; try { v ? localStorage.setItem("pw.forcedSetup", "1") : localStorage.removeItem("pw.forcedSetup"); } catch {} };
@@ -843,12 +856,14 @@ const PART_HELP = {
   base: { on: "Keeps the shared review copy fresh.", paused: "Finishes a refresh that is running, then leaves the shared copy as it is.", stopped: "Stops refreshing the shared copy. A refresh that was running was ended." },
   docker: { on: "Starts Docker again if it stops.", paused: "Leaves Docker alone." },
 };
-const helpFor = (part, state) => PART_HELP[part]?.[state] ?? STATE_HELP[state];
+const helpFor = (part, state) => part === "builder" && state === "on" && S?.control?.builder?.quotaLimited
+  ? S.control.builder.why || "Some jobs are waiting for provider capacity. Check Accounts and limits."
+  : PART_HELP[part]?.[state] ?? STATE_HELP[state];
 // A three-way switch (a radio group) that shows the current state; clicking the current one does nothing.
 function ctl(part, stop = true) {
   const st = S?.control?.[part]?.state ?? "?", run = runningNow(part);
-  const opt = (state, verb, label) => `<button class="${state === st ? "sel " + state : ""}" role="radio" aria-checked="${state === st}" data-do="${verb}:${part}" ${state === "on" && metered(S.control?.[part]) ? "disabled" : ""} title="${helpFor(part, state)}">${label}</button>`;
-  return `<div class="row" style="gap:10px 14px"><span class="seg sw" role="radiogroup" aria-label="${PART[part] ?? part} state">${opt("on", "resume", "On")}${opt("paused", "pause", "Paused")}${stop ? opt("stopped", "stop", "Stopped") : ""}</span><span class="swhelp">${metered(S.control?.[part]) ? 'Quota pause for new jobs. Current work can finish. Check <a href="#accounts">Limits</a>.' : helpFor(part, st) ?? ""}${run.length ? " Running now: " + esc(run.join(", ")) + "." : ""}</span></div>`;
+  const opt = (state, verb, label) => `<button class="${state === st ? "sel " + state : ""}" role="radio" aria-checked="${state === st}" data-do="${verb}:${part}" ${state === "on" && metered(S.control?.[part]) ? "disabled" : ""} title="${esc(helpFor(part, state))}">${label}</button>`;
+  return `<div class="row" style="gap:10px 14px"><span class="seg sw" role="radiogroup" aria-label="${PART[part] ?? part} state">${opt("on", "resume", "On")}${opt("paused", "pause", "Paused")}${stop ? opt("stopped", "stop", "Stopped") : ""}</span><span class="swhelp">${metered(S.control?.[part]) ? 'Quota pause for new jobs. Current work can finish. Check <a href="#accounts">Limits</a>.' : esc(helpFor(part, st) ?? "")}${run.length ? " Running now: " + esc(run.join(", ")) + "." : ""}</span></div>`;
 }
 const switchParts = s => ["reviews", "builder", "base", "docker"].filter(p => s?.control?.[p]);
 const switchLabel = (p, state) => p === "builder" && state === "paused" ? "Builder queue" : PART[p];
@@ -860,7 +875,7 @@ function localWork(s) {
   const ready = count > 1 ? `${count} patches ready for review` : "patch ready for review";
   const status = w.state === "running" ? "running" + (count ? "; " + ready : "") : ready;
   const many = count > 1 && w.state === "review-patch-ready";
-  return `Local ${w.providerLabel || "Codex"}${w.target && !many ? " #" + w.target : ""}: ${status}${w.unsubmitted ? ", not submitted" : ""}${w.target && many ? " (including #" + w.target + ")" : ""}`;
+  return `Local ${w.providerLabel || "worker"}${w.target && !many ? " #" + w.target : ""}: ${status}${w.unsubmitted ? ", not submitted" : ""}${w.target && many ? " (including #" + w.target + ")" : ""}`;
 }
 function controlNotes(s) {
   const notes = [];
@@ -868,9 +883,10 @@ function controlNotes(s) {
     const c = s.control[p];
     const reason = metered(c) ? "quota pause" : ["user", "manual", "panel"].includes(c.by) ? "manually " + c.state : c.state;
     if (c.state !== "on") notes.push(`${switchLabel(p, c.state)}: ${reason || "unknown"}${c.why ? " · " + c.why : ""}`);
+    else if (c.quotaLimited) notes.push(PART[p] + " · " + (c.why || "Provider capacity is limited."));
     else if (c.light) notes.push(`${PART[p]}: light mode${c.why ? " · " + c.why : ""}`);
   }
-  if (s.builder?.pausedUntil && !metered(s.control?.builder)) notes.push("Builder queue: quota pause until " + s.builder.pausedUntil);
+  if (s.builder?.pausedUntil && !s.control?.builder?.quotaLimited && !metered(s.control?.builder)) notes.push("Builder queue: quota pause until " + s.builder.pausedUntil);
   if (s.builder?.capped) notes.push("Builder: daily cap reached");
   for (const a of s.accounts ?? []) if (s.routing?.prefs?.[a.key]?.mode === "off") notes.push(`Claude ${a.key}: off in Limits`);
   const work = localWork(s);
@@ -1031,7 +1047,7 @@ function overview(x) {
   const kp = (p, n, label, c) => `<a href="#${p}"><b style="${c ? "color:" + c : ""}">${n}</b>${esc(label)}</a>`;
   V("kpis").html = kp("reviews", rv, `reviews in 7 days (${sum("approve")} approved, ${sum("changes")} changes asked)`)
     + kp("builder", bj, `builder jobs in 7 days (${sum("ok")} finished, ${sum("failed")} failed)`, sum("failed") > sum("ok") ? "var(--warn)" : "")
-    + kp("builder", waiting, waiting ? "builder PRs waiting" : "builder PRs waiting: none open", S.ci?.blocked && waiting ? "var(--bad)" : "");
+    + kp("follow-up", waiting, "PRs tracked by Builder", S.ci?.blocked && waiting ? "var(--bad)" : "");
 
   if (x.stats) {
     V("chRev").html = bars(x.stats, ["approve", "changes", "comment"], [css("--ok"), css("--warn"), css("--info")]);
@@ -1043,9 +1059,9 @@ function overview(x) {
   let r = "";
   for (const p of (S.watcher?.prs ?? [])) r += reviewRow(p);
   const j = S.builderDetail?.job ?? S.builder?.job;
-  r += j ? jobRow(j) : localWork(S) ? `<div class="item"><span class="pill info">local</span><div>${esc(localWork(S))}</div></div>` : `<div class="item"><span class="pill ${S.builder?.capped ? "warn" : "mute"}">builder</span><div>${S.builder?.capped ? `Daily limit reached (${S.builder.capped.starts} job starts in 24 h). The next can start at ${esc(S.builder.capped.freesAt)}.` : `Idle${S.builder?.eligible ? `, ${plural(S.builder.eligible, "issue")} can be built` : ", nothing to build"}`}</div><div class="meta stamp">checked ${ago(S.builder?.checkedMin)}</div></div>`;
-  if (!(S.watcher?.prs ?? []).length) r = `<div class="item"><span class="pill mute">reviews</span><div>Idle, nothing to review</div><div class="meta stamp">checked ${ago(S.reviews?.checkedMin)}</div></div>` + r;
-  V("running").html = r;
+  r += j ? jobRow(j) : localWork(S) ? `<div class="item"><span class="pill info">local</span><div>${esc(localWork(S))}</div></div>` : `<div class="item"><span class="pill ${S.builder?.capped ? "warn" : "mute"}">builder</span><div>${S.builder?.capped ? `Daily limit reached (${S.builder.capped.starts} job starts in 24 h). The next can start at ${esc(S.builder.capped.freesAt)}.` : `Idle${S.builder?.eligible ? `, ${plural(S.builder.eligible, "issue")} can be built` : ", no active build reported"}`}</div><div class="meta stamp">checked ${ago(S.builder?.checkedMin)}</div></div>`;
+  if (!(S.watcher?.prs ?? []).length) r = `<div class="item"><span class="pill mute">reviews</span><div>No review currently reported</div><div class="meta stamp">checked ${ago(S.reviews?.checkedMin)}</div></div>` + r;
+  V("running").html = r + progressSummary();
 }
 // Which model on which account runs a job (2026-12-03).
 const runBy = (model, account) => [model ? model[0].toUpperCase() + model.slice(1) : null, account ? account + " account" : null].filter(Boolean).join(" on the ");
@@ -1061,11 +1077,11 @@ function jobRow(j) {
 }
 function reviews(x) {
   const c = S.control?.reviews ?? {};
-  V("revState").html = statePill(c.state) + (c.light ? ' <span class="pill warn">light</span>' : "");
+  V("revState").html = statePill(c.state) + (c.light && c.state === "on" ? ' <span class="pill warn">Limited mode</span>' : "");
   $("revHead").textContent = (S.reviews?.headline ?? "") + (S.reviews?.held ? `, ${S.reviews.held} waiting` : "");
   V("revCtl").html = ctl("reviews");
   const prs = S.watcher?.prs ?? [];
-  V("revList").html = prs.map(reviewRow).join("") || `<div class="empty">No review running or waiting. New PRs show up here within 5 minutes.</div>`;
+  V("revList").html = prs.map(reviewRow).join("") || `<div class="empty">No reviews in the latest queue.</div>`;
   upNext("review");
   let t = "", last = "";
   for (const v of x.verdicts ?? []) {
@@ -1084,6 +1100,27 @@ function followStatus(p) {
   const age = Date.now() - checked;
   return p.state === "ready" && (notLive() || !Number.isFinite(age) || age < 0 || age > 180000) ? "unknown" : p.state;
 }
+function progressNote(p, compact = false) {
+  const x = p.progress;
+  if (!x) return "";
+  const labels = {analysis:"Analyzing feedback", repair:"Preparing a local fix", tested:"Tested locally",
+    finding:"Review found a possible change", waiting:"Waiting for review", failed:"Local work needs attention"};
+  const elapsed = x.at ? Math.max(0, Math.floor((Date.now() - Date.parse(x.at)) / 60000)) : null;
+  const old = notLive() || (["analysis","repair"].includes(x.stage) && (elapsed == null || elapsed >= 15));
+  const title = (old ? "Last reported · " : "") + labels[x.stage];
+  const meta = [x.provider, x.model, x.passed ? plural(x.passed, "test") + " passed" : "", elapsed == null ? "" : ago(elapsed)].filter(Boolean);
+  const link = compact ? '<a href="#follow-up">PR #' + p.n + '</a> · ' : "";
+  return '<div class="progress-note">' + link + '<b>' + esc(title) + '</b><div class="sub">' +
+    esc(meta.join(" · ")) + '</div>' + esc(x.detail) + '</div>';
+}
+function progressSummary() {
+  const rows = (S.prFollowUp?.rows ?? []).filter(p => p.progress)
+    .sort((a,b) => (Date.parse(b.progress.at)||0) - (Date.parse(a.progress.at)||0));
+  if (!rows.length) return "";
+  return '<div class="item" style="display:block"><b>Latest PR work</b>' +
+    rows.slice(0,3).map(p => progressNote(p,true)).join("") +
+    '<div class="sub"><a href="#follow-up">All PRs and blockers</a></div></div>';
+}
 function followUp() {
   const f = S.prFollowUp ?? {}, stale = notLive();
   const rows = f.rows ?? [];
@@ -1097,11 +1134,11 @@ function followUp() {
     const state = statusOf(p), title = "#" + p.n + " " + (p.title ?? "");
     const reasons = state === "unknown" && (stale || p.state === "ready") ? ["Latest check is stale or not verified"] : [...(p.blockers ?? []), ...(p.unknowns ?? [])];
     const unique = [...new Set(reasons)];
-    return '<div class="item" style="grid-template-columns:auto minmax(0,1fr)"><span class="pill ' + tags[state] + '">' + texts[state] +
+    return '<div class="item"><span class="pill ' + tags[state] + '">' + texts[state] +
       '</span><div><div class="title2">' + lk(p.url, esc(title)) + '</div><div class="sub">' +
       (p.base ? 'Target: ' + esc(p.base) + ' · ' : '') + esc(unique[0] ?? p.reason ?? "") + '</div>' +
-      (unique.length > 1 ? '<details><summary class="small dim">Other checks and missing evidence</summary><div class="sub">' + unique.slice(1).map(esc).join(" · ") + '</div></details>' : '') +
-      (p.localNote ? '<div class="sub">Last builder note: ' + esc(p.localNote) + '</div>' : '') + '</div></div>';
+      (unique.length > 1 ? '<details><summary class="small dim">More checks and blockers</summary><div class="sub">' + unique.slice(1).map(esc).join(" · ") + '</div></details>' : '') +
+      progressNote(p) + (p.localNote && !p.progress ? '<div class="sub">Last builder note: ' + esc(p.localNote) + '</div>' : '') + '</div></div>';
   }).join("") || (f.available ? '<div class="empty">No PRs in the last snapshot.</div>' : "");
   const d = S.builderDetail ?? {}, tracked = (S.buildQueue ?? []).filter(isPrWork);
   const running = isPrWork(d.job) ? jobRow(d.job) : "";
@@ -1118,22 +1155,23 @@ function builder(x) {
   const sameJob = !job || String(job.target) === String(d.localWork?.target);
   const work = local && sameJob ? local : job ? "Working" : c.state === "paused" ? "No active job" : "Idle";
   const badge = c.state === "paused" ? '<span class="pill warn">New starts paused</span>' : statePill(c.state);
-  V("bldState").html = badge + (c.light && c.state === "on" ? ' <span class="pill warn">light: no new builds</span>' : "") + (b.capped ? ' <span class="pill warn">daily limit</span>' : "");
-  $("bldHead").textContent = `${work}${b.pausedUntil ? " · Claude quota pause until " + b.pausedUntil + " " + UI.tzLabel : ""}${b.capped ? `, ${b.capped.starts} of ${b.capped.max} job starts used in 24 h: the next can start at ${b.capped.freesAt}` : ""} · ${b.eligible == null ? "Eligibility not checked" : plural(b.eligible, "eligible issue")}`;
+  V("bldState").html = badge + (c.light && c.state === "on" ? ' <span class="pill warn">' + (c.quotaLimited ? "Provider limits" : "Limited mode") + '</span>' : "") + (b.capped ? ' <span class="pill warn">daily limit</span>' : "");
+  $("bldHead").textContent = `${work}${b.pausedUntil && !c.quotaLimited ? " · New jobs paused until " + b.pausedUntil + " " + UI.tzLabel : ""}${b.capped ? `, ${b.capped.starts} of ${b.capped.max} job starts used in 24 h: the next can start at ${b.capped.freesAt}` : ""} · ${b.eligible == null ? "Eligibility not checked" : plural(b.eligible, "eligible issue")}`;
   V("bldCtl").html = ctl("builder");
   $("bldNoteRow").hidden = !d.job;
-  V("bldJob").html = isPrWork(job) ? '<div class="empty">Worker is handling an open PR. <a href="#follow-up">See PR follow-up</a>.</div>' : job ? jobRow(job) : local ? `<div class="empty">${esc(local)}</div>` : c.state === "paused" ? `<div class="empty">No active job. New starts are paused.</div>` : `<div class="empty">Nothing running. The builder looks every few minutes for issues assigned to you with no open PR.</div>`;
+  V("bldJob").html = isPrWork(job) ? '<div class="empty">Worker is handling an open PR. <a href="#follow-up">See PR follow-up</a>.</div>' : job ? jobRow(job) : local ? `<div class="empty">${esc(local)}</div>` : c.state === "paused" ? `<div class="empty">No active job. New starts are paused.</div>` : `<div class="empty">No active issue build. Check PR follow-up for work on existing changes.</div>`;
+  V("bldProgress").html = progressSummary();
   V("bldQueue").html = S.upNext ? "" : b.buildFirst?.length ? "Picked first: " + b.buildFirst.map((n) => isL(n)).join(", ") : "";
   // The builder's own order from its last check.
   const q = (d.queue ?? []).filter(j => !isPrWork(j)), first = (b.buildFirst ?? []).map(String);
-  $("bldQNote").textContent = `from its check ${ago(b.checkedMin)}${c.light && c.state === "on" ? " · light: only merges and fixes start" : ""}`;
+  $("bldQNote").textContent = `from its check ${ago(b.checkedMin)}${c.light && c.state === "on" ? " · " + (c.why || "Limited mode") : ""}`;
   $("bldNext").hidden = !!S.buildQueue;
   $("bldNextH").textContent = S.buildQueue ? "Not building now" : "Next in line";
   if (S.buildQueue) $("bldQNote").textContent = "";
   $("bldNext").closest(".card").hidden = !!S.buildQueue && !(d.skipped ?? []).length;
   V("bldNext").html = q.slice(0, 8).map((j, i) => `<div class="item"><span class="pill ${j.kind === "build" ? "mute" : "info"}">${i + 1}. ${esc(j.kind)}</span><div><div class="title2" title="${esc(j.title ?? "")}">${j.kind === "build" ? isL(j.target) : prL(j.target)} ${esc(j.title ?? "")}</div><div class="sub">${first.includes(j.target) ? "you asked for it first · " : ""}${esc(j.why ?? "")}</div></div><span>${j.kind === "build" ? doNextBtn("build", { n: j.target }) : ""}</span></div>`).join("")
     + (q.length > 8 ? `<div class="small dim" style="padding-top:8px">and ${plural(q.length - 8, "more issue")} after these</div>` : "")
-    || `<div class="empty">Nothing waiting. New issues assigned to you show up here at the next check.</div>`;
+    || `<div class="empty">Nothing waiting. Eligible issues appear after a successful check.</div>`;
   skips(d.skipped ?? []);
   issueSync();
   upNext("build");
@@ -1197,16 +1235,20 @@ function accounts(x) {
   if (document.activeElement?.matches?.("select") && $("accts").contains(document.activeElement)) { /* a menu is open: do not redraw under it */ } else V("accts").html = u || S.accounts?.length ? (S.accounts ?? []).map(acct).join("")
     + (u ? `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">provider</span></div><div class="small dim">${hidesLimits() ? 'Choose its roles in <a href="#settings">Who does what</a>.' : "Runs the jobs your brain assigns to this provider."}</div>${lbar("Week", u.codex?.week, cxCap, u.codex?.weekResets)}${hidesLimits() ? "" : `<div style="margin-top:8px">${step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}</div>`
     + orCard(u, pf.openrouter, S.openrouter) : "")
-    : `<div class="empty">No reading yet. Press Read limits now.</div>`;
+    : `<div class="empty">No provider usage has been reported yet.</div>`;
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
   $("limitDecisions").hidden = !$("limitDecisions").childElementCount;
   const hist = x.usageHistory ?? [];
   $("histNote").textContent = hist.length < 3 ? `recording since ${hist[0] ? when(hist[0].at) : "now"}; a new point every 30 min` : "last 7 days, a point every 30 min";
   V("chUse").html = lines(hist); $("chUseSum").textContent = lines.sum;
-  $("routingCard").querySelector(".sh").hidden = ladderOk; $("routing").hidden = ladderOk; $("routingCard").hidden = hidesLimits();
+  const hidePicks = ladderOk || hidesLimits();
+  $("routingCard").querySelector(".sh").hidden = hidePicks;
+  $("routing").hidden = hidePicks;
+  $("routingCard").hidden = (hidePicks && !!S.monitoring) || (hidesLimits() && !S.demo && !S.usage?.canRefresh);
+  $("readRow").hidden = !!S.monitoring;
   V("routing").html = (rt.picks ?? []).map((k) => `<div class="row" style="padding:4px 0">${esc(k.text)} <span class="pill mute">${esc(k.model ?? "?")}</span></div>`).join("") + (rt.isDefault === false ? '<div class="small dim" style="margin-top:4px">Steering is on: a mode or cap differs from its default.</div>' : "") || '<div class="empty">No routing answer.</div>';
   const m = u ? Math.round((Date.now() - Date.parse(u.at)) / 60000) : null;
-  $("readAge").textContent = `Limits read ${m == null ? "?" : ago(m)} (every 30 min).`;
+  $("readAge").textContent = `${Number.isFinite(m) ? "Usage last checked " + ago(m) + "." : "Usage check time unavailable."}`;
 }
 // The brain checks the same things every 10 minutes, so a problem that stays writes the same line again and again.
 // Rows are newest first: neighbours with the same source, the same text and the same day become one row.
@@ -1266,7 +1308,7 @@ function ruleRow(r) {
   const reset = changed ? `<button class="rs" data-set2="rule.${k}:${esc(dv)}" title="Back to the default: ${esc(ruleShow(r, r.default))}" aria-label="Reset ${esc(r.label)} to ${esc(ruleShow(r, r.default))}">↺ Reset</button>` : "";
   const badge = changed ? `<span class="badge" title="Default: ${esc(ruleShow(r, r.default))}">Changed</span>` : "";
   let ctrl, eff = "";
-  if (r.type === "bool") {
+  if (r.type === "bool" && !r.readOnly) {
     ctrl = `<button class="tsw" id="${id}" role="switch" aria-checked="${!!v}" aria-label="${esc(r.label)}" data-set2="rule.${k}:${!v}"><span class="knob"></span></button>`;
     if (r.on || r.off) eff = `<div class="eff">${r.on ? `<div class="${v ? "now on" : ""}"><i>On</i><span>${esc(r.on)}</span></div>` : ""}${r.off ? `<div class="${!v ? "now off" : ""}"><i>Off</i><span>${esc(r.off)}</span></div>` : ""}</div>`;
   } else if (r.readOnly) ctrl = v === "" || v == null ? `<span class="ro-none">Not set</span>` : `<code class="ro" id="${id}">${esc(v)}</code>`;
@@ -1276,7 +1318,7 @@ function ruleRow(r) {
   else ctrl = `<span class="num"><input id="${id}" type="number" inputmode="numeric" min="${r.min ?? 0}" max="${r.max ?? 99999}" value="${esc(v)}" data-rule="${k}" aria-label="${esc(r.label)}"><span class="u">${esc(r.unit ?? "")}</span></span>`;
   const hint = r.type !== "bool" && r.zeroMeans ? ` 0 means ${esc(r.zeroMeans)}.` : "";
   const where = r.type === "choice" && r.choiceHelp?.[v] ? `<div class="rowhere">${esc(r.choiceHelp[v])}</div>` : r.readOnly ? `<div class="rowhere">Set ${r.setIn ? "in " + esc(r.setIn) : "in the brain's own config file"}. The panel shows it but can't change it.</div>` : "";
-  return `<div class="tg${r.type === "bool" ? " isb" : ""}${changed ? " chg" : ""}${isDep(r) ? " dep" : ""}"><div><div class="lb2"><label for="${id}">${esc(r.label)}</label>${badge}</div><div class="sub${(r.help ?? "").length > 130 ? " long" + (subOpen.has(r.key) ? " open" : "") : ""}" data-k="${k}" title="${(r.help ?? "").length > 130 ? "Click to read all" : ""}">${esc(r.help ?? "")}${hint}${changed && r.type !== "bool" ? ` Default: ${esc(ruleShow(r, r.default))}.` : ""}</div>${where}${eff}</div><div class="ctl">${reset}${ctrl}</div></div>`;
+  return `<div class="tg${r.type === "bool" ? " isb" : ""}${changed ? " chg" : ""}${isDep(r) ? " dep" : ""}"><div><div class="lb2"><label for="${id}">${esc(r.label)}</label>${badge}</div><div class="sub${(r.help ?? "").length > 130 ? " long" + (subOpen.has(r.key) ? " open" : "") : ""}" data-k="${k}" ${(r.help ?? "").length > 130 ? 'role="button" tabindex="0" aria-expanded="' + subOpen.has(r.key) + '"' : ""} title="${(r.help ?? "").length > 130 ? "Click to read all" : ""}">${esc(r.help ?? "")}${hint}${changed && r.type !== "bool" ? ` Default: ${esc(ruleShow(r, r.default))}.` : ""}</div>${where}${eff}</div><div class="ctl">${reset}${ctrl}</div></div>`;
 }
 // A row, then the rows that depend on it (showWhen) and are shown now, each indented under it.
 function rowWithDeps(r, depth = 0) {
@@ -1299,7 +1341,7 @@ function rulesPage() {
     <div class="ssum"><div class="stat"><b>${on.length}</b>of ${sw.length} switches on</div><div class="stat${changed.length ? " chg" : ""}"><b>${changed.length}</b>changed from default</div>
       <div class="acts"><span class="seg" role="group" aria-label="Show"><button class="${setView === "all" ? "sel" : ""}" aria-pressed="${setView === "all"}" data-sview="all">All</button><button class="${setView === "changed" ? "sel" : ""}" aria-pressed="${setView === "changed"}" data-sview="changed" ${changed.length ? "" : "disabled"}>Changed only</button></span>
       ${R.reset ? `<button class="stop" data-sreset="1" ${anyChanged ? "" : "disabled"}>Reset all to defaults</button>` : ""}</div></div>
-    <div class="skey"><span><button class="tsw" role="switch" aria-checked="true" tabindex="-1" aria-hidden="true" style="transform:scale(.75)"><span class="knob"></span></button>green means on</span><span><span class="badge">Changed</span>not the default</span><span>↺ Reset puts one back</span></div></div>`;
+    <div class="skey"><span><button class="tsw" role="switch" aria-checked="true" tabindex="-1" aria-hidden="true" inert style="transform:scale(.75)"><span class="knob"></span></button>green means on</span><span><span class="badge">Changed</span>not the default</span><span>↺ Reset puts one back</span></div></div>`;
   V("rules").html = summary + groups.map((g) => {
     const rows = cat.filter((r) => (r.group ?? r.section) === g && ruleVis(r)), anyMain = rows.some((r) => !isAdv(r)), main = anyMain ? rows.filter((r) => !isAdv(r)) : rows, adv = anyMain ? rows.filter(isAdv) : [];
     const nCh = rows.filter(ruleChanged).length, aCh = adv.filter(ruleChanged).length;
@@ -1513,13 +1555,15 @@ function helpScroll() {
 }
 async function loadHelp() {
   if (helpState.loaded || helpState.loading) return;
+  const retry = '<p role="alert">Help is unavailable. <button id="retryHelp">Try again</button></p>';
   helpState.loading = true;
   try {
-    const j = await (await fetch("/api/help")).json();
-    $("helpBody").innerHTML = j.md ? mdToHtml(j.md) : '<p class="gone">The how it works text was not found next to this server (docs/how-it-works.md).</p>';
+    const j = await (await fetch("/api/help",{signal:AbortSignal.timeout(15000)})).json();
+    $("helpBody").innerHTML = j.md ? mdToHtml(j.md) : retry;
     helpState.loaded = !!j.md;
-  } catch { $("helpBody").innerHTML = '<p class="gone">Could not load the how it works text. Reload the page to try again.</p>'; }
+  } catch { $("helpBody").innerHTML = retry; }
   helpState.loading = false;
+  if (!helpState.loaded) $("retryHelp").onclick = loadHelp;
   helpScroll();
 }
 function show(keepScroll) {
@@ -1528,7 +1572,7 @@ function show(keepScroll) {
   document.querySelectorAll("nav a").forEach((a) => { a.classList.toggle("cur", a.dataset.p === p); if (a.dataset.p === p) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   $("ptitle").textContent = PAGES[p]; setTitle();
   if (p === "setup") { $("navSetup").hidden = false; if (!keepScroll) setTimeout(() => loadSetup(false)); } // on arrival only (render calls show(true) on every push), after the script has run
-  if (p === "help") setTimeout(loadHelp); // after the script has run, like Setup
+  if (p === "help" && !keepScroll) setTimeout(loadHelp); // after the script has run, like Setup
   if (!keepScroll) { $("scroll").scrollTop = 0; scrollTo(0, 0); if (p === "help" && helpState.loaded) helpScroll(); }
 }
 addEventListener("hashchange", () => { show(); if (S) render(); }); show();
@@ -1997,7 +2041,22 @@ document.addEventListener("click", async (ev) => {
   const t = ev.target.closest("[data-do],[data-act],[data-f],[data-log],[data-set2],[data-meter],[data-days],[data-go]");
   if (!t) return;
   if (t.dataset.go) { if (t.dataset.gof) filter = t.dataset.gof; location.hash = t.dataset.go; return render(); }
-  if (t.dataset.days) { const d = +t.dataset.days; if (d > 2) { t.disabled = true; t.textContent = "Loading…"; try { olderRows = (await (await fetch(`/api/activity?days=${d}`)).json()).rows; } catch { return toast("Could not load older activity. Try again in a moment.", "bad"); } } actDays = d; return render(); }
+  if (t.dataset.days) {
+    const days = Number(t.dataset.days);
+    if (days > 2) {
+      const label = t.textContent;
+      t.disabled = true; t.textContent = "Loading…";
+      try {
+        const response = await fetch("/api/activity?days=" + days, {signal:AbortSignal.timeout(15000)});
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (!Array.isArray(data.rows)) throw Error();
+        olderRows = data.rows;
+      } catch { return toast("Could not load older activity. Try again in a moment.", "bad"); }
+      finally { t.disabled = false; t.textContent = label; }
+    }
+    actDays = days; return render();
+  }
   if (t.getAttribute("aria-checked") === "true" && t.getAttribute("role") !== "switch") return; // the current state of a radio: nothing to do
   if (t.dataset.set2) { const i = t.dataset.set2.lastIndexOf(":"); return act("set", [t.dataset.set2.slice(0, i), t.dataset.set2.slice(i + 1)]); }
   if (t.dataset.meter) { t.disabled = true; t.textContent = "Reading (1 to 3 min)…"; await act("meter", []); t.disabled = false; t.textContent = "Read limits now"; return; }
@@ -2011,11 +2070,14 @@ document.addEventListener("click", async (ev) => {
     $("dlgBody").scrollTop = 1e9; return;
   }
   if (t.dataset.act === "note") { const n = $("bldNote").value.trim(); if (!n) { $("bldNote").focus(); return toast("Type a note first."); } $("bldNote").value = ""; return act("note", [n]); }
-  if (t.dataset.act) { const inp = $(t.dataset.act === "review" ? "revPr" : "bldIssue"), n = inp.value.trim(); if (!/^\d+$/.test(n)) { inp.focus(); return toast(`Type ${t.dataset.act === "review" ? "a PR" : "an issue"} number first.`); } inp.value = ""; return act(t.dataset.act, [n]); }
+  if (t.dataset.act) { const inp = $(t.dataset.act === "review" ? "revPr" : "bldIssue"), n = inp.value.trim(); if (!/^[1-9]\d*$/.test(n) || !Number.isSafeInteger(Number(n))) { inp.focus(); return toast(`Type ${t.dataset.act === "review" ? "a PR" : "an issue"} number first.`); } inp.value = ""; return act(t.dataset.act, [n]); }
   const [verb, part] = t.dataset.do.split(":");
   if (verb === "proc-stop" && !(await ask({ title: "Stop this program?", danger: true, yes: "Stop it", no: "Keep it", body: "It ends at once and anything it was doing is lost. Windows parts are never stopped from here." }))) return;
   if (verb === "restart" && part === "now" && !(await ask({ title: "Restart the PC now?", danger: true, yes: "Restart in 60 seconds", no: "Not yet", body: "The PC restarts after a 60 second countdown. Running jobs end. Press Cancel on the card during the countdown to stop it. Reviews and builds switch back on after you log in." }))) return;
-  if (verb === "stop" && runningNow(part).length && !(await confirmStop(part))) return;
+  if (verb === "stop") {
+    if (runningNow(part).length) { if (!(await confirmStop(part))) return; }
+    else if (!(await ask({title:"Stop " + (part === "all" ? "all automation" : PART[part]) + "?", body:"New jobs will be blocked. A job started since the last check could be interrupted.", yes:"Stop", no:"Cancel", danger:true}))) return;
+  }
   if (verb === "review-stop") { // Stop or Skip one PR's review: asks first, like stopping a part
     const live = (S?.watcher?.prs ?? []).find((q) => String(q.target ?? q.n) === part)?.status === "active";
     if (!(await ask({ title: live ? `Stop the review of PR ${part}?` : `Skip PR ${part}?`, danger: live, yes: live ? "Stop review" : "Skip it", no: "Keep it",
@@ -2026,9 +2088,23 @@ document.addEventListener("click", async (ev) => {
   if (verb === "handoff") return act(verb, part.split(",")); // target, card key
   act(verb, [part]);
 });
+document.addEventListener("keydown", ev => {
+  const el = ev.target;
+  if (el.matches?.(".tg .sub.long") && ["Enter"," "].includes(ev.key)) { ev.preventDefault(); el.click(); return; }
+  if (!el.matches?.('button[role="radio"]') || ev.altKey || ev.metaKey || ev.ctrlKey) return;
+  const group = el.closest('[role="radiogroup"]');
+  if (!group) return;
+  const radios = [...group.querySelectorAll('button[role="radio"]:enabled')];
+  const i = radios.indexOf(el), n = radios.length;
+  const next = {ArrowLeft:i-1, ArrowRight:i+1, ArrowUp:i-1, ArrowDown:i+1, Home:0, End:n-1}[ev.key];
+  if (next == null || !n) return;
+  ev.preventDefault();
+  // Focus only. Selecting Stop or changing a policy needs explicit activation.
+  radios[(next+n)%n].focus();
+});
 document.addEventListener("toggle", (ev) => { if (ev.target.matches?.("details.adv[data-g]")) advOpen.set(ev.target.dataset.g, ev.target.open); }, true);
 document.addEventListener("click", (ev) => {
-  const sub = ev.target.closest(".tg .sub.long"); if (sub) { const o = sub.classList.toggle("open"); if (o) subOpen.add(sub.dataset.k); else subOpen.delete(sub.dataset.k); return; }
+  const sub = ev.target.closest(".tg .sub.long"); if (sub) { const o = sub.classList.toggle("open"); sub.setAttribute("aria-expanded", String(o)); if (o) subOpen.add(sub.dataset.k); else subOpen.delete(sub.dataset.k); return; }
   if (ev.target.closest("[data-theme-cycle]")) { const order = ["dark", "light", "auto"], cur = document.documentElement.dataset.theme || "dark"; return setTheme(order[(order.indexOf(cur) + 1) % 3]); }
   const t = ev.target.closest("[data-sview],[data-sreset],[data-theme-set]"); if (!t) return;
   if (t.dataset.sview) { setView = t.dataset.sview; return rulesPage(); }
@@ -2063,7 +2139,9 @@ const isLocal = () => ["127.0.0.1", "localhost"].includes(location.hostname);
 const SU_PILL = { ok: ["ok", "Done"], need: ["warn", "Needs you"], warn: ["warn", "Check this"], fail: ["bad", "Failed"], wait: ["mute", "Waiting"], old: ["warn", "Run it again"] };
 const suPill = (s) => { const [k, t] = SU_PILL[s] ?? SU_PILL.wait; return `<span class="pill ${k}">${t}</span>`; };
 async function loadSetup(fresh) {
+  if (S?.demo) { $("setup").innerHTML = '<div class="card"><h2>Setup is unavailable in the demo</h2><p>The demo uses sample data. Open Pitwall on your computer to connect a repository.</p><a href="#overview">Back to Overview</a></div>'; return; }
   if (!isLocal() || suLoading) return setupPage();
+  if (!SU) setupPage();
   suLoading = true; if (fresh) { suBusy = "check"; setupPage(); }
   try { const r = await fetch("/api/setup" + (fresh ? "?fresh=1" : "")); const j = await r.json(); SU = r.ok ? j : { error: j.error ?? "Setup did not answer." }; }
   catch { SU = { error: "Could not reach the panel server. Check that it is running." }; }

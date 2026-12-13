@@ -24,3 +24,19 @@ test("stale panel cannot advertise a ready row and unconfigured is not an empty 
   const ready = { n: 8, url: link, open: true, draft: false, head: "abc", checkedHead: "abc", base: "main", checkedBase: "main", checkedAt: now, mergeable: "MERGEABLE", decision: "APPROVED", requiredApprovals: 1, changesBy: [], approvedAtHead: ["one"], unresolvedThreads: 0, requiredChecks: [], ci: "green", protectionsSatisfied: true };
   assert.notEqual(projectFollowUp({ prs: [ready], stale: true }, now).rows[0].state, "ready");
 });
+test("a tested patch is informational and confined to its own revision", () => {
+  const progress = {head:"abc", stage:"tested", passed:45, model:"example", dir:"private"};
+  const local = { n:8, url:link, wait:"old", progress };
+  const ap = { prs:[{n:8,url:link,head:"abc",draft:true}],builderDetail:{openPrs:[local]} };
+  const row = () => projectFollowUp(ap,now).rows[0];
+  assert.equal(row().progress.passed,45);
+  assert.equal(row().state,"wait");
+  assert.ok(!("dir" in row().progress));
+  progress.head="old";
+  assert.equal(row().progress,null);
+  assert.equal(row().localNote,null);
+  progress.head="abc"; progress.stage="analysis";
+  assert.equal(row().progress.passed,null);
+  progress.stage="approved";
+  assert.equal(row().progress,null);
+});

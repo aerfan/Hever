@@ -128,7 +128,7 @@ const actions = page.slice(page.indexOf("let queue = Promise.resolve()"), page.i
 const accept = page.slice(page.indexOf("function accept(next)"), page.indexOf("// First load:"));
 const messages = [];
 const initialState = { control: { builder: { state: "paused", by: "meter", why: "account <100%>" }, reviews: { state: "paused", by: "user" } },
-  builderDetail: { localWork: { state: "running", target: "33", unsubmitted: true } },
+  builderDetail: { localWork: { providerLabel: "Codex", state: "running", target: "33", unsubmitted: true } },
   routing: { prefs: { review: { mode: "off" } } }, accounts: [{ key: "review" }] };
 let answer, requestCount = 0;
 const ui = { ...ctx, S: structuredClone(initialState), render: () => controlsUI.topControls(), AbortController, clearTimeout, setTimeout,
@@ -181,7 +181,7 @@ ui.S = current;
 ui.UI = { tzLabel: "UTC" };
 ui.jobRow = j => "job " + j.target;
 ui.plural = (n, noun) => n + " " + noun + "s";
-const header = page.slice(page.indexOf("const isPrWork ="), page.indexOf("function followStatus(")) + page.slice(page.indexOf("function builder(x)"), page.indexOf('V("bldQueue").html'));
+const header = page.slice(page.indexOf("const isPrWork ="), page.indexOf("function followStatus(")) + page.slice(page.indexOf("function progressNote("),page.indexOf("function followUp()")) + page.slice(page.indexOf("function builder(x)"), page.indexOf('V("bldQueue").html'));
 const inspectBuilder = runInNewContext(controls + header + '\n}\n(() => {builder({}); return runningNow("builder")})', { ...ui, sent: new Map() });
 const running = inspectBuilder();
 assert.equal(running.length, 1, "job and localWork refer to one running job");
@@ -251,3 +251,13 @@ assert.doesNotMatch(demo.act("build", ["444"]).output, /building issue 444 now/i
 assert.equal(demo.state().builderDetail.job, null);
 assert.equal(demo.state().upNext.build[0]?.n, 444);
 console.log("provider routing selftest: ok (demo choices, server refusal, conditional controls and escaping)");
+
+// Progress is a claim about a local worker, independent of GitHub readiness.
+const progressUi = runInNewContext(page.slice(page.indexOf("function progressNote("), page.indexOf("function followUp()")) + "\nprogressNote", {
+  esc:ctx.esc, plural:ui.plural, notLive:()=>false, ago:()=>"now"
+});
+const line = progressUi({n:18,progress:{stage:"tested",passed:45,detail:"<script>unsafe</script>"}},true);
+assert.match(line,/45 tests passed/);
+assert.match(line,/&lt;script&gt;/);
+assert.doesNotMatch(line,/<script>|approved|merged/);
+assert.match(progressUi({progress:{stage:"repair",at:"2020-01-01T00:00:00Z"}}), /Last reported/);
