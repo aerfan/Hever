@@ -220,7 +220,7 @@ function recordUsage(ap) {
   const at = ap?.usage?.at;
   if (!at || at === lastHist) return;
   const acc = Object.fromEntries((ap.accounts ?? []).map((a) => [a.key, a.usageError ? null : { week: a.week, five: a.fiveHour }]));
-  const row = { at, primary: acc.primary ?? acc[Object.keys(acc).find((k) => k !== "review")] ?? null, review: acc.review ?? null, codex: ap.usage.codex?.week ?? null, orLeft: ap.usage.openrouter?.remainingUsd ?? null };
+  const row = { at, primary: acc.primary ?? acc[Object.keys(acc).find((k) => k !== "review")] ?? null, review: acc.review ?? null, codex: ap.usage.codex?.week ?? null, agy: ap.usage.agy?.week ?? null, orLeft: ap.usage.openrouter?.remainingUsd ?? null };
   try {
     appendFileSync(HIST, JSON.stringify(row) + "\n"); lastHist = at;
     if (statSync(HIST).size > 600_000) { // about 90 days at one reading per 30 min: keep the last 90 days

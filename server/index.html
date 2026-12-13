@@ -654,7 +654,7 @@ a.qh{width:24px;height:24px}
       <div class="card" id="routingCard"><div class="sh"><h2>Model selection examples</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a></div><div id="routing"></div>
         <div class="row addf" id="readRow"><span class="dim small" id="readAge"></span><span class="sp"></span><button id="meterBtn" data-meter="1">Read limits now</button><span class="dim small">at most once per 5 min</span></div></div>
       <div class="card" id="wiwCard" hidden><div class="sh"><h2>Usage by task</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><span class="note" id="wiwNote">which jobs used each limit</span></div><div id="wiw"></div></div>
-      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span><span class="sp"></span><button data-refresh-usage="1" title="Read Claude and Codex again and reload the usage views">Refresh</button></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
+      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span><span class="sp"></span><button data-refresh-usage="1" title="Read Claude, Codex and Antigravity again and reload the usage views">Refresh</button></div><div class="legend"><span><i style="background:var(--accent)"></i>Claude primary</span><span><i style="background:var(--info)"></i>Claude review</span><span><i style="background:var(--warn)"></i>Codex</span><span><i style="background:var(--ok)"></i>Antigravity</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
     </section>
 
     <section class="page" id="p-activity">
@@ -958,7 +958,7 @@ function lines(hist) {
   for (const v of [0, .25, .5, .75, 1]) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--line2")}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`;
   for (let i = 0; i <= 7; i++) { if (ph && ![0, 2, 4, 7].includes(i)) continue; const t = from + i * 864e5, d = bdD(t); s += `<text x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === 7 ? "end" : "middle"}">${i === 7 ? "now" : WD[d.getUTCDay()] + " " + d.getUTCDate()}</text>`; }
   const fromA = (r, review) => (r.a ? (review ? r.a.review : r.a[Object.keys(r.a).find((k) => k !== "review")])?.w : undefined);
-  const series = [["primary", (r) => r.primary?.week ?? fromA(r, false), "--accent", "Claude primary"], ["review", (r) => r.review?.week ?? fromA(r, true), "--info", "Claude review"], ["codex", (r) => r.codex, "--warn", "Codex"]], now2 = [];
+  const series = [["primary", (r) => r.primary?.week ?? fromA(r, false), "--accent", "Claude primary"], ["review", (r) => r.review?.week ?? fromA(r, true), "--info", "Claude review"], ["codex", (r) => r.codex, "--warn", "Codex"], ["agy", (r) => r.agy, "--ok", "Antigravity"]], now2 = [];
   for (const [name, get, col, label] of series) {
     const pts = hist.map((r) => [Date.parse(r.at), get(r)]).filter(([t, v]) => v != null && t >= from);
     if (!pts.length) continue;
@@ -1374,10 +1374,14 @@ function accounts(x) {
   };
   const cxRule = S.rules?.values?.["reviewer.codex.weekCap"], cxCap = Number.isFinite(cxRule) ? cxRule : pf.codex?.weekCap ?? 60;
   if (document.activeElement?.matches?.("select") && $("accts").contains(document.activeElement)) { /* a menu is open: do not redraw under it */ } else V("accts").html = u || S.accounts?.length ? (S.accounts ?? []).map(acct).join("")
-    + (u ? (u.codex == null ? "" : (() => { const x = u.codex, out = /credits_depleted/.test(x.blocked ?? ""); return `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">reviews</span><span class="sp"></span>${dot(out ? "r" : "g")}<span class="small dim">${out ? "out of credits" : "signed in"}</span>${refreshBtn()}</div>
+    + (u ? (u.codex == null ? "" : (() => { const x = u.codex, out = /credits_depleted/.test(x.blocked ?? ""); return `<div class="card acct"><div class="row"><h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">second look</span><span class="sp"></span>${dot(out ? "r" : "g")}<span class="small dim">${out ? "out of credits" : "signed in"}</span>${refreshBtn()}</div>
       <div class="small dim">${x.plan ? esc(x.plan[0].toUpperCase() + x.plan.slice(1)) + " plan · " : ""}${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cxCap, x.weekResets)}${cxExtra(x)}
       ${hidesLimits() ? "" : `<div style="margin-top:12px">${Number.isFinite(cxRule) ? step("rule.reviewer.codex.weekCap", cxCap, 0, 100, "Weekly cap") : step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}${hidesLimits() ? '<div class="small dim" style="margin-top:12px">Choose its roles in <a href="#settings">Who does what</a>.</div>' : ""}</div>`; })())
+    + (u?.agy == null ? "" : (() => { const x = u.agy, cap = Number(S.rules?.values?.["reviewer.fallback.weekCap"] ?? 90); return `<div class="card acct"><div class="row"><h2>Antigravity</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">fallback</span><span class="sp"></span>${dot("g")}<span class="small dim">signed in</span>${refreshBtn()}</div>
+      <div class="small dim">Gemini models · ${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
+      ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cap, x.weekResets)}
+      <div class="small dim" style="margin-top:12px">Reviews only when Claude and the providers before it are full. Change it in <a href="#settings">Settings</a>.</div></div>`; })())
     + orCard(u, pf.openrouter, S.openrouter) : "")
     : `<div class="empty">No provider usage has been reported yet.</div>`;
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
@@ -1617,11 +1621,13 @@ function providerRoutingView() {
   const roleLine = Object.entries(PROVIDER_ROLES).filter(([role]) => roles[role]).map(([role, [label]]) => `${label}: ${esc(ro ? autoShort(roles[role]?.auto) : providerPickText(roles[role]?.pick))}`).join(" · ");
   V("providerSummary").html = `<div>${roleLine}${roleLine ? " · " : ""}<a href="#settings">Who does what</a></div>${decisionsBlock(data.decisions, true)}`;
   if (document.activeElement?.matches?.("select") && document.activeElement.closest("#providerSettings")) return;
-  const providers = data.providers ?? [], choices = providers.flatMap((p) => (p.models ?? []).map((m) => ({ value: `${p.id}/${m.id}`, label: `${p.label ?? p.id} · ${m.id}` })));
+  const ROLE_KINDS = { builder: ["build", "fix", "finish", "check", "held"], reviewer: ["review"], quick: ["quick"], live: ["live"] };
+  const providers = data.providers ?? [], choicesFor = (role) => providers.flatMap((p) => (p.models ?? []).filter((m) => !Array.isArray(m.kinds) || m.kinds.some((k) => (ROLE_KINDS[role] ?? []).includes(k))).map((m) => ({ value: `${p.id}/${m.id}`, label: `${p.label ?? p.id} · ${m.id}` })));
   const rows = Object.entries(PROVIDER_ROLES).map(([role, [label, help]]) => {
-    const r = roles[role] ?? {}, pick = r.pick ?? "auto", fixed = pick !== "auto", key = `route.roles.${role}`, opts = [{ value: "auto", label: "Auto (default)" }, ...choices];
+    const r = roles[role] ?? {}, pick = r.pick ?? "auto", fixed = pick !== "auto", key = `route.roles.${role}`, opts = [{ value: "auto", label: "Auto (default)" }, ...choicesFor(role)];
     if (ro) return roles[role] ? `<div class="set provider-role"><div><div class="lb2">${label}</div><div class="sub">${help}. Pitwall chooses for each job.</div>${r.auto?.why ? `<div class="sub">${esc(r.auto.why)}</div>` : ""}</div><span class="pill mute">${esc(autoShort(r.auto))}</span></div>` : "";
     if (!roles[role]) return "";
+    if (role === "reviewer" && S.reviews?.router === false) return `<div class="set provider-role"><div><div class="lb2">${label}</div><div class="sub">${help}. Reviews use the lane models in Settings, Reviewer models, and fall back in the Reviewer fallback order when Claude is full.</div></div><a class="pill mute" href="#settings">Reviewer models</a></div>`;
     if (fixed && !opts.some((o) => o.value === pick)) opts.push({ value: pick, label: `Unavailable: ${providerPickText(pick)}`, disabled: true });
     return `<div class="set provider-role"><div><label for="provider-${role}">${label}</label><div class="sub">${help}. ${fixed ? "Use this provider and model." : "Auto checks tools, model capabilities and usage limits."}</div><div class="sub" id="provider-${role}-auto" title="${esc(r.auto?.why ?? "")}">${esc(providerRoleExample(role, r, data))}</div></div><select id="provider-${role}" data-set="${key}.pick" aria-describedby="provider-${role}-auto"${providers.length ? "" : " disabled"}>${opts.map((o) => `<option value="${esc(o.value)}"${pick === o.value ? " selected" : ""}${o.disabled ? " disabled" : ""}>${esc(o.label)}</option>`).join("")}</select></div>`
       + (fixed ? `<div class="provider-fallback"><div><span>Fall back to Auto</span><div class="sub">${r.fallbackToAuto ? "On: Auto can choose another provider if this choice is unavailable." : "Off: wait if this provider or model is unavailable."}</div></div><button class="tsw" role="switch" aria-label="${label}: fall back to Auto" aria-checked="${!!r.fallbackToAuto}" data-set2="${key}.fallbackToAuto:${r.fallbackToAuto ? "off" : "on"}"><span class="knob"></span></button></div>` : "");
@@ -2742,7 +2748,7 @@ async function loadUsage(force) {
 }
 document.addEventListener("click", (ev) => { const t = ev.target.closest("[data-wiw]"); if (!t) return; ev.preventDefault(); const id = t.dataset.wiw; if (wiwOpen.has(id)) wiwOpen.delete(id); else wiwOpen.add(id); renderWiw(); });
 var usageBusy = false;
-function refreshBtn() { return `<button class="small" data-refresh-usage="1" style="margin-left:10px" ${usageBusy ? "disabled" : ""} title="Read Claude and Codex again">${usageBusy ? "Refreshing…" : "Refresh"}</button>`; }
+function refreshBtn() { return `<button class="small" data-refresh-usage="1" style="margin-left:10px" ${usageBusy ? "disabled" : ""} title="Read Claude, Codex and Antigravity again">${usageBusy ? "Refreshing…" : "Refresh"}</button>`; }
 const markRefresh = () => document.querySelectorAll("[data-refresh-usage]").forEach((b) => { b.disabled = usageBusy; b.textContent = usageBusy ? "Refreshing…" : "Refresh"; });
 document.addEventListener("click", async (ev) => {
   const t = ev.target.closest("[data-refresh-usage]"); if (!t || usageBusy) return;

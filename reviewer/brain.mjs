@@ -18,13 +18,29 @@ import { routingState } from '../core/route.mjs';
 import { setRoleSetting, resetRoleSettings } from '../core/provider-settings.mjs';
 import { activeLimit, limitCard } from "../core/ghlimit.mjs";
 import { probeCodex, readCodexStatus } from "./codexmeter.mjs";
-import { appendLog, killTree, loadConfig, now, paths, pidUp, readJson, readText, tailText, writeJsonAtomic } from "./common.mjs";
+import { readAgyCached } from "./agymeter.mjs";
+import { fallbackIds } from "./plan.mjs";
+import { providersFor } from "../core/providers.mjs";
+import { dataDir } from "../core/config.mjs";
+import { join } from "node:path";
+import { appendLog, DEFAULTS, killTree, loadConfig, now, paths, pidUp, readJson, readText, tailText, writeJsonAtomic } from "./common.mjs";
 
 const cfg = loadConfig();
 const P = paths(cfg);
 const REST = process.argv.slice(2).filter((a, i, all) => a !== "--config" && all[i - 1] !== "--config" && !/^--config=/.test(a));
 const [verb, arg, arg2] = REST;
 const control = readJson(P.control, {});
+const routeProviders = (() => { try { return providersFor(loadRouteConfig()); } catch { return []; } })();
+const modelsOf = (id) => (routeProviders.find((p) => p.id === id)?.models ?? []).filter((m) => !m.kinds || m.kinds.includes("review")).map((m) => m.id);
+const withCurrent = (list, cur) => [...new Set([...list, ...[cur].flat().filter((x) => typeof x === "string" && x)])];
+const LANES = ["words", "light", "screens", "critical"];
+const LANE_TEXT = { words: "docs-only PRs", light: "small code PRs", screens: "PRs that change screens", critical: "big or risky PRs" };
+const CLAUDE_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"];
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+const NAMES = { codex: "Codex", agy: "Antigravity" };
+const fallbackChoices = (() => { const ids = routeProviders.filter((p) => p.kind === "cli" && modelsOf(p.id).length).map((p) => p.id).filter((id) => NAMES[id]); return ids.length === 2 ? [ids.join(","), [...ids].reverse().join(","), ...ids] : ids; })();
+const nameList = (v) => String(v).split(",").map((id) => NAMES[id] ?? id).join(", then ");
+const agyCommand = routeProviders.find((p) => p.id === "agy")?.command?.[0] ?? "agy";
 const state = readJson(P.state, {});
 const say = (ok, text) => { console.log(text); process.exit(ok ? 0 : 1); };
 const saveControl = (c) => { mkdirSync(cfg.dataDir, { recursive: true }); writeJsonAtomic(P.control, c); };
@@ -48,6 +64,16 @@ const CATALOG = [
   { key: "reviewer.codex.words", section: "Reviewer second look", label: "Codex for docs-only PRs", help: "Docs and text PRs (the words lane) get a Codex second look too, under the same weekly cap.", type: "bool", default: false },
   { key: "reviewer.codex.weekCap", section: "Reviewer second look", label: "Codex weekly cap", help: "The only limit for light and screens PRs: no second look once the Codex week is this full.", type: "num", default: 60, min: 0, max: 100, unit: "%" },
   { key: "reviewer.prmap.enabled", section: "Reviewer PR map", label: "PR map from a cheap model", help: "A cheap model writes a short map of the diff in the background. Needs prmap.model and a key in the environment.", type: "bool", default: false },
+  ...LANES.map((l) => ({ key: `reviewer.claudeModel.${l}`, path: `models.${l}`, section: "Reviewer models", label: `Claude for ${LANE_TEXT[l]}`, help: `The Claude model that reviews ${LANE_TEXT[l]} (the ${l} lane).`, type: "choice", dropdown: true, choices: withCurrent(CLAUDE_MODELS, [cfg.models?.[l], DEFAULTS.models[l]]), default: DEFAULTS.models[l] })),
+  { key: "reviewer.effort", section: "Reviewer models", label: "Claude effort", help: "How hard Claude thinks on each review. Empty uses the model's own default.", type: "choice", dropdown: true, choices: withCurrent(["", ...EFFORTS], cfg.effort), choiceLabels: { "": "Model default" }, default: DEFAULTS.effort },
+  ...(modelsOf("codex").length ? LANES.flatMap((l) => [
+    { key: `reviewer.codex.laneModel.${l}`, path: `codex.models.${l}`, section: "Reviewer models", label: `Codex for ${LANE_TEXT[l]}`, help: `The Codex model for the second look, and for a fallback review, on ${LANE_TEXT[l]}.`, type: "choice", dropdown: true, choices: withCurrent(modelsOf("codex"), cfg.codex?.models?.[l]), default: "" },
+    { key: `reviewer.codex.laneEffort.${l}`, path: `codex.efforts.${l}`, section: "Reviewer models", label: `Codex effort for ${LANE_TEXT[l]}`, help: `How hard Codex thinks on ${LANE_TEXT[l]}.`, type: "choice", dropdown: true, choices: withCurrent(["low", "medium", "high", "xhigh"], cfg.codex?.efforts?.[l]), default: "" },
+  ]) : []),
+  ...(fallbackChoices.length ? [{ key: "reviewer.fallback.order", path: "fallback.providers", list: true, section: "Reviewer fallback", label: "Fallback order", help: "Who reviews when Claude is full, tried in this order. Each must have room.", type: "choice", dropdown: true, choices: withCurrent(fallbackChoices, fallbackIds(cfg.fallback).join(",")), choiceLabels: Object.fromEntries(withCurrent(fallbackChoices, fallbackIds(cfg.fallback).join(",")).map((c) => [c, nameList(c)])), default: "codex" }] : []),
+  ...(modelsOf("agy").length ? ["words", "light", "critical"].map((l) => ({ key: `reviewer.fallback.agyModel.${l}`, path: `fallback.models.agy.${l}`, section: "Reviewer fallback", label: `Antigravity for ${LANE_TEXT[l]}`, help: `The Antigravity model when it reviews ${LANE_TEXT[l]}. Screens PRs never go to it.`, type: "choice", dropdown: true, choices: withCurrent(modelsOf("agy"), cfg.fallback?.models?.agy?.[l]), default: "" })) : []),
+  { key: "reviewer.fallback.weekCap", section: "Reviewer fallback", label: "Fallback weekly cap", help: "A fallback provider is skipped once its week is this full.", type: "num", default: 90, min: 1, max: 100, unit: "%" },
+  { key: "reviewer.fallback.approve", section: "Reviewer fallback", label: "Fallback reviews can approve", help: "Off: a fallback review is always posted as a comment, because no second model checks it. On: it can approve like a Claude review.", type: "bool", default: false },
   { key: "reviewer.prmap.weekCapUsd", section: "Reviewer PR map", label: "PR map weekly cap", help: "No new map once this much was spent in the last 7 days.", type: "num", default: 1, min: 0, max: 100, unit: "USD" },
 ];
 
@@ -57,10 +83,11 @@ function setRule(key, raw) {
   if (!r) say(false, `${key} is not a setting of this brain`);
   let v;
   if (r.type === "bool") { if (!/^(true|false)$/.test(raw)) say(false, `${k} is On or Off`); v = raw === "true"; }
+  else if (r.type === "choice") { v = String(raw ?? ""); if (!r.choices.includes(v)) say(false, `${k} is one of ${r.choices.join(", ")}`); if (r.list) v = v.split(","); }
   else { v = Number(raw); if (!Number.isFinite(v) || v < r.min || v > r.max) say(false, `${k} is a number from ${r.min} to ${r.max}`); }
   const saved = readJson(P.settings, {});
   let o = saved;
-  const parts = k.replace(/^reviewer\./, "").split(".");
+  const parts = (r.path ?? k.replace(/^reviewer\./, "")).split(".");
   parts.slice(0, -1).forEach((p) => { o = o[p] = typeof o[p] === "object" && o[p] ? o[p] : {}; });
   o[parts.at(-1)] = v;
   mkdirSync(cfg.dataDir, { recursive: true });
@@ -76,7 +103,7 @@ function resetRules() {
   const saved = readJson(P.settings, {});
   const gone = [];
   for (const r of CATALOG) {
-    const parts = r.key.replace(/^reviewer./, "").split(".");
+    const parts = (r.path ?? r.key.replace(/^reviewer./, "")).split(".");
     const holder = parts.slice(0, -1).reduce((o, p) => (o && typeof o[p] === "object" ? o[p] : null), saved);
     if (holder && parts.at(-1) in holder) { delete holder[parts.at(-1)]; gone.push(r.label); }
   }
@@ -87,6 +114,20 @@ function resetRules() {
   writeJsonAtomic(P.settings, saved);
   appendLog(cfg, `panel: defaults (${gone.length} back to default, copy in ${back})`);
   say(true, `${gone.length} reviewer setting${gone.length === 1 ? "" : "s"} back to default: ${gone.join(", ")}.`);
+}
+
+function writeMeters() {
+  const codexStatus = cfg.codex?.enabled || fallbackIds(cfg.fallback).includes("codex") ? readCodexStatus() : null;
+  const agyStatus = modelsOf("agy").length ? readAgyCached({ command: agyCommand, file: join(cfg.dataDir, "agy-usage.json") }) : null;
+  const t = new Date().toISOString();
+  for (const [id, st] of [["codex", codexStatus], ["agy", agyStatus]]) {
+    if (!st) continue;
+    const file = join(dataDir(), "meters", `${id}.json`), body = { fiveHour: st.five ?? null, week: st.week ?? null, fiveResets: st.fiveResets ?? null, weekResets: st.weekResets ?? null };
+    const old = readJson(file, null);
+    if (old && Date.now() - Date.parse(old.at) < 5 * 60_000 && JSON.stringify({ ...old, at: undefined }) === JSON.stringify({ ...body, at: undefined })) continue;
+    try { mkdirSync(join(dataDir(), "meters"), { recursive: true }); writeJsonAtomic(file, { at: t, ...body }); } catch {}
+  }
+  return { codexStatus, agyStatus };
 }
 
 // ---- verbs ---------------------------------------------------------------------------------------------------------------
@@ -137,10 +178,15 @@ if (verb && verb !== "--json") {
   if (verb === "set") setRule(arg, arg2 ?? "");
   if (verb === "defaults") resetRules();
   if (verb === "meter") {
-    if (!cfg.codex?.enabled) say(true, "Codex is off.");
-    const r = probeCodex({ command: cfg.codex.command || "codex", model: cfg.codex.models?.light || cfg.codex.model });
-    const s = readCodexStatus();
-    say(true, r.ok ? "Codex read." : `Codex could not be read: ${String(r.why).slice(0, 160)}${s?.at ? `; last reading ${s.at}` : ""}.`);
+    const parts = [];
+    if (cfg.codex?.enabled || fallbackIds(cfg.fallback).includes("codex")) {
+      const r = probeCodex({ command: cfg.codex.command || "codex", model: cfg.codex.models?.light || cfg.codex.model });
+      const s = readCodexStatus();
+      parts.push(r.ok ? "Codex read." : `Codex could not be read: ${String(r.why).slice(0, 160)}${s?.at ? `; last reading ${s.at}` : ""}.`);
+    }
+    if (modelsOf("agy").length) parts.push(readAgyCached({ command: agyCommand, file: join(cfg.dataDir, "agy-usage.json"), force: true }) ? "Antigravity read." : "Antigravity could not be read.");
+    writeMeters();
+    say(true, parts.join(" ") || "No other provider to read.");
   }
   say(false, `${verb} is not supported by this brain`);
 }
@@ -218,14 +264,15 @@ const upNextReview = [...picks.map(pickRow), ...queued.filter((r) => !picks.incl
 const headline = [running.length ? `Reviewing ${running.length} PR${running.length === 1 ? "" : "s"}` : "", ended.length ? `${ended.length} ${ended.every((j) => j.ok) ? endStep({ ok: true }) : ended.some((j) => j.ok) ? "ended, recorded on the next tick" : endStep({ ok: false })}` : "", queued.length ? `${queued.length} waiting${running.length || ended.length ? "" : " to start"}` : ""].filter(Boolean).join(" · ") || "Nothing to review";
 const posted = history.filter((h) => h.posted === true);
 const saved = history.filter((h) => h.posted !== true);
-const values = Object.fromEntries(CATALOG.map((r) => [r.key, r.key.replace(/^reviewer\./, "").split(".").reduce((o, p) => o?.[p], cfg)]).filter(([, v]) => v !== undefined));
+const values = Object.fromEntries(CATALOG.map((r) => { const v = (r.path ?? r.key.replace(/^reviewer\./, "")).split(".").reduce((o, p) => o?.[p], cfg); return [r.key, Array.isArray(v) ? v.join(",") : v]; }).filter(([, v]) => v !== undefined));
 
-const codexStatus = cfg.codex?.enabled ? readCodexStatus() : null;
+const { codexStatus, agyStatus } = writeMeters();
 const out = {
-  ...(codexStatus ? { usage: { codex: codexStatus } } : {}),
+  ...(codexStatus || agyStatus ? { usage: { ...(codexStatus ? { codex: codexStatus } : {}), ...(agyStatus ? { agy: agyStatus } : {}) } } : {}),
   ...(cfg.router ? { providerRouting: routingState({ usage: { ...readCache(), providerPauses: state.providerPauses } }) } : {}),
   control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {
+    router: !!cfg.router,
     headline: ctl !== "on" ? `Reviewer ${ctl}` : headline,
     checkedMin, held: 0,
     saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, event: "SAVED", saved: true, posted: false })),

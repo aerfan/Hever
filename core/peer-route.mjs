@@ -209,7 +209,7 @@ export function peerRoute(job, { config, usage, now, history = [], running = 0 }
 export const ROLE_JOBS = { builder: { kind: 'build', size: 'light' }, reviewer: { kind: 'review', size: 'screens' }, quick: { kind: 'quick', task: 'summarize-counts', source: 'synthetic', counts: { passed: 4, failed: 1, pending: 0 } }, live: { kind: 'live' } };
 export function peerState(config, usage, now, history, route) {
   const rows = providerRooms(config, usage, now, history);
-  return { providers: rows.map(({ p, summary }) => ({ id: p.id, label: p.label, kind: p.kind, models: p.models.map(({ id, tier }) => ({ id, tier })), tools: p.tools, room: summary })),
+  return { providers: rows.map(({ p, summary }) => ({ id: p.id, label: p.label, kind: p.kind, models: p.models.map(({ id, tier, kinds }) => ({ id, tier, ...(kinds ? { kinds } : {}) })), tools: p.tools, room: summary })),
     roles: Object.fromEntries(ROLES.map((role) => {
       const pick = rolePick(config, role), auto = route(ROLE_JOBS[role], { config: { ...config, roles: { ...config.roles, [role]: 'auto' } }, usage, now, history });
       const { provider, model, builder, account, role: autoRole, kind, size, rung, hold, why, waitUntil, pace } = auto;

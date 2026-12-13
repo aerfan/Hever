@@ -98,7 +98,7 @@ check("28b invalid second look meter fails closed without blocking the primary",
   check("29j the old single provider setting still works", fallbackIds({ provider: "codex" }).join() === "codex" && fallbackIds({ providers: ["codex", "agy"] }).join() === "codex,agy"); }
 { const now = Date.parse("2026-12-13T17:00:00Z"), u = (f, w) => JSON.stringify({ command: { data: { groups: [{ buckets: [{ window: "weekly", remaining_fraction: w, reset_time: "2026-12-15T18:46:06Z" }, { window: "5h", remaining_fraction: f, reset_time: "2026-12-13T22:00:00Z" }] }] } } });
   const a = parseAgyUsage(u(0.25, 0.9), now);
-  check("29k the Antigravity usage reading becomes used shares", Math.round(a.five * 100) === 75 && Math.round(a.week * 100) === 10 && parseAgyUsage("not json", now) === null && parseAgyUsage(u(0.5, 0.5), Date.parse("2026-12-14T00:00:00Z")).five === 0); }
+  check("29k the Antigravity usage reading becomes used shares", Math.round(a.five * 100) === 75 && Math.round(a.week * 100) === 10 && parseAgyUsage("not json", now) === null && parseAgyUsage(u(0.5, 0.5), Date.parse("2026-12-14T00:00:00Z")).five === 0 && parseAgyUsage(JSON.stringify({ command: { data: { groups: [{ buckets: [{ window: "weekly", remaining_fraction: 0.8 }] }] } } }), now).five === 0); }
 check("29 words get no look by default", !cx("words", 0).use);
 check("29a the docs-only switch gives words a look under the cap only", cx("words", 30, { words: true }).use && !cx("words", 60, { words: true }).use && !cx("words", 30, { words: "yes" }).use);
 check("30 an unreadable Codex week gives no second look outside critical", !cx("light", null).use && /could not be read/.test(cx("light", null).why));
