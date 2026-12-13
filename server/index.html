@@ -798,6 +798,41 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 .wlog{margin:0 0 10px 62px;max-height:320px;overflow:auto;background:var(--raise);border-radius:8px;padding:10px 12px;font-size:12px;white-space:pre-wrap}
 @media (max-width:820px){.fchip2 select{min-height:0}.fchip2{height:34px}.wfilters .sp{display:none}
   .wrow{grid-template-columns:24px minmax(0,1fr) 36px;row-gap:4px}.wrow .wic{display:none}.wrow .wexp{grid-row:1}.wrow .wmain{grid-column:2;grid-row:1}.wrow .pill{grid-column:2;grid-row:2;justify-self:start}.wrow .wmore{grid-column:3;grid-row:1 / span 2}.wmore>summary{min-height:36px;width:36px}.wlog{margin-left:0}}
+
+:root{--ring:oklch(0.556 0 0)}
+button,.btn{height:32px;min-height:32px;padding:0 12px;border-radius:8px;font:500 13px var(--sans);gap:6px;line-height:1;white-space:nowrap;box-shadow:0 1px 2px oklch(0 0 0 / .06);transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+button.small,.btn.small{height:28px;min-height:28px;padding:0 10px;border-radius:7px;font-size:12.5px}
+button.ghost{background:transparent;border-color:transparent;box-shadow:none}button.ghost:hover{background:var(--raise)}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{border-radius:8px;border:1px solid var(--line);background:transparent;font-size:13px;box-shadow:0 1px 2px oklch(0 0 0 / .06);transition:border-color .15s,box-shadow .15s}
+input:not([type=range]):not([type=checkbox]),select{height:32px;min-height:32px;padding:0 10px}
+:root:not([data-theme=light]) input:not([type=range]),:root:not([data-theme=light]) select{background:oklch(1 0 0 / .03)}
+select{-webkit-appearance:none;appearance:none;padding-right:28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;background-size:14px}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px oklch(0.556 0 0 / .35)}
+button.tsw{width:32px;height:18px;min-height:18px;padding:0;border-radius:99px;border:1px solid transparent;background:var(--line);box-shadow:0 1px 2px oklch(0 0 0 / .08);position:relative;flex:none}
+button.tsw .knob{top:1px;left:1px;width:14px;height:14px;background:var(--fg);box-shadow:0 1px 2px oklch(0 0 0 / .25)}
+button.tsw[aria-checked=true]{background:var(--accent);border-color:transparent}
+button.tsw[aria-checked=true] .knob{transform:translateX(14px);background:oklch(1 0 0)}
+button.tsw::after{content:"";position:absolute;inset:-10px}
+.pill,.badge{border-radius:6px;padding:1px 7px;font:500 12px/1.5 var(--sans)}
+.seg{border-radius:10px;padding:3px;gap:2px}
+.seg button,.wtabs a{height:28px;min-height:28px;border-radius:7px!important;padding:0 12px;font-size:13px}
+.card{border-radius:14px;padding:22px 24px}
+.mcard{border-radius:12px;padding:14px 16px}
+#toast{top:auto;bottom:24px;right:24px;width:356px;max-width:calc(100vw - 24px);padding:14px 36px 14px 14px;gap:10px;border-radius:10px;font-size:13px;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 12px oklch(0 0 0 / .18),0 1px 3px oklch(0 0 0 / .1);animation:tin .22s var(--ease)}
+@keyframes tin{from{transform:translateY(12px);opacity:0}}
+#toast.ok,#toast.bad{border-color:var(--line)}
+#toast .tico{font-size:16px;margin-top:1px}
+#toast .tbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:0;white-space:normal}
+#toast .tbody b{font-weight:600;color:var(--fg)}#toast .tbody span{color:var(--dim);font-weight:400}
+#toast #toastUndo{align-self:center;height:26px;min-height:26px;padding:0 10px;background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#toast .x{position:absolute;top:8px;right:8px;width:22px;height:22px;min-height:22px;padding:0;border:0;background:transparent;color:var(--dim)}#toast .x:hover{color:var(--fg);background:var(--raise)}
+@media (max-width:820px){
+  button,.btn,input:not([type=range]):not([type=checkbox]),select{height:36px;min-height:36px}
+  button.small,.btn.small,button.fchip{height:32px;min-height:32px}
+  button.tsw{width:32px;height:18px;min-height:18px}button.tsw .knob{width:14px;height:14px}button.tsw[aria-checked=true] .knob{transform:translateX(14px)}
+  #toast{top:auto;bottom:calc(84px + env(safe-area-inset-bottom));right:12px;left:12px;width:auto}
+}
 </style>
 </head>
 <body class="loading">
@@ -1127,7 +1162,8 @@ function toast(t, kind = "", undo = null) {
   e.className = kind; $("toastLive").setAttribute("aria-live", kind === "bad" ? "assertive" : "polite"); $("toastLive").textContent = "";
   setTimeout(() => { $("toastLive").textContent = t; }, 30); // an always-present live region: the text is announced when it changes
   const ic = kind === "ok" ? "check-circle" : kind === "bad" ? "warning-circle" : "info";
-  e.innerHTML = `<i class="ph ph-${ic} tico" aria-hidden="true"></i><span>${esc(t)}</span>${undo ? '<button class="small" id="toastUndo">Undo</button>' : ""}<button class="small x" id="toastX" aria-label="Dismiss"><i class="ph ph-x" aria-hidden="true"></i></button>`;
+  const m = /^([^:\n]{2,32}):\s+([\s\S]+)$/.exec(String(t));
+  e.innerHTML = `<i class="ph ph-${ic} tico" aria-hidden="true"></i><span class="tbody">${m ? `<b>${esc(m[1])}</b><span>${esc(m[2])}</span>` : `<b>${esc(t)}</b>`}</span>${undo ? '<button class="small" id="toastUndo">Undo</button>' : ""}<button class="small x" id="toastX" aria-label="Dismiss"><i class="ph ph-x" aria-hidden="true"></i></button>`;
   e.hidden = false;
   $("toastX").onclick = () => { e.hidden = true; };
   if (undo) $("toastUndo").onclick = () => { e.hidden = true; undo(); };
@@ -1951,13 +1987,14 @@ function settings() {
   const revSub = (c) => `When using Claude: ${Cap(floor(cap("opus", c)))} for code, ${Cap(cap("sonnet", c))} for text.`;
   const critSub = (c) => `When using Claude: ${Cap(floor(cap("fable", c)))} for critical and design reviews.`;
   V("settings").html = hidesLimits()
-    ? `<div class="sh"><h2>Jobs at once</h2></div>` + sel("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once")
+    ? (has("review.slots") ? `<div class="sh"><h2>Jobs at once</h2></div>` + sel("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once") : "")
     : `<div class="sh"><h2>Models and simultaneous jobs</h2>${qh("settings", "Settings")}<span class="note">Choose limits for each type of work.</span></div>`
-    + sel("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once")
+    + row("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once")
     + sel("review.model", M, "Claude limit for reviews", revSub(rs["review.model"]))
     + sel("review.criticalModel", M, "Claude limit for critical reviews", critSub(rs["review.criticalModel"]))
     + sel("builder.model", M, "Claude for builds and fixes", "Used for building issues and fixing review threads")
     + sel("builder.mergeModel", M, "Claude for merges", "Used for merge jobs");
+  $("settings").hidden = !$("settings").innerHTML.trim();
   const ph = S.phone ?? {};
   V("where").html = (isLocal() && !S.demo ? `<div class="set"><div>Setup<div class="sub">Repos and automation</div></div><a class="btn" href="#setup">Open setup</a></div>` : "") + `<div class="set"><div>On this PC<div class="sub">http://127.0.0.1:${esc(S.extra?.port ?? 47800)}</div></div><span class="pill ok">on</span></div>`
     + `<div class="set"><div>On your phone (Tailscale, your devices only)<div class="sub">${esc(ph.url ?? "not listening")}${ph.why ? " · " + esc(ph.why) : ""}</div></div><span class="pill ${ph.state === "ok" ? "ok" : ph.state === "fallback" ? "warn" : "bad"}">${esc(ph.state ?? "?")}</span></div>`;
@@ -2048,7 +2085,7 @@ function agentsPage() {
   }).join("");
   const has = (k) => !!ruleByKey(k);
   V("modelsR").html = `<div class="mtop"><span class="dim">Claude effort</span>${ruleSelect("reviewer.effort", "Claude effort")}</div><div class="tablewrap"><table class="mtable"><thead><tr><th>PR type</th><th>Claude</th><th>Codex</th><th>Codex effort</th><th>Antigravity</th></tr></thead><tbody>${LANES.map(([l, name]) => `<tr><th scope="row">${name}</th><td>${ruleSelect("reviewer.claudeModel." + l, "Claude for " + name)}</td><td>${ruleSelect("reviewer.codex.laneModel." + l, "Codex for " + name)}</td><td>${ruleSelect("reviewer.codex.laneEffort." + l, "Codex effort for " + name)}</td><td>${has("reviewer.fallback.agyModel." + l) ? ruleSelect("reviewer.fallback.agyModel." + l, "Antigravity for " + name) : '<span class="dim">–</span>'}</td></tr>`).join("")}</tbody></table></div>`;
-  agentRules("rulesR", [["Reviewer caps", "Volume and time", "How much it runs, and for how long."], ["Reviewer lanes", "PR sizes", "How PRs are sorted by size."]]);
+  agentRules("rulesR", [["Reviewer caps", "Volume and time", "How much it runs, and for how long.", ["reviewer.maxParallel"]], ["Reviewer lanes", "PR sizes", "How PRs are sorted by size."]]);
   const shown = new Set([...FEATURES.flatMap((f) => [f[1], ...f[5]]), "reviewer.effort", ...LANES.flatMap(([l]) => ["reviewer.claudeModel." + l, "reviewer.codex.laneModel." + l, "reviewer.codex.laneEffort." + l, "reviewer.fallback.agyModel." + l])]);
   const placed = new Set(["Reviewer caps", "Reviewer lanes", ...USAGE_SECS.map((x) => x[0])]);
   const left = (S.rules.catalog ?? []).filter((r) => r.key && !r.key.startsWith("builder.") && !shown.has(r.key) && !placed.has(secName(r)) && !isDep(r) && ruleVis(r));
