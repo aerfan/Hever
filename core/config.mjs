@@ -64,6 +64,7 @@ export function loadRouteConfig(file) {
   delete c.autoDir;
   managed(c, f, raw);
   c.roles = { ...c.roles, ...readRoleSettings(c) };
+  try { const o = JSON.parse(readFileSync(join(dataDir(), "route-caps.json"), "utf8")); for (const k of ["fiveHour", "week"]) if (Number.isFinite(o?.[k]) && o[k] >= 1 && o[k] <= 100) c.caps = { ...c.caps, [k]: o[k] }; } catch {}
   return c;
 }
 

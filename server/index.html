@@ -795,7 +795,8 @@ const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","
 // Times are shown in the configured zone (a fixed offset), by hand so they never depend on this PC's zone.
 const bdD = (x) => { const ms = typeof x === "number" ? x : Date.parse(x); return ms ? new Date(ms + (Number(UI.tzOffsetHours) || 0) * 3600e3) : null; };
 const dayKey = (x) => bdD(x)?.toISOString().slice(0, 10);
-const hm = (x) => { const d = bdD(x); if (!d) return "?"; const h = d.getUTCHours(), m = pad(d.getUTCMinutes()); return UI.hour12 === true ? `${h % 12 || 12}:${m} ${h < 12 ? "AM" : "PM"}` : `${pad(h)}:${m}`; };
+const clock12 = () => { let v = null; try { v = localStorage.getItem("pitwall-clock"); } catch {} return v ? v === "12" : UI.hour12 === true; };
+const hm = (x) => { const d = bdD(x); if (!d) return "?"; const h = d.getUTCHours(), m = pad(d.getUTCMinutes()); return clock12() ? `${h % 12 || 12}:${m} ${h < 12 ? "AM" : "PM"}` : `${pad(h)}:${m}`; };
 function when(x) { // "today 15:47", "yesterday 19:14", "25 Nov 17:31"
   const d = bdD(x); if (!d) return "?";
   const k = dayKey(x), t = dayKey(Date.now()), y = dayKey(Date.now() - 864e5);
@@ -1378,7 +1379,7 @@ function accounts(x) {
       <div class="small dim">${x.plan ? esc(x.plan[0].toUpperCase() + x.plan.slice(1)) + " plan · " : ""}${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cxCap, x.weekResets)}${cxExtra(x)}
       ${hidesLimits() ? "" : `<div style="margin-top:12px">${Number.isFinite(cxRule) ? step("rule.reviewer.codex.weekCap", cxCap, 0, 100, "Weekly cap") : step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}${hidesLimits() ? '<div class="small dim" style="margin-top:12px">Choose its roles in <a href="#settings">Who does what</a>.</div>' : ""}</div>`; })())
-    + (u?.agy == null ? "" : (() => { const x = u.agy, cap = Number(S.rules?.values?.["reviewer.fallback.weekCap"] ?? 90); return `<div class="card acct"><div class="row"><h2>Antigravity</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">fallback</span><span class="sp"></span>${dot("g")}<span class="small dim">signed in</span>${refreshBtn()}</div>
+    + (u?.agy == null ? "" : (() => { const x = u.agy, cap = Number(S.rules?.values?.["reviewer.fallback.agyWeekCap"] ?? S.rules?.values?.["reviewer.fallback.weekCap"] ?? 90); return `<div class="card acct"><div class="row"><h2>Antigravity</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">fallback</span><span class="sp"></span>${dot("g")}<span class="small dim">signed in</span>${refreshBtn()}</div>
       <div class="small dim">Gemini models · ${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cap, x.weekResets)}
       <div class="small dim" style="margin-top:12px">Reviews only when Claude and the providers before it are full. Change it in <a href="#settings">Settings</a>.</div></div>`; })())
@@ -1565,7 +1566,7 @@ function lookBtn() {
 }
 function lookCard() {
   const cur = document.documentElement.dataset.theme || "dark";
-  V("look").html = `<div class="sh"><h2>Look</h2><span class="note">this browser only</span></div><div class="tg" style="border-top:0;padding-top:4px"><div><div class="lb2">Colours</div><div class="sub">Dark is easy on the eyes at night. Light is easier to read in a bright room.</div></div><div class="ctl"><span class="seg" role="radiogroup" aria-label="Colours">${Object.entries(THEMES).map(([k, l]) => `<button class="${cur === k ? "sel" : ""}" role="radio" aria-checked="${cur === k}" data-theme-set="${k}">${l}</button>`).join("")}</span></div></div>`;
+  V("look").html = `<div class="sh"><h2>Look</h2><span class="note">this browser only</span></div><div class="tg" style="border-top:0;padding-top:4px"><div><div class="lb2">Colours</div><div class="sub">Dark is easy on the eyes at night. Light is easier to read in a bright room.</div></div><div class="ctl"><span class="seg" role="radiogroup" aria-label="Colours">${Object.entries(THEMES).map(([k, l]) => `<button class="${cur === k ? "sel" : ""}" role="radio" aria-checked="${cur === k}" data-theme-set="${k}">${l}</button>`).join("")}</span></div></div><div class="tg"><div><div class="lb2">Clock</div><div class="sub">How times are shown, like 10:47 PM or 22:47.</div></div><div class="ctl"><span class="seg" role="radiogroup" aria-label="Clock">${[["12", "12 hour"], ["24", "24 hour"]].map(([k, l]) => `<button class="${clock12() === (k === "12") ? "sel" : ""}" role="radio" aria-checked="${clock12() === (k === "12")}" data-clock-set="${k}">${l}</button>`).join("")}</span></div></div>`;
 }
 // Provider routing: role choices and public inventory from the brain; executable configuration never reaches the page.
 const PROVIDER_ROLES = { builder: ["Builder", "Builds and fixes"], reviewer: ["Reviewer", "PR reviews"], quick: ["Quick", "Short tasks"], live: ["Live", "Interactive sessions"] };
@@ -2379,7 +2380,8 @@ document.addEventListener("toggle", (ev) => { if (ev.target.matches?.("details.a
 document.addEventListener("click", (ev) => {
   const sub = ev.target.closest(".tg .sub.long"); if (sub) { const o = sub.classList.toggle("open"); sub.setAttribute("aria-expanded", String(o)); if (o) subOpen.add(sub.dataset.k); else subOpen.delete(sub.dataset.k); return; }
   if (ev.target.closest("[data-theme-cycle]")) { const order = ["dark", "light", "auto"], cur = document.documentElement.dataset.theme || "dark"; return setTheme(order[(order.indexOf(cur) + 1) % 3]); }
-  const t = ev.target.closest("[data-sview],[data-sreset],[data-theme-set]"); if (!t) return;
+  const t = ev.target.closest("[data-sview],[data-sreset],[data-theme-set],[data-clock-set]"); if (!t) return;
+  if (t.dataset.clockSet) { try { localStorage.setItem("pitwall-clock", t.dataset.clockSet); } catch {} lookCard(); render(); return; }
   if (t.dataset.sview) { setView = t.dataset.sview; return rulesPage(); }
   if (t.dataset.sreset) return resetAll();
   if (t.dataset.themeSet) return setTheme(t.dataset.themeSet);

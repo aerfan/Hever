@@ -61,7 +61,7 @@ const CATALOG = [
   { key: "reviewer.triage.hugeLines", section: "Reviewer lanes", label: "Huge from this many lines", help: "A PR this big is reviewed on its riskiest files only.", type: "num", default: 2000, min: 100, max: 100000, unit: "lines" },
   { key: "reviewer.codex.enabled", section: "Reviewer second look", label: "Codex second look", help: "A second model reads light and screens PRs while the Codex week is under the cap, and always reads critical ones.", type: "bool", default: false },
   { key: "reviewer.codex.words", section: "Reviewer second look", label: "Codex for docs-only PRs", help: "Docs and text PRs (the words lane) get a Codex second look too, under the same weekly cap.", type: "bool", default: false },
-  { key: "reviewer.codex.weekCap", section: "Reviewer second look", label: "Codex weekly cap", help: "The only limit for light and screens PRs: no second look once the Codex week is this full.", type: "num", default: 60, min: 0, max: 100, unit: "%" },
+  { key: "reviewer.codex.weekCap", section: "Codex limits", label: "Codex weekly cap for second looks", help: "No second look on small code, screens or docs PRs once the Codex week is this full. Big or risky PRs still get one.", type: "num", default: 60, min: 0, max: 100, unit: "%" },
   { key: "reviewer.prmap.enabled", section: "Reviewer PR map", label: "PR map from a cheap model", help: "A cheap model writes a short map of the diff in the background. Needs prmap.model and a key in the environment.", type: "bool", default: false },
   ...LANES.map((l) => ({ key: `reviewer.claudeModel.${l}`, path: `models.${l}`, section: "Reviewer models", label: `Claude for ${LANE_TEXT[l]}`, help: `The Claude model that reviews ${LANE_TEXT[l]} (the ${l} lane).`, type: "choice", dropdown: true, choices: withCurrent(CLAUDE_MODELS, [cfg.models?.[l], DEFAULTS.models[l]]), default: DEFAULTS.models[l] })),
   { key: "reviewer.effort", section: "Reviewer models", label: "Claude effort", help: "How hard Claude thinks on each review. Empty uses the model's own default.", type: "choice", dropdown: true, choices: withCurrent(["", ...EFFORTS], cfg.effort), choiceLabels: { "": "Model default" }, default: DEFAULTS.effort },
@@ -72,10 +72,25 @@ const CATALOG = [
   { key: "reviewer.fallback.enabled", section: "Reviewer fallback", label: "Fall back when Claude is full", help: "When Claude is over the reviewer's weekly cap or its 5 h is nearly full, the review runs on the fallback provider (Codex by default, read-only) instead of waiting. Fallback reviews are posted as comments.", type: "bool", default: false },
   ...(fallbackChoices.length ? [{ key: "reviewer.fallback.order", path: "fallback.providers", list: true, section: "Reviewer fallback", label: "Fallback order", help: "Who reviews when Claude is full, tried in this order. Each must have room.", type: "choice", dropdown: true, choices: withCurrent(fallbackChoices, fallbackIds(cfg.fallback).join(",")), choiceLabels: Object.fromEntries(withCurrent(fallbackChoices, fallbackIds(cfg.fallback).join(",")).map((c) => [c, nameList(c)])), default: "codex" }] : []),
   ...(modelsOf("agy").length ? ["words", "light", "critical"].map((l) => ({ key: `reviewer.fallback.agyModel.${l}`, path: `fallback.models.agy.${l}`, section: "Reviewer fallback", label: `Antigravity for ${LANE_TEXT[l]}`, help: `The Antigravity model when it reviews ${LANE_TEXT[l]}. Screens PRs never go to it.`, type: "choice", dropdown: true, choices: withCurrent(["", ...modelsOf("agy")], cfg.fallback?.models?.agy?.[l]), choiceLabels: { "": "First listed model" }, default: "" })) : []),
-  { key: "reviewer.fallback.weekCap", section: "Reviewer fallback", label: "Fallback weekly cap", help: "A fallback provider is skipped once its week is this full.", type: "num", default: 90, min: 1, max: 100, unit: "%" },
+  ...(modelsOf("agy").length ? [{ key: "reviewer.fallback.agyWeekCap", path: "fallback.caps.agy.weekCap", section: "Antigravity limits", label: "Antigravity weekly cap", help: "Antigravity takes no fallback review once its week is this full.", type: "num", default: 90, min: 1, max: 100, unit: "%" }] : []),
   { key: "reviewer.fallback.approve", section: "Reviewer fallback", label: "Fallback reviews can approve", help: "Off: a fallback review is always posted as a comment, because no second model checks it. On: it can approve like a Claude review.", type: "bool", default: false },
-  { key: "reviewer.prmap.weekCapUsd", section: "Reviewer PR map", label: "PR map weekly cap", help: "No new map once this much was spent in the last 7 days.", type: "num", default: 1, min: 0, max: 100, unit: "USD" },
+  { key: "reviewer.caps.weekPct", section: "Claude limits", label: "Claude weekly cap for reviews", help: "No new Claude review once the Claude week is this full. With fallback on, the review goes to the fallback instead.", type: "num", default: DEFAULTS.caps.weekPct, min: 1, max: 100, unit: "%" },
+  { key: "reviewer.caps.startsPer24h", section: "Reviewer caps", label: "Reviews started in 24 hours", help: "No new review once this many started in the last 24 hours.", type: "num", default: DEFAULTS.caps.startsPer24h, min: 1, max: 500, unit: "reviews" },
+  ...LANES.map((l) => ({ key: `reviewer.caps.minutes.${l}`, section: "Reviewer caps", label: `Time cap for ${LANE_TEXT[l]}`, help: `A review of ${LANE_TEXT[l]} is stopped after this long.`, type: "num", default: DEFAULTS.caps.minutes[l], min: 2, max: 180, unit: "min" })),
+  { key: "reviewer.codex.secondLanes", path: "codex.lanes", list: true, section: "Reviewer second look", label: "Codex second look on", help: "Which lanes get a Codex second look under the weekly cap. Big or risky PRs always get one, and docs-only PRs have their own switch.", type: "choice", dropdown: true, choices: withCurrent(["light,screens", "light", "screens", ""], (cfg.codex?.lanes ?? []).join(",")), choiceLabels: { "light,screens": "Small code and screens PRs", light: "Small code PRs only", screens: "Screens PRs only", "": "Big or risky PRs only" }, default: DEFAULTS.codex.lanes.join(",") },
+  { key: "reviewer.codex.effort", section: "Reviewer second look", label: "Codex default effort", help: "How hard Codex thinks when a lane has no effort of its own.", type: "choice", dropdown: true, choices: withCurrent(["low", "medium", "high", "xhigh"], cfg.codex?.effort), default: DEFAULTS.codex.effort },
+  { key: "reviewer.fallback.claudeFivePct", section: "Claude limits", label: "Fall back when Claude 5 h reaches", help: "The fallback also starts when Claude's 5 hour limit is this full, so reviews don't fail at the limit.", type: "num", default: 95, min: 50, max: 100, unit: "%" },
+  ...(modelsOf("agy").length ? [{ key: "reviewer.fallback.agyFivePct", path: "fallback.caps.agy.fivePct", section: "Antigravity limits", label: "Antigravity 5 h cap", help: "Antigravity takes no fallback review once its 5 hour limit is this full.", type: "num", default: 95, min: 1, max: 100, unit: "%" }] : []),
+  { key: "reviewer.claudeBuildFive", routeCap: "fiveHour", section: "Claude limits", label: "Claude 5 h cap for builds", help: "The builder starts no new job on Claude once its 5 hour limit is this full.", type: "num", default: 90, min: 1, max: 100, unit: "%" },
+  { key: "reviewer.claudeBuildWeek", routeCap: "week", section: "Claude limits", label: "Claude weekly cap for builds", help: "The builder starts no new job on Claude once its week is this full.", type: "num", default: 95, min: 1, max: 100, unit: "%" },
+  ...(modelsOf("codex").length ? [
+    { key: "reviewer.fallback.codexWeekCap", path: "fallback.caps.codex.weekCap", section: "Codex limits", label: "Codex weekly cap for fallback reviews", help: "Codex takes no fallback review once its week is this full.", type: "num", default: 90, min: 1, max: 100, unit: "%" },
+    { key: "reviewer.fallback.codexFivePct", path: "fallback.caps.codex.fivePct", section: "Codex limits", label: "Codex 5 h cap for fallback reviews", help: "Codex takes no fallback review once its 5 hour limit is this full.", type: "num", default: 95, min: 1, max: 100, unit: "%" },
+  ] : []),
+  { key: "reviewer.prmap.weekCapUsd", section: "OpenRouter limits (PR map)", label: "PR map weekly cap", help: "No new map once this much was spent in the last 7 days.", type: "num", default: 1, min: 0, max: 100, unit: "USD" },
 ];
+const SECTION_ORDER = ["Reviewer", "Reviewer lanes", "Reviewer models", "Reviewer second look", "Reviewer fallback", "Reviewer caps", "Claude limits", "Codex limits", "Antigravity limits", "OpenRouter limits (PR map)", "Reviewer PR map"];
+CATALOG.sort((a, b) => (SECTION_ORDER.indexOf(a.section) + 1 || 99) - (SECTION_ORDER.indexOf(b.section) + 1 || 99));
 
 function setRule(key, raw) {
   const k = String(key).replace(/^rule\./, "");
@@ -83,8 +98,16 @@ function setRule(key, raw) {
   if (!r) say(false, `${key} is not a setting of this brain`);
   let v;
   if (r.type === "bool") { if (!/^(true|false)$/.test(raw)) say(false, `${k} is On or Off`); v = raw === "true"; }
-  else if (r.type === "choice") { v = String(raw ?? ""); if (!r.choices.includes(v)) say(false, `${k} is one of ${r.choices.join(", ")}`); if (r.list) v = v.split(","); }
+  else if (r.type === "choice") { v = String(raw ?? ""); if (!r.choices.includes(v)) say(false, `${k} is one of ${r.choices.join(", ")}`); if (r.list) v = v ? v.split(",") : []; }
   else { v = Number(raw); if (!Number.isFinite(v) || v < r.min || v > r.max) say(false, `${k} is a number from ${r.min} to ${r.max}`); }
+  if (r.routeCap) {
+    const file = join(dataDir(), "route-caps.json"), caps = readJson(file, {});
+    caps[r.routeCap] = v;
+    mkdirSync(dataDir(), { recursive: true });
+    writeJsonAtomic(file, caps);
+    appendLog(cfg, `panel: set ${k} ${v}`);
+    say(true, `${r.label}: ${v}%.`);
+  }
   const saved = readJson(P.settings, {});
   let o = saved;
   const parts = (r.path ?? k.replace(/^reviewer\./, "")).split(".");
@@ -103,6 +126,7 @@ function resetRules() {
   const saved = readJson(P.settings, {});
   const gone = [];
   for (const r of CATALOG) {
+    if (r.routeCap) { const file = join(dataDir(), "route-caps.json"), caps = readJson(file, {}); if (r.routeCap in caps) { delete caps[r.routeCap]; writeJsonAtomic(file, caps); gone.push(r.label); } continue; }
     const parts = (r.path ?? r.key.replace(/^reviewer./, "")).split(".");
     const holder = parts.slice(0, -1).reduce((o, p) => (o && typeof o[p] === "object" ? o[p] : null), saved);
     if (holder && parts.at(-1) in holder) { delete holder[parts.at(-1)]; gone.push(r.label); }
@@ -264,7 +288,8 @@ const upNextReview = [...picks.map(pickRow), ...queued.filter((r) => !picks.incl
 const headline = [running.length ? `Reviewing ${running.length} PR${running.length === 1 ? "" : "s"}` : "", ended.length ? `${ended.length} ${ended.every((j) => j.ok) ? endStep({ ok: true }) : ended.some((j) => j.ok) ? "ended, recorded on the next tick" : endStep({ ok: false })}` : "", queued.length ? `${queued.length} waiting${running.length || ended.length ? "" : " to start"}` : ""].filter(Boolean).join(" · ") || "Nothing to review";
 const posted = history.filter((h) => h.posted === true);
 const saved = history.filter((h) => h.posted !== true);
-const values = Object.fromEntries(CATALOG.map((r) => { const v = (r.path ?? r.key.replace(/^reviewer\./, "")).split(".").reduce((o, p) => o?.[p], cfg); return [r.key, Array.isArray(v) ? v.join(",") : v]; }).filter(([, v]) => v !== undefined));
+const routeCaps = (() => { try { return loadRouteConfig().caps ?? {}; } catch { return {}; } })();
+const values = Object.fromEntries(CATALOG.map((r) => { if (r.routeCap) return [r.key, routeCaps[r.routeCap]]; const v = (r.path ?? r.key.replace(/^reviewer\./, "")).split(".").reduce((o, p) => o?.[p], cfg); return [r.key, Array.isArray(v) ? v.join(",") : v]; }).filter(([, v]) => v !== undefined));
 
 const { codexStatus, agyStatus } = writeMeters();
 const out = {
