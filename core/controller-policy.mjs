@@ -37,9 +37,9 @@ export function reviewHeadline(list, paused, tiers) {
   const preferences = strong.length > 1 && max.length
     ? " | Codex preferences: " + strong[0] + " / " + strong[1] + " for checks, " + max[0] + " for max effort" : "";
   const active = list.filter(x => x.status === "active").length;
-  const held = list.filter(x => x.status !== "active" && x.why?.includes("Held.")).length;
-  return (paused ? "Reviews paused" : active + " running | " + (list.length - active) +
-    " waiting (" + held + " held)") + preferences;
+  const held = list.filter(x => x.status !== "active" && (x.blocked ?? x.why?.includes("Held."))).length;
+  return (paused ? "Reviews paused" : active + " running | " + (list.length - active - held) +
+    " queued | " + held + " held") + preferences;
 }
 
 // The PR API can report an ancestor of the branch tip. Only accept the same

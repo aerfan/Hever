@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- Separate active work, queues and missing checks. Show review outcomes and publication state first, with model names and evidence in Details. Shorten instructions across the dashboard.
+
 - Share controller model selection, cooldown handling, review effort and queue summaries. Verify live branch tips before retrying reviews with older PR metadata.
 
 - Show independent review progress and pending builder checks. Add a shared model selection and review agreement check for controllers.

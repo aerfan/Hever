@@ -411,3 +411,7 @@ A review row can set verifying to true while the independent checker runs. The w
 Controllers can import the pure helpers in core/controller-policy.mjs. The optional reviews.headline reports waiting and held counts and ordered preferences. Jobs still report the model actually used. Only trusted local configuration supplies ordered strong and max tiers. The first eligible model wins, subject to fixed selections, explicit fallback and per-model or provider cooldowns. Review jobs inherit the configured effort.
 
 For snapshot verification, pass an argument-based git runner bound to the isolated checkout and trusted origin. It must throw on failure. Supply the original head, current checkout, clean flag, branch, reported base and any previously pinned tip. Pin the returned tip for subsequent checks. A lagging base must be an ancestor with the same unique merge base. Recheck before publication. This check grants no publication rights.
+
+### Review card text
+
+Controllers may send label (current step), why (short summary), detail (list of plain-text facts) and blocked (required checks incomplete) on review rows. Only active jobs belong in Running now. A reset is a capacity estimate and must not imply a review will be published. Review status messages are display-only. A priority review can try a different checker once when new evidence is available, subject to the existing authorization, capacity, pause and publication checks.

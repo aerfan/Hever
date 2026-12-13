@@ -80,9 +80,9 @@ state.providerRouting.roles.builder.pick = "auto";
 render();
 assert.equal((element("providerSettings").html.match(/role="switch"/g) ?? []).length, 0);
 // Provider engine: why each job goes where, recent decisions, every provider compared; all escaped.
-assert.match(element("providerSummary").html, /Right now a new job would go to/);
+assert.match(element("providerSummary").html, /Examples for new jobs/);
 assert.match(element("providerSummary").html, /Light fix/);
-assert.match(element("providerSettings").html, /Why each job goes where/);
+assert.match(element("providerSettings").html, /How Pitwall chooses models/);
 assert.match(element("providerSettings").html, /Recent decisions \(4\)/);
 assert.match(element("providerSettings").html, /checks it before it is pushed/);
 assert.match(element("providerSettings").html, /<ul class="pcands"/);
@@ -97,7 +97,7 @@ state.providerRouting = ro; element("ladderCard").hidden = false;
 render();
 assert.equal((element("providerSettings").html.match(/<select /g) ?? []).length, 0, "read-only offers no role pickers");
 assert.equal((element("providerSettings").html.match(/role="switch"/g) ?? []).length, 0);
-assert.match(element("providerSettings").html, /chosen by your brain/);
+assert.match(element("providerSettings").html, /selected automatically/);
 assert.ok(!/Live:/.test(element("providerSummary").html) && /Builder:/.test(element("providerSummary").html), "only the roles the brain sent");
 assert.equal(element("ladderCard").hidden, false, "read-only keeps the fallback ladder");
 assert.equal(peerControl(), false, "read-only keeps the account and Codex controls");
@@ -233,7 +233,7 @@ const tab = runInNewContext(page.slice(page.indexOf("function reviews(x)"), page
 tab({ verdicts: [{ t: 1, n: 21, posted: false, verdict: "LOOKS_GOOD", event: "SAVED" }, { t: 2, n: 22, posted: true, verdict: "BLOCKERS", event: "COMMENT" }] });
 assert.match(element("verdicts").html, /looks good.*saved locally/i);
 assert.match(element("verdicts").html, /blockers.*comment posted/i);
-assert.doesNotMatch(element("verdicts").html, /approved|changes asked/i);
+assert.doesNotMatch(element("verdicts").html, /approved|changes requested/i);
 tab({ verdicts: [{ t: 3, n: 24, event: "SAVED", verdict: "APPROVE", posted: false, publication: "unverified" }] });
 assert.match(element("verdicts").html, /github status not verified/i);
 assert.doesNotMatch(element("verdicts").html, />approved</i);
@@ -289,3 +289,5 @@ assert.match(progressUi({progress:{stage:"repair",at:"2020-01-01T00:00:00Z"}}), 
 await import("../core/independent-check.selftest.mjs");
 
 await import("../core/controller-policy.selftest.mjs");
+
+await import("../core/review-message.selftest.mjs");
