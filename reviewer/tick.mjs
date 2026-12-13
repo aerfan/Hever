@@ -7,6 +7,7 @@
 // By default it is a dry run: a finished review is written to <dataDir>/runs/<run>/review.md and nothing is posted.
 // Set "post": true in the config to post it as a plain PR comment.
 import { hint } from "../core/efficiency.mjs";
+import { shrinkLongLines } from "./diffshrink.mjs";
 import { observeClaude, providerReset } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -239,7 +240,7 @@ async function prepare({ repo, pr, st }) {
   const t = triage(files, cfg.triage, mode === "delta" ? { lines: triage(deltaFiles, cfg.triage).lines } : {});
   let risky = t.riskyFiles;
   if (t.huge && mode === "delta") risky = riskyFiles(deltaFiles.filter((f) => !matcher(cfg.triage.ignorePaths)(f.path)), cfg.triage);
-  let useDiff = t.huge ? filterDiff(diff, risky) : diff;
+  let useDiff = shrinkLongLines(t.huge ? filterDiff(diff, risky) : diff);
   if (useDiff.length > MAX_DIFF_CHARS) useDiff = `${useDiff.slice(0, MAX_DIFF_CHARS)}\n\n[the diff was cut here at ${MAX_DIFF_CHARS} characters]\n`;
   const fb = !cfg.router && claudeFull ? fallbackDecision({ cfg, lane: t.lane, claudeWeekPct: weekUsed, claudeFivePct: fiveUsed, options: fallbackOptions() }) : null;
   const route = fb ? (fb.use ? fb.route : { hold: true, why: fb.why, waitUntil: null }) : cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;

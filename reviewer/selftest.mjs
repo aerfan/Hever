@@ -1,6 +1,7 @@
 // node reviewer/selftest.mjs: checks of the reviewer's decisions on fixtures. Calls no GitHub, Claude, Codex or OpenRouter.
 // Exits 1 on any failure.
 import { parseAgyUsage } from "./agymeter.mjs";
+import { shrinkLongLines } from "./diffshrink.mjs";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -456,6 +457,15 @@ cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,
 }
 
 rmSync(dir, { recursive: true, force: true });
+{
+  const long = "a".repeat(50000), d = ["--- a/x.md", "+++ b/x.md", "@@ -1,2 +1,2 @@", " ctx", "-" + long + "OLD" + long, "+" + long + "NEW" + long, "+" + "z".repeat(9000)].join("\n");
+  const o = shrinkLongLines(d), ls = o.split("\n");
+  check("long lines: line count kept", ls.length === 7, ls.length);
+  check("long lines: the changed middle stays", ls[4].includes("OLD") && ls[5].includes("NEW") && ls[4].length < 2000, ls[4].length);
+  check("long lines: unchanged parts are counted", /\[… 49,600 unchanged characters …\]/.test(ls[5]), ls[5].slice(0, 60));
+  check("long lines: an added line alone is cut", ls[6].length < 4100 && /more characters/.test(ls[6]), ls[6].length);
+  check("long lines: short diffs are untouched", shrinkLongLines("-a\n+b") === "-a\n+b", null);
+}
 let failed = 0;
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);
