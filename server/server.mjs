@@ -3,6 +3,7 @@
 // `<brain> <verb> ...` calls (contract: docs/state-schema.md). It never writes the brain's own files.
 // `--demo` (or PITWALL_DEMO=1) serves a made-up state instead, writes no files and starts no door.
 import http from "node:http";
+import { reviewHistory } from "./review-history.mjs";
 import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync as writeFileSyncReal, appendFileSync as appendFileSyncReal, existsSync, readdirSync, statSync, utimesSync, unlinkSync, openSync, readSync, closeSync, mkdirSync } from "node:fs";
 import { join, basename, dirname, isAbsolute } from "node:path";
@@ -177,10 +178,12 @@ function allVerdicts() {
       const f = join(REVIEW_RUNS, d, `send-${m[2]}.json`);
       if (!existsSync(f)) continue;
       // A send payload is written before the GitHub request; it is not a posting receipt.
-      out.push({ repo: m[1], n: Number(m[2]), event: "SAVED", verdict: readJson(f, {}).event ?? "?", posted: false, publication: "unverified", t: new Date(statSync(f).mtimeMs).toISOString(), url: fill(UI.links.pr, { repo: m[1], n: m[2] }) });
+      const request = readJson(f, {}) ?? {};
+      out.push({ repo: m[1], n: Number(m[2]), head: request.commit_id, event: "SAVED", verdict: request.event ?? "?", posted: false, publication: "unverified", t: new Date(statSync(f).mtimeMs).toISOString(), url: fill(UI.links.pr, { repo: m[1], n: m[2] }) });
     }
   } catch {}
-  verdictCache = { at: Date.now(), v: out.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)) };
+  const receipts = tailLines(join(WATCHER, "review-receipts.jsonl"), 10000, 3000000);
+  verdictCache = { at: Date.now(), v: reviewHistory(out, receipts, (repo,n)=>fill(UI.links.pr,{repo,n})) };
   return verdictCache.v;
 }
 function builds() {

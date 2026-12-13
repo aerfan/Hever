@@ -594,7 +594,7 @@ a.qh{width:24px;height:24px}
       <div class="card" id="placesCard" hidden><div class="sh"><h2>Open the apps</h2><span class="note">Local and remote links</span></div><div id="places"></div></div>
       <div class="k2" id="kpis"></div>
       <div class="grid2">
-        <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note">last 14 days</span></div><div class="legend"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes requested</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div><div class="chsum" id="chRevSum"></div></div>
+        <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note">posted · last 14 days</span></div><div class="legend"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes requested</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div><div class="chsum" id="chRevSum"></div></div>
         <div class="card"><div class="sh"><h2>Builder jobs per day</h2><span class="note">last 14 days</span></div><div class="legend"><span><i style="background:var(--ok)"></i>finished</span><span><i style="background:var(--bad)"></i>failed</span></div><div id="chBuild"></div><div class="chsum" id="chBuildSum"></div></div>
       </div>
     </section>
@@ -1061,7 +1061,10 @@ function overview(x) {
   if (x.stats) {
     V("chRev").html = bars(x.stats, ["approve", "changes", "comment"], [css("--ok"), css("--warn"), css("--info")]);
     V("chBuild").html = bars(x.stats, ["ok", "failed"], [css("--ok"), css("--bad")]);
-    $("chRevSum").textContent = `Last 7 days: ${rv} review${rv === 1 ? "" : "s"}, ${sum("approve")} approved.`;
+    const total = x.stats.reduce((n,d)=>n+num(d,"approve")+num(d,"comment")+num(d,"changes"),0);
+    const unverified = (x.verdicts ?? []).some(v=>v.publication==="unverified");
+    $("chRevSum").textContent = !total && unverified ? "No confirmed posts in this period. Saved drafts are excluded." :
+      total + " posted in " + x.stats.length + " days · " + rv + " in the last 7 days · " + sum("approve") + " approved this past week";
     $("chBuildSum").textContent = `Last 7 days: ${bj} builder job${bj === 1 ? "" : "s"}, ${sum("ok")} finished, ${sum("failed")} failed.`;
   }
 
@@ -1371,6 +1374,40 @@ function collapseRepeats(rows) {
   }
   return out;
 }
+function activityLinks(text, src, links = UI.links, repos = S.reviewCatalog?.repos ?? []) {
+  const aliases = new Map();
+  for (const path of repos) {
+    const name = path.split("/").pop();
+    const key = name.startsWith(links.stripPrefix || "") ? name.slice((links.stripPrefix || "").length) : name;
+    aliases.set(key.toLowerCase(),key);
+    aliases.set(name.toLowerCase(),key);
+    aliases.set(path.toLowerCase(),key);
+  }
+  if (links.defaultRepo) aliases.set(links.defaultRepo.toLowerCase(),links.defaultRepo);
+  let out = "", at = 0;
+  const pattern = /\b((?:[\w.-]+\/)?[\w.-]+)(?:\s+#?|#)([1-9]\d{0,8})(?![\w-]|\.\d)|#([1-9]\d{0,8})(?![\w-]|\.\d)/gi;
+  for (const m of text.matchAll(pattern)) {
+    const key = m[1]?.toLowerCase(), n = m[2] || m[3];
+    if (m.index && /[\w/#-]/.test(text[m.index-1])) continue;
+    const alias = aliases.get(key);
+    if (alias && src !== "reviews" && !m[0].includes("#")) continue;
+    const pr = key === "pr" || (alias && src === "reviews") ||
+      (src === "builder" && ["fix","merge","finish"].includes(key));
+    const issue = key === "issue" || (src === "builder" && key === "build");
+    const bare = !alias && !pr && !issue && m[0].includes("#");
+    if (!alias && !pr && !issue && !bare) continue;
+    if (bare && m[1] && !m[0].includes(" ")) continue;
+    const repo = alias || links.defaultRepo;
+    if (!repo && (links.pr || links.issue || "").includes("{repo}")) continue;
+    const tpl = pr ? links.pr : links.issue;
+    if (!tpl || (bare && !/^https:\/\/github\.com\//i.test(tpl))) continue;
+    const href = linkTo(tpl,repo,n);
+    const start = bare ? m.index + m[0].indexOf("#") : m.index;
+    out += esc(text.slice(at,start)) + lk(href,esc(text.slice(start,m.index+m[0].length)));
+    at = m.index + m[0].length;
+  }
+  return out + esc(text.slice(at));
+}
 function activity(x) {
   const F = [["all", "Everything"], ["reviews", "Reviews"], ["builder", "Builder"], ["autopilot", "Autopilot"], ["actions", "Your actions"]];
   V("filters").html = F.map(([f, l]) => `<button class="fchip ${f === filter ? "sel" : ""}" data-f="${f}" aria-pressed="${f === filter}">${l}</button>`).join("") + `<span class="sp"></span><button class="small" data-log="builder:x">Builder log</button><button class="small" data-log="watcher:x">Review log</button>`;
@@ -1381,7 +1418,7 @@ function activity(x) {
     const oldWait=/^review of (.+?) waits until .*?\(ladder rung \d+\): (.*)$/i.exec(full);
     const short = oldWait ? oldWait[1]+(/draft already saved/i.test(oldWait[2])?" · Draft saved. Checks were pending.":" · Waiting for an available reviewer at that time.") : tidy(full);
     const rep = e.count > 1 ? ` <span class="dim small" title="The same line, ${e.count} times">×${e.count} · ${hm(e.first)} to ${hm(e.t)}</span>` : "";
-    t += `<tr><td class="t">${hm(e.t)}</td><td><span class="src ${esc(e.src)}">${esc(e.src === "actions" ? "you" : e.src)}</span></td><td${short !== full ? ` title="${esc(full)}"` : ""}>${esc(short)}${rep}</td></tr>`;
+    t += `<tr><td class="t">${hm(e.t)}</td><td><span class="src ${esc(e.src)}">${esc(e.src === "actions" ? "you" : e.src)}</span></td><td${short !== full ? ` title="${esc(full)}"` : ""}>${activityLinks(short,e.src)}${rep}</td></tr>`;
   }
   V("act").html = t || `<tr><td class="empty" colspan="3">Nothing ${filter === "all" ? "" : "from this source "}in the last ${actDays} days.</td></tr>`;
   V("actMore").html = `<span class="dim small">Showing the last ${actDays} days.</span>` + (actDays < 30 ? ` <button class="small" data-days="${actDays < 7 ? 7 : 30}">Show ${actDays < 7 ? 7 : 30} days</button>` : "") + (actDays > 2 ? ` <button class="small" data-days="2">Back to 2 days</button>` : "");

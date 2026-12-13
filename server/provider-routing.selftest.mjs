@@ -292,3 +292,22 @@ await import("../core/independent-check.selftest.mjs");
 await import("../core/controller-policy.selftest.mjs");
 
 await import("../core/review-message.selftest.mjs");
+
+const {reviewHistory} = await import("./review-history.mjs");
+const receipt = {repo:"docs", n:13, id:"123", head:"a".repeat(40), state:"CHANGES_REQUESTED", t:day};
+const saved = {repo:"docs",n:13,head:receipt.head,posted:false,event:"SAVED",t:day};
+const receipts = [receipt,receipt,{...receipt,id:"14",state:"PENDING"},{...receipt,id:"15",t:"invalid"}].map(x=>JSON.stringify(x));
+const rows = reviewHistory([saved,{...saved,n:14}],["{",...receipts],()=>null);
+assert.equal(rows.length,2);
+assert.equal(aggregate(rows,[]).at(-1).changes,1);
+assert.equal(rows.filter(v=>v.posted===false).length,1);
+const urls={pr:"https://github.com/demo/{repo}/pull/{n}",issue:"https://github.com/demo/{repo}/issues/{n}",defaultRepo:"app"};
+const activityLink=runInNewContext(page.slice(page.indexOf("function activityLinks("),page.indexOf("function activity(x)"))+"\nactivityLinks",{
+  esc:ctx.esc, lk:(u,t)=>"["+t+"]("+u+")",linkTo:(tpl,repo,n)=>tpl.replace("{repo}",repo).replace("{n}",n)
+});
+const linked=(t,src)=>activityLink(t,src,urls,["demo/docs","demo/app"]);
+assert.match(linked("review of docs 73 in docs","reviews"),/docs\/pull\/73/);
+assert.match(linked("PR 82: tracked in #91","builder"),/app\/pull\/82.*app\/issues\/91/);
+assert.match(linked("started build 51","builder"),/app\/issues\/51/);
+assert.match(linked("issue #9","actions"),/issues\/9/);
+assert.doesNotMatch(linked("run 15 min, 2026-12-13, #123abc <img>","builder"),/https:|<img>/);

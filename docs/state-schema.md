@@ -423,3 +423,7 @@ Active review catalog rows can include `progress` in the catalog, watcher and pr
 Active reviews, builder jobs and sync tasks may report integer `progress.completed` and `progress.total` for their current checklist. Active PR follow-up rows may report those counts alongside the stage in `progress`. The dashboard prefers these counts over duration comparisons. Time bars compare elapsed time to typical duration and can exceed 100%. They do not determine job status.
 
 Controllers can use `verificationSteps` to report independent assessment, comparison, validation and submission. A helper collecting evidence does not count as a completed check. The optional `recoverEvidence` adapter in core/independent-check.mjs requires a read-only model runner, an eligibility guard and fresh context. It preserves the original checker and does not authorize publication.
+
+### Confirmed review history
+
+For local controllers without their own verdict history, append one JSON object per confirmed GitHub review to `review-receipts.jsonl` in the configured watcher directory. Include `repo` (repository folder prefix), `n` (PR number), `id` (review ID), `head` (40 character commit), `state` (APPROVED, CHANGES_REQUESTED or COMMENTED) and `t` (GitHub submission time in ISO format). Never log a pending request as a receipt. Duplicate IDs count once. Do not include review text or credentials.
