@@ -242,7 +242,16 @@ details.skips{margin-top:12px;border-top:1px solid var(--line2);padding-top:6px}
 /* the numbers: one quiet line, not a wall of cards */
 /* charts */
 .legend{display:flex;gap:14px;font-size:13px;color:var(--dim);margin-bottom:6px;flex-wrap:wrap}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-svg.chart{display:block;width:100%;height:auto}svg.chart text{fill:var(--dim);font:12px var(--mono)}
+svg.chart{display:block;width:100%;height:auto;overflow:visible}svg.chart text{fill:var(--dim);font:11px var(--sans);font-variant-numeric:tabular-nums}
+svg.chart .grid{stroke:var(--line2);stroke-width:1}svg.chart .grid.base{stroke:var(--line)}
+svg.chart .col .hit{fill:transparent}svg.chart .col.on .hit{fill:var(--line2);opacity:.5}svg.chart.hov .col:not(.on) .bar{opacity:.35}svg.chart .bar{transition:opacity .12s}
+svg.chart .guide{stroke:var(--dim);stroke-width:1;stroke-dasharray:3 3}
+.chwrap{position:relative}.chends{position:absolute;inset:0;pointer-events:none}
+.chend{position:absolute;transform:translateY(-50%);display:flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);white-space:nowrap}.chend b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}.chend .plogo{width:14px;height:14px}
+.chhead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 10px}.chhead b{font-size:24px;font-weight:650;line-height:1;font-variant-numeric:tabular-nums}.chhead span{color:var(--dim);font-size:13px}
+.chempty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:150px;color:var(--dim);font-size:13px;text-align:center}.chempty i{font-size:26px;opacity:.6}
+#chtip{position:fixed;z-index:80;pointer-events:none;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 8px 24px rgb(0 0 0/.22);min-width:150px}#chtip[hidden]{display:none}
+#chtip .th{color:var(--dim);margin-bottom:4px}#chtip .tr{display:flex;align-items:center;gap:7px;line-height:1.75}#chtip .tr b{margin-left:auto;padding-left:14px;font-weight:600;font-variant-numeric:tabular-nums}#chtip .tr.tot{border-top:1px solid var(--line2);margin-top:3px;padding-top:2px}#chtip .sw{width:9px;height:9px;border-radius:2px;flex:none}#chtip .plogo{width:13px;height:13px}
 
 /* pills and lists */
 .pill{display:inline-block;font:600 12.5px var(--sans);padding:2px 9px;border-radius:10px;white-space:nowrap}
@@ -1150,10 +1159,10 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
       <div class="wtab" data-utab="insights">
       <div class="whead"><span class="seg" role="radiogroup" aria-label="Date range" id="urange"></span></div>
       <div class="tiles" id="utiles"></div>
-      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span></div><div class="legend plegend"><span><span class="plogo" data-p="claude"></span>Claude primary</span><span><span class="plogo" data-p="claude"></span>Claude review <svg width="18" height="6" aria-hidden="true"><line x1="0" y1="3" x2="18" y2="3" stroke="var(--c-claude)" stroke-width="2" stroke-dasharray="5 4"/></svg></span><span><span class="plogo" data-p="codex"></span>Codex</span><span><span class="plogo" data-p="agy"></span>Antigravity</span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
+      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span><span class="sp"></span><span class="seg" role="radiogroup" aria-label="Usage range" id="uhrange"></span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
       <div class="grid2">
-        <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note" data-urn="posted">posted</span></div><div class="legend"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes requested</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div><div class="chsum" id="chRevSum"></div></div>
-        <div class="card"><div class="sh"><h2>Builder jobs per day</h2></div><div class="legend"><span><i style="background:var(--ok)"></i>finished</span><span><i style="background:var(--bad)"></i>failed</span></div><div id="chBuild"></div><div class="chsum" id="chBuildSum"></div></div>
+        <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note" data-urn="posted">posted</span></div><div class="chhead" id="chRevSum"></div><div class="legend" id="chRevLeg"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes requested</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div></div>
+        <div class="card"><div class="sh"><h2>Builder jobs per day</h2></div><div class="chhead" id="chBuildSum"></div><div class="legend" id="chBuildLeg"><span><i style="background:var(--ok)"></i>finished</span><span><i style="background:var(--bad)"></i>failed</span></div><div id="chBuild"></div></div>
       </div>
       <div class="card" id="effCard">
         <div class="sh"><h2>AI efficiency</h2><span id="effAge" class="note"></span><span class="sp"></span>
@@ -1468,39 +1477,109 @@ const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n
 
 // ---- charts (inline SVG, one scale per chart) ----
 function niceMax(v) { const raw = Math.max(1, v / 4), p = Math.pow(10, Math.floor(Math.log10(raw))); const step = [1, 2, 5, 10].map((m) => m * p).find((x) => x >= raw && Number.isInteger(x)) ?? Math.ceil(raw); return step * 4; }
-function bars(stats, keys, colors) {
-  const ph = narrow(), W = ph ? 330 : 560, H = ph ? 170 : 180, L = 30, R = 6, T = 10, B = 22, iw = W - L - R, ih = H - T - B, n = Math.max(1, stats.length), bw = iw / n;
-  const tot = stats.map((s) => keys.reduce((a, k) => a + num(s, k), 0)), max = niceMax(Math.max(1, ...tot));
-  const y = (v) => T + ih - (v / max) * ih, every = ph ? 3 : 2;
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart, last ${stats.length} days">`;
-  for (let i = 0; i <= 4; i++) { const v = (max / 4) * i; s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--line2")}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`; }
+const CH = {};
+let UHR = null;
+const chW = (id, d) => { const w = $(id)?.clientWidth; return w > 200 ? Math.round(w) : d; };
+const chEmpty = (icon, text) => `<div class="chempty"><i class="ph ph-${icon}" aria-hidden="true"></i><span>${esc(text)}</span></div>`;
+const topRound = (x, y, w, h, r) => { r = Math.min(r, w / 2, h); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; };
+function bars(id, stats, keys, vars, labels) {
+  const ph = narrow(), W = chW(id === "rev" ? "chRev" : "chBuild", ph ? 330 : 560), H = ph ? 170 : 176, L = 28, R = 4, T = 8, B = 22, iw = W - L - R, ih = H - T - B, n = Math.max(1, stats.length), bw = iw / n;
+  const colors = vars.map(css), tot = stats.map((s) => keys.reduce((a, k) => a + num(s, k), 0)), max = niceMax(Math.max(1, ...tot));
+  const y = (v) => T + ih - (v / max) * ih, every = Math.max(1, Math.ceil(44 / bw)), w = Math.min(bw * 0.62, 20), today = dayKey(Date.now());
+  CH[id] = { stats, keys, vars, labels, tot };
+  let s = `<svg class="chart" data-ch="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(labels.join(", "))} per day, last ${stats.length} days">`;
+  for (const v of [0, max / 2, max]) s += `<line class="grid${v ? "" : " base"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
   stats.forEach((d, i) => {
-    let acc = 0; const x = L + i * bw + bw * 0.18, w = bw * 0.64, day = String(d?.day ?? "");
-    keys.forEach((k, j) => { const v = num(d, k); if (!v) return; s += `<rect x="${x}" y="${y(acc + v)}" width="${w}" height="${y(acc) - y(acc + v)}" rx="1.5" fill="${colors[j]}"><title>${dayName(day)}: ${v} ${k}</title></rect>`; acc += v; });
-    if (tot[i]) s += `<text x="${x + w / 2}" y="${y(tot[i]) - 3}" text-anchor="middle">${tot[i]}</text>`;
-    if (day.length === 10 && i % every === (n - 1) % every) s += `<text x="${L + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${+day.slice(8)} ${MON[+day.slice(5, 7) - 1] ?? ""}</text>`;
+    const cx = L + i * bw, x = cx + (bw - w) / 2, day = String(d?.day ?? ""), part = day === today;
+    s += `<g class="col" data-i="${i}"><rect class="hit" x="${cx}" y="${T}" width="${bw}" height="${ih}" rx="3"/>`;
+    const segs = keys.map((k, j) => [num(d, k), j]).filter(([v]) => v);
+    let acc = 0;
+    segs.forEach(([v, j], q) => { const y0 = y(acc + v), h = y(acc) - y0; s += q === segs.length - 1 ? `<path class="bar" d="${topRound(x, y0, w, h, 4)}" fill="${colors[j]}"${part ? ' fill-opacity=".55"' : ""}/>` : `<rect class="bar" x="${x}" y="${y0}" width="${w}" height="${h}" fill="${colors[j]}"${part ? ' fill-opacity=".55"' : ""}/>`; acc += v; });
+    if (day.length === 10 && i % every === (n - 1) % every) s += `<text x="${cx + bw / 2}" y="${H - 6}" text-anchor="middle">${part ? "Today" : +day.slice(8) + " " + (MON[+day.slice(5, 7) - 1] ?? "")}</text>`;
+    s += "</g>";
   });
   return s + "</svg>";
 }
-function lines(hist) {
-  const ph = narrow(), W = ph ? 330 : 1000, H = ph ? 180 : 190, L = ph ? 36 : 40, R = 10, T = 10, B = 22, iw = W - L - R, ih = H - T - B;
-  const now = Date.now(), from = now - 7 * 864e5, x = (t) => L + ((t - from) / (now - from)) * iw, y = (v) => T + ih - v * ih;
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Week used per account, last 7 days">`;
-  for (const v of [0, .25, .5, .75, 1]) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--line2")}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`;
-  for (let i = 0; i <= 7; i++) { if (ph && ![0, 2, 4, 7].includes(i)) continue; const t = from + i * 864e5, d = bdD(t); s += `<text x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === 7 ? "end" : "middle"}">${i === 7 ? "now" : WD[d.getUTCDay()] + " " + d.getUTCDate()}</text>`; }
+function lines(hist, caps = {}) {
+  const ph = narrow(), W = chW("chUse", ph ? 330 : 1000), H = ph ? 180 : 200, L = ph ? 34 : 38, R = ph ? 8 : 132, T = 10, B = 22, iw = W - L - R, ih = H - T - B;
+  const first = hist.length ? Date.parse(hist[0].at) : Date.now(), now = Date.now(), days = UHR ?? (now - first < 2 * 864e5 ? 1 : 7), from = now - days * 864e5, x = (t) => L + ((t - from) / (now - from)) * iw, y = (v) => T + ih - Math.max(0, Math.min(1, v)) * ih;
+  let s = `<svg class="chart" data-ch="use" viewBox="0 0 ${W} ${H}" role="img" aria-label="Week used per account, last ${days === 1 ? "24 hours" : days + " days"}"><defs>`;
   const fromA = (r, review) => (r.a ? (review ? r.a.review : r.a[Object.keys(r.a).find((k) => k !== "review")])?.w : undefined);
-  const series = [["primary", (r) => r.primary?.week ?? fromA(r, false), "--c-claude", "Claude primary"], ["review", (r) => r.review?.week ?? fromA(r, true), "--c-claude", "Claude review", "5 4"], ["codex", (r) => r.codex, "--c-codex", "Codex"], ["agy", (r) => r.agy, "--c-agy", "Antigravity"]], now2 = [];
-  for (const [name, get, col, label, dash] of series) {
-    const pts = hist.map((r) => [Date.parse(r.at), get(r)]).filter(([t, v]) => v != null && t >= from);
-    if (!pts.length) continue;
-    if (pts.length > 1) s += `<polyline fill="none" stroke="${css(col)}" stroke-width="2"${dash ? ` stroke-dasharray="${dash}"` : ""} stroke-linejoin="round" points="${pts.map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
-    const [lt, lv] = pts.at(-1);
-    now2.push(`${label} ${Math.round(lv * 100)}%`);
-    s += `<circle cx="${x(lt)}" cy="${y(lv)}" r="4" fill="${css(col)}"><title>${name}: ${Math.round(lv * 100)}% at ${when(lt)}</title></circle>`;
-  }
-  lines.sum = now2.length ? "Latest reading: " + now2.join(", ") + "." : "No readings yet.";
-  return s + "</svg>";
+  const series = [["primary", (r) => r.primary?.week ?? fromA(r, false), "--c-claude", "Claude primary", "Primary", "claude"], ["review", (r) => r.review?.week ?? fromA(r, true), "--c-claude", "Claude review", "Review", "claude", "5 4"], ["codex", (r) => r.codex, "--c-codex", "Codex", "Codex", "codex"], ["agy", (r) => r.agy, "--c-agy", "Antigravity", "Antigravity", "agy"]]
+    .map(([name, get, col, label, short, p, dash]) => ({ name, col, label, short, p, dash, pts: hist.map((r) => [Date.parse(r.at), get(r)]).filter(([t, v]) => v != null && t >= from) })).filter((q) => q.pts.length);
+  series.forEach((q, i) => { s += `<linearGradient id="chg${i}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${css(q.col)}" stop-opacity="${q.dash ? 0 : .16}"/><stop offset="1" stop-color="${css(q.col)}" stop-opacity="0"/></linearGradient>`; });
+  s += "</defs>";
+  for (const v of [0, .5, 1]) s += `<line class="grid${v ? "" : " base"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`;
+  if (days === 1) { for (let h = 0; h <= 24; h += ph ? 8 : 4) { const t = from + h * 36e5, d = bdD(t); s += `<text x="${x(t)}" y="${H - 6}" text-anchor="${h === 0 ? "start" : h === 24 ? "end" : "middle"}">${h === 24 ? "now" : String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0")}</text>`; } }
+  else for (let i = 0; i <= 7; i++) { if (ph && ![0, 2, 4, 7].includes(i)) continue; const t = from + i * 864e5, d = bdD(t); s += `<text x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === 7 ? "end" : "middle"}">${i === 7 ? "now" : WD[d.getUTCDay()] + " " + d.getUTCDate()}</text>`; }
+  series.forEach((q) => { const c = caps[q.name]; if (c == null || !Number.isFinite(+c)) return; const v = +c > 1 ? +c / 100 : +c; if (v >= 1 || v <= 0) return; q.cap = v; s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css(q.col)}" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 4"><title>${esc(q.label)} cap ${Math.round(v * 100)}%</title></line>`; });
+  const ends = [], now2 = [];
+  series.forEach((q, i) => {
+    const P = q.pts.map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`);
+    if (q.pts.length > 1) {
+      if (!q.dash) s += `<path d="M${x(q.pts[0][0]).toFixed(1)},${y(0)}L${P.join("L")}L${x(q.pts.at(-1)[0]).toFixed(1)},${y(0)}Z" fill="url(#chg${i})"/>`;
+      s += `<polyline fill="none" stroke="${css(q.col)}" stroke-width="2"${q.dash ? ` stroke-dasharray="${q.dash}"` : ""} stroke-linejoin="round" stroke-linecap="round" points="${P.join(" ")}"/>`;
+    }
+    const [lt, lv] = q.pts.at(-1);
+    s += `<circle cx="${x(lt)}" cy="${y(lv)}" r="3.5" fill="${css(q.col)}" stroke="var(--panel)" stroke-width="1.5"/>`;
+    ends.push({ q, ex: x(lt), ey: y(lv), v: lv });
+    now2.push(`<span class="chend" style="position:static;transform:none;display:inline-flex">${plogo(q.p)}${esc(q.short)}<b>${Math.round(lv * 100)}%</b></span>`);
+  });
+  s += `<g class="hovl" hidden><line class="guide" x1="0" x2="0" y1="${T}" y2="${T + ih}"/>${series.map((q) => `<circle r="4" fill="${css(q.col)}" stroke="var(--panel)" stroke-width="2"/>`).join("")}</g>`;
+  CH.use = { W, H, L, R, T, ih, from, now, series, x, y }; lines.days = days;
+  s += "</svg>";
+  lines.sum = !now2.length ? "No readings yet." : ph ? now2.join(" &nbsp; ") : "";
+  if (ph || !ends.length) return `<div class="chwrap">${s}</div>`;
+  ends.sort((a, b) => a.ey - b.ey);
+  const gap = H * 0.09;
+  ends.forEach((e, i) => { e.py = Math.max(e.ey, i ? ends[i - 1].py + gap : T); });
+  const over = ends.at(-1).py - (T + ih); if (over > 0) ends.forEach((e) => { e.py -= over; });
+  for (let i = ends.length - 2; i >= 0; i--) ends[i].py = Math.min(ends[i].py, ends[i + 1].py - gap);
+  const lab = ends.map((e) => `<span class="chend" style="left:calc(${(e.ex / W * 100).toFixed(2)}% + 9px);top:${(e.py / H * 100).toFixed(2)}%">${plogo(e.q.p)}${esc(e.q.short)}<b>${Math.round(e.v * 100)}%</b></span>`).join("");
+  return `<div class="chwrap">${s}<div class="chends">${lab}</div></div>`;
 }
+function chTip(html, ev) {
+  let t = $("chtip");
+  if (!t) { t = document.createElement("div"); t.id = "chtip"; t.setAttribute("role", "tooltip"); document.body.append(t); }
+  if (!html) { t.hidden = true; return; }
+  t.innerHTML = html; t.hidden = false;
+  const r = t.getBoundingClientRect(), pad = 14;
+  let lx = ev.clientX + pad, ly = ev.clientY + pad;
+  if (lx + r.width > innerWidth - 8) lx = ev.clientX - r.width - pad;
+  if (ly + r.height > innerHeight - 8) ly = ev.clientY - r.height - pad;
+  t.style.left = Math.max(8, lx) + "px"; t.style.top = Math.max(8, ly) + "px";
+}
+function chOff() { document.querySelectorAll("svg.chart.hov").forEach((c) => { c.classList.remove("hov"); c.querySelectorAll(".col.on").forEach((g) => g.classList.remove("on")); const h = c.querySelector(".hovl"); if (h) h.setAttribute("hidden", ""); }); chTip(""); }
+document.addEventListener("pointermove", (ev) => {
+  const svg = ev.target.closest?.("svg.chart[data-ch]");
+  if (!svg) { if (document.querySelector("svg.chart.hov") || !$("chtip")?.hidden) chOff(); return; }
+  const id = svg.dataset.ch, d = CH[id];
+  if (!d) return;
+  const row = (sw, label, v) => `<div class="tr">${sw}<span>${esc(label)}</span><b>${esc(v)}</b></div>`;
+  if (id === "use") {
+    const box = svg.getBoundingClientRect(), ux = (ev.clientX - box.left) / box.width * d.W;
+    if (ux < d.L || ux > d.W - d.R) { chOff(); return; }
+    const t = d.from + (ux - d.L) / (d.W - d.L - d.R) * (d.now - d.from);
+    const near = d.series.map((q) => q.pts.reduce((b, p) => Math.abs(p[0] - t) < Math.abs(b[0] - t) ? p : b, q.pts[0]));
+    const at = near.reduce((b, p) => Math.abs(p[0] - t) < Math.abs(b - t) ? p[0] : b, near[0]?.[0] ?? t);
+    const h = svg.querySelector(".hovl"), gx = d.x(at);
+    h.removeAttribute("hidden"); svg.classList.add("hov");
+    h.querySelector(".guide").setAttribute("x1", gx); h.querySelector(".guide").setAttribute("x2", gx);
+    const dots = h.querySelectorAll("circle"), rows = [];
+    d.series.forEach((q, i) => { const p = near[i], ok = p && Math.abs(p[0] - at) < 45 * 6e4; dots[i].setAttribute("visibility", ok ? "visible" : "hidden"); if (!ok) return; dots[i].setAttribute("cx", d.x(p[0])); dots[i].setAttribute("cy", d.y(p[1])); rows.push([p[1], row(plogo(q.p), q.label, Math.round(p[1] * 100) + "%" + (q.cap != null ? ` of ${Math.round(q.cap * 100)}%` : ""))]); });
+    chTip(rows.length ? `<div class="th">${esc(when(at))}</div>${rows.sort((a, b) => b[0] - a[0]).map((r) => r[1]).join("")}` : "", ev);
+    return;
+  }
+  const g = ev.target.closest(".col");
+  if (!g) { chOff(); return; }
+  if (!g.classList.contains("on")) { svg.querySelectorAll(".col.on").forEach((o) => o.classList.remove("on")); g.classList.add("on"); svg.classList.add("hov"); }
+  const i = +g.dataset.i, day = d.stats[i], part = String(day?.day ?? "") === dayKey(Date.now());
+  const rows = d.keys.map((k, j) => row(`<span class="sw" style="background:var(${d.vars[j]})"></span>`, d.labels[j], String(num(day, k)))).join("");
+  chTip(`<div class="th">${esc(dayName(String(day?.day ?? "")))}${part ? " · so far" : ""}</div>${rows}<div class="tr tot"><span>Total</span><b>${d.tot[i]}</b></div>`, ev);
+});
+document.addEventListener("pointerleave", chOff);
+addEventListener("scroll", () => { if (!$("chtip")?.hidden) chOff(); }, { passive: true });
+let chRz = 0; addEventListener("resize", () => { clearTimeout(chRz); chRz = setTimeout(() => { if (typeof render === "function" && document.querySelector("svg.chart")) render(); }, 200); });
 
 // ---- pages ----
 const tone = (x) => x == null ? "mute" : x >= 0.9 ? "bad" : x >= 0.7 ? "warn" : "ok";
@@ -1603,13 +1682,14 @@ function overview(x) {
   V("kpis").html = tl("Reviews today", ["approve", "changes", "comment"], "#work/done") + tl("Approved", ["approve"], "#work/done") + tl("Changes requested", ["changes"], "#work/done") + tl("Builds", ["ok", "failed"], "#work/done");
 
   if (x.stats) {
-    V("chRev").html = bars(x.stats.slice(-URANGE), ["approve", "changes", "comment"], [css("--ok"), css("--warn"), css("--info")]);
-    V("chBuild").html = bars(x.stats.slice(-URANGE), ["ok", "failed"], [css("--ok"), css("--bad")]);
-    const total = x.stats.reduce((n,d)=>n+num(d,"approve")+num(d,"comment")+num(d,"changes"),0);
+    const sr = x.stats.slice(-URANGE), rs = (k) => sr.reduce((a, d) => a + num(d, k), 0);
+    const total = rs("approve") + rs("changes") + rs("comment"), btot = rs("ok") + rs("failed");
     const unverified = (x.verdicts ?? []).some(v=>v.publication==="unverified");
-    $("chRevSum").textContent = !total && unverified ? "No confirmed posts in this period. Saved drafts are excluded." :
-      total + " posted in " + x.stats.length + " days · " + rv + " in the last 7 days · " + sum("approve") + " approved this past week";
-    $("chBuildSum").textContent = `Last 7 days: ${bj} builder job${bj === 1 ? "" : "s"}, ${sum("ok")} finished, ${sum("failed")} failed.`;
+    V("chRev").html = total ? bars("rev", sr, ["approve", "changes", "comment"], ["--ok", "--warn", "--info"], ["Approved", "Changes requested", "Comment"]) : chEmpty("chat-circle-text", !total && unverified ? "No confirmed posts in this period. Saved drafts are excluded." : `No reviews posted in ${sr.length} days`);
+    V("chBuild").html = btot ? bars("build", sr, ["ok", "failed"], ["--ok", "--bad"], ["Finished", "Failed"]) : chEmpty("hammer", `No builds in ${sr.length} days`);
+    $("chRevLeg").hidden = !total; $("chBuildLeg").hidden = !btot;
+    V("chRevSum").html = total ? `<b>${total}</b><span>review${total === 1 ? "" : "s"} in ${sr.length} days · ${Math.round(rs("approve") / total * 100)}% approved</span>` : "";
+    V("chBuildSum").html = btot ? `<b>${btot}</b><span>build${btot === 1 ? "" : "s"} in ${sr.length} days · ${rs("failed")} failed</span>` : "";
   }
 
 }
@@ -1909,8 +1989,10 @@ function accounts(x) {
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
   $("limitDecisions").hidden = !$("limitDecisions").childElementCount;
   const hist = x.usageHistory ?? [];
-  $("histNote").textContent = hist.length < 3 ? `recording since ${hist[0] ? when(hist[0].at) : "now"}; a new point every 30 min` : "last 7 days, a point every 30 min";
-  V("chUse").html = lines(hist); $("chUseSum").textContent = lines.sum;
+  $("histNote").textContent = hist.length < 3 ? `recording since ${hist[0] ? when(hist[0].at) : "now"}; a new point every 30 min` : "a point every 30 min";
+  const capOf = (k, d) => { const v = Number(S.rules?.values?.[k]); return Number.isFinite(v) ? v : d; };
+  V("chUse").html = lines(hist, { primary: capOf("reviewer.claudeBuildWeek", null), review: capOf("reviewer.caps.weekPct", null), codex: cxCap, agy: capOf("reviewer.fallback.agyWeekCap", capOf("reviewer.fallback.weekCap", null)) }); V("chUseSum").html = lines.sum;
+  V("uhrange").html = [[1, "24 h"], [7, "7 days"]].map(([d, l]) => `<button class="${lines.days === d ? "sel" : ""}" role="radio" aria-checked="${lines.days === d}" data-uhr="${d}">${l}</button>`).join("");
   const hidePicks = ladderOk || hidesLimits();
   $("routingCard").querySelector(".sh").hidden = hidePicks;
   $("routing").hidden = hidePicks;
@@ -2462,6 +2544,7 @@ function usagePage(x) {
 }
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.caprule; if (!k) return; const v = Math.min(+ev.target.dataset.hi, Math.max(+ev.target.dataset.lo, Math.round(+ev.target.value))); ev.target.value = v; ev.target.blur(); act("set", ["rule." + k, String(v)]); });
 document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-urange]"); if (b) { URANGE = +b.dataset.urange; render(); } });
+document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-uhr]"); if (b) { UHR = +b.dataset.uhr; render(); } });
 document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-supg]"); if (!b) return; suStep = Math.max(0, (suStep ?? 0) + +b.dataset.supg); suPager(); $("scroll").scrollTop = 0; scrollTo(0, 0); });
 const CMD_NAV = [["Home", "#overview", "house"], ["Work › Running", "#work/running", "list-checks"], ["Work › Up next", "#work/upnext", "list-checks"], ["Work › Done", "#work/done", "list-checks"], ["Agents › Reviewer", "#agents/reviewer", "robot"], ["Agents › Builder", "#agents/builder", "robot"], ["Usage › Providers", "#usage/providers", "chart-bar"], ["Usage › Insights", "#usage/insights", "chart-bar"], ["Settings › Appearance", "#settings/appearance", "gear-six"], ["Settings › Advanced", "#settings/setup", "gear-six"], ["How it works", "#help", "question"]];
 let cmdItems = [], cmdSel = 0;
