@@ -271,8 +271,8 @@ tbody tr:not(.dayrow):hover td{background:var(--hover,oklch(1 0 0 / .02))}
 #actTable{table-layout:fixed}#actTable col.c1{width:96px}#actTable col.c2{width:110px}
 
 /* part switches (reviews, builder, base, docker) */
-.part .ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.part .ph h2{font-size:15px}
+.part .parthd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.part .parthd h2{font-size:15px}
 .seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1px;padding:5px 13px}.seg button:first-child{border-radius:6px 0 0 6px;margin-left:0}.seg button:last-child{border-radius:0 6px 6px 0}
 .seg button.sel{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600;position:relative}
 .seg.cap button{text-transform:capitalize}
@@ -862,6 +862,24 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
 .wfilters .fchip2>b{font:500 13px var(--sans);color:var(--fg)}
 .wfilters .fchip2 select,:root:not([data-theme=light]) .wfilters .fchip2 select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;field-sizing:fixed}
 @media (min-width:821px){.wrow>.pill{justify-self:end}}
+
+.nf{display:inline-flex;align-items:stretch;height:32px;width:140px;flex:none;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:transparent;box-shadow:0 1px 2px oklch(0 0 0 / .06);transition:border-color .15s,box-shadow .15s}
+.nf:focus-within{border-color:var(--ring);box-shadow:0 0 0 3px oklch(0.556 0 0 / .35)}
+.nf.pend{border-color:var(--warn)}
+.nf>button{width:32px;height:auto;min-height:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--dim);flex:none}
+.nf>button:hover{background:var(--raise);color:var(--fg)}
+.nf>button:first-child{border-right:1px solid var(--line)}.nf>button:last-child{border-left:1px solid var(--line)}
+.nf>button i.ph{font-size:13px}
+.nfv{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 4px;cursor:text}
+.nfv input,:root:not([data-theme=light]) .nfv input{field-sizing:content;min-width:2ch;max-width:6ch;width:auto;height:auto;min-height:0;padding:0;border:0;background:transparent;box-shadow:none;text-align:center;font:500 13.5px var(--sans);font-variant-numeric:tabular-nums;color:var(--fg);outline:none;-moz-appearance:textfield}
+.nfv input::-webkit-inner-spin-button,.nfv input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.nfv .u{color:var(--dim);font-size:12px}
+.nfok{display:inline-flex;gap:4px;flex:none}
+.nfok button{width:28px;height:28px;min-height:28px;padding:0;border-radius:7px}
+.nfok .nfyes{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.nfok .nfno{background:transparent;box-shadow:none}
+@media (max-width:820px){.nf{height:36px}.nfok button{width:34px;height:34px;min-height:34px}}
+.mrow:has(.nf){flex-wrap:nowrap}.mrow:has(.nf) .mtxt{flex:1 1 auto}
 </style>
 </head>
 <body class="loading">
@@ -947,14 +965,14 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
     <section class="page" id="p-agents">
       <div class="whead"><span class="seg wtabs" role="tablist" aria-label="Agents"><a role="tab" href="#agents/reviewer" data-at="reviewer">Reviewer</a><a role="tab" href="#agents/builder" data-at="builder">Builder</a></span></div>
       <div class="wtab" data-atab="reviewer">
-      <div class="card part"><div class="ph"><h2>Auto reviews</h2><a class="qh" href="#help/auto-reviews" aria-label="How Auto reviews works" title="How Auto reviews works">?</a><span id="revState"></span><span class="dim small" id="revHead"></span></div><div id="revCtl"></div></div>
+      <div class="card part"><div class="parthd"><h2>Auto reviews</h2><a class="qh" href="#help/auto-reviews" aria-label="How Auto reviews works" title="How Auto reviews works">?</a><span id="revState"></span><span class="dim small" id="revHead"></span></div><div id="revCtl"></div></div>
       <div><div class="sh"><h2>Features</h2></div><div class="fgrid" id="featR"></div></div>
       <div class="card"><div class="sh"><h2>Models by PR type</h2></div><div id="modelsR"></div></div>
       <div id="rulesR"></div>
       <div id="rulesO"></div>
       </div>
       <div class="wtab" data-atab="builder">
-      <div class="card part"><div class="ph"><h2>Issue builder</h2><a class="qh" href="#help/issue-builder" aria-label="How the Issue builder works" title="How the Issue builder works">?</a><span id="bldState"></span><span class="dim small" id="bldHead"></span></div><div id="bldCtl"></div></div>
+      <div class="card part"><div class="parthd"><h2>Issue builder</h2><a class="qh" href="#help/issue-builder" aria-label="How the Issue builder works" title="How the Issue builder works">?</a><span id="bldState"></span><span class="dim small" id="bldHead"></span></div><div id="bldCtl"></div></div>
       <div class="card" id="projectCard" hidden><div class="sh"><h2>Additional repositories</h2><a href="#setup">Manage</a></div><div id="projectRows"></div></div>
       <div class="card" id="syncCard" hidden>
         <div class="sh"><h2>Issue sync</h2><a class="qh" href="#help/issue-sync" aria-label="How Issue sync works" title="How Issue sync works">?</a><span class="note" id="syncNote"></span></div>
@@ -964,8 +982,8 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
         <details class="skg" id="syncDet" hidden><summary><b>What it found</b><span class="gd" id="syncSum"></span></summary><div class="skbody" id="syncItems"></div></details>
       </div>
       <div class="grid2">
-        <div class="card part"><div class="ph"><h2>Review base</h2><span id="baseState"></span><span class="dim small" id="baseLine"></span></div><div class="swhelp" style="margin:-6px 0 10px">Code used for comparison.</div><div id="baseCtl"></div></div>
-        <div class="card part"><div class="ph"><h2>Docker auto-start</h2><span id="dockState"></span></div><div id="dockCtl"></div></div>
+        <div class="card part"><div class="parthd"><h2>Review base</h2><span id="baseState"></span><span class="dim small" id="baseLine"></span></div><div class="swhelp" style="margin:-6px 0 10px">Code used for comparison.</div><div id="baseCtl"></div></div>
+        <div class="card part"><div class="parthd"><h2>Docker auto-start</h2><span id="dockState"></span></div><div id="dockCtl"></div></div>
       </div>
       <div id="rulesB"></div>
       </div>
@@ -1878,6 +1896,28 @@ function useOf(key) {
   const v = m[1] === "week" ? src.week : (src.fiveHour ?? src.five);
   return typeof v === "number" ? Math.round(v * 100) : null;
 }
+const NFP = new Map();
+const NF_UNIT = { min: "min", "%": "%", lines: "lines", USD: "" };
+function nfMark(inp) {
+  const key = inp.dataset.nf, row = inp.closest(".mrow"), same = inp.value === inp.dataset.orig;
+  if (same) NFP.delete(key); else NFP.set(key, inp.value);
+  inp.closest(".nf")?.classList.toggle("pend", !same);
+  const ok = row?.querySelector(".nfok"); if (ok) ok.hidden = same;
+  const rs = row?.querySelector(".mreset"); if (rs) rs.hidden = !same;
+}
+function nfSave(inp) {
+  const key = inp.dataset.nf, v = inp.value.trim(), lo = +inp.min, hi = +inp.max;
+  if (!/^\d{1,5}$/.test(v) || +v < lo || +v > hi) { toast(`Enter a whole number from ${lo} to ${hi}.`, "bad"); inp.focus(); return; }
+  NFP.delete(key); inp.blur(); act("set", ["rule." + key, v]);
+}
+function nfCancel(inp) { inp.value = inp.dataset.orig; nfMark(inp); inp.blur(); }
+document.addEventListener("input", (ev) => { if (ev.target.dataset?.nf) nfMark(ev.target); });
+document.addEventListener("keydown", (ev) => { const t = ev.target; if (!t.dataset?.nf) return; if (ev.key === "Enter") { ev.preventDefault(); if (NFP.has(t.dataset.nf)) nfSave(t); } else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); nfCancel(t); } });
+document.addEventListener("click", (ev) => {
+  const y = ev.target.closest("[data-nfy],[data-nfx]"); if (!y) return;
+  const inp = y.closest(".mrow")?.querySelector("input[data-nf]"); if (!inp) return;
+  if (y.dataset.nfy) nfSave(inp); else nfCancel(inp);
+});
 function mCard(r) {
   const v = ruleVal(r), changed = ruleChanged(r), k = esc(r.key), id = "r-" + k.replace(/\./g, "-"), dv = r.default === "" ? "none" : r.default;
   const help = String(r.help ?? ""), sub = help.split(/(?<=\.)\s/)[0];
@@ -1887,12 +1927,15 @@ function mCard(r) {
   else if (r.type === "choice" && r.dropdown) ctrl = `<select class="rsel" id="${id}" data-rule-choice="${k}" aria-label="${esc(r.label)}">${(r.choices ?? []).map((c) => `<option value="${esc(c)}"${c === v ? " selected" : ""}>${esc(r.choiceLabels?.[c] ?? c)}</option>`).join("")}</select>`;
   else if (r.type === "choice") ctrl = `<span class="seg sw" role="radiogroup" aria-label="${esc(r.label)}">${(r.choices ?? []).map((c) => `<button class="${c === v ? "sel" : ""}" role="radio" aria-checked="${c === v}" data-set2="rule.${k}:${esc(c)}">${esc(r.choiceLabels?.[c] ?? c)}</button>`).join("")}</span>`;
   else if (r.type === "text") ctrl = `<input class="rtext" id="${id}" type="${r.textKind === "url" ? "url" : "text"}" maxlength="${r.textKind === "url" ? 400 : 80}" size="24" value="${esc(v)}" data-rule="${k}" data-text="${esc(r.textKind ?? "name")}" placeholder="${esc(r.placeholder ?? "none")}" aria-label="${esc(r.label)}">`;
-  else { const st = ["%", "min"].includes(r.unit) ? 5 : 1; ctrl = `<span class="mstep"><button type="button" data-stp="${k}:-${st}" aria-label="Lower ${esc(r.label)}">−</button><input id="${id}" type="number" inputmode="numeric" min="${r.min ?? 0}" max="${r.max ?? 99999}" value="${esc(v)}" data-rule="${k}" aria-label="${esc(r.label)}"><button type="button" data-stp="${k}:${st}" aria-label="Raise ${esc(r.label)}">+</button><span class="u">${esc(r.unit ?? "")}</span></span>`; }
+  else {
+    const st = ["%", "min"].includes(r.unit) ? 5 : 1, pend = NFP.has(r.key) ? NFP.get(r.key) : null, u = NF_UNIT[r.unit] ?? "";
+    ctrl = `<span class="nfok"${pend == null ? " hidden" : ""}><button type="button" class="nfno" data-nfx="${k}" aria-label="Cancel the change to ${esc(r.label)}" title="Cancel"><i class="ph ph-x" aria-hidden="true"></i></button><button type="button" class="nfyes" data-nfy="${k}" aria-label="Save ${esc(r.label)}" title="Save"><i class="ph ph-check" aria-hidden="true"></i></button></span><span class="nf${pend == null ? "" : " pend"}"><button type="button" data-stp="${k}:-${st}" aria-label="Lower ${esc(r.label)}"><i class="ph ph-minus" aria-hidden="true"></i></button><label class="nfv">${r.unit === "USD" ? '<span class="u">$</span>' : ""}<input id="${id}" type="number" inputmode="numeric" min="${r.min ?? 0}" max="${r.max ?? 99999}" value="${esc(pend ?? v)}" data-nf="${k}" data-orig="${esc(v)}" aria-label="${esc(r.label)}${r.unit ? " in " + esc(r.unit) : ""}">${u ? `<span class="u">${u}</span>` : ""}</label><button type="button" data-stp="${k}:${st}" aria-label="Raise ${esc(r.label)}"><i class="ph ph-plus" aria-hidden="true"></i></button></span>`;
+  }
   const used = useOf(r.key), cap = Number(v);
   const slide = used != null && r.unit === "%" && !r.readOnly && r.type === "num";
   const bar = used == null ? "" : slide ? `<div class="capwrap"><div class="capbar"><i style="width:${Math.min(100, used)}%;background:var(${used >= cap ? "--bad" : "--ok"})"></i></div><input class="caprange" type="range" min="0" max="100" step="5" value="${esc(v)}" data-caprule="${k}" data-lo="${r.min ?? 0}" data-hi="${r.max ?? 100}" aria-label="${esc(r.label)} slider"><div class="capmarks">${[25, 50, 75, 90, 100].map((m) => `<span style="left:${m}%">${m}</span>`).join("")}</div></div>` : `<div class="capbar"><i style="width:${Math.min(100, used)}%;background:var(${used >= cap ? "--bad" : "--ok"})"></i><u style="left:calc(${Math.min(100, cap)}% - 1px)"></u></div>`;
   const usedTxt = used == null ? "" : `<b style="color:var(${used >= cap ? "--bad" : "--ok"});font-weight:600">${used}% used</b> · `;
-  return `<div class="mcard${isDep(r) ? " dep" : ""}"><div class="mrow"><div class="mtxt"><label for="${id}">${esc(r.label)}</label><div class="msub" title="${esc(help)}">${usedTxt}${esc(sub)}</div></div>${changed ? `<button class="mreset" data-set2="rule.${k}:${esc(dv)}" title="Back to the default: ${esc(ruleShow(r, r.default))}">Reset</button>` : ""}${ctrl}</div>${bar}</div>`;
+  return `<div class="mcard${isDep(r) ? " dep" : ""}"><div class="mrow"><div class="mtxt"><label for="${id}">${esc(r.label)}</label><div class="msub" title="${esc(help)}">${usedTxt}${esc(sub)}</div></div>${changed ? `<button class="mreset" data-set2="rule.${k}:${esc(dv)}"${NFP.has(r.key) ? " hidden" : ""} title="Back to the default: ${esc(ruleShow(r, r.default))}">Reset</button>` : ""}${ctrl}</div>${bar}</div>`;
 }
 function mCardDeps(r, depth = 0) {
   const deps = depth > 5 ? [] : (S.rules?.catalog ?? []).filter((d) => d.key && d.showWhen?.key === r.key && ruleVis(d));
@@ -3002,7 +3045,7 @@ document.addEventListener("click", (ev) => {
   const sub = ev.target.closest(".tg .sub.long"); if (sub) { const o = sub.classList.toggle("open"); sub.setAttribute("aria-expanded", String(o)); if (o) subOpen.add(sub.dataset.k); else subOpen.delete(sub.dataset.k); return; }
   if (ev.target.closest("[data-theme-cycle]")) { const order = ["dark", "light", "auto"], cur = document.documentElement.dataset.theme || "dark"; return setTheme(order[(order.indexOf(cur) + 1) % 3]); }
   const stp = ev.target.closest("[data-stp]");
-  if (stp) { const i = stp.dataset.stp.lastIndexOf(":"), key = stp.dataset.stp.slice(0, i), d = Number(stp.dataset.stp.slice(i + 1)), inp = stp.closest(".mstep")?.querySelector("input[data-rule]"); if (inp) { const lo = Number(inp.min), hi = Number(inp.max), n = Math.min(hi, Math.max(lo, (Number(inp.value) || 0) + d)); if (String(n) !== inp.value) { inp.value = String(n); inp.dispatchEvent(new Event("change", { bubbles: true })); } } return; }
+  if (stp) { const i = stp.dataset.stp.lastIndexOf(":"), d = Number(stp.dataset.stp.slice(i + 1)), inp = stp.closest(".nf")?.querySelector("input[data-nf]"); if (inp) { const lo = Number(inp.min), hi = Number(inp.max), n = Math.min(hi, Math.max(lo, (Number(inp.value) || 0) + d)); inp.value = String(n); nfMark(inp); } return; }
   const t = ev.target.closest("[data-sview],[data-sreset],[data-theme-set],[data-clock-set]"); if (!t) return;
   if (t.dataset.clockSet) { try { localStorage.setItem("pitwall-clock", t.dataset.clockSet); } catch {} lookCard(); render(); return; }
   if (t.dataset.sview) { setView = t.dataset.sview; return rulesPage(); }
