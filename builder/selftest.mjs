@@ -1,6 +1,6 @@
 // node builder/selftest.mjs: checks of the builder's GitHub reads, limit pause and settings. Calls no real GitHub and
 // starts no claude job: `gh` is a fake (core/fakegh.cjs) that answers from a file. Exits 1 on any failure.
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fakeGh, rmDir, run, tempDir } from "../core/testkit.mjs";
@@ -412,6 +412,20 @@ gh.setReply({ reply: { "issue view": { updatedAt: "2026-01-01" } } });
 run(TICK, ["--config", cfgFile], env({ PITWALL_DATA: join(root, "other-tick") }));
 const finishedOther = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
 check("O6 tick consumes other builder result just like Claude", !finishedOther.job && finishedOther.history?.[0]?.outcome === "pr" && finishedOther.prs?.[23], finishedOther);
+{
+  const idleEnd = (outcome, after) => {
+    const d = mkdtempSync(join(root, "idle-")), started = new Date().toISOString();
+    writeFileSync(join(d, "result.json"), JSON.stringify({ outcome, note: "n" }));
+    writeFileSync(join(d, "run.log"), '{"type":"result","is_error":false,"result":"done"}\n{"type":"runner_exit","code":0}\n');
+    writeFileSync(join(data, "state.json"), JSON.stringify({ repo: "o/r", buildStarts: [started], starts: [started], job: { kind: "build", target: "4", title: "idle", builder: "claude", startedAt: started, runDir: d, log: join(d, "run.log"), pid: 999999, issueUpdatedAt: "2026-01-01" } }));
+    gh.setReply({ reply: { "issue view": { updatedAt: after } } });
+    run(TICK, ["--config", cfgFile], env({ PITWALL_DATA: join(root, "other-tick") }));
+    return JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+  };
+  const skipped = idleEnd("skipped", "2026-01-01"), posted = idleEnd("answered", "2026-01-02");
+  check("O6b a build that changed nothing gives back its daily issue start", !skipped.job && (skipped.buildStarts ?? []).length === 0 && (skipped.starts ?? []).length === 1, skipped);
+  check("O6c a build that posted on the issue still counts", !posted.job && (posted.buildStarts ?? []).length === 1, posted);
+}
 otherRun = runOther("stdin", 'setInterval(()=>{},1000)', { timeoutSeconds: 1 });
 check("O7 other command timeout ends its process and records exit", /"type":"runner_exit","code":"timeout"/.test(otherRun.log), otherRun);
 otherRun = runOther("stdin", 'process.exit(0)');

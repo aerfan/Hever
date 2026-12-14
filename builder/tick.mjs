@@ -109,6 +109,13 @@ if (!DRY) {
 // with a draft pushed, or a job that set "retry" in result.json) uses no try and waits 15, 30, 60 minutes.
 const backoffFor = (kind, target) => { const r = state.retry[kind + ":" + target]; return r && Date.parse(r.until) > Date.now() ? r : null; };
 // A retryable end takes back what the start marked, so the same news is handled again.
+function giveBackBuild(j) {
+  if (j.kind !== "build") return;
+  const at = Date.parse(j.startedAt);
+  let best = -1;
+  state.buildStarts.forEach((t, i) => { const d = Math.abs(Date.parse(t) - at); if (d < 60_000 && (best < 0 || d < Math.abs(Date.parse(state.buildStarts[best]) - at))) best = i; });
+  if (best >= 0) state.buildStarts.splice(best, 1);
+}
 function undoStart(j) {
   const p = state.prs[j.target];
   if (j.kind !== "fix" || !p) return;
@@ -149,6 +156,7 @@ function finishJob(code) {
     else state.pausedUntil = until;
     log(`${j.kind} ${j.target}: ${provider || "Claude"} paused until ${until}, not counted as a try [retryable: Claude usage limit]`);
     undoStart(j);
+    giveBackBuild(j);
     state.job = null; return;
   }
   const stopped = Date.parse(readControl().stoppedAt ?? 0) > Date.parse(j.startedAt);
@@ -195,6 +203,7 @@ function finishJob(code) {
       : { ...rec, status: outcome, at: now(), seenUpdate, note: entry.note, tries: ok ? 0 : (same ? rec.tries ?? 0 : 0) + 1, pr: result?.pr ?? rec.pr ?? null };
     if (!retry && state.issues[j.target].tries >= MAX_TRIES) alert(`issue-${j.target}-${seenUpdate}`, `Issue ${j.target} (${j.title}) failed ${state.issues[j.target].tries} builds; it waits for an update on the issue. Last: ${entry.note || outcome}`);
     if (result?.pr) state.prs[result.pr] ??= { issue: Number(j.target), title: j.title, branch: result.branch ?? null, openedAt: j.startedAt, handledAt: j.startedAt };
+    if (!result?.pr && outcome !== "committed" && (retry || (j.issueUpdatedAt && seenUpdate === j.issueUpdatedAt))) { giveBackBuild(j); entry.freeStart = true; }
   } else {
     const p = state.prs[j.target];
     if (retry) undoStart(j);
@@ -216,7 +225,7 @@ function finishJob(code) {
     }
   }
   if (!DRY) ingestLessons(result, `${j.kind} ${j.target}`, cfg.lessonsDir, log);
-  log(`${j.kind} ${j.target} ended: ${outcome}${entry.pr ? ` (PR ${entry.pr})` : ""}${entry.note ? `: ${entry.note}` : ""}${cls ? ` [${cls}: ${reason}${retry ? `, no try used, retry in ${retryMin} min` : ""}]` : ""} after ${minutes} min`);
+  log(`${j.kind} ${j.target} ended: ${outcome}${entry.pr ? ` (PR ${entry.pr})` : ""}${entry.note ? `: ${entry.note}` : ""}${cls ? ` [${cls}: ${reason}${retry ? `, no try used, retry in ${retryMin} min` : ""}]` : ""} after ${minutes} min${entry.freeStart ? "; it changed nothing, so it does not count toward the daily issue cap" : ""}`);
   state.job = null;
 }
 
