@@ -275,7 +275,7 @@ async function prepare({ repo, pr, st }) {
     cx.why = "Codex is waiting for its quota reset";
   }
   const mp = mapDecision({ cfg, spentUsd: spentThisWeek(P.spend), hasKey: Boolean(cfg.prmap.keyEnv && process.env[cfg.prmap.keyEnv]) });
-  const second = route?.fallback && !cx.use ? fallbackSecond({ cfg, lane: t.lane, primary: route.provider, options: fallbackOptions() }) : { use: false, why: route?.fallback ? cx.why : "Claude reviews; the Codex second look applies" };
+  const second = cx.use ? { use: false, why: "Codex gives the second look" } : fallbackSecond({ cfg, lane: t.lane, primary: route?.provider ?? "claude", options: fallbackOptions(), skip: (route?.provider ?? "claude") === "claude" ? ["codex"] : [] });
   return { repo, pr, st, files, mode, since, tri: { ...t, riskyFiles: risky }, diff: useDiff, route, model, codex: cx, second, map: mp };
 }
 

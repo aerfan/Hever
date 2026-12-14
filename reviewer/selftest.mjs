@@ -81,7 +81,7 @@ check("25 cheap model for words and light, strong for screens and critical", mod
 // ---- Codex second look ----
 const cx = (lane, week, over = {}) => codexDecision({ lane, cfg: cfg({ codex: { enabled: true, weekCap: 60, ...over } }), weekUsedPct: week });
 check("26 Codex is off by default", !codexDecision({ lane: "critical", cfg: C, weekUsedPct: 0 }).use);
-check("27 light and screens get it under the cap, not at or over it", cx("light", 30).use && cx("screens", 59).use && !cx("light", 60).use && !cx("screens", 95).use);
+check("27 every lane gets a Codex second look under the cap, not at or over it", cx("light", 30).use && cx("screens", 59).use && cx("words", 10).use && !cx("light", 60).use && !cx("screens", 95).use);
 check("28 critical gets an optional look only with fresh room", cx("critical", 52).use && !cx("critical", 99).use && !cx("critical", null).use);
 const cliPrimary = codexDecision({lane:"critical", cfg:cfg({codex:{enabled:true,weekCap:60}}),weekUsedPct:15,primaryBuilder:"cli"});
 check("28a an external primary cannot get a second look from a potentially identical reviewer", !cliPrimary.use && /independent/i.test(cliPrimary.why));
@@ -101,7 +101,8 @@ check("28b invalid second look meter fails closed without blocking the primary",
   const fs2 = (o = {}) => fallbackSecond({ cfg: fcfg(o.cfg), lane: o.lane ?? "light", primary: o.primary ?? "codex", options: opts(o) });
   check("29g1 a Codex fallback review gets its second look from the next provider with room", fs2().use && fs2().provider === "agy" && fs2().model === "g-med" && /Antigravity/.test(fs2().name));
   check("29g2 the second look never uses the primary and waits for room", !fs2({ agyStatus: { five: 0.98, week: 0 } }).use && fs2({ primary: "agy" }).provider === "codex");
-  check("29g3 the fallback second look can be turned off, and docs PRs follow the docs switch", !fs2({ cfg: { second: false } }).use && !fs2({ lane: "words" }).use);
+  check("29g3 every review gets a second look: docs and screens PRs too, and an old off switch is ignored", fs2({ cfg: { second: false } }).use && fs2({ lane: "words" }).use && fs2({ lane: "screens" }).use);
+  check("29g3b a Claude review whose Codex look has no room gets one from another provider, never from Codex past its cap", fallbackSecond({ cfg: fcfg(), lane: "light", primary: "claude", options: opts({}), skip: ["codex"] }).provider === "agy");
   check("29g4 a second look under a Codex fallback names who wrote it", composeReview({ head: "abcdef1", mode: "full", lane: "light", model: "m", body: "VERDICT: LOOKS_GOOD", second: "1. X", secondBy: "Antigravity" }).includes("### Second look (Antigravity)"));
   check("29h screens never fall back to a provider that cannot open design files", !fd({ lane: "screens" }).use);
   check("29i a paused or missing provider is skipped", fd({ paused: new Date(Date.now() + 6e5).toISOString() }).route?.provider === "agy" && fd({ provider: null }).route?.provider === "agy" && !fd({ provider: null, agy: null }).use);
@@ -109,8 +110,8 @@ check("28b invalid second look meter fails closed without blocking the primary",
 { const now = Date.parse("2026-12-13T17:00:00Z"), u = (f, w) => JSON.stringify({ command: { data: { groups: [{ buckets: [{ window: "weekly", remaining_fraction: w, reset_time: "2026-12-15T18:46:06Z" }, { window: "5h", remaining_fraction: f, reset_time: "2026-12-13T22:00:00Z" }] }] } } });
   const a = parseAgyUsage(u(0.25, 0.9), now);
   check("29k the Antigravity usage reading becomes used shares", Math.round(a.five * 100) === 75 && Math.round(a.week * 100) === 10 && parseAgyUsage("not json", now) === null && parseAgyUsage(u(0.5, 0.5), Date.parse("2026-12-14T00:00:00Z")).five === 0 && parseAgyUsage(JSON.stringify({ command: { data: { groups: [{ buckets: [{ window: "weekly", remaining_fraction: 0.8 }] }] } } }), now).five === 0); }
-check("29 words get no look by default", !cx("words", 0).use);
-check("29a the docs-only switch gives words a look under the cap only", cx("words", 30, { words: true }).use && !cx("words", 60, { words: true }).use && !cx("words", 30, { words: "yes" }).use);
+check("29 docs PRs get a Codex look too, with no switch needed", cx("words", 0).use);
+check("29a docs PRs keep the Codex week cap", cx("words", 30).use && !cx("words", 60).use);
 check("30 an unreadable Codex week gives no second look outside critical", !cx("light", null).use && /could not be read/.test(cx("light", null).why));
 check("31 the cap is the one setting: raising it lets the same week through", !cx("light", 70).use && cx("light", 70, { weekCap: 80 }).use);
 const rl = (used, reset) => JSON.stringify({ type: "event_msg", payload: { type: "token_count", rate_limits: { primary: { used_percent: 12, window_minutes: 300, resets_at: 2000000000 }, secondary: { used_percent: used, window_minutes: 10080, resets_at: reset } } } });

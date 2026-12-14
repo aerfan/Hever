@@ -57,7 +57,7 @@ export function orderDecision({ cfg, lane, claudeFull, claudeWeekPct, claudeFive
   return fallbackDecision({ cfg: { ...cfg, fallback: { ...fb, providers: behind.length ? behind : ["none"] } }, lane, claudeWeekPct, claudeFivePct, options: only(behind), nowMs });
 }
 
-export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), exclude = [] }) {
+export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), exclude = [], forSecond = false }) {
   const fb = cfg.fallback ?? {}, reasons = [];
   for (const { id, provider, status, pausedUntil } of options) {
     if (exclude.includes(id)) continue;
@@ -67,7 +67,7 @@ export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), excl
     const own = fb.models?.[id], model = (own && typeof own === "object" ? own[lane] : null) || (id === "codex" ? cfg.codex?.models?.[lane] || cfg.codex?.model : null) || provider.models?.find((x) => !x.kinds || x.kinds.includes("review"))?.id;
     const m = provider.models?.find((x) => x.id === model);
     if (!m || (m.kinds && !m.kinds.includes("review"))) { skip(`${name} has no review model for the ${lane} lane`); continue; }
-    if (lane === "screens" && !(provider.tools ?? []).includes("pen")) { skip(`${name} cannot open design files`); continue; }
+    if (lane === "screens" && !forSecond && !(provider.tools ?? []).includes("pen")) { skip(`${name} cannot open design files`); continue; }
     if (Date.parse(pausedUntil) > nowMs) { skip(`${name} is waiting for its quota reset`); continue; }
     if (!status) { skip(`${name} usage could not be read`); continue; }
     if (status.blocked) { skip(`${name} is out of room (${String(status.blocked).replace(/_/g, " ")})`); continue; }
@@ -79,22 +79,18 @@ export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), excl
   return { pick: null, reasons };
 }
 
-export function fallbackSecond({ cfg, lane, primary, options = [], nowMs = Date.now() }) {
-  if (cfg.fallback?.second === false) return { use: false, why: "the fallback second look is off" };
-  if (lane === "words" && cfg.codex?.words !== true) return { use: false, why: "docs PRs get no second look" };
-  const { pick, reasons } = pickFallback({ cfg, lane, options, nowMs, exclude: [primary] });
+export function fallbackSecond({ cfg, lane, primary, options = [], nowMs = Date.now(), skip = [] }) {
+  const { pick, reasons } = pickFallback({ cfg, lane, options, nowMs, exclude: [primary, ...skip], forSecond: true });
   if (!pick) return { use: false, why: `no other fallback has room for a second look${reasons.length ? ` (${reasons.join("; ")})` : ""}` };
   return { use: true, provider: pick.provider.id, model: pick.model, name: pick.name, why: `${pick.name} gives the second look` };
 }
 
 export const fallbackIds = (fb) => [...new Set((Array.isArray(fb?.providers) && fb.providers.length ? fb.providers : [fb?.provider ?? "codex"]).map(String))];
 
-// Optional Codex second look: a lane can request it but neither require it nor override its quota cap.
 export function codexDecision({ lane, cfg, weekUsedPct, primaryBuilder = "claude" }) {
   const c = cfg.codex ?? {};
   if (!c.enabled) return { use: false, why: "Codex is off" };
   if (primaryBuilder !== "claude") return { use: false, why: "No independently identified second reviewer for this CLI primary; primary review continues" };
-  if (!(c.alwaysLanes ?? ["critical"]).includes(lane) && ![...(c.lanes ?? ["light", "screens"]), ...(c.words === true ? ["words"] : [])].includes(lane)) return { use: false, why: `the ${lane} lane gets no second look` };
   if (!Number.isFinite(weekUsedPct) || weekUsedPct < 0 || weekUsedPct > 100) return { use: false, why: "the Codex week could not be read; primary review continues" };
   const cap = c.weekCap ?? 60;
   if (!Number.isFinite(cap) || cap < 0 || cap > 100 || weekUsedPct >= cap)

@@ -2988,9 +2988,8 @@ const FEATURES = [
   ["post", "reviewer.post", "Post to GitHub", "paper-plane-tilt", "Reviews go to the PR.", ["reviewer.maxParallel", "reviewer.caps.startsPer24h", "reviewer.caps.quietDeadMinutes"]],
   ["approve", "reviewer.approve", "Approve", "seal-check", "Approves PRs that look good.", []],
   ["changes", "reviewer.requestChanges", "Request changes", "warning-octagon", "Blocks PRs with problems.", []],
-  ["second", "reviewer.codex.enabled", "Second look", "eyes", "Codex checks Claude's draft.", ["reviewer.codex.secondLanes", "reviewer.codex.effort", "reviewer.codex.weekCap"]],
-  ["docs", "reviewer.codex.words", "Codex on docs PRs", "file-text", "Codex reviews docs-only PRs.", []],
-  ["fallback", "reviewer.fallback.enabled", "Fallback", "arrows-left-right", "Other AIs review when Claude is full.", ["reviewer.fallback.order", "reviewer.fallback.second", "reviewer.fallback.approve", "reviewer.fallback.claudeFivePct", "reviewer.fallback.codexWeekCap", "reviewer.fallback.codexFivePct", "reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct", "reviewer.fallback.opencodeDayCap"]],
+  ["second", "reviewer.codex.enabled", "Codex second looks", "eyes", "Every review gets a second look. Codex gives it while it has room.", ["reviewer.codex.effort", "reviewer.codex.weekCap"]],
+  ["fallback", "reviewer.fallback.enabled", "Fallback", "arrows-left-right", "Other AIs review when Claude is full.", ["reviewer.fallback.order", "reviewer.fallback.approve", "reviewer.fallback.claudeFivePct", "reviewer.fallback.codexWeekCap", "reviewer.fallback.codexFivePct", "reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct", "reviewer.fallback.opencodeDayCap"]],
   ["prmap", "reviewer.prmap.enabled", "PR map", "tree-structure", "A cheap model maps the PR first.", ["reviewer.prmap.weekCapUsd"]],
 ];
 const LANES = [["words", "Docs only"], ["light", "Small code"], ["screens", "Screens"], ["critical", "Big or risky"]];
@@ -3171,7 +3170,7 @@ function usagePage(x) {
   const saved0 = String(ruleVal(r) ?? "").split(",").filter(Boolean), saved = r.items?.includes("claude") && !saved0.includes("claude") ? ["claude", ...saved0] : saved0;
   if (FOP && FOP.join(",") === saved.join(",")) FOP = null;
   const cur = FOP ?? saved, all = [...cur, ...[...avail].filter((k) => !cur.includes(k))], dirty = !!FOP;
-  const fb = ruleByKey("reviewer.fallback.enabled"), on = fb ? !!ruleVal(fb) : true, sec = ruleByKey("reviewer.fallback.second"), secOn = sec ? !!ruleVal(sec) : true;
+  const fb = ruleByKey("reviewer.fallback.enabled"), on = fb ? !!ruleVal(fb) : true, secOn = true;
   const cxR = ruleByKey("reviewer.codex.enabled"), cxOn = cxR ? !!ruleVal(cxR) : false;
   const hasClaude = avail.has("claude"), claudeRow = hasClaude ? "" : `<div class="forow fixed"><span class="fgrip" aria-hidden="true"></span><span class="fon">P</span>${plogo("claude")}<div class="fot"><b>Claude</b><span>Primary while it has room</span></div><span class="sp"></span><span class="pill mute">Fixed</span></div>`;
   const role = (pos, k) => (pos < 0 ? "Not used" : pos === 0 ? (k === "claude" ? "Reviews first while it has room." : "Reviews first while it has room, ahead of Claude.") : !on ? "Not used while fallback is off." : secOn && k !== "claude" ? "Next with room: reviews, or gives the second look." : "Reviews when the ones above are full.") + (k === "codex" && cxOn ? " Always gives Claude's second look." : "");
@@ -3321,7 +3320,7 @@ function homeLimits() {
   const list = (Array.isArray(ord) ? ord : typeof ord === "string" ? ord.split(/[,\s]+/) : []).filter(Boolean).map((k) => NM[k] ?? k);
   const on = rv["reviewer.fallback.enabled"] !== false && list.length, wk = capV("reviewer.caps.weekPct", null);
   $("limFoot").hidden = !on;
-  $("limFoot").textContent = on ? `Claude reviews${wk != null ? ` until its week hits ${Math.round(wk * 100)}%` : ""}, then ${list.join(", then ")}.${rv["reviewer.fallback.second"] !== false && list.length > 1 ? " When a fallback reviews, the next one with room gives the second look." : ""}` : "";
+  $("limFoot").textContent = on ? `Claude reviews${wk != null ? ` until its week hits ${Math.round(wk * 100)}%` : ""}, then ${list.join(", then ")}. Every review also gets a second look: Codex while it has room, otherwise the next one with room.` : "";
 }
 const WF = { agent: "all", status: "all", repo: "all", days: "7" }, wOpen = new Set(), wLog = new Map();
 const W_STATUS = { all: "All", approved: "Approved", changes: "Changes requested", comment: "Comment", finished: "Finished", failed: "Failed" };
