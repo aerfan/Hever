@@ -1275,17 +1275,119 @@ button.tclose:hover{background:var(--raise);color:var(--fg)}
 .rc.compact .u-t2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .rc.compact .u-foot{flex-wrap:wrap;row-gap:2px}
 .rc.compact .u-foot-l{flex:1 1 140px}
+
+:root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px}
+.usec{margin:0 0 var(--s6)}
+.usec-h{display:flex;align-items:center;gap:var(--s2);min-height:32px;margin:0 0 var(--s3)}
+.usec-h h2,.usec-h h3{font-size:14px;font-weight:600;margin:0;letter-spacing:-.005em}
+.usec-h.sub{margin-top:var(--s5)}
+.usec-h .wfilters{margin:0 0 0 auto;flex-wrap:wrap;justify-content:flex-end}
+.wfilters .fchip2,.wfilters button.small{height:32px;min-height:32px}
+.u-head{align-items:center;padding:var(--s4) var(--s4) var(--s3)}
+.u-acts{margin:0 calc(var(--s2) * -1) 0 0;align-self:flex-start}
+.u-cell{padding:var(--s3) var(--s4) var(--s4)}
+.u-foot{padding:10px var(--s4)}
+.u-model{font-size:12.5px;opacity:1;color:var(--dim)}
+.u-lab{font-weight:500;color:var(--fg)}
+.u-lab .u-mark,.u-lab .u-live{margin-right:1px}
+.rc.compact .u-head{padding:var(--s3) var(--s3) var(--s2)}.rc.compact .u-cell{padding:var(--s3)}.rc.compact .u-foot{padding:var(--s2) var(--s3)}
+.ut2{padding:0}
+.ut2-h,.ut2-r{display:grid;grid-template-columns:var(--cols);column-gap:var(--s4);align-items:center;padding:0 var(--s4)}
+.ut2-h{height:40px;font-size:12.5px;color:var(--dim);border-bottom:1px solid var(--line2)}
+.ut2-r{min-height:56px;border-top:1px solid var(--line2)}
+.ut2-h+.ut2-r,.ut2>.ut2-r:first-child{border-top:0}
+.ut2-c{min-width:0;display:flex;align-items:center}.ut2-c.ar{justify-content:flex-end;text-align:right}
+.ut2-r.click:hover{background:var(--raise)}
+.ut2-r.open{background:color-mix(in oklch,var(--raise) 60%,var(--panel))}
+.ut2-empty{padding:var(--s6);text-align:center;color:var(--dim);font-size:13px}
+.ut2-f{border-top:1px solid var(--line2);background:color-mix(in oklch,var(--bg) 55%,var(--panel));padding:0 var(--s4);height:44px;display:flex;align-items:center}
+.ut2-more{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:500;color:var(--fg)}.ut2-more:hover{text-decoration:none;color:var(--accent)}
+.upn .ut2-r{min-height:52px}
+button.ut2-open,:root:not([data-theme=light]) button.ut2-open{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:var(--s2);width:100%;min-height:56px;cursor:pointer}
+button.ut2-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+.ut2-car{margin-left:auto;color:var(--dim);font-size:13px;transition:transform .2s var(--ease);opacity:0}
+.ut2-r.click:hover .ut2-car,.ut2-r.open .ut2-car{opacity:1}.ut2-r.open .ut2-car{transform:rotate(180deg)}
+.u-two{display:flex;align-items:center;gap:var(--s3);min-width:0;flex:1}
+.u-two-t{display:grid;gap:2px;min-width:0;flex:1}
+.u-two-1{display:flex;align-items:baseline;gap:6px;min-width:0;font-size:13.5px;font-weight:500;color:var(--fg)}
+.u-two-2{display:flex;align-items:center;min-width:0;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden}
+.u-n{color:var(--dim);font-variant-numeric:tabular-nums;font-weight:500;flex:none}
+.u-tile{position:relative;flex:none;width:32px;height:32px;border-radius:8px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2);display:inline-flex;align-items:center;justify-content:center;color:var(--dim);font-size:16px}
+.u-tile.ok{color:var(--ok)}.u-tile.info{color:var(--info)}.u-tile.bad{color:var(--bad)}
+.u-tile-b{position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;background:var(--panel);box-shadow:0 0 0 2px var(--panel)}
+.u-tile-b.ok{color:var(--ok);background:var(--ok-bg)}.u-tile-b.info{color:var(--info);background:var(--info-bg)}.u-tile-b.bad{color:var(--bad);background:var(--bad-bg)}
+.u-chip{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:7px;font-size:12.5px;font-weight:500;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;background:var(--raise);color:var(--dim);box-shadow:inset 0 0 0 1px var(--line2)}
+.u-chip.ok{background:var(--ok-bg);color:var(--ok);box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--ok) 25%,transparent)}
+.u-chip.warn{background:var(--warn-bg);color:var(--warn);box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--warn) 25%,transparent)}
+.u-chip.info{background:var(--info-bg);color:var(--info);box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--info) 25%,transparent)}
+.u-chip.bad{background:var(--bad-bg);color:var(--bad);box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--bad) 25%,transparent)}
+.prs{font-weight:500}.prs.ok{color:var(--ok)}.prs.info{color:var(--info)}.prs.bad{color:var(--bad)}
+.u-num2,.u-time{font-variant-numeric:tabular-nums;font-size:13px}.u-time{color:var(--dim)}
+.dt{padding:0 var(--s4) var(--s4) calc(var(--s4) + 32px + var(--s3));background:color-mix(in oklch,var(--raise) 60%,var(--panel))}
+.dt-in{border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:var(--panel)}
+.dt-r{display:grid;grid-template-columns:150px minmax(0,1fr);min-height:52px}
+.dt-r+.dt-r{border-top:1px solid var(--line2)}
+.dt-k{display:flex;align-items:center;gap:var(--s2);padding:0 var(--s3);border-right:1px solid var(--line2);font-size:13px;font-weight:500}
+.dt-k i.ph{color:var(--dim);font-size:15px}
+.dt-kt{display:grid;gap:1px;min-width:0;white-space:nowrap}.dt-kt .u-lo{font-weight:400;font-size:12px}
+.dt-mm{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.dt-v{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:var(--s3);row-gap:2px;align-items:center;padding:var(--s2) var(--s3);font-size:13px;min-width:0}
+.dt-v>.u-chip{grid-column:2;grid-row:1/3}
+.dt-m{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;grid-column:1}
+.dt-x{color:var(--dim);font-size:12.5px;display:flex;align-items:center;white-space:nowrap;grid-column:1}
+.dt-f{display:flex;align-items:center;gap:var(--s2);padding:0 var(--s3);height:40px;border-top:1px solid var(--line2);background:color-mix(in oklch,var(--bg) 55%,var(--panel));font-size:12.5px;color:var(--dim)}
+.dt-f b{color:var(--fg);font-weight:600}
+.dt-links{margin-left:auto;display:flex;align-items:center;gap:2px}.dt-links>a{padding:4px 8px;font-weight:500}
+@media (max-width:820px){.ut2-h{display:none}.ut2.done .ut2-r{grid-template-columns:minmax(0,1fr) auto;padding:var(--s2) var(--s3)}.ut2.done .ut2-r>.ut2-c:nth-child(3){display:none}.ut2.done .ut2-r>.ut2-c:nth-child(4){display:none}.dt{padding-left:var(--s3)}.dt-r{grid-template-columns:minmax(0,1fr)}.dt-k{border-right:0;padding-top:var(--s2)}.dt-v{flex-wrap:wrap}.dt-x{margin-left:0}}
+
+@media (min-width:821px){
+  nav{padding:var(--s3) 10px var(--s3);gap:1px;background:var(--nav)}
+  .brand{padding:var(--s1) var(--s2) var(--s3);font:600 14.5px var(--sans)}
+  #kbtn{display:none}
+  button.nq,:root:not([data-theme=light]) button.nq{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;margin:0 0 var(--s3);border-radius:9px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);color:var(--dim);font:500 13px var(--sans);cursor:pointer}
+  button.nq:hover{color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+  button.nq:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .nq i.ph{font-size:15px}.nq kbd{margin-left:auto;font:500 11.5px var(--sans);color:var(--dim);background:none;border:0;padding:0}
+  nav a{height:34px;padding:0 10px;gap:10px;border-radius:8px;font-size:13.5px;font-weight:500;color:var(--dim)}
+  nav a i.ph{font-size:17px}
+  nav a.cur{background:var(--raise);color:var(--fg);font-weight:500}
+  nav a.cur i.ph{color:var(--fg)}
+  nav .sep{margin:var(--s3) 10px}
+  .nlab{padding:var(--s4) 10px 6px;font-size:12px;font-weight:500;color:var(--dim)}
+  .napp{width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#fff;font-size:12px}
+  .napp i.ph{font-size:12px!important;color:#fff!important}
+  .napp.rev{background:linear-gradient(135deg,oklch(0.72 0.15 155),oklch(0.58 0.14 175))}
+  .napp.bld{background:linear-gradient(135deg,oklch(0.7 0.14 290),oklch(0.56 0.16 265))}
+  .nst{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--line)}
+  .nst.ok{background:var(--ok)}.nst.warn{background:var(--warn)}.nst.bad{background:var(--bad)}
+  .nlist{display:grid;gap:1px}
+  nav a{min-width:0}
+  nav a.nitem{height:32px;font-size:13px;font-weight:400}
+  nav a.nitem .u-ell{flex:1;min-width:0;display:block}
+  nav a.nitem i.ph{font-size:15px}
+  nav a.nitem .u-n{font-size:12.5px}
+  .app.rail .nlab,.app.rail .nlist{display:none}
+  .app.rail button.nq{justify-content:center;padding:0}
+  .app.rail .nst{position:absolute;top:6px;right:8px;width:6px;height:6px}
+}
+@media (max-width:820px){.nq,.nlab,.ntool,.nlist{display:none!important}}
 </style>
 </head>
 <body class="loading">
 <div class="app">
 <nav aria-label="Pages">
   <div class="brand"><span class="lamp" id="lamp"></span><span id="brandName">Hever</span><button type="button" class="railbtn" id="railBtn" aria-label="Collapse sidebar" title="Collapse sidebar"><i class="ph ph-sidebar-simple" aria-hidden="true"></i></button></div>
+  <button type="button" class="nq" id="navQuick" aria-label="Quick actions and search"><i class="ph ph-command" aria-hidden="true"></i><span class="full">Quick actions</span><kbd class="full" id="nqKey">⌘K</kbd></button>
   <a href="#overview" data-p="overview"><i class="ph ph-house" aria-hidden="true"></i><span class="full">Home</span><span class="short">Home</span><span class="cnt" id="navNeeds" role="img" hidden></span></a>
   <a href="#work" data-p="work"><i class="ph ph-list-checks" aria-hidden="true"></i><span class="full">Work</span><span class="short">Work</span></a>
   <a href="#agents" data-p="agents"><i class="ph ph-robot" aria-hidden="true"></i><span class="full">Agents</span><span class="short">Agents</span></a>
   <a href="#usage" data-p="usage"><i class="ph ph-chart-bar" aria-hidden="true"></i><span class="full">Usage</span><span class="short">Usage</span></a>
   <a href="#setup" data-p="setup" id="navSetup" hidden><i class="ph ph-sliders-horizontal" aria-hidden="true"></i><span class="full">Setup</span><span class="short">Setup</span></a>
+  <div class="nlab">Tools</div>
+  <a href="#agents/reviewer" class="ntool" id="ntRev"><span class="napp rev" aria-hidden="true"><i class="ph ph-check-square"></i></span><span class="full">Reviewer</span><span class="nst" id="nstRev" role="img"></span></a>
+  <a href="#agents/builder" class="ntool" id="ntBld"><span class="napp bld" aria-hidden="true"><i class="ph ph-wrench"></i></span><span class="full">Builder</span><span class="nst" id="nstBld" role="img"></span></a>
+  <div class="nlab" id="navPinL" hidden>Pinned</div><div class="nlist" id="navPins"></div>
+  <div class="nlab" id="navRecentL" hidden>Recent reviews</div><div class="nlist" id="navRecent"></div>
   <div class="sep"></div>
   <a href="#settings" data-p="settings"><i class="ph ph-gear-six" aria-hidden="true"></i><span class="full">Settings</span><span class="short">Settings</span></a>
   <a href="#help" data-p="help"><i class="ph ph-question" aria-hidden="true"></i><span class="full">How it works</span><span class="short">Help</span></a>
@@ -1371,7 +1473,7 @@ button.tclose:hover{background:var(--raise);color:var(--fg)}
       <div class="card" id="followWorkCard" hidden><div class="sh"><h2>Queued follow-ups</h2></div><div class="list" id="followWork"></div></div>
       </div>
       <div class="wtab" data-wtab="done">
-      <div class="usec"><div class="filters wfilters" id="wfilters"></div><div class="u-card"><div class="whd" aria-hidden="true"><span></span><span>Pull request or job</span><span>Latest result</span><span></span></div><div class="wlistd" id="wdone"></div></div></div>
+      <div class="usec"><div class="usec-h"><h2>Done</h2><div class="filters wfilters" id="wfilters"></div></div><div id="wdone"></div></div>
       <div class="card"><div class="sh"><h2>Activity</h2></div>      <div class="filters" id="filters"></div>
       <div class="tablewrap"><table id="actTable"><colgroup><col class="c1"><col class="c2"><col></colgroup><tbody id="act"></tbody></table></div><div class="row addf" id="actMore"></div></div>
       </div>
@@ -2084,11 +2186,16 @@ function jobMeter(j) {
 }
 function runUpNext(list, kind) {
   if (!list.length) return "";
-  const name = (u) => kind === "build" ? (u.kind === "build" || u.pr == null ? (u.n != null ? isL(u.n) : "") : prL(u.pr)) : u.repo?.includes("/") ? lk("https://github.com/" + u.repo + "/pull/" + u.n, "#" + esc(u.n), "u-num") : prL(u.n, u.repo);
   const why = (u) => tidy(u.why ?? [u.when, u.what].filter(Boolean).join(" ")).replace(/\.$/, "");
   const same = list.every((u) => why(u) === why(list[0])), shared = same && why(list[0]) ? why(list[0]) : "";
-  const rows = list.slice(0, 5).map((u, i) => `<div class="ut-row"><span class="ut-n">${i + 1}</span><span class="ut-t u-ell">${name(u)} ${esc(tidy(u.title ?? ""))}</span>${shared ? "" : `<span class="ut-w u-ell">${esc(why(u))}</span>`}</div>`).join("");
-  return `<div class="ru"><div class="usec-h sub"><h3>Up next</h3><span class="usec-c">${list.length}${shared ? `<span class="u-sep">·</span>${esc(shared[0].toLowerCase() + shared.slice(1))}` : ""}</span>${list.length > 5 ? '<a class="usec-a" href="#work/upnext">Show all</a>' : ""}</div><div class="u-card ut${shared ? " one" : ""}">${rows}</div></div>`;
+  const cols = [{ label: "#", w: "24px", align: "right" }, { label: kind === "build" ? "Issue" : "Pull request" }, ...(shared ? [] : [{ label: "Waiting because", w: "minmax(0,.7fr)" }])];
+  const rows = list.slice(0, 5).map((u, i) => {
+    const num = kind === "build" ? (u.kind === "build" || u.pr == null ? u.n : u.pr) : u.n;
+    const l2 = [u.repo ? esc(String(u.repo).split("/").pop()) : "", u.lane ? esc(u.lane[0].toUpperCase() + u.lane.slice(1)) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
+    return { cells: [`<span class="u-lo">${i + 1}</span>`, `<span class="u-two"><span class="u-two-t"><span class="u-two-1"><span class="u-n">#${esc(num ?? "")}</span><span class="u-ell">${esc(tidy(u.title ?? ""))}</span></span>${l2 ? `<span class="u-two-2">${l2}</span>` : ""}</span></span>`, ...(shared ? [] : [`<span class="u-lo u-ell">${esc(why(u))}</span>`])] };
+  });
+  const more = list.length > 5 ? `<a class="ut2-more" href="#work/upnext">View all ${list.length}<i class="ph ph-caret-right" aria-hidden="true"></i></a>` : "";
+  return `<div class="usec-h sub"><h2>Up next</h2><span class="usec-c">${list.length}${shared ? `<span class="u-sep">·</span>${esc(shared[0].toLowerCase() + shared.slice(1))}` : ""}</span></div>${uTable({ cols, head: false, rows, foot: more, cls: "upn" })}`;
 }
 function reviewTiming(p) {
   if (p.status !== "active") return "";
@@ -2761,6 +2868,7 @@ function settings() {
 function render() {
   if (!S) return;
   try { watchEvents(); } catch {}
+  try { navExtras(); } catch {}
   $("loadErr").hidden = true;
   if (S.ui) { UI = S.ui; $("brandName").textContent = UI.title; show(true); }
   $("demoPill").hidden = !S.demo && !S.monitoring;
@@ -3067,7 +3175,8 @@ function cmdRender() {
 function cmdOpen() { const d = $("cmdk"); if (d.open) return; $("cmdq").value = ""; cmdSel = 0; cmdRender(); d.showModal(); $("cmdq").focus(); }
 function cmdRun(i) { const x = cmdItems[i]; if (!x) return; $("cmdk").close(); x.run(); }
 $("kbtn").onclick = cmdOpen;
-if (!/Mac|iPhone|iPad/.test(navigator.platform)) $("kkey").textContent = "Ctrl K";
+$("navQuick").onclick = cmdOpen;
+if (!/Mac|iPhone|iPad/.test(navigator.platform)) { $("kkey").textContent = "Ctrl K"; $("nqKey").textContent = "Ctrl K"; }
 $("cmdq").addEventListener("input", () => { cmdSel = 0; cmdRender(); });
 $("cmdl").addEventListener("click", (ev) => { const e = ev.target.closest("[data-cki]"); if (e) cmdRun(+e.dataset.cki); });
 $("cmdk").addEventListener("click", (ev) => { if (ev.target === $("cmdk")) $("cmdk").close(); });
@@ -3188,18 +3297,81 @@ function prStateBadge(st) {
   const at = st.state === "MERGED" ? st.mergedAt : st.state === "CLOSED" ? st.closedAt : null;
   return `<span class="prst ${k[2]}"${at ? ` title="${esc(k[1] + " " + when(at))}"` : ""}><i class="ph ph-${k[0]}" aria-hidden="true"></i>${k[1]}</span>`;
 }
-function prIter(r, i, n) {
-  const v = r.v ?? {}, sec = v.secondModel ? mpName(v.secondModel) : v.second ? (v.secondName ?? ({ codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA", zai: "Z.ai", opencode: "OpenRouter" })[v.second] ?? v.second) : "";
-  const models = [v.model ? [mpName(v.model), v.model + " " + (v.provider ?? "")] : null, sec ? [sec + (v.secondOk === false ? " (did not finish)" : ""), (v.secondModel ?? "") + " " + (v.second ?? "")] : null].filter(Boolean);
-  const sha = v.head ? `<a class="mono" href="${esc(r.url + "/commits/" + v.head)}" target="_blank" rel="noopener">${esc(String(v.head).slice(0, 7))}</a>` : "";
-  const meta = [esc(when(r.t)), sha, v.minutes != null ? esc(v.minutes + " min") : "", v.posted ? "Posted" : "Saved only"].filter(Boolean).join('<span class="u-sep">·</span>');
-  return `<li class="wit"><span class="witn">Review ${n - i}</span><div class="witb"><div class="witm">${models.length ? models.map(([m, raw], k) => `${k ? '<span class="u-lo">then</span>' : ""}${plogo(provOf(raw))}<span>${esc(m)}</span>`).join("") : '<span class="u-lo">Model not recorded</span>'}</div><div class="witx">${meta}</div></div><span class="pill ${r.tone}">${esc(r.word)}</span></li>`;
+const uTile = (icon, badge, tone = "") => `<span class="u-tile${tone ? " " + tone : ""}" aria-hidden="true"><i class="ph ph-${icon}"></i>${badge ? `<span class="u-tile-b ${badge[1]}"><i class="ph ph-${badge[0]}"></i></span>` : ""}</span>`;
+const uTwo = (tile, l1, l2) => `<span class="u-two">${tile}<span class="u-two-t"><span class="u-two-1">${l1}</span>${l2 ? `<span class="u-two-2">${l2}</span>` : ""}</span></span>`;
+const uChip = (tone, text) => `<span class="u-chip ${tone}">${esc(text)}</span>`;
+function uTable({ cols, head = true, rows, empty = "", foot = "", cls = "" }) {
+  const tpl = cols.map((c) => c.w ?? "minmax(0,1fr)").join(" "), al = (c) => (c.align === "right" ? " ar" : "");
+  const h = head ? `<div class="ut2-h" role="row">${cols.map((c) => `<span class="ut2-c${al(c)}" role="columnheader">${esc(c.label ?? "")}</span>`).join("")}</div>` : "";
+  const body = rows.length ? rows.map((r) => `<div class="ut2-r${r.cls ? " " + r.cls : ""}" role="row">${r.cells.map((x, i) => `<span class="ut2-c${al(cols[i])}" role="cell">${x ?? ""}</span>`).join("")}</div>${r.after ?? ""}`).join("") : `<div class="ut2-empty">${empty}</div>`;
+  return `<div class="u-card ut2${cls ? " " + cls : ""}" role="table" style="--cols:${tpl}">${h}${body}${foot ? `<div class="ut2-f">${foot}</div>` : ""}</div>`;
 }
-function prGroupRow(g) {
-  const open = wOpen.has(g.key), n = g.iters.length;
-  const menu = [g.again ? `<button data-do="review:${esc(g.again)}"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>Review again</button>` : "", g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out" aria-hidden="true"></i>Open on GitHub</a>` : "", g.log ? `<button data-log="${esc(g.log)}"><i class="ph ph-file-text" aria-hidden="true"></i>Latest log</button>` : ""].join("");
-  return `<div class="wrow wpr${open ? " open" : ""}"><button class="wexp" data-wexp="${esc(g.key)}" data-wlog="" aria-expanded="${open}" aria-label="Show the ${n} review${n === 1 ? "" : "s"} of ${esc(g.plain)}"><i class="ph ph-caret-right" aria-hidden="true"></i></button><span class="wic"><i class="ph ph-git-pull-request" aria-hidden="true"></i></span><div class="wmain"><div class="wt">${g.url ? `<a class="u-num" href="${esc(g.url)}" target="_blank" rel="noopener">#${esc(g.plain.split("#").pop())}</a>` : g.title}${g.name ? ` <span class="wpt">${esc(tidy(g.name))}</span>` : ""}</div><div class="wm">${prStateBadge(g.prState)}${g.repo ? `<span>${esc(String(g.repo).split("/").pop())}</span><span class="u-sep">·</span>` : ""}<span>${n} review${n === 1 ? "" : "s"}</span><span class="u-sep">·</span><span>latest ${esc(when(g.t))}</span></div></div><span class="pill ${g.latest.tone}" title="Latest review">${esc(g.latest.word)}</span><details class="wmore"><summary aria-label="More actions"><i class="ph ph-dots-three" aria-hidden="true"></i></summary><div class="wmore-list">${menu}</div></details></div>${open ? `<ol class="wits">${g.iters.map((r, i) => prIter(r, i, n)).join("")}</ol>` : ""}`;
+const TONE_CHIP = { ok: "ok", warn: "warn", info: "info", bad: "bad", mute: "mute" };
+const PR_BADGE = { OPEN: ["git-pull-request", "ok"], MERGED: ["git-merge", "info"], CLOSED: ["x", "bad"] };
+function prDetails(g) {
+  const n = g.iters.length;
+  const rows = g.iters.map((r, i) => {
+    const v = r.v ?? {}, sec = v.secondModel ? mpName(v.secondModel) : v.second ? (v.secondName ?? ({ codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA", zai: "Z.ai", opencode: "OpenRouter" })[v.second] ?? v.second) : "";
+    const models = [v.model ? [mpName(v.model), v.model + " " + (v.provider ?? "")] : null, sec ? [sec + (v.secondOk === false ? " (did not finish)" : ""), (v.secondModel ?? "") + " " + (v.second ?? "")] : null].filter(Boolean);
+    const sha = v.head ? `<a class="mono" href="${esc(r.url + "/commits/" + v.head)}" target="_blank" rel="noopener">${esc(String(v.head).slice(0, 7))}</a>` : "";
+    const meta = [sha, v.minutes != null ? esc(v.minutes + " min") : "", v.posted ? "Posted" : "Saved only"].filter(Boolean).join('<span class="u-sep">·</span>');
+    return `<div class="dt-r"><div class="dt-k"><i class="ph ph-eye" aria-hidden="true"></i><span class="dt-kt"><span>Review ${n - i}</span><span class="u-lo">${esc(when(r.t))}</span></span></div><div class="dt-v"><span class="dt-m">${models.map(([m, raw], k) => `${k ? '<span class="u-lo">then</span>' : ""}<span class="dt-mm">${plogo(provOf(raw))}<span>${esc(m)}</span></span>`).join("") || '<span class="u-lo">Model not recorded</span>'}</span><span class="dt-x">${meta}</span>${uChip(TONE_CHIP[r.tone] ?? "mute", r.word)}</div></div>`;
+  }).join("");
+  const st = g.prState, at = st?.state === "MERGED" ? st.mergedAt : st?.state === "CLOSED" ? st.closedAt : null;
+  const state = st?.state ? `${PR_STATE[st.state][1]}${at ? ` ${esc(when(at))}` : ""}` : S.extra?.prStatesAt ? "Unknown" : "Checking";
+  const pinned = g.repo && isPinned(g.repo, +g.plain.split("#").pop());
+  const links = [g.repo ? `<button type="button" class="u-act" data-pin="${esc(g.plain)}" data-title="${esc(g.name ?? "")}">${pinned ? "Unpin" : "Pin"}</button>` : "", g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">Open on GitHub</a>` : "", g.log ? `<button type="button" class="u-act" data-log="${esc(g.log)}">Latest log</button>` : "", g.again ? `<button type="button" class="u-act" data-do="review:${esc(g.again)}">Review again</button>` : ""].filter(Boolean).join("");
+  return `<div class="dt"><div class="dt-in">${rows}<div class="dt-f"><b>PR</b><span>${state}</span><span class="dt-links">${links}</span></div></div></div>`;
 }
+function doneTable(rows) {
+  const cols = [{ label: "Pull request or job" }, { label: "Result", w: "190px" }, { label: "Reviews", w: "64px", align: "right" }, { label: "Latest", w: "112px", align: "right" }];
+  return uTable({ cols, cls: "done", empty: "Nothing done in this range.", rows: rows.map((r) => {
+    const open = wOpen.has(r.key);
+    if (r.group) {
+      const g = r, st = g.prState?.state, num = esc(g.plain.split("#").pop());
+      const l1 = `<span class="u-n">#${num}</span><span class="u-ell">${esc(tidy(g.name || ""))}</span>`;
+      const l2 = [st ? `<span class="prs ${PR_BADGE[st][1]}">${PR_STATE[st][1]}</span>` : '<span>State not read yet</span>', g.repo ? esc(String(g.repo).split("/").pop()) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
+      const main = `<button type="button" class="ut2-open" data-wexp="${esc(g.key)}" data-wlog="" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} the reviews of PR ${num}">${uTwo(uTile(st === "MERGED" ? "git-merge" : st === "CLOSED" ? "git-pull-request" : "git-pull-request", null, st ? PR_BADGE[st][1] : ""), l1, l2)}<i class="ph ph-caret-down ut2-car" aria-hidden="true"></i></button>`;
+      return { cls: "click" + (open ? " open" : ""), cells: [main, uChip(TONE_CHIP[g.latest.tone] ?? "mute", g.latest.word), `<span class="u-num2">${g.iters.length}</span>`, `<span class="u-time">${esc(when(g.t))}</span>`], after: open ? prDetails(g) : "" };
+    }
+    const bad = r.status === "failed";
+    const l1 = `<span class="u-ell">${r.title}</span>`, l2 = [esc(r.agent), r.meta ? esc(r.meta) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
+    const main = r.log ? `<button type="button" class="ut2-open" data-wexp="${esc(r.key)}" data-wlog="${esc(r.log)}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} the log">${uTwo(uTile(r.icon.replace(/^ph-/, ""), bad ? ["x", "bad"] : null), l1, l2)}<i class="ph ph-caret-down ut2-car" aria-hidden="true"></i></button>` : uTwo(uTile(r.icon.replace(/^ph-/, ""), null), l1, l2);
+    return { cls: (r.log ? "click" : "") + (open ? " open" : ""), cells: [main, uChip(TONE_CHIP[r.tone] ?? "mute", r.word), '<span class="u-lo">–</span>', `<span class="u-time">${esc(when(r.t))}</span>`], after: open ? `<pre class="wlog">${esc(wLog.get(r.key) ?? "Loading…")}</pre>` : "" };
+  }) });
+}
+
+const PINS_KEY = "hever.pins";
+const pinList = () => { try { const v = JSON.parse(localStorage.getItem(PINS_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x) => x && /^[\w.-]+\/[\w.-]+$/.test(x.repo ?? "") && Number.isSafeInteger(x.n)) : []; } catch { return []; } };
+function togglePin(repo, n, title) {
+  const list = pinList(), i = list.findIndex((x) => x.repo === repo && x.n === n);
+  if (i >= 0) list.splice(i, 1); else list.unshift({ repo, n, title: String(title ?? "").slice(0, 200) });
+  try { localStorage.setItem(PINS_KEY, JSON.stringify(list.slice(0, 12))); } catch {}
+  toast(i >= 0 ? `Unpinned PR #${n}` : `Pinned PR #${n}: It shows in the sidebar.`, "ok");
+  navExtras(); workDone(S.extra ?? {});
+}
+const isPinned = (repo, n) => pinList().some((x) => x.repo === repo && x.n === n);
+function navItem(x, icon) {
+  return `<a href="#work/done" class="nitem" data-open-pr="${esc(x.repo + "#" + x.n)}" title="${esc(x.repo.split("/").pop() + " #" + x.n + " " + (x.title ?? ""))}">${icon ? `<i class="ph ph-${icon}" aria-hidden="true"></i>` : ""}<span class="full u-ell"><span class="u-n">#${esc(x.n)}</span> ${esc(tidy(x.title ?? ""))}</span></a>`;
+}
+function navExtras() {
+  const st = (part) => S?.control?.[part]?.state ?? "", tone = (x) => (x === "on" ? "ok" : x === "paused" ? "warn" : x === "stopped" ? "bad" : "mute");
+  for (const [id, part, name] of [["nstRev", "reviews", "Reviewer"], ["nstBld", "builder", "Builder"]]) { const e = $(id); if (!e) continue; const x = st(part); e.className = "nst " + tone(x); e.setAttribute("aria-label", `${name}: ${x || "unknown"}`); e.title = x ? x[0].toUpperCase() + x.slice(1) : ""; }
+  const titles = new Map((S?.extra?.verdicts ?? []).filter((v) => v.title).map((v) => [v.repo + "#" + v.n, v.title]));
+  const pins = pinList().map((x) => ({ ...x, title: titles.get(x.repo + "#" + x.n) ?? x.title }));
+  $("navPinL").hidden = !pins.length; V("navPins").html = pins.map((x) => navItem(x, "push-pin")).join("");
+  const seen = new Set(pins.map((x) => x.repo + "#" + x.n)), recent = [];
+  for (const v of S?.extra?.verdicts ?? []) { const k = v.repo + "#" + v.n; if (!/^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") || seen.has(k)) continue; seen.add(k); recent.push({ repo: v.repo, n: v.n, title: v.title }); if (recent.length >= 4) break; }
+  $("navRecentL").hidden = !recent.length; V("navRecent").html = recent.map((x) => navItem(x, "")).join("");
+}
+document.addEventListener("click", (ev) => {
+  const pb = ev.target.closest("[data-pin]"); if (pb) { ev.preventDefault(); const [repo, n] = pb.dataset.pin.split("#"); return togglePin(repo, +n, pb.dataset.title); }
+  const a = ev.target.closest("[data-open-pr]"); if (!a) return;
+  ev.preventDefault();
+  const key = "g" + a.dataset.openPr; wOpen.add(key); if (WF.days !== "all") WF.days = "30"; WF.status = "all"; WF.agent = "all";
+  if (location.hash !== "#work/done") location.hash = "#work/done"; else workDone(S.extra ?? {});
+  setTimeout(() => { workDone(S.extra ?? {}); const b = document.querySelector(`[data-wexp="${CSS.escape(key)}"]`); b?.scrollIntoView({ block: "center", behavior: "smooth" }); b?.focus({ preventScroll: true }); }, 120);
+});
 let prPing = 0;
 function prStatesPing() { if (S?.monitoring || !S?.extra?.verdicts?.length || Date.now() - prPing < 60_000) return; prPing = Date.now(); callDo("pr-states", []).catch(() => {}); }
 function workDone(x) {
@@ -3210,11 +3382,7 @@ function workDone(x) {
   V("wfilters").html = chip("agent", "Agent", { all: "All", Reviewer: "Reviewer", Builder: "Builder" }) + chip("status", "Status", W_STATUS)
     + (repos.length > 1 ? chip("repo", "Repo", Object.fromEntries([["all", "All"], ...repos.map((r) => [r, r.split("/").pop()])])) : "")
     + chip("days", "Date", { "1": "Today", "7": "7 days", "30": "30 days", all: "All" }) + '<span class="sp"></span><button class="small" data-wcsv="1"><i class="ph ph-download-simple" aria-hidden="true"></i>Export CSV</button>';
-  const rows = doneGroups(doneVisible(x));
-  V("wdone").html = rows.map((r) => r.group ? prGroupRow(r) : (() => {
-    const open = wOpen.has(r.key), menu = [r.again ? `<button data-do="review:${esc(r.again)}"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>Review again</button>` : "", r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out" aria-hidden="true"></i>Open on GitHub</a>` : "", r.log ? `<button data-log="${esc(r.log)}"><i class="ph ph-file-text" aria-hidden="true"></i>Full log</button>` : ""].join("");
-    return `<div class="wrow${open ? " open" : ""}"><button class="wexp" data-wexp="${esc(r.key)}" data-wlog="${esc(r.log)}" aria-expanded="${open}" aria-label="Show log"${r.log ? "" : " disabled"}><i class="ph ph-caret-right" aria-hidden="true"></i></button><span class="wic"><i class="ph ${r.icon}" aria-hidden="true"></i></span><div class="wmain"><div class="wt">${r.title}</div><div class="wm">${esc(r.agent)} · ${esc(when(r.t))}${r.meta ? " · " + esc(r.meta) : ""}</div></div><span class="pill ${r.tone}">${esc(r.word)}</span>${menu ? `<details class="wmore"><summary aria-label="More actions"><i class="ph ph-dots-three" aria-hidden="true"></i></summary><div class="wmore-list">${menu}</div></details>` : '<span class="wmore"></span>'}</div>${open ? `<pre class="wlog">${esc(wLog.get(r.key) ?? "Loading…")}</pre>` : ""}`;
-  })()).join("") || '<div class="empty">Nothing done yet</div>';
+  V("wdone").html = doneTable(doneGroups(doneVisible(x)));
 }
 async function wExpand(key, log) {
   if (wOpen.has(key)) { wOpen.delete(key); return workDone(S.extra ?? {}); }
