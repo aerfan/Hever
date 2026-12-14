@@ -57,6 +57,8 @@ export function orderDecision({ cfg, lane, claudeFull, claudeWeekPct, claudeFive
   return fallbackDecision({ cfg: { ...cfg, fallback: { ...fb, providers: behind.length ? behind : ["none"] } }, lane, claudeWeekPct, claudeFivePct, options: only(behind), nowMs });
 }
 
+export const STRONG = ["claude", "codex"];
+
 export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), exclude = [], forSecond = false }) {
   const fb = cfg.fallback ?? {}, reasons = [];
   for (const { id, provider, status, pausedUntil } of options) {
@@ -68,6 +70,7 @@ export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), excl
     const m = provider.models?.find((x) => x.id === model);
     if (!m || (m.kinds && !m.kinds.includes("review"))) { skip(`${name} has no review model for the ${lane} lane`); continue; }
     if (lane === "screens" && !forSecond && !(provider.tools ?? []).includes("pen")) { skip(`${name} cannot open design files`); continue; }
+    if (lane === "critical" && !forSecond && fb.strongCritical !== false && !STRONG.includes(id)) { skip(`${name} does not take big or risky PRs, which wait for Claude or Codex`); continue; }
     if (Date.parse(pausedUntil) > nowMs) { skip(`${name} is waiting for its quota reset`); continue; }
     if (!status) { skip(`${name} usage could not be read`); continue; }
     if (status.blocked) { skip(`${name} is out of room (${String(status.blocked).replace(/_/g, " ")})`); continue; }

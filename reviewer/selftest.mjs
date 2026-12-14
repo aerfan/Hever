@@ -96,7 +96,7 @@ check("28b invalid second look meter fails closed without blocking the primary",
   check("29c Claude with room keeps the review on Claude", !fd({ week: 40 }).use && !fd({ week: 40 }).full);
   check("29d Claude over the week cap goes to the first provider with the lane's model, as a CLI", fd().use && fd().route.provider === "codex" && fd().route.builder === "cli" && fd().route.model === "m-light" && fd({ lane: "critical" }).route.model === "m-crit");
   check("29e a nearly full Claude 5 h falls back too", fd({ week: 10, five: 96 }).use);
-  check("29f a full or unreadable first provider passes to the next one", fd({ status: { five: 0.96, week: 0.1 } }).route?.provider === "agy" && fd({ status: null }).route?.model === "g-med" && fd({ status: { blocked: "workspace_member_credits_depleted" }, lane: "critical" }).route?.model === "g-high" && /Codex 5 h at 96%/.test(fd({ status: { five: 0.96, week: 0.1 } }).why));
+  check("29f a full or unreadable first provider passes to the next one", fd({ status: { five: 0.96, week: 0.1 } }).route?.provider === "agy" && fd({ status: null }).route?.model === "g-med" && fd({ status: { blocked: "workspace_member_credits_depleted" }, lane: "critical", cfg: { strongCritical: false } }).route?.model === "g-high" && /Codex 5 h at 96%/.test(fd({ status: { five: 0.96, week: 0.1 } }).why));
   check("29g with every provider full the review waits", !fd({ status: { five: 0.1, week: 0.91 }, agyStatus: { five: 0.97, week: 0 } }).use && fd({ status: null, agyStatus: null }).full && /waits$/.test(fd({ status: null, agyStatus: null }).why));
   const fs2 = (o = {}) => fallbackSecond({ cfg: fcfg(o.cfg), lane: o.lane ?? "light", primary: o.primary ?? "codex", options: opts(o) });
   check("29g1 a Codex fallback review gets its second look from the next provider with room", fs2().use && fs2().provider === "agy" && fs2().model === "g-med" && /Antigravity/.test(fs2().name));
@@ -616,6 +616,14 @@ let failed = 0;
   const off = orderDecision({ cfg: { ...base, fallback: { ...base.fallback, enabled: false } }, lane: "light", claudeFull: false, options: full });
   check("O4 with fallback off, only the first in the order reviews, and it waits when that one has no room", off && !off.use, off);
   check("O5 an order without Claude keeps Claude first, as before", orderDecision({ cfg: { ...base, fallback: { ...base.fallback, providers: ["codex"] } }, lane: "light", claudeFull: false, options: opts }) === null);
+  const cb = { ...base, fallback: { ...base.fallback, providers: ["claude", "codex", "nvidia"] } };
+  const crit = orderDecision({ cfg: cb, lane: "critical", claudeFull: true, claudeWeekPct: 95, options: full });
+  check("O6 a big or risky PR waits when Claude and Codex are full, and a free model does not take it", crit && !crit.use && /wait for Claude or Codex/.test(crit.why), crit);
+  const critOk = orderDecision({ cfg: cb, lane: "critical", claudeFull: true, claudeWeekPct: 95, options: opts });
+  check("O7 a big or risky PR goes to Codex when Claude is full", critOk?.use && critOk.route.provider === "codex", critOk);
+  const critOff = orderDecision({ cfg: { ...cb, fallback: { ...cb.fallback, strongCritical: false } }, lane: "critical", claudeFull: true, claudeWeekPct: 95, options: full });
+  check("O8 with the setting off, a big or risky PR can go to a free model", critOff?.use && critOff.route.provider === "nvidia", critOff);
+  check("O9 a second look on a big or risky PR can still come from a free model", fallbackSecond({ cfg: cb, lane: "critical", primary: "claude", options: opts, skip: ["codex"] }).provider === "nvidia");
 }
 {
   const t0 = Date.parse("2026-12-14T10:00:00Z");
