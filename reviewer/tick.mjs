@@ -29,6 +29,7 @@ import { readUsage } from "../core/meter.mjs";
 import { dataDir, loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { missingToolsPrompt, providersFor } from "../core/providers.mjs";
 import { activeLimit, clearLimit, hhmm, isLimitError, noteLimit } from "../core/ghlimit.mjs";
+import { keepRecent, prStates } from "./prstate.mjs";
 
 // A scheduler (cron) starts us with a minimal PATH. Add the usual folders so gh, git and claude are found.
 if (process.platform !== "win32") {
@@ -132,7 +133,8 @@ function finish(j, done) {
     st.lastHead = j.head;
     st.lastReview = { at: now(), verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", file, posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), second: Boolean(second), minutes };
     delete st.retry;
-    state.history = [{ at: now(), repo: j.repo, number: j.number, title: j.title, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: j.second ?? null, posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), file, minutes }, ...state.history].slice(0, 50);
+    const ran = readJson(join(j.runDir, "job.json"), null);
+    state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: j.codex ? "codex" : j.second ?? null, secondName: j.codex ? "Codex" : j.secondName ?? null, secondModel: ran?.codex?.model ?? ran?.second?.model ?? null, secondOk: j.codex || j.second ? (j.codex ? done.codex : done.second)?.reason === "ok" : null, posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), file, minutes }, ...state.history]);
     log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.approved ? " [approved]" : pub.requested ? " [changes requested]" : pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${took(ms)}`);
     return;
   }
@@ -370,6 +372,7 @@ else for (const c of candidates) {
 state.checkedAt = now();
 state.lastReport = report;
 save();
+if (!PLAN && !activeLimit()) { try { const r = prStates({ history: state.history, file: join(cfg.dataDir, "pr-states.json"), ghFn: gh }); if (r.error) log(`could not read whether reviewed PRs are open, merged or closed: ${oneLine(r.error)}`); } catch {} }
 // Acknowledge only after persisting the skip and only for repositories we could read.
 if (!PLAN && (stops.length || first.length)) {
   const latest = readJson(P.control, {});

@@ -633,6 +633,23 @@ let failed = 0;
   check("B8e a review with no second look says so", pair(25) === "running,none", st(25));
   rmDir(root);
 }
+{
+  const { prStates, keepRecent } = await import("./prstate.mjs");
+  const root = tempDir("reviewer-prstates"), file = join(root, "pr-states.json"), t0 = Date.parse("2026-12-14T12:00:00Z");
+  const hist = [{ at: new Date(t0 - 864e5).toISOString(), repo: "o/r", number: 4 }, { at: new Date(t0 - 2 * 864e5).toISOString(), repo: "o/r", number: 4 }, { at: new Date(t0 - 864e5).toISOString(), repo: "o/x", number: 9 }, { at: new Date(t0 - 31 * 864e5).toISOString(), repo: "o/r", number: 1 }];
+  const calls = [];
+  const ghFn = (args) => { calls.push(args.join(" ")); return JSON.stringify({ data: { repository: /n=r/.test(args.join(" ")) ? { p4: { state: "MERGED", mergedAt: "2026-12-14T10:00:00Z", closedAt: "2026-12-14T10:00:00Z" } } : { p9: { state: "OPEN", mergedAt: null, closedAt: null } } } }); };
+  const a = prStates({ history: hist, file, ghFn, now: t0 });
+  check("S1 one GitHub call per repository reads every reviewed PR of the last 30 days", calls.length === 2 && calls.every((c) => !/p1:/.test(c)) && a.states["o/r#4"]?.state === "MERGED" && a.states["o/x#9"]?.state === "OPEN", { calls, a });
+  prStates({ history: hist, file, ghFn, now: t0 + 9 * 60_000 });
+  check("S2 the states are read again only after 10 minutes", calls.length === 2);
+  prStates({ history: hist, file, ghFn, now: t0 + 9 * 60_000, force: true });
+  check("S3 opening Done reads them again when the last read is over a minute old", calls.length === 4);
+  check("S4 reviews older than 30 days are dropped", keepRecent(hist, t0).length === 3);
+  const bad = prStates({ history: hist, file: join(root, "b.json"), ghFn: () => { throw new Error("HTTP 502"); }, now: t0 });
+  check("S5 a failed read keeps going and says why", bad.error === "HTTP 502" && bad.fetched, bad);
+  rmDir(root);
+}
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);
 process.exit(failed ? 1 : 0);

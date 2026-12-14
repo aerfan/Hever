@@ -900,6 +900,29 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 .wmore-list{position:absolute;right:0;top:calc(100% + 4px);min-width:180px;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px var(--shadow,oklch(0 0 0 / .45));z-index:15}
 .wmore-list button,.wmore-list a{display:flex;align-items:center;gap:8px;border:0;box-shadow:none;background:none;padding:7px 10px;border-radius:7px;color:var(--fg);font-size:13px;text-align:left;width:100%}
 .wmore-list button:hover,.wmore-list a:hover{background:var(--raise);text-decoration:none}
+.ru{margin-top:14px;border-top:1px solid var(--line2);padding-top:12px}
+.ruh{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:6px}
+.rul{list-style:none;margin:0;padding:0}
+.ruN{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,.8fr);gap:10px;align-items:center;padding:7px 0;font-size:13.5px}
+.ruN+.ruN{border-top:1px solid var(--line2)}
+.ruN .qn{color:var(--dim);font-variant-numeric:tabular-nums;text-align:right}
+.ruT{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ruW{min-width:0;color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:820px){.ruN{grid-template-columns:22px minmax(0,1fr)}.ruW{grid-column:2}}
+.wrow.wpr .wm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
+.wpt{color:var(--fg);font-weight:400}
+.prst{display:inline-flex;align-items:center;gap:4px;padding:1px 8px 1px 6px;border-radius:999px;font:600 12px var(--sans);background:var(--line2);color:var(--dim)}
+.prst.ok{background:color-mix(in oklch,var(--ok) 15%,transparent);color:var(--ok)}
+.prst.info{background:color-mix(in oklch,var(--info) 17%,transparent);color:var(--info)}
+.prst.bad{background:color-mix(in oklch,var(--bad) 15%,transparent);color:var(--bad)}
+.wits{list-style:none;margin:0 0 12px 62px;padding:4px 0;border-left:2px solid var(--line2)}
+.wit{display:grid;grid-template-columns:72px 110px 70px minmax(0,1fr) 56px auto 76px;gap:10px;align-items:center;padding:7px 0 7px 14px;font-size:13px}
+.wit+.wit{border-top:1px dashed var(--line2)}
+.witn{font-weight:600}.witw,.witt,.witp{color:var(--dim)}.witt{font-variant-numeric:tabular-nums}
+.witm{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+.wit .pill{justify-self:start}
+.mono{font-family:var(--mono,ui-monospace,monospace);font-size:12.5px}
+@media (max-width:820px){.wits{margin-left:0}.wit{grid-template-columns:auto 1fr;gap:4px 10px}.wit>*{grid-column:auto}}
 .wlog{margin:0 0 10px 62px;max-height:320px;overflow:auto;background:var(--raise);border-radius:8px;padding:10px 12px;font-size:12px;white-space:pre-wrap}
 @media (max-width:820px){.fchip2 select{min-height:0}.fchip2{height:34px}.wfilters .sp{display:none}
   .wrow{grid-template-columns:24px minmax(0,1fr) 36px;row-gap:4px}.wrow .wic{display:none}.wrow .wexp{grid-row:1}.wrow .wmain{grid-column:2;grid-row:1}.wrow .pill{grid-column:2;grid-row:2;justify-self:start}.wrow .wmore{grid-column:3;grid-row:1 / span 2}.wmore>summary{min-height:36px;width:36px}.wlog{margin-left:0}}
@@ -1249,8 +1272,8 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
           <div class="qsec"><label class="qlab" for="bldIssue">Build an issue</label><form class="row addf" onsubmit="return false"><label class="sr" for="bldIssue">Issue number</label><input id="bldIssue" type="number" inputmode="numeric" min="1" placeholder="Issue number"><button type="button" data-act="build">Build next</button><span class="dim small" id="bldQueue"></span></form></div>
         </div></details></div>
       <div class="wtab" data-wtab="running">
-      <div class="card"><div class="sh"><h2>Reviews</h2><span class="note" id="revRunningCount"></span></div><div id="revRunning" class="list"></div></div>
-      <div class="card"><div class="sh"><h2>Builder</h2></div><div class="list" id="bldJob"></div><div class="list" id="bldProgress"></div>
+      <div class="card"><div class="sh"><h2>Reviews</h2><span class="note" id="revRunningCount"></span></div><div id="revRunning" class="list"></div><div id="revRunUp"></div></div>
+      <div class="card"><div class="sh"><h2>Builder</h2></div><div class="list" id="bldJob"></div><div class="list" id="bldProgress"></div><div id="bldRunUp"></div>
         <form class="row addf" id="bldNoteRow" onsubmit="return false" hidden><label class="sr" for="bldNote">Note for the running job</label><input id="bldNote" type="text" maxlength="500" placeholder="Tell the running job something" style="flex:1;min-width:160px"><button type="button" data-act="note">Send note</button></form></div>
       </div>
       <div class="wtab" data-wtab="upnext">
@@ -1924,6 +1947,12 @@ function jobMeter(j) {
   const elapsed = Number.isFinite(t.elapsedSec) ? t.elapsedSec : Number.isFinite(j.elapsed) ? j.elapsed*60 : null;
   return workMeter(t, elapsed, typical ? typical*60 : null) || '<div class="sub">No estimate yet</div>';
 }
+function runUpNext(list, kind) {
+  if (!list.length) return "";
+  const name = (u) => kind === "build" ? (u.kind === "build" || u.pr == null ? (u.n != null ? isL(u.n) : "") : prL(u.pr)) : u.repo?.includes("/") ? lk("https://github.com/" + u.repo + "/pull/" + u.n, "PR " + esc(u.n)) : prL(u.n, u.repo);
+  const rows = list.slice(0, 5).map((u, i) => `<li class="ruN"><span class="qn">${i + 1}</span><span class="ruT">${name(u)} ${esc(tidy(u.title ?? ""))}</span><span class="ruW">${esc(tidy(u.why ?? [u.when, u.what].filter(Boolean).join(" ")))}</span></li>`).join("");
+  return `<div class="ru"><div class="ruh"><b>Up next</b><span class="rc-dim">${list.length}</span><span class="sp"></span>${list.length > 5 ? `<a href="#work/upnext">Show all ${list.length} ›</a>` : ""}</div><ol class="rul">${rows}</ol></div>`;
+}
 function reviewTiming(p) {
   if (p.status !== "active") return "";
   if (notLive()) return '<div class="sub">Updates paused. Waiting for fresh data.</div>';
@@ -2015,6 +2044,7 @@ function reviews(x) {
   const running = prs.filter(p=>p.status==="active");
   $("revRunningCount").textContent = running.length ? String(running.length) : "";
   V("revRunning").html = running.map(reviewRow).join("") || '<div class="empty">Nothing running</div>';
+  V("revRunUp").html = runUpNext(unList("review").filter((u) => u.status !== "active" && !running.some((r) => r.n === u.n && (r.repo ?? u.repo) === u.repo)), "review");
   V("revList").html = prs.filter(p=>p.status!=="active" && (!S.reviewCatalog || !p.priority)).map(reviewRow).join("") || '<div class="empty">Nothing waiting</div>';
   upNext("review");
 }
@@ -2097,6 +2127,7 @@ function builder(x) {
   $("bldHead").textContent = `${work}${b.pausedUntil && !c.quotaLimited ? " · New jobs paused until " + b.pausedUntil + " " + UI.tzLabel : ""}${b.capped ? `, ${b.capped.starts} of ${b.capped.max} job starts used in 24 h: the next can start at ${b.capped.freesAt}` : ""} · ${b.eligible == null ? "Eligibility not checked" : plural(b.eligible, "eligible issue")}`;
   V("bldCtl").html = ctl("builder") + (S.builderChecks?.length ? '<h3>Local changes awaiting publication</h3><div class="list" aria-label="Prepared changes">'+S.builderChecks.map(x=>'<div class="item"><div style="min-width:0;overflow-wrap:anywhere"><strong>Issue #'+esc(x.n)+'</strong><div class="sub">'+esc(x.phase)+'</div>'+(x.by?'<details class="more"><summary>Models</summary>'+esc([x.by,x.checker].filter(Boolean).join(" → "))+'</details>':"")+'</div></div>').join("")+'</div>' : "");
   $("bldNoteRow").hidden = !d.job;
+  V("bldRunUp").html = runUpNext(S.buildQueue ? S.buildQueue.filter((r) => r.status !== "running") : (S?.upNext?.build ?? []), "build");
   V("bldJob").html = isPrWork(job) ? '<div class="jnote">Working on an open pull request. <a href="#work/upnext">See pending PRs</a></div>' : job ? jobRow(job) : local ? `<div class="jnote">${esc(local)}${d.localWork.state==="running" ? jobMeter({...d.localWork,kind:"build"}) : ""}</div>` : c.state === "paused" ? `<div class="empty">Paused</div>` : `<div class="empty">Nothing building</div>`;
   V("bldProgress").html = progressSummary();
   V("bldQueue").html = S.upNext ? "" : b.buildFirst?.length ? "Picked first: " + b.buildFirst.map((n) => isL(n)).join(", ") : "";
@@ -2972,9 +3003,9 @@ function doneRows(x) {
   const out = [];
   for (const v of x.verdicts ?? []) {
     const w = verdictWord(v), ok = /^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") && Number.isInteger(v.n);
-    out.push({ key: "r" + v.t + v.n, t: v.t, agent: "Reviewer", icon: "ph-check-square", repo: v.repo ?? repoOf(null), status: w.st, tone: w.tone, word: w.text,
+    out.push({ key: "r" + v.t + v.n, t: v.t, agent: "Reviewer", icon: "ph-check-square", repo: v.repo ?? repoOf(null), status: w.st, tone: w.tone, word: w.text, v,
       title: ok ? lk("https://github.com/" + v.repo + "/pull/" + v.n, esc(v.repo.split("/").pop() + " #" + v.n)) : prL(v.n, v.repo), plain: (v.repo ?? "") + "#" + v.n,
-      url: ok ? "https://github.com/" + v.repo + "/pull/" + v.n : "", again: ok && !S.monitoring ? v.repo + "#" + v.n : "", log: Number.isInteger(v.n) ? "review:" + v.n : "", meta: "" });
+      url: ok ? "https://github.com/" + v.repo + "/pull/" + v.n : "", again: ok && !S.monitoring ? v.repo + "#" + v.n : "", log: Number.isInteger(v.n) ? "review:" + v.n : "", meta: [v.head ? "commit " + String(v.head).slice(0, 7) : "", v.minutes != null ? v.minutes + " min" : ""].filter(Boolean).join(" · ") });
   }
   for (const r of x.builds ?? []) {
     const bad = ["failed", "error", "timeout", "timed"].includes(r.outcome), OUT = { pr: "PR opened", timed: "Timed out", nothing: "Nothing to do", held: "Waiting" };
@@ -2988,6 +3019,36 @@ function doneVisible(x) {
   const since = WF.days === "all" ? 0 : Date.now() - +WF.days * 86400000;
   return doneRows(x).filter((r) => (WF.agent === "all" || r.agent === WF.agent) && (WF.status === "all" || r.status === WF.status) && (WF.repo === "all" || r.repo === WF.repo) && new Date(r.t).getTime() >= since);
 }
+const PR_STATE = { OPEN: ["git-pull-request", "Open", "ok"], MERGED: ["git-merge", "Merged", "info"], CLOSED: ["git-pull-request", "Closed", "bad"] };
+function doneGroups(rows) {
+  const out = [], by = new Map();
+  for (const r of rows) {
+    if (r.agent !== "Reviewer") { out.push(r); continue; }
+    let g = by.get(r.plain);
+    if (!g) { g = { group: true, key: "g" + r.plain, plain: r.plain, agent: "Reviewer", repo: r.repo, iters: [], t: r.t, title: r.title, url: r.url, again: r.again, log: r.log }; by.set(r.plain, g); out.push(g); }
+    g.iters.push(r);
+  }
+  for (const g of by.values()) { g.iters.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)); g.t = g.iters[0].t; g.latest = g.iters[0]; g.prState = g.iters.find((r) => r.v?.prState)?.v.prState ?? null; g.name = g.iters.find((r) => r.v?.title)?.v.title ?? ""; }
+  return out.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+}
+function prStateBadge(st) {
+  const k = PR_STATE[st?.state];
+  if (!k) return `<span class="prst unknown" title="${esc(S.extra?.prStatesAt ? "GitHub did not say" : "Not read from GitHub yet")}"><i class="ph ph-question" aria-hidden="true"></i>${S.extra?.prStatesAt ? "Unknown" : "Checking"}</span>`;
+  const at = st.state === "MERGED" ? st.mergedAt : st.state === "CLOSED" ? st.closedAt : null;
+  return `<span class="prst ${k[2]}"${at ? ` title="${esc(k[1] + " " + when(at))}"` : ""}><i class="ph ph-${k[0]}" aria-hidden="true"></i>${k[1]}</span>`;
+}
+function prIter(r, i, n) {
+  const v = r.v ?? {}, models = [v.model ? mpName(v.model) : "", v.secondModel ? mpName(v.secondModel) + (v.secondOk === false ? " (did not finish)" : "") : v.second ? (v.secondName ?? v.second) + (v.secondOk === false ? " (did not finish)" : "") : ""].filter(Boolean);
+  const sha = v.head ? `<a class="mono" href="${esc(r.url + "/commits/" + v.head)}" target="_blank" rel="noopener">${esc(String(v.head).slice(0, 7))}</a>` : '<span class="rc-dim">commit not recorded</span>';
+  return `<li class="wit"><span class="witn">Review ${n - i}</span><span class="witw">${esc(when(r.t))}</span><span>${sha}</span><span class="witm">${models.length ? models.map((m) => `${plogo(provOf(m))}${esc(m)}`).join('<span class="rc-dim"> then </span>') : '<span class="rc-dim">model not recorded</span>'}</span><span class="witt">${v.minutes != null ? esc(v.minutes + " min") : ""}</span><span class="pill ${r.tone}">${esc(r.word)}</span><span class="witp">${v.posted ? "Posted" : "Saved only"}</span></li>`;
+}
+function prGroupRow(g) {
+  const open = wOpen.has(g.key), n = g.iters.length;
+  const menu = [g.again ? `<button data-do="review:${esc(g.again)}"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>Review again</button>` : "", g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out" aria-hidden="true"></i>Open on GitHub</a>` : "", g.log ? `<button data-log="${esc(g.log)}"><i class="ph ph-file-text" aria-hidden="true"></i>Latest log</button>` : ""].join("");
+  return `<div class="wrow wpr${open ? " open" : ""}"><button class="wexp" data-wexp="${esc(g.key)}" data-wlog="" aria-expanded="${open}" aria-label="Show the ${n} review${n === 1 ? "" : "s"} of ${esc(g.plain)}"><i class="ph ph-caret-right" aria-hidden="true"></i></button><span class="wic"><i class="ph ph-git-pull-request" aria-hidden="true"></i></span><div class="wmain"><div class="wt">${g.title}${g.name ? ` <span class="wpt">${esc(tidy(g.name))}</span>` : ""}</div><div class="wm">${prStateBadge(g.prState)}<span>${n} review${n === 1 ? "" : "s"}</span><span class="rc-sep">·</span><span>latest ${esc(when(g.t))}</span></div></div><span class="pill ${g.latest.tone}" title="Latest review">${esc(g.latest.word)}</span><details class="wmore"><summary aria-label="More actions"><i class="ph ph-dots-three" aria-hidden="true"></i></summary><div class="wmore-list">${menu}</div></details></div>${open ? `<ol class="wits">${g.iters.map((r, i) => prIter(r, i, n)).join("")}</ol>` : ""}`;
+}
+let prPing = 0;
+function prStatesPing() { if (S?.monitoring || !S?.extra?.verdicts?.length || Date.now() - prPing < 60_000) return; prPing = Date.now(); callDo("pr-states", []).catch(() => {}); }
 function workDone(x) {
   const box = $("wdone");
   if (box.querySelector("details[open]") || $("wfilters").contains(document.activeElement)) return;
@@ -2996,16 +3057,16 @@ function workDone(x) {
   V("wfilters").html = chip("agent", "Agent", { all: "All", Reviewer: "Reviewer", Builder: "Builder" }) + chip("status", "Status", W_STATUS)
     + (repos.length > 1 ? chip("repo", "Repo", Object.fromEntries([["all", "All"], ...repos.map((r) => [r, r.split("/").pop()])])) : "")
     + chip("days", "Date", { "1": "Today", "7": "7 days", "30": "30 days", all: "All" }) + '<span class="sp"></span><button class="small" data-wcsv="1"><i class="ph ph-download-simple" aria-hidden="true"></i>Export CSV</button>';
-  const rows = doneVisible(x);
-  V("wdone").html = rows.map((r) => {
+  const rows = doneGroups(doneVisible(x));
+  V("wdone").html = rows.map((r) => r.group ? prGroupRow(r) : (() => {
     const open = wOpen.has(r.key), menu = [r.again ? `<button data-do="review:${esc(r.again)}"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>Review again</button>` : "", r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out" aria-hidden="true"></i>Open on GitHub</a>` : "", r.log ? `<button data-log="${esc(r.log)}"><i class="ph ph-file-text" aria-hidden="true"></i>Full log</button>` : ""].join("");
     return `<div class="wrow${open ? " open" : ""}"><button class="wexp" data-wexp="${esc(r.key)}" data-wlog="${esc(r.log)}" aria-expanded="${open}" aria-label="Show log"${r.log ? "" : " disabled"}><i class="ph ph-caret-right" aria-hidden="true"></i></button><span class="wic"><i class="ph ${r.icon}" aria-hidden="true"></i></span><div class="wmain"><div class="wt">${r.title}</div><div class="wm">${esc(r.agent)} · ${esc(when(r.t))}${r.meta ? " · " + esc(r.meta) : ""}</div></div><span class="pill ${r.tone}">${esc(r.word)}</span>${menu ? `<details class="wmore"><summary aria-label="More actions"><i class="ph ph-dots-three" aria-hidden="true"></i></summary><div class="wmore-list">${menu}</div></details>` : '<span class="wmore"></span>'}</div>${open ? `<pre class="wlog">${esc(wLog.get(r.key) ?? "Loading…")}</pre>` : ""}`;
-  }).join("") || '<div class="empty">Nothing done yet</div>';
+  })()).join("") || '<div class="empty">Nothing done yet</div>';
 }
 async function wExpand(key, log) {
   if (wOpen.has(key)) { wOpen.delete(key); return workDone(S.extra ?? {}); }
   wOpen.add(key); workDone(S.extra ?? {});
-  if (wLog.has(key)) return;
+  if (!log || wLog.has(key)) return;
   try { const [kind, id] = log.split(":"); const j = await (await fetch(`/api/log?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`)).json(); wLog.set(key, Array.isArray(j.lines) && j.lines.length ? readable(j.lines.slice(-60)) : (j.error ?? "No log yet.")); }
   catch { wLog.set(key, "Could not load the log."); }
   workDone(S.extra ?? {});
@@ -3102,6 +3163,7 @@ function show(keepScroll) {
   if (p === "agents") { const at = agentTab(); document.querySelectorAll("[data-atab]").forEach((e) => { e.hidden = e.dataset.atab !== at; }); document.querySelectorAll("[data-at]").forEach((a) => { a.classList.toggle("sel", a.dataset.at === at); a.setAttribute("aria-selected", a.dataset.at === at); }); }
   drawerSync();
   if (p === "usage") { const ut = usageTab(); document.querySelectorAll("[data-utab]").forEach((e) => { e.hidden = e.dataset.utab !== ut; }); document.querySelectorAll("[data-ut]").forEach((a) => { a.classList.toggle("sel", a.dataset.ut === ut); a.setAttribute("aria-selected", a.dataset.ut === ut); }); }
+  if (p === "work" && workTab() === "done") prStatesPing();
   if (p === "work") { const wt = workTab(); document.querySelectorAll("[data-wtab]").forEach((e) => { e.hidden = e.dataset.wtab !== wt; }); document.querySelectorAll("[data-wt]").forEach((a) => { a.classList.toggle("sel", a.dataset.wt === wt); a.setAttribute("aria-selected", a.dataset.wt === wt); }); }
   document.querySelectorAll(".page").forEach((s) => s.classList.toggle("on", s.id === "p-" + p));
   document.querySelectorAll("nav a").forEach((a) => { a.classList.toggle("cur", a.dataset.p === p); if (a.dataset.p === p) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });

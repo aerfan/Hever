@@ -26,7 +26,8 @@ import { fallbackIds } from "./plan.mjs";
 import { providersFor } from "../core/providers.mjs";
 import { dataDir } from "../core/config.mjs";
 import { join } from "node:path";
-import { appendLog, DEFAULTS, killTree, loadConfig, now, paths, pidUp, readJson, readText, tailText, writeJsonAtomic } from "./common.mjs";
+import { appendLog, DEFAULTS, gh, killTree, loadConfig, now, paths, pidUp, readJson, readText, tailText, writeJsonAtomic } from "./common.mjs";
+import { prStates } from "./prstate.mjs";
 
 const cfg = loadConfig();
 const P = paths(cfg);
@@ -225,6 +226,10 @@ if (verb && verb !== "--json") {
   }
   if (verb === "set") setRule(arg, arg2 ?? "");
   if (verb === "defaults") resetRules();
+  if (verb === "pr-states") {
+    const r = prStates({ history: state.history ?? [], file: join(cfg.dataDir, "pr-states.json"), ghFn: gh, force: true });
+    say(!r.error, r.error ? `Could not read whether the PRs are open, merged or closed: ${r.error}` : r.fetched ? "Read whether each reviewed PR is open, merged or closed." : "Read less than a minute ago.");
+  }
   if (verb === "meter") {
     const parts = [];
     if (cfg.codex?.enabled || fallbackIds(cfg.fallback).includes("codex")) {
@@ -269,6 +274,7 @@ const ended = jobs.filter((j) => !j.up);
 const ctl = control.state ?? "on";
 const checkedMin = min(state.checkedAt);
 const history = state.history ?? [];
+const prStatesFile = readJson(join(cfg.dataDir, "pr-states.json"), null), prStatesNow = prStatesFile?.prs ?? {};
 
 const logLines = tailLines(P.log, 256 * 1024);
 const activity = logLines.map((l) => /^(\S+Z) (.*)$/.exec(l)).filter((m) => m && Date.parse(m[1]) > Date.now() - 2 * 864e5).map((m) => ({ t: m[1], src: "reviews", text: m[2].slice(0, 200) })).reverse();
@@ -363,7 +369,8 @@ const out = {
   rules: { reset: true, catalog: CATALOG, values },
   settings: {},
   extra: {
-    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED" })),
+    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, title: h.title ?? null, head: h.head ?? null, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED", lane: h.lane ?? null, model: h.model ?? null, provider: h.provider ?? null, second: h.second ?? null, secondName: h.secondName ?? null, secondModel: h.secondModel ?? null, secondOk: h.secondOk ?? null, minutes: h.minutes ?? null, prState: prStatesNow[`${h.repo}#${h.number}`] ?? null })),
+    prStatesAt: prStatesFile?.at ?? null,
     activity,
   },
 };

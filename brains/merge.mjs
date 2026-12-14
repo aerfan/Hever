@@ -1,7 +1,7 @@
 // The pure parts of brains/both.mjs: which part gets a verb, and how two states merge. No files, no processes.
 
 // ---- which part gets which verb ------------------------------------------------------------------------------------------
-const ROUTES = { build: "builder", note: "builder", approve: "builder", reply: "builder", "collect-add": "builder", tell: "builder", untell: "builder", "hold-merge": "builder", "hold-keep": "builder", review: "reviewer", "review-stop": "reviewer" };
+const ROUTES = { build: "builder", note: "builder", approve: "builder", reply: "builder", "collect-add": "builder", tell: "builder", untell: "builder", "hold-merge": "builder", "hold-keep": "builder", review: "reviewer", "review-stop": "reviewer", "pr-states": "reviewer" };
 const PART_NAMES = { builder: "builder", reviews: "reviewer" }; // the panel's part name -> the brain that owns it
 const ORDER_PARTS = { build: "builder", review: "reviewer" };
 const ORDER_LIST = /^(none|\d{1,6}(,\d{1,6}){0,49})$/;
