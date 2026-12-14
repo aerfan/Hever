@@ -2036,6 +2036,14 @@ function builder(x) {
 const OR_LABELS = { tag: "provider", intro: "Available for eligible tasks.", short: "Roles and models come from local settings.",
   on: ["Use OpenRouter", "Allow jobs on this provider."], chores: ["Short tasks", "Summaries, lists and sorting."], drafts: ["Longer tasks", "Tasks that need a larger model."],
   cheapModel: ["Chores model", "Tried first; the others follow if it fails."], midModel: ["Drafts model", "Tried first; the others follow if it fails."] };
+function dailyCard(x, lbar) {
+  const logo = x.id === "nvidia" ? "nv" : x.id, full = x.day >= x.dayCap, paused = !!x.pausedUntil, off = !x.order;
+  const names = (x.models ?? []).map(mpName).join(", ");
+  return `<div class="card acct"><div class="row">${plogo(logo)}<h2>${esc(String(x.name ?? x.id).replace(/ \(free\)$/, ""))}</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">${off ? "not in the fallback order" : "fallback " + x.order}</span><span class="sp"></span>${dot(paused ? "a" : full ? "a" : off ? "" : "g")}<span class="small dim">${paused ? "rate limited, back " + when(Date.parse(x.pausedUntil)) : full ? "daily cap reached" : "ready"}</span></div>
+      <div class="small dim">Free key · ${esc(names)}</div>
+      ${lbar("Today", x.dayCap ? Math.min(1, x.day / x.dayCap) : 0, 100, null)}
+      <div class="small dim" style="margin-top:6px">${esc(String(x.day))} of ${esc(String(x.dayCap))} fallback reviews in 24 hours</div></div>`;
+}
 function orFreeCard(x, lbar) {
   const out = x.blocked === "not_signed_in", full = x.blocked === "free_daily_requests_used";
   return `<div class="card acct"><div class="row">${plogo("or")}<h2>OpenRouter</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">${x.order ? "fallback " + x.order : "fallback"}</span><span class="sp"></span>${dot(out ? "r" : full ? "a" : "g")}<span class="small dim">${out ? "not signed in" : full ? "free limit used" : "signed in"}</span>${refreshBtn()}</div>
@@ -2093,7 +2101,8 @@ function accounts(x) {
       <div class="small dim">Gemini models · ${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cap, x.weekResets)}
       </div>`; })())
-    + (u?.openrouter?.free ? orFreeCard(u.openrouter, lbar) : orCard(u, pf.openrouter, S.openrouter)) : "")
+    + (u?.openrouter?.free ? orFreeCard(u.openrouter, lbar) : orCard(u, pf.openrouter, S.openrouter))
+    + (u?.daily ?? []).map((x) => dailyCard(x, lbar)).join("") : "")
     : `<div class="empty">No usage yet</div>`;
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
   $("limitDecisions").hidden = !$("limitDecisions").childElementCount;
@@ -2567,14 +2576,14 @@ const MP_COLS = [
   ["zai", "Z.ai (free)", "var(--c-zai)", (l) => "reviewer.fallback.zaiModel." + l, null],
 ];
 const MP_LANE_SUB = { words: "docs and text", light: "small code changes", screens: "design files", critical: "big or risky" };
-const MP_HINT = { Haiku: "Quick text checks", Sonnet: "Balanced, good for docs", Opus: "Strong code reasoning", Fable: "Strongest, slowest", Sol: "Fast, cheaper", Terra: "Good at screens", Astra: "Strongest", "Hydrogen High": "Fast fallback", "Hydrogen XHigh": "Deeper fallback", "Nemotron 3.5 Super": "Best free reviewer in tests", "Nemotron 3 Ultra": "Large, but misread a PR in tests", "Muse Ember": "Small and fast" };
+const MP_HINT = { Haiku: "Quick text checks", Sonnet: "Balanced, good for docs", Opus: "Strong code reasoning", Fable: "Strongest, slowest", Sol: "Fast, cheaper", Terra: "Good at screens", Astra: "Strongest", "Hydrogen High": "Fast fallback", "Hydrogen XHigh": "Deeper fallback", "Nemotron 3.5 Super": "Best free reviewer in tests", "Nemotron 3 Ultra": "Large, but misread a PR in tests", "Muse Ember": "Small and fast", "Kimi K3.1 Pro": "Strongest free model", "GLM 5.3 Flash": "Free and fast", "MiniMax M3.1 Flash": "Free spare", "GLM 4.7 Flash": "Free, often busy", "GLM 4.5 Flash": "Free and quick" };
 function mpName(id) {
   if (id === "" || id == null) return "Default";
   if (MP_IDS) return String(id);
-  const t = String(id).replace(/^openrouter\//, "").replace(/^[\w-]+\//, "").replace(/:free$/, "").replace(/^claude-/, "").replace(/^gemini-\d+-/, "").split("-").filter((x) => !/^(a?\d+b|vl|it)$/i.test(x));
+  const t = String(id).replace(/^.*\//, "").replace(/:free$/, "").replace(/^claude-/, "").replace(/^gemini-\d+-/, "").split("-").filter((x) => !/^(a?\d+b|vl|it)$/i.test(x));
   const out = [];
   for (const x of t) { if (/^\d+$/.test(x) && /^\d+(\.\d+)?$/.test(out.at(-1) ?? "") && !String(out.at(-1)).includes(".") && out.length) out[out.length - 1] += "." + x; else out.push(x); }
-  return out.map((x) => x === "gpt" ? "GPT" : x === "xhigh" ? "XHigh" : x.replace(/^./, (c) => c.toUpperCase())).join(" ");
+  return out.map((x) => x === "gpt" ? "GPT" : x === "glm" ? "GLM" : x === "minimax" ? "MiniMax" : x === "xhigh" ? "XHigh" : x.replace(/^./, (c) => c.toUpperCase())).join(" ");
 }
 const mpHint = (n) => Object.entries(MP_HINT).find(([k]) => n.includes(k))?.[1] ?? "";
 const mpEff = (v) => v === "" || v == null ? "" : v === "xhigh" ? "XHigh" : String(v)[0].toUpperCase() + String(v).slice(1);

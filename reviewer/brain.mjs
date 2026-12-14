@@ -307,8 +307,10 @@ const values = Object.fromEntries(CATALOG.map((r) => { if (r.routeCap) return [r
 
 const { codexStatus, agyStatus } = writeMeters();
 const orStatus = modelsOf("opencode").length ? (() => { const st = readOpenRouterCached({ command: opencodeCommand, dataDir: dataDir(), file: join(cfg.dataDir, "openrouter-usage.json") }); if (!st) return null; const since = Date.now() - 864e5; return { ...st, reviewsToday: history.filter((h) => h.provider === "opencode" && Date.parse(h.at) > since).length, reviewCap: Number(cfg.fallback?.caps?.opencode?.dayReviews ?? 10), order: fallbackIds(cfg.fallback).indexOf("opencode") + 1 }; })() : null;
+const dailyStatus = DAILY.map((id) => { const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10), day = history.filter((h) => (h.provider === id || h.second === id) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
+  return { id, name: NAMES[id], day, dayCap: cap, order: fallbackIds(cfg.fallback).indexOf(id) + 1, pausedUntil: Date.parse(state.providerPauses?.[id]) > Date.now() ? state.providerPauses[id] : null, models: modelsOf(id) }; });
 const out = {
-  ...(codexStatus || agyStatus || orStatus ? { usage: { ...(codexStatus ? { codex: codexStatus } : {}), ...(agyStatus ? { agy: agyStatus } : {}), ...(orStatus ? { openrouter: orStatus } : {}) } } : {}),
+  ...(codexStatus || agyStatus || orStatus || dailyStatus.length ? { usage: { ...(codexStatus ? { codex: codexStatus } : {}), ...(agyStatus ? { agy: agyStatus } : {}), ...(orStatus ? { openrouter: orStatus } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
   ...(cfg.router ? { providerRouting: routingState({ usage: { ...readCache(), providerPauses: state.providerPauses } }) } : {}),
   control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {
