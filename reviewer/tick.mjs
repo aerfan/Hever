@@ -413,6 +413,11 @@ else for (const c of candidates) {
     if (p.markReviewed && !PLAN) (state.prs[prKey(c.repo, c.pr.number)] ??= {}).lastHead = c.pr.headRefOid;
     continue;
   }
+  if (p.route?.hold && p.tri.lane === "critical" && cfg.fallback.strongCritical !== false) {
+    row.wait = "big or risky: waits for Claude or Codex, smaller PRs go ahead";
+    if (state.holdLoggedFor !== `critical:${row.key}`) { log(`${row.key}: ${row.wait} (${p.route.why})`); state.holdLoggedFor = `critical:${row.key}`; }
+    continue;
+  }
   if (p.route?.hold) {
     state.waiting = p.route.why;
     if (state.holdLoggedFor !== p.route.waitUntil) { log(`${state.waiting} (${p.route.why})`); state.holdLoggedFor = p.route.waitUntil; }
