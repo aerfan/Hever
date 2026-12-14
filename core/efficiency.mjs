@@ -171,7 +171,7 @@ export function hint(repo,kind,dir=home()) {
 export function summary(dir=home()) {
   let rows=[];
   try { rows=history(dir); } catch {}
-  const now=Date.now(), all=rows, within=(a,b)=>all.filter(r=>r.at>=now-a*86400000&&r.at<now-b*86400000);
+  const now=Date.now(), all=rows, within=(a,b)=>all.filter(r=>r.at>=now-a*86400000&&(b===0||r.at<now-b*86400000));
   const since=all.length?Math.min(...all.map(r=>r.at)):null;
   rows=within(30,0);
   const groups=new Map();
