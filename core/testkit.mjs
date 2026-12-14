@@ -1,5 +1,5 @@
 // Helpers for the selftests: a temp folder, and a fake `gh` (core/fakegh.cjs) that records its calls. Used by tests only.
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
@@ -14,7 +14,8 @@ export const rmDir = (d) => rmSync(d, { recursive: true, force: true });
 export function fakeGh(root) {
   const bin = join(root, "bin");
   spawnSync(process.execPath, ["-e", `require("fs").mkdirSync(${JSON.stringify(bin)},{recursive:true})`]);
-  copyFileSync(process.execPath, join(bin, process.platform === "win32" ? "gh.exe" : "gh"));
+  if (process.platform === "win32") copyFileSync(process.execPath, join(bin, "gh.exe"));
+  else { writeFileSync(join(bin, "gh"), `#!/bin/sh\nFAKE_GH_RUN=1 exec ${JSON.stringify(process.execPath)} ${JSON.stringify(join(HERE, "fakegh.cjs"))} "$@"\n`); chmodSync(join(bin, "gh"), 0o755); }
   const specFile = join(root, "fakegh.json"), callsFile = join(root, "gh-calls.txt");
   writeFileSync(callsFile, "");
   const setReply = (spec) => writeFileSync(specFile, JSON.stringify({ calls: callsFile, ...spec }));

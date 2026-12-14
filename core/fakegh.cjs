@@ -5,9 +5,9 @@
 // A call whose args start with a "limit" entry fails the way GitHub does when a rate limit is used up.
 const path = require("node:path");
 const fs = require("node:fs");
-if (/^gh(\.exe)?$/i.test(path.basename(process.execPath))) {
-  // node treats the first gh argument as a script path and resolves it; the real argument list is its basename plus the rest.
-  const args = [path.basename(process.argv[1]), ...process.argv.slice(2)];
+const viaScript = process.env.FAKE_GH_RUN === "1" && path.resolve(process.argv[1] ?? "") === __filename;
+if (viaScript || /^gh(\.exe)?$/i.test(path.basename(process.execPath))) {
+  const args = viaScript ? process.argv.slice(2) : [path.basename(process.argv[1]), ...process.argv.slice(2)];
   const spec = JSON.parse(fs.readFileSync(process.env.FAKE_GH, "utf8"));
   const line = args.join(" ");
   fs.appendFileSync(spec.calls, line + "\n");

@@ -2,6 +2,7 @@
 // Exits 1 on any failure.
 import { parseAgyUsage } from "./agymeter.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
+import { partsIndex, splitDiff, wrapLongLines } from "./diffparts.mjs";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -496,6 +497,17 @@ rmSync(dir, { recursive: true, force: true });
 }
 check("second look: a Fix before merge heading holds the approval", secondBlocks("**Fix before merge**\n\n1. **Q?** a.js:1") && !secondBlocks("**Worth a look, not blocking**\n\n1. x") && !secondBlocks(null), null);
 let failed = 0;
+{
+  const long = "diff --git a/docs/a.md b/docs/a.md\n--- a/docs/a.md\n+++ b/docs/a.md\n@@ -1,2 +1,2 @@\n-" + "o".repeat(5000) + "\n+" + "n".repeat(4100) + "\n diff --git a/x b/x\n";
+  const two = long + "diff --git a/b.md b/b.md\n--- a/b.md\n+++ b/b.md\n@@ -1 +1 @@\n+" + "z\n+".repeat(40000);
+  const parts = splitDiff(two, { maxLine: 2000, maxChars: 60000 });
+  check("D1 every part line fits in one read", parts.every((pt) => pt.text.split("\n").every((l) => l.length <= 2003)), parts.map((pt) => pt.name));
+  check("D2 a long line keeps its mark and continues with ↪", wrapLongLines("+" + "a".repeat(4500), 2000).split("\n").every((l, i) => l.startsWith(i ? "+↪ " : "+")));
+  check("D3 one part file per changed file, and a big file is split into parts", parts[0].file === "docs/a.md" && parts.filter((pt) => pt.file === "b.md").length > 1 && parts.every((pt) => pt.text.length <= 60000), parts.map((pt) => [pt.name, pt.text.length]));
+  check("D4 the index names every part and its file", parts.every((pt) => partsIndex(parts).includes(`${pt.name}  ${pt.file}`)));
+  const hd = runHeader({ repo: "o/r", number: 1, head: "a".repeat(40), lane: "light", mode: "full", diffFile: "/r/input/diff.patch", inputDir: "/r/input", commitsFile: "/r/input/commits.txt", diffLines: 3, files: [], title: "t" });
+  check("D5 the run header points to the part files and commits, and says there is no shell", hd.includes("/r/input/files.txt") && hd.includes("/r/input/commits.txt") && /no shell/.test(hd) && /ripgrep/.test(hd), hd);
+}
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);
 process.exit(failed ? 1 : 0);
