@@ -43,7 +43,7 @@ const DAILY = routeProviders.filter((p) => p.kind === "cli" && p.daily === true 
 const fallbackItems = ["claude", ...routeProviders.filter((p) => p.kind === "cli" && modelsOf(p.id).length && NAMES[p.id]).map((p) => p.id)];
 const fallbackChoices = fallbackItems.length > 1 ? [fallbackIds(cfg.fallback).join(",")] : [];
 const nameList = (v) => String(v).split(",").map((id) => NAMES[id] ?? id).join(", then ");
-const agyCommand = routeProviders.find((p) => p.id === "agy")?.command?.[0] ?? "agy";
+const agyCommand = (routeProviders.find((p) => p.id === "agy")?.command ?? []).find((a) => /(^|[\\/])agy(\.exe)?$/.test(a)) ?? "agy";
 const opencodeCommand = (routeProviders.find((p) => p.id === "opencode")?.command ?? []).find((a) => /(^|[\\/])opencode$/.test(a)) ?? "opencode";
 const state = readJson(P.state, {});
 const say = (ok, text) => { console.log(text); process.exit(ok ? 0 : 1); };

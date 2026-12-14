@@ -10,7 +10,7 @@ import { hint } from "../core/efficiency.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff } from "./diffparts.mjs";
 import { FREE_REQUESTS_PER_DAY, logFile, readLog } from "./openroutermeter.mjs";
-import { observeClaude, providerReset } from '../core/auto.mjs';
+import { observeClaude, providerReset, quotaPauseUntil } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -105,7 +105,11 @@ function finish(j, done) {
     if (done.codex?.reason === "ok") { const t = readText(join(j.runDir, "codex.md")).trim(); if (t && !/^nothing further\.?$/i.test(t)) second = t; }
     else if (j.codex) log(`${key}: the Codex second look did not finish (${done.codex?.reason ?? "not run"}); the review stands without it`);
     else if (done.second?.reason === "ok") { const t = readText(join(j.runDir, "second.md")).replace(/^\s*VERDICT:[^\n]*\n?/i, "").trim(); if (t && !/^[`*\s]*nothing further\.?[`*\s]*$/i.test(t)) second = t; }
-    else if (j.second) log(`${key}: the ${j.secondName ?? j.second} second look did not finish (${done.second?.reason ?? "not run"}); the review stands without it`);
+    else if (j.second) {
+      log(`${key}: the ${j.secondName ?? j.second} second look did not finish (${done.second?.reason ?? "not run"}); the review stands without it`);
+      const until = done.second?.reason === "error" ? quotaPauseUntil(readText(join(j.runDir, "second.log"))) : null;
+      if (until) { (state.providerPauses ??= {})[j.second] = new Date(until).toISOString(); log(`${j.secondName ?? j.second} is out of quota; it is not used again until ${new Date(until).toISOString()}`); }
+    }
     const secondBy = j.codex ? "Codex" : j.secondName ?? j.second ?? "Codex";
     const verdict = first === "LOOKS_GOOD" && secondBlocks(second) ? "CONCERNS" : first;
     if (verdict !== first) log(`${key}: the ${secondBy} second look found something to fix before merge, so the review is posted as CONCERNS, not approved`);
@@ -127,7 +131,7 @@ function finish(j, done) {
     log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.approved ? " [approved]" : pub.requested ? " [changes requested]" : pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${took(ms)}`);
     return;
   }
-  const reset = cfg.router && j.provider && primary?.reason !== "stopped" && providerReset(output);
+  const reset = j.provider && primary?.reason !== "stopped" && (providerReset(output) || (primary?.reason === "error" ? quotaPauseUntil(output) : null));
   if (reset) {
     const until = new Date(reset).toISOString();
     (state.providerPauses ??= {})[j.provider] = until;
@@ -227,8 +231,8 @@ function fallbackOptions() {
   return fallbackIds(cfg.fallback).filter((id) => id !== "claude").map((id) => {
     const provider = providers.find((x) => x.id === id) ?? null;
     if (!fallbackSeen.has(id)) {
-      const bin = String(provider?.command?.[0] ?? "").split(/[\\/]/).pop();
-      fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: provider.command[0] }) : id === "opencode" || provider?.daily === true ? dayStatus(id) : null);
+      const exe = (provider?.command ?? []).find((a) => !/(^|[\\/])(node|quiet-run\.mjs|opencode-run\.mjs)(\.exe)?$/.test(a)) ?? "", bin = String(exe).split(/[\\/]/).pop().replace(/\.exe$/, "");
+      fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: exe }) : id === "opencode" || provider?.daily === true ? dayStatus(id) : null);
     }
     return { id, provider, status: fallbackSeen.get(id), pausedUntil: state.providerPauses?.[id] };
   });
