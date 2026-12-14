@@ -49,6 +49,9 @@ try {
   assert.equal(analyze(dump([init,...err,...err,...pair("ok"),...err])).repeats,0);
   assert.equal(analyze(dump([{type:"turn.completed",usage:{input_tokens:40,cached_input_tokens:30,output_tokens:4}}])).tokens,44);
   assert.equal(analyze('invalid\n{"type":"result"}').tokens,null);
+  const plain=analyze('OpenAI Codex v1\n--------\nmodel: gpt-6.3-astra\nprovider: openai\n--------\nexec\n/bin/zsh -lc "ls" in /tmp\n succeeded in 12ms:\nexec\n/bin/zsh -lc "cat x" in /tmp\n exited 1 in 8ms:\ncodex\nDone.\ntokens used\n82,668\nDone.\n{"type":"result","is_error":false,"result":"Done."}');
+  assert.equal(plain.tokens,82668);assert.equal(plain.model,"gpt-6.3-astra");assert.equal(plain.total,2);assert.equal(plain.errors,1);assert.equal(plain.complete,true);
+  assert.equal(report.views.all.runs,11);assert.equal(report.views.review.byModel[0].tokens,330);assert.equal(report.views.build.runs,0);
   assert.equal(analyze(dump([init,...pair("npm test"),{...end,is_error:true}])).complete,false);
   const root=join(dir,"efficiency-runs");
   for(const file of readdirSync(root))assert(!readFileSync(join(root,file),"utf8").includes("SECRET"));

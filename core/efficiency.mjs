@@ -70,13 +70,20 @@ export function analyze(log) {
       }
     }
   }
+  let plainModel=null, plainTokens=null;
+  if (!result?.usage) {
+    for (const m of log.matchAll(/(?:^|\n)exec\n([^\n]*)\n[^\n]*?(succeeded|exited (-?\d+)) in /g))
+      finish("shell", {command:m[1].replace(/ in \/[^\n]*$/,"")}, m[2]!=="succeeded" && m[3]!=="0", "");
+    const used=/(?:^|\n)tokens used\s*\n\s*([\d,]{1,15})\s*(?:\n|$)/.exec(log);
+    if (used) { plainTokens=count(Number(used[1].replace(/,/g,""))); plainModel=/(?:^|\n)model: ([\w.-]{1,70})\s*\n/.exec(log)?.[1] ?? null; }
+  }
   const usage=result?.usage, cache=count(codex ? usage?.cached_input_tokens : usage?.cache_read_input_tokens);
   const input=count(usage?.input_tokens), output=count(usage?.output_tokens);
   const tokens=Number.isSafeInteger(usage?.input_tokens) && Number.isSafeInteger(usage?.output_tokens)
-    ? input+output+(codex ? 0 : cache+count(usage.cache_creation_input_tokens)) : null;
+    ? input+output+(codex ? 0 : cache+count(usage.cache_creation_input_tokens)) : plainTokens;
   const tools=Array.isArray(init?.tools) ? init.tools : [];
   const cost=result?.total_cost_usd;
-  return {model:clean(init?.model), complete:!!result && !result.is_error, total, errors, repeats,
+  return {model:clean(init?.model ?? plainModel), complete:!!result && !result.is_error, total, errors, repeats,
     tokens, cache, cost:Number.isFinite(cost) && cost>=0 ? cost : null,
     offered:optional.filter(t=>tools.includes(t)), used:optional.filter(t=>used.has(t)),
     passed:[...passed].filter(t=>!failed.has(t)), failed:[...failed]};
@@ -151,6 +158,15 @@ export function summary(dir=home()) {
     groups.get(key).push(r);
   }
   const sum=(rs,key)=>rs.reduce((n,r)=>n+count(r[key]),0);
+  const money=rs=>rs.reduce((n,r)=>n+(Number.isFinite(r.cost)?r.cost:0),0);
+  const view=rs=>({runs:rs.length,completed:rs.filter(r=>r.complete).length,assisted:rs.filter(r=>r.assisted).length,
+    metered:rs.filter(r=>Number.isFinite(r.tokens)).length,tokens:sum(rs,"tokens"),cache:sum(rs,"cache"),
+    priced:rs.filter(r=>Number.isFinite(r.cost)).length,cost:money(rs),calls:sum(rs,"total"),errors:sum(rs,"errors"),loops:sum(rs,"repeats"),
+    byModel:[...new Set(rs.map(r=>clean(r.model)))].map(model=>{
+      const ms=rs.filter(r=>clean(r.model)===model);
+      return {model,runs:ms.length,completed:ms.filter(r=>r.complete).length,tokens:sum(ms,"tokens"),
+        metered:ms.filter(r=>Number.isFinite(r.tokens)).length,cost:money(ms),priced:ms.filter(r=>Number.isFinite(r.cost)).length};
+    }).sort((a,b)=>b.tokens-a.tokens||b.runs-a.runs)});
   return {mode:mode(dir),runs:rows.length,at:rows[0]?.at,assisted:rows.filter(r=>r.assisted).length,
     metered:rows.filter(r=>Number.isFinite(r.tokens)).length,tokens:sum(rows,"tokens"),cache:sum(rows,"cache"),
     priced:rows.filter(r=>Number.isFinite(r.cost)).length,cost:rows.reduce((n,r)=>n+(Number.isFinite(r.cost)?r.cost:0),0),
@@ -161,5 +177,6 @@ export function summary(dir=home()) {
     }),
     groups:[...groups.values()].map(rs=>({repo:rs[0].repo,kind:rs[0].kind,runs:rs.length,
       completed:rs.filter(r=>r.complete).length,calls:sum(rs,"total"),errors:sum(rs,"errors"),loops:sum(rs,"repeats"),
-      models:[...new Set(rs.map(r=>clean(r.model)))],...learn(rs)}))};
+      models:[...new Set(rs.map(r=>clean(r.model)))],...learn(rs)})),
+    views:{all:view(rows),review:view(rows.filter(r=>r.kind==="review")),build:view(rows.filter(r=>r.kind!=="review"))}};
 }
