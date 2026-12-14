@@ -916,13 +916,14 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 .prst.info{background:color-mix(in oklch,var(--info) 17%,transparent);color:var(--info)}
 .prst.bad{background:color-mix(in oklch,var(--bad) 15%,transparent);color:var(--bad)}
 .wits{list-style:none;margin:0 0 12px 62px;padding:4px 0;border-left:2px solid var(--line2)}
-.wit{display:grid;grid-template-columns:72px 110px 70px minmax(0,1fr) 56px auto 76px;gap:10px;align-items:center;padding:7px 0 7px 14px;font-size:13px}
+.wit{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0 8px 14px;font-size:13px}
 .wit+.wit{border-top:1px dashed var(--line2)}
-.witn{font-weight:600}.witw,.witt,.witp{color:var(--dim)}.witt{font-variant-numeric:tabular-nums}
-.witm{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
-.wit .pill{justify-self:start}
+.witn{font-weight:600}
+.witb{min-width:0;display:grid;gap:2px}
+.witm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.witx{color:var(--dim);font-size:12.5px;display:flex;flex-wrap:wrap;align-items:center}
 .mono{font-family:var(--mono,ui-monospace,monospace);font-size:12.5px}
-@media (max-width:820px){.wits{margin-left:0}.wit{grid-template-columns:auto 1fr;gap:4px 10px}.wit>*{grid-column:auto}}
+@media (max-width:820px){.wits{margin-left:0}.wit{grid-template-columns:minmax(0,1fr) auto}.witn{grid-column:1/-1}}
 .wlog{margin:0 0 10px 62px;max-height:320px;overflow:auto;background:var(--raise);border-radius:8px;padding:10px 12px;font-size:12px;white-space:pre-wrap}
 @media (max-width:820px){.fchip2 select{min-height:0}.fchip2{height:34px}.wfilters .sp{display:none}
   .wrow{grid-template-columns:24px minmax(0,1fr) 36px;row-gap:4px}.wrow .wic{display:none}.wrow .wexp{grid-row:1}.wrow .wmain{grid-column:2;grid-row:1}.wrow .pill{grid-column:2;grid-row:2;justify-self:start}.wrow .wmore{grid-column:3;grid-row:1 / span 2}.wmore>summary{min-height:36px;width:36px}.wlog{margin-left:0}}
@@ -3038,9 +3039,11 @@ function prStateBadge(st) {
   return `<span class="prst ${k[2]}"${at ? ` title="${esc(k[1] + " " + when(at))}"` : ""}><i class="ph ph-${k[0]}" aria-hidden="true"></i>${k[1]}</span>`;
 }
 function prIter(r, i, n) {
-  const v = r.v ?? {}, models = [v.model ? mpName(v.model) : "", v.secondModel ? mpName(v.secondModel) + (v.secondOk === false ? " (did not finish)" : "") : v.second ? (v.secondName ?? v.second) + (v.secondOk === false ? " (did not finish)" : "") : ""].filter(Boolean);
-  const sha = v.head ? `<a class="mono" href="${esc(r.url + "/commits/" + v.head)}" target="_blank" rel="noopener">${esc(String(v.head).slice(0, 7))}</a>` : '<span class="rc-dim">commit not recorded</span>';
-  return `<li class="wit"><span class="witn">Review ${n - i}</span><span class="witw">${esc(when(r.t))}</span><span>${sha}</span><span class="witm">${models.length ? models.map((m) => `${plogo(provOf(m))}${esc(m)}`).join('<span class="rc-dim"> then </span>') : '<span class="rc-dim">model not recorded</span>'}</span><span class="witt">${v.minutes != null ? esc(v.minutes + " min") : ""}</span><span class="pill ${r.tone}">${esc(r.word)}</span><span class="witp">${v.posted ? "Posted" : "Saved only"}</span></li>`;
+  const v = r.v ?? {}, sec = v.secondModel ? mpName(v.secondModel) : v.second ? (v.secondName ?? ({ codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA", zai: "Z.ai", opencode: "OpenRouter" })[v.second] ?? v.second) : "";
+  const models = [v.model ? [mpName(v.model), v.model + " " + (v.provider ?? "")] : null, sec ? [sec + (v.secondOk === false ? " (did not finish)" : ""), (v.secondModel ?? "") + " " + (v.second ?? "")] : null].filter(Boolean);
+  const sha = v.head ? `<a class="mono" href="${esc(r.url + "/commits/" + v.head)}" target="_blank" rel="noopener">${esc(String(v.head).slice(0, 7))}</a>` : "";
+  const meta = [esc(when(r.t)), sha, v.minutes != null ? esc(v.minutes + " min") : "", v.posted ? "Posted" : "Saved only"].filter(Boolean).join('<span class="rc-sep">·</span>');
+  return `<li class="wit"><span class="witn">Review ${n - i}</span><div class="witb"><div class="witm">${models.length ? models.map(([m, raw], k) => `${k ? '<span class="rc-dim">then</span>' : ""}${plogo(provOf(raw))}<span>${esc(m)}</span>`).join("") : '<span class="rc-dim">Model not recorded</span>'}</div><div class="witx">${meta}</div></div><span class="pill ${r.tone}">${esc(r.word)}</span></li>`;
 }
 function prGroupRow(g) {
   const open = wOpen.has(g.key), n = g.iters.length;

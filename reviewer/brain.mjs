@@ -369,7 +369,7 @@ const out = {
   rules: { reset: true, catalog: CATALOG, values },
   settings: {},
   extra: {
-    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, title: h.title ?? null, head: h.head ?? null, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED", lane: h.lane ?? null, model: h.model ?? null, provider: h.provider ?? null, second: h.second ?? null, secondName: h.secondName ?? null, secondModel: h.secondModel ?? null, secondOk: h.secondOk ?? null, minutes: h.minutes ?? null, prState: prStatesNow[`${h.repo}#${h.number}`] ?? null })),
+    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, title: h.title ?? null, head: h.head ?? /-([0-9a-f]{7})(?:-\d+)?[\\/][^\\/]*$/.exec(h.file ?? "")?.[1] ?? null, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED", lane: h.lane ?? null, model: h.model ?? null, provider: h.provider ?? null, second: h.second ?? null, secondName: h.secondName ?? null, secondModel: h.secondModel ?? null, secondOk: h.secondOk ?? null, minutes: h.minutes ?? null, prState: prStatesNow[`${h.repo}#${h.number}`] ?? null })),
     prStatesAt: prStatesFile?.at ?? null,
     activity,
   },
