@@ -44,6 +44,13 @@ export function setMode(body,dir=home(),demo=false) {
   return true;
 }
 
+const SEARCH = /(^|[\s'"(;&|])(rg|grep|egrep|fgrep|git grep)\s/;
+export function noMatch(command, code, output) {
+  const text = Array.isArray(output) ? output.map((x) => x?.text ?? "").join("") : String(output ?? "");
+  const rest = text.replace(/^\s*Exit code 1\s*/, "").trim();
+  return Number(code) === 1 && SEARCH.test(String(command ?? "")) && !rest;
+}
+
 // One top-level session. Repeated errors must have the same tool, input and error,
 // with no intervening success. Never infer approval from process exit or cost.
 export function analyze(log) {
@@ -71,7 +78,7 @@ export function analyze(log) {
     if (e.type==="turn.completed" && e.usage) { codex=true; result=e; }
     if (e.type==="tool.completed" && typeof e.name==="string") finish(e.name, {}, e.error===true, "");
     if (e.type==="item.completed" && e.item?.type==="command_execution") {
-      finish("shell", {command:e.item.command}, e.item.exit_code!==0, e.item.aggregated_output);
+      finish("shell", {command:e.item.command}, e.item.exit_code!==0 && !noMatch(e.item.command, e.item.exit_code, e.item.aggregated_output), e.item.aggregated_output);
     }
     if (!Array.isArray(e.message?.content)) continue;
     for (const b of e.message.content) {
@@ -79,14 +86,15 @@ export function analyze(log) {
       if (b?.type==="tool_result" && calls.has(b.tool_use_id)) {
         const t=calls.get(b.tool_use_id);
         calls.delete(b.tool_use_id);
-        finish(t.name,t.input,!!b.is_error,b.content);
+        const text=Array.isArray(b.content) ? b.content.map((x) => x?.text ?? "").join("") : String(b.content ?? "");
+        finish(t.name,t.input,!!b.is_error && !(/^(Bash|shell)$/.test(t.name) && /^\s*Exit code 1\b/.test(text) && noMatch(t.input?.command, 1, text)),b.content);
       }
     }
   }
   let plainModel=null, plainTokens=null;
   if (!result?.usage) {
     for (const m of log.matchAll(/(?:^|\n)exec\n([^\n]*)\n[^\n]*?(succeeded|exited (-?\d+)) in /g))
-      finish("shell", {command:m[1].replace(/ in \/[^\n]*$/,"")}, m[2]!=="succeeded" && m[3]!=="0", "");
+      { const command=m[1].replace(/ in \/[^\n]*$/,""); finish("shell", {command}, m[2]!=="succeeded" && m[3]!=="0" && !noMatch(command, m[3], ""), ""); }
     const used=/(?:^|\n)tokens used\s*\n\s*([\d,]{1,15})\s*(?:\n|$)/.exec(log);
     if (used) { plainTokens=count(Number(used[1].replace(/,/g,""))); plainModel=/(?:^|\n)model: ([\w.-]{1,70})\s*\n/.exec(log)?.[1] ?? null; }
   }

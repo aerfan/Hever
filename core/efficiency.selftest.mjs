@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { analyze, hint, mode, recordRun, setMode, summary, withPrice } from "./efficiency.mjs";
+import { analyze, hint, mode, noMatch, recordRun, setMode, summary, withPrice } from "./efficiency.mjs";
 
 const dir=mkdtempSync(join(tmpdir(),"pitwall-eff-"));
 const ctx={dir,repo:"org/shop",kind:"review"};
@@ -77,5 +77,10 @@ try {
   assert.equal(oc.tokens,7594);assert.equal(oc.cost,0);assert.deepEqual(oc.tools,{read:[2,1]});assert.equal(oc.errors,1);
   assert(recordRun({...ctx,model:"nvidia/moonshotai/kimi-k3.1-pro",logFile:(()=>{const f=join(dir,"oc.log");writeFileSync(f,'VERDICT: LOOKS_GOOD\n'+dump([{type:"turn.completed",usage:{input_tokens:10,cached_input_tokens:0,output_tokens:5},total_cost_usd:0}]));return f;})()}));
   assert(summary(dir).views.all.byModel.some(m=>m.model==="nvidia/moonshotai/kimi-k3.1-pro"&&m.tokens===15));
+  assert(noMatch("/bin/zsh -c \"rg -n foo docs && sed -n 1p a\"", 1, "") && noMatch("grep -c x f", 1, "Exit code 1") && !noMatch("rg foo", 2, "") && !noMatch("rg foo", 1, "rg: bad regex") && !noMatch("git switch main", 1, ""));
+  const nm=analyze(dump([{type:"item.completed",item:{type:"command_execution",command:"rg -n missing docs",exit_code:1,aggregated_output:""}},{type:"item.completed",item:{type:"command_execution",command:"cat nofile",exit_code:1,aggregated_output:"cat: nofile: No such file"}},{type:"turn.completed",usage:{input_tokens:1,cached_input_tokens:0,output_tokens:1}}]));
+  assert.deepEqual(nm.tools,{shell:[2,1]});assert.equal(nm.errors,1);
+  const plainNm=analyze("exec\n/bin/zsh -c \"rg -n gone docs\" in /w\n exited 1 in 20ms:\nexec\n/bin/zsh -c 'cat x' in /w\n exited 1 in 3ms:\ntokens used\n120\n");
+  assert.deepEqual(plainNm.tools,{shell:[2,1]});
   console.log("Efficiency privacy, isolation, tool protections and accounting passed");
 } finally { rmSync(dir,{recursive:true,force:true}); }
