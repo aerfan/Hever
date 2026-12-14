@@ -227,7 +227,7 @@ function fallbackOptions() {
     const provider = providers.find((x) => x.id === id) ?? null;
     if (!fallbackSeen.has(id)) {
       const bin = String(provider?.command?.[0] ?? "").split(/[\\/]/).pop();
-      fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: provider.command[0] }) : id === "opencode" ? dayStatus(id) : null);
+      fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: provider.command[0] }) : id === "opencode" || provider?.daily === true ? dayStatus(id) : null);
     }
     return { id, provider, status: fallbackSeen.get(id), pausedUntil: state.providerPauses?.[id] };
   });

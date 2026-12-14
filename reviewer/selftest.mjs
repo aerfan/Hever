@@ -374,6 +374,14 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const BRAIN = join(dirname(fileURLToPath(import.meta.url)), "brain.mjs");
   const env = { ...process.env, PITWALL_DATA: join(root, "pitwall") };
   const brainJson = () => { const r = run(BRAIN, ["--config", cfgFile, "--json"], env); try { return JSON.parse(r.out); } catch { return { failed: r }; } };
+  {
+    const rf = join(root, "route-daily.json");
+    writeFileSync(rf, JSON.stringify({ providers: [{ id: "claude-x", kind: "claude", models: [{ id: "sonnet", tier: 3 }] }, { id: "codex", kind: "cli", models: [{ id: "gpt-x", tier: 3, kinds: ["review"] }], command: ["codex", "exec", "-"], input: "stdin" }, { id: "nvidia", kind: "cli", daily: true, models: [{ id: "nvidia/moonshotai/kimi-k3.1-pro", tier: 4, kinds: ["review"] }, { id: "nvidia/z-ai/glm-5.3-flash", tier: 3, kinds: ["review"] }], command: ["opencode", "run", "-m", "{model}", "-f", "{promptFile}", "x"], input: "file" }] }));
+    const r = run(BRAIN, ["--config", cfgFile, "--json"], { ...env, PITWALL_ROUTE_CONFIG: rf });
+    let j = {}; try { j = JSON.parse(r.out); } catch {}
+    const cat = j.rules?.catalog ?? [], order = cat.find((x) => x.key === "reviewer.fallback.order");
+    check("F1 a daily-capped provider gets a model picker per lane, a daily cap, and a place in the fallback order", cat.some((x) => x.key === "reviewer.fallback.nvidiaDayCap" && x.default === 10) && cat.some((x) => x.key === "reviewer.fallback.nvidiaModel.critical" && x.choices.includes("nvidia/z-ai/glm-5.3-flash")) && order?.choices.includes("codex,nvidia") && /NVIDIA/.test(order?.choiceLabels?.["codex,nvidia"] ?? ""), { r: r.err.slice(0, 300), keys: cat.map((x) => x.key).filter((k) => /fallback/.test(k)) });
+  }
   const startedAt = new Date(Date.now() - 4 * 60_000).toISOString();
   const runDirOf = (name, reason) => {
     const dir = join(root, name);

@@ -1096,13 +1096,15 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 .nfok .nfyes,:root:not([data-theme=light]) .nfok .nfyes{background:var(--accent);border-color:transparent;color:var(--on-accent)}
 .nfok .nfno,:root:not([data-theme=light]) .nfok .nfno{background:transparent;border-color:var(--line)}
 
-:root{--c-claude:#d97757;--c-codex:#4d8ef7;--c-agy:#a48bd6;--c-or:#94a3b8}
-:root[data-theme=light]{--c-claude:#c15f3c;--c-codex:#2563eb;--c-agy:#7b5eb5;--c-or:#64748b}
-@media (prefers-color-scheme:light){:root[data-theme=auto]{--c-claude:#c15f3c;--c-codex:#2563eb;--c-agy:#7b5eb5;--c-or:#64748b}}
+:root{--c-claude:#d97757;--c-codex:#4d8ef7;--c-agy:#a48bd6;--c-or:#94a3b8;--c-nv:#76b900;--c-zai:#3e7bfa}
+:root[data-theme=light]{--c-claude:#c15f3c;--c-codex:#2563eb;--c-agy:#7b5eb5;--c-or:#64748b;--c-nv:#4d7c0f;--c-zai:#1d4ed8}
+@media (prefers-color-scheme:light){:root[data-theme=auto]{--c-claude:#c15f3c;--c-codex:#2563eb;--c-agy:#7b5eb5;--c-or:#64748b;--c-nv:#4d7c0f;--c-zai:#1d4ed8}}
 .plogo{display:inline-block;width:16px;height:16px;flex:none;vertical-align:-3px;background:center/contain no-repeat}
 .plogo[data-p=claude]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/claude-color.svg")}
 .plogo[data-p=codex]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/codex-color.svg")}
 .plogo[data-p=agy]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/antigravity-color.svg")}
+.plogo[data-p=nv]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/nvidia-color.svg")}
+.plogo[data-p=zai]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/zhipu-color.svg")}
 .plogo[data-p=or]{background:var(--c-or);-webkit-mask:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/openrouter.svg") center/contain no-repeat;mask:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/openrouter.svg") center/contain no-repeat}
 .acct>.row .plogo{width:20px;height:20px;margin-right:2px}
 .ptitle{display:inline-flex;align-items:center;gap:7px}
@@ -2561,6 +2563,8 @@ const MP_COLS = [
   ["codex", "Codex second look", "var(--c-codex)", (l) => "reviewer.codex.laneModel." + l, (l) => "reviewer.codex.laneEffort." + l],
   ["agy", "Antigravity", "var(--c-agy)", (l) => "reviewer.fallback.agyModel." + l, null],
   ["or", "OpenRouter (free)", "var(--c-or)", (l) => "reviewer.fallback.opencodeModel." + l, null],
+  ["nv", "NVIDIA (free)", "var(--c-nv)", (l) => "reviewer.fallback.nvidiaModel." + l, null],
+  ["zai", "Z.ai (free)", "var(--c-zai)", (l) => "reviewer.fallback.zaiModel." + l, null],
 ];
 const MP_LANE_SUB = { words: "docs and text", light: "small code changes", screens: "design files", critical: "big or risky" };
 const MP_HINT = { Haiku: "Quick text checks", Sonnet: "Balanced, good for docs", Opus: "Strong code reasoning", Fable: "Strongest, slowest", Sol: "Fast, cheaper", Terra: "Good at screens", Astra: "Strongest", "Hydrogen High": "Fast fallback", "Hydrogen XHigh": "Deeper fallback", "Nemotron 3.5 Super": "Best free reviewer in tests", "Nemotron 3 Ultra": "Large, but misread a PR in tests", "Muse Ember": "Small and fast" };
@@ -2656,8 +2660,8 @@ function drawerSync() {
 $("dscrim").onclick = () => { location.hash = "#agents/" + agentTab(); };
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("drawer").hidden) location.hash = "#agents/" + agentTab(); });
 let URANGE = 14;
-const USAGE_SECS = [["Claude limits", "Claude caps", "Reviews and builds stop at these."], ["Codex limits", "Codex caps", ""], ["Antigravity limits", "Antigravity caps", ""], ["OpenRouter limits (PR map)", "OpenRouter caps", ""]];
-const FB_NAME = { codex: "Codex", agy: "Antigravity", opencode: "OpenRouter (free)" };
+const USAGE_SECS = [["Claude limits", "Claude caps", "Reviews and builds stop at these."], ["Codex limits", "Codex caps", ""], ["Antigravity limits", "Antigravity caps", ""], ["OpenRouter limits (PR map)", "OpenRouter caps", ""], ["NVIDIA limits", "NVIDIA caps", ""], ["Z.ai limits", "Z.ai caps", ""]];
+const FB_NAME = { codex: "Codex", agy: "Antigravity", opencode: "OpenRouter (free)", nvidia: "NVIDIA (free)", zai: "Z.ai (free)" };
 function usagePage(x) {
   V("urange").html = [[7, "7 days"], [14, "14 days"]].map(([d, l]) => `<button class="${URANGE === d ? "sel" : ""}" role="radio" aria-checked="${URANGE === d}" data-urange="${d}">${l}</button>`).join("");
   const st = (x.stats ?? []).slice(-URANGE), sm = (k) => st.reduce((a, d) => a + num(d, k), 0);
@@ -2883,8 +2887,8 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.wf; if (k) { WF[k] = ev.target.value; ev.target.blur(); workDone(S.extra ?? {}); } });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelectorAll("details.wmore[open],details.qmenu[open]").forEach((d) => { d.open = false; }); });
-const PLOGO = { claude: "claude", codex: "openai", agy: "googlegemini", or: "openrouter" };
-const provOf = (t) => { t = String(t ?? "").toLowerCase(); return /claude|anthropic|sonnet|opus|haiku|fable/.test(t) ? "claude" : /codex|openai|gpt/.test(t) ? "codex" : /antigravity|gemini|agy|hydrogen/.test(t) ? "agy" : /openrouter|opencode|nemotron|muse/.test(t) ? "or" : ""; };
+const PLOGO = { claude: "claude", codex: "openai", agy: "googlegemini", or: "openrouter", nv: "nvidia", zai: "zhipu" };
+const provOf = (t) => { t = String(t ?? "").toLowerCase(); return /claude|anthropic|sonnet|opus|haiku|fable/.test(t) ? "claude" : /codex|openai|gpt/.test(t) ? "codex" : /antigravity|gemini|agy|hydrogen/.test(t) ? "agy" : /openrouter|opencode|nemotron|muse/.test(t) ? "or" : /^nvidia|kimi|minimax/.test(t) ? "nv" : /^zai|glm|zhipu|z\.ai/.test(t) ? "zai" : ""; };
 const plogo = (id) => PLOGO[id] ? `<span class="plogo" data-p="${id}" aria-hidden="true"></span>` : "";
 // The tab title carries how many things need you: "(2) Hever".
 function setTitle() {
