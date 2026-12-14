@@ -11,7 +11,7 @@
 //
 // Point Hever at it in config.json:  "brain": ["node", "/path/to/reviewer/brain.mjs"]
 // Use the same --config / REVIEWER_CONFIG as the scheduled tick if your config is not next to tick.mjs.
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readCache } from "../core/meter.mjs";
@@ -292,6 +292,27 @@ const meterAccounts = () => {
 const accounts = meterAccounts();
 const postWaits = Boolean(cfg.post && activeLimit());
 const endStep = (j) => (j.ok ? (postWaits ? "finished, posts when GitHub's limit refills" : "finished, recorded on the next tick") : "ended without a result, recorded on the next tick");
+const fileAt = (f, birth) => { try { const s = statSync(f); return new Date(birth ? s.birthtimeMs || s.ctimeMs : s.mtimeMs).toISOString(); } catch { return null; } };
+const readCount = (f) => tailLines(f, 400_000).filter((l) => /"type":"tool\.completed"/.test(l) && !/"error":true/.test(l) && /"name":"(read|grep|glob|list|view|find|search)/i.test(l)).length;
+const shortName = (id) => (NAMES[id] ?? id ?? "").replace(/ \(free\)$/, "");
+function stagesOf(j) {
+  const dir = j.runDir;
+  const job = dir ? readJson(`${dir}/job.json`, null) : null, hb = dir ? readJson(`${dir}/heartbeat.json`, null) : null, done = j.done;
+  const two = job?.codex ? { provider: "codex", name: "Codex", model: job.codex.model ?? null, capMin: job.codex.minutes ?? null, log: `${dir}/codex.log`, reason: done?.codex?.reason }
+    : job?.second ? { provider: job.second.provider, name: j.secondName ?? shortName(job.second.provider), model: job.second.model ?? null, capMin: job.second.minutes ?? null, log: `${dir}/second.log`, reason: done?.second?.reason } : null;
+  const guess = two ? fileAt(two.log, true) : null;
+  const secondAt = done?.secondAt ?? hb?.secondAt ?? guess;
+  const firstEnd = done?.firstEnd ?? hb?.firstEnd ?? secondAt ?? (done ? done.endedAt ?? null : null);
+  const firstOk = done ? (done.primary ?? done.claude)?.reason === "ok" : hb?.firstOk ?? (secondAt ? true : null);
+  const firstState = !firstEnd ? (j.up ? "running" : "failed") : firstOk ? "done" : "failed";
+  const first = { key: "first", label: "First review", provider: j.provider ?? null, name: shortName(j.provider ?? j.builder ?? "claude"), model: j.model ?? null, account: j.account ?? null, state: firstState, startedAt: j.startedAt ?? null, endedAt: firstEnd, capMin: j.minutes ?? null };
+  if (!two) return [first, { key: "second", label: "Second look", state: "none" }];
+  const secondEnd = done?.secondEnd ?? (done && secondAt ? done.endedAt ?? null : null);
+  const secondState = firstState === "failed" ? "skipped" : !secondAt ? "waiting" : secondEnd ? (two.reason === "ok" ? "done" : two.reason === "unread" ? "unread" : "failed") : j.up ? "running" : "failed";
+  const reads = secondAt ? readCount(two.log) : 0;
+  return [first, { key: "second", label: "Second look", provider: two.provider, name: two.name, model: two.model, state: secondState, startedAt: secondAt, endedAt: secondEnd, capMin: two.capMin, ...(reads ? { reads } : {}), ...(hb?.retry && secondState === "running" ? { retry: true } : {}) }];
+}
+const liveStep = (j, stages) => stages[1].state === "running" ? (stages[1].retry ? "asked to read the files again" : stages[1].reads ? `${stages[1].reads} file${stages[1].reads === 1 ? "" : "s"} read` : "reading the PR") : step(j);
 const watchRow = (j) => {
   const base = { n: j.number, repo: j.repo, title: j.title, lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), typical: j.minutes, by: null, url: prUrl(j.repo, j.number) };
   if (j.up) return { ...base, status: "active", step: step(j), elapsed: min(j.startedAt), over: (min(j.startedAt) ?? 0) > j.minutes };
@@ -330,7 +351,7 @@ const out = {
     checkedMin, held: 0,
     saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, event: "SAVED", saved: true, posted: false })),
   },
-  watcher: { prs: running.map((j) => ({ n: j.number, repo: j.repo, target: `${j.repo}#${j.number}@${j.head}`, title: j.title, status: "active", step: step(j), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
+  watcher: { prs: running.map((j) => [j, stagesOf(j)]).map(([j, stages]) => ({ n: j.number, repo: j.repo, target: `${j.repo}#${j.number}@${j.head}`, title: j.title, status: "active", stages, step: liveStep(j, stages), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
   upNext: { review: queued.slice(0, 8).map((r) => ({ repo: r.key.split("#")[0], target: r.head ? `${r.key}@${r.head}` : null, n: Number(String(r.key).split("#")[1]), title: r.title ?? "", why: r.wait ?? "Starts on the next tick.", stuck: false })) },
   health: [
     { name: "Reviewer tick", color: checkedMin == null ? "a" : checkedMin > 30 ? "r" : "g", text: checkedMin == null ? "no tick yet" : `${checkedMin} min ago` },

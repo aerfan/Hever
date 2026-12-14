@@ -17,7 +17,9 @@ import { requirementFor } from "../core/peer-route.mjs";
 
 const runDir = process.argv[2];
 const job = JSON.parse(readFileSync(join(runDir, "job.json"), "utf8"));
-const beat = () => { try { writeFileSync(join(runDir, "heartbeat.json"), JSON.stringify({ pid: process.pid, at: new Date().toISOString() })); } catch {} };
+const stage = { stage: "first", firstAt: new Date().toISOString() };
+const beat = () => { try { writeFileSync(join(runDir, "heartbeat.json"), JSON.stringify({ pid: process.pid, at: new Date().toISOString(), ...stage })); } catch {} };
+const enter = (o) => { Object.assign(stage, o); beat(); };
 beat();
 const hb = setInterval(beat, 20_000);
 const note = (file, o) => { try { appendFileSync(file, `\n${JSON.stringify(o)}\n`); } catch {} };
@@ -114,6 +116,7 @@ async function primaryReview() {
 const primary = await primaryReview();
 recordRun({repo:job.repo,kind:"review",model:job.model,logFile,ok:primary.code===0,assisted:!!job.assisted});
 result.primary = primary;
+enter({ firstEnd: new Date().toISOString(), firstOk: primary.reason === "ok", ...(primary.reason === "ok" && (job.codex || job.second) ? { stage: "second", secondAt: new Date().toISOString() } : { stage: "done" }) });
 if (!cli) result.claude = primary;
 if (primary.reason === "ok" && job.codex) {
   const c = job.codex;
@@ -146,6 +149,7 @@ if (primary.reason === "ok" && job.second && !job.codex) {
       const again = join(dir, "prompt-reread.md");
       writeFileSync(again, readFileSync(promptFile, "utf8") + REREAD);
       rmSync(join(dir, "primary.md"), { force: true });
+      enter({ retry: 1 });
       got = await attempt(again);
       if (got.run.reason === "ok" && got.reads === 0) { got.run.reason = "unread"; note(secondLog, { type: "runner_note", step: "second", reason: "answered twice without reading any file" }); }
     }
@@ -158,6 +162,8 @@ if (primary.reason === "ok" && job.second && !job.codex) {
   }
 }
 clearInterval(hb);
+if (stage.secondAt) enter({ stage: "done", secondEnd: new Date().toISOString() });
+Object.assign(result, { firstEnd: stage.firstEnd, secondAt: stage.secondAt, secondEnd: stage.secondEnd });
 result.endedAt = new Date().toISOString();
 note(join(runDir, "run.log"), { type: "runner_exit", code: primary.code });
 writeFileSync(join(runDir, "done.json"), JSON.stringify(result));

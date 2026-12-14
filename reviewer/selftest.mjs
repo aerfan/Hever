@@ -603,6 +603,36 @@ let failed = 0;
   check("Q2 a rate limit with no reset time pauses it for 30 minutes", quotaPauseUntil("HTTP 429 rate limited", t0) === t0 + 31 * 60_000);
   check("Q3 an ordinary error does not pause it", quotaPauseUntil("TypeError: cannot read file", t0) === null);
 }
+{
+  const root = tempDir("reviewer-stages"), data = join(root, "data");
+  mkdirSync(data, { recursive: true });
+  const cfgFile = join(root, "reviewer.config.json");
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false }));
+  const BRAIN = join(dirname(fileURLToPath(import.meta.url)), "brain.mjs");
+  const at = (ms) => new Date(Date.now() - ms).toISOString();
+  const mk = (n, files) => { const d = join(root, "run" + n); mkdirSync(d, { recursive: true }); for (const [f, v] of Object.entries(files)) writeFileSync(join(d, f), typeof v === "string" ? v : JSON.stringify(v)); return d; };
+  const second = { provider: "nvidia", model: "nvidia/kimi", minutes: 20 };
+  const dirs = {
+    21: mk(21, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(120_000), firstOk: true, secondAt: at(120_000) }, "second.log": '{"type":"tool.completed","name":"read","error":false}\n{"type":"tool.completed","name":"read","error":false}\n' }),
+    22: mk(22, { "run.log": "", "job.json": { codex: { model: "gpt-x", minutes: 15 } }, "codex.log": "working" }),
+    23: mk(23, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "done", firstAt: at(300_000), firstEnd: at(10_000), firstOk: false } }),
+    24: mk(24, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(100_000), firstOk: true, secondAt: at(100_000), retry: 1 }, "second.log": "x" }),
+    25: mk(25, { "run.log": "", "job.json": {} }),
+  };
+  const job = (n, up) => ({ repo: "o/r", number: n, title: "pr " + n, head: "h" + n, lane: "critical", model: "sonnet", runDir: dirs[n], pid: up ? process.pid : 999999, startedAt: at(600_000), minutes: 45, secondName: n === 22 ? null : "NVIDIA", log: join(dirs[n], "run.log") });
+  writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [job(21, true), job(22, true), job(23, true), job(24, true), job(25, true)] }));
+  const r = run(BRAIN, ["--config", cfgFile, "--json"], {});
+  let s = {}; try { s = JSON.parse(r.out); } catch {}
+  const st = (n) => (s.watcher?.prs ?? []).find((p) => p.n === n)?.stages ?? [];
+  const pair = (n) => st(n).map((x) => x.state).join(",");
+  check("B8a a running second look shows the first review done and the second look running, with its model, limit and reads", pair(21) === "done,running" && st(21)[1].model === "nvidia/kimi" && st(21)[1].capMin === 20 && st(21)[1].reads === 2 && st(21)[0].capMin === 45, st(21));
+  check("B8b a run from the old runner is seen in its second look from the Codex log", pair(22) === "done,running" && st(22)[1].name === "Codex" && st(22)[1].capMin === 15, st(22));
+  check("B8c a failed first review skips the second look", pair(23) === "failed,skipped", st(23));
+  check("B8d a second look asked to read again shows it is retrying", pair(24) === "done,running" && st(24)[1].retry === true && /read the files again/.test((s.watcher?.prs ?? []).find((p) => p.n === 24)?.step), st(24));
+  check("B8f the step of a running second look counts its reads", (s.watcher?.prs ?? []).find((p) => p.n === 21)?.step === "2 files read", s.watcher?.prs);
+  check("B8e a review with no second look says so", pair(25) === "running,none", st(25));
+  rmDir(root);
+}
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);
 process.exit(failed ? 1 : 0);
