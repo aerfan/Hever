@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../builder/common.mjs";
+import { orderDecision } from "./plan.mjs";
 import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
@@ -380,7 +381,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
     const r = run(BRAIN, ["--config", cfgFile, "--json"], { ...env, PITWALL_ROUTE_CONFIG: rf });
     let j = {}; try { j = JSON.parse(r.out); } catch {}
     const cat = j.rules?.catalog ?? [], order = cat.find((x) => x.key === "reviewer.fallback.order");
-    check("F1 a daily-capped provider gets a model picker per lane, a daily cap, and a place in the fallback order", cat.some((x) => x.key === "reviewer.fallback.nvidiaDayCap" && x.default === 10) && cat.some((x) => x.key === "reviewer.fallback.nvidiaModel.critical" && x.choices.includes("nvidia/z-ai/glm-5.3-flash")) && order?.choices.includes("codex,nvidia") && /NVIDIA/.test(order?.choiceLabels?.["codex,nvidia"] ?? ""), { r: r.err.slice(0, 300), keys: cat.map((x) => x.key).filter((k) => /fallback/.test(k)) });
+    check("F1 a daily-capped provider gets a model picker per lane, a daily cap, and a place in the fallback order", cat.some((x) => x.key === "reviewer.fallback.nvidiaDayCap" && x.default === 10) && cat.some((x) => x.key === "reviewer.fallback.nvidiaModel.critical" && x.choices.includes("nvidia/z-ai/glm-5.3-flash")) && order?.items?.includes("nvidia") && order.items[0] === "claude" && order.itemLabels?.nvidia === "NVIDIA (free)", { r: r.err.slice(0, 300), keys: cat.map((x) => x.key).filter((k) => /fallback/.test(k)) });
   }
   const startedAt = new Date(Date.now() - 4 * 60_000).toISOString();
   const runDirOf = (name, reason) => {
@@ -515,6 +516,20 @@ let failed = 0;
   check("D4 the index names every part and its file", parts.every((pt) => partsIndex(parts).includes(`${pt.name}  ${pt.file}`)));
   const hd = runHeader({ repo: "o/r", number: 1, head: "a".repeat(40), lane: "light", mode: "full", diffFile: "/r/input/diff.patch", inputDir: "/r/input", commitsFile: "/r/input/commits.txt", diffLines: 3, files: [], title: "t" });
   check("D5 the run header points to the part files and commits, and says there is no shell", hd.includes("/r/input/files.txt") && hd.includes("/r/input/commits.txt") && /no shell/.test(hd) && /ripgrep/.test(hd), hd);
+}
+{
+  const prov = (id) => ({ id, kind: "cli", label: id, models: [{ id: id + "-m", tier: 3, kinds: ["review"] }], tools: [] });
+  const opts = ["codex", "nvidia"].map((id) => ({ id, provider: prov(id), status: { five: 0.1, week: 0.1 } }));
+  const base = { caps: { weekPct: 90 }, fallback: { enabled: true, claudeFivePct: 95, providers: ["codex", "claude", "nvidia"] } };
+  const a = orderDecision({ cfg: base, lane: "light", claudeFull: false, options: opts });
+  check("O1 a provider above Claude reviews first, even while Claude has room", a?.use && a.route.provider === "codex", a);
+  const full = opts.map((o) => o.id === "codex" ? { ...o, status: { blocked: "out" } } : o);
+  check("O2 when it has no room, Claude reviews if Claude has room", orderDecision({ cfg: base, lane: "light", claudeFull: false, options: full }) === null);
+  const c = orderDecision({ cfg: base, lane: "light", claudeFull: true, claudeWeekPct: 95, options: full });
+  check("O3 when both are full, the next one below Claude reviews", c?.use && c.route.provider === "nvidia", c);
+  const off = orderDecision({ cfg: { ...base, fallback: { ...base.fallback, enabled: false } }, lane: "light", claudeFull: false, options: full });
+  check("O4 with fallback off, only the first in the order reviews, and it waits when that one has no room", off && !off.use, off);
+  check("O5 an order without Claude keeps Claude first, as before", orderDecision({ cfg: { ...base, fallback: { ...base.fallback, providers: ["codex"] } }, lane: "light", claudeFull: false, options: opts }) === null);
 }
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);

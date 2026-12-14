@@ -42,6 +42,21 @@ export function fallbackDecision({ cfg, lane, claudeWeekPct, claudeFivePct, opti
   return { use: false, full: true, why: `${claude}; ${reasons.length ? reasons.join("; ") : "no fallback provider is set"}: waits` };
 }
 
+export function orderDecision({ cfg, lane, claudeFull, claudeWeekPct, claudeFivePct, options = [], nowMs = Date.now() }) {
+  const ids = fallbackIds(cfg.fallback), ci = ids.indexOf("claude"), fb = cfg.fallback ?? {};
+  const ahead = ci > 0 ? ids.slice(0, ci) : [], behind = ci >= 0 ? ids.slice(ci + 1) : ids;
+  const only = (list) => options.filter((o) => list.includes(o.id));
+  if (ahead.length) {
+    const tryIds = fb.enabled === true ? ahead : ahead.slice(0, 1);
+    const { pick, reasons } = pickFallback({ cfg, lane, options: only(tryIds), nowMs });
+    if (pick) return { use: true, why: `${pick.name} is ahead of Claude in your order; ${[...reasons, `${pick.name} reviews`].join("; ")}`, route: { kind: "review", size: lane, provider: pick.provider.id, account: pick.provider.id, builder: "cli", model: pick.model, fallback: true } };
+    if (fb.enabled !== true) return { use: false, why: `${reasons.join("; ") || "the first provider in your order has no room"}; fallback is off, so nothing else reviews: waits` };
+    if (ci < 0 || !claudeFull) return null;
+  }
+  if (!claudeFull) return null;
+  return fallbackDecision({ cfg: { ...cfg, fallback: { ...fb, providers: behind.length ? behind : ["none"] } }, lane, claudeWeekPct, claudeFivePct, options: only(behind), nowMs });
+}
+
 export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), exclude = [] }) {
   const fb = cfg.fallback ?? {}, reasons = [];
   for (const { id, provider, status, pausedUntil } of options) {

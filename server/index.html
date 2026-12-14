@@ -1246,7 +1246,7 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
       <div class="whead"><span class="seg wtabs" role="tablist" aria-label="Usage"><a role="tab" href="#usage/providers" data-ut="providers">Providers</a><a role="tab" href="#usage/insights" data-ut="insights">Insights</a></span><span class="sp"></span><button data-refresh-usage="1"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>Refresh</button></div>
       <div class="wtab" data-utab="providers">
       <div class="grid2" id="accts"></div>
-      <div class="card"><div class="sh"><h2>Fallback order</h2><span class="note">Drag to reorder, then save</span></div><div id="forder"></div></div>
+      <div class="card"><div class="sh"><h2>Review order</h2><span class="note">Who reviews first. Drag to reorder, then save</span></div><div id="forder"></div></div>
       <div id="rulesU"></div>
       <div class="card" id="providerSettings" hidden></div>
       <div class="card" id="limitDecisions" hidden></div>
@@ -2670,7 +2670,7 @@ $("dscrim").onclick = () => { location.hash = "#agents/" + agentTab(); };
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("drawer").hidden) location.hash = "#agents/" + agentTab(); });
 let URANGE = 14;
 const USAGE_SECS = [["Claude limits", "Claude caps", "Reviews and builds stop at these."], ["Codex limits", "Codex caps", ""], ["Antigravity limits", "Antigravity caps", ""], ["OpenRouter limits (PR map)", "OpenRouter caps", ""], ["NVIDIA limits", "NVIDIA caps", ""], ["Z.ai limits", "Z.ai caps", ""]];
-const FB_NAME = { codex: "Codex", agy: "Antigravity", opencode: "OpenRouter (free)", nvidia: "NVIDIA (free)", zai: "Z.ai (free)" };
+const FB_NAME = { claude: "Claude", codex: "Codex", agy: "Antigravity", opencode: "OpenRouter (free)", nvidia: "NVIDIA (free)", zai: "Z.ai (free)" };
 function usagePage(x) {
   V("urange").html = [[7, "7 days"], [14, "14 days"]].map(([d, l]) => `<button class="${URANGE === d ? "sel" : ""}" role="radio" aria-checked="${URANGE === d}" data-urange="${d}">${l}</button>`).join("");
   const st = (x.stats ?? []).slice(-URANGE), sm = (k) => st.reduce((a, d) => a + num(d, k), 0);
@@ -2682,20 +2682,21 @@ function usagePage(x) {
   const r = ruleByKey("reviewer.fallback.order");
   if (!r) { $("forder").closest(".card").hidden = true; return; }
   if (FO_DRAG) return;
-  const saved = String(ruleVal(r) ?? "").split(",").filter(Boolean), ok = new Set(r.choices ?? []), avail = new Set([...ok].flatMap((c) => c.split(",")));
-  if (FOP && (FOP.join(",") === saved.join(",") || !ok.has(FOP.join(",")))) FOP = FOP.join(",") === saved.join(",") ? null : FOP;
-  const cur = FOP ?? saved, all = [...cur, ...Object.keys(FB_NAME).filter((k) => !cur.includes(k) && avail.has(k))], dirty = !!FOP;
+  const avail = new Set(r.items ?? (r.choices ?? []).flatMap((c) => c.split(","))), okList = (a) => a.length > 0 && new Set(a).size === a.length && a.every((x) => avail.has(x));
+  const saved0 = String(ruleVal(r) ?? "").split(",").filter(Boolean), saved = r.items?.includes("claude") && !saved0.includes("claude") ? ["claude", ...saved0] : saved0;
+  if (FOP && FOP.join(",") === saved.join(",")) FOP = null;
+  const cur = FOP ?? saved, all = [...cur, ...[...avail].filter((k) => !cur.includes(k))], dirty = !!FOP;
   const fb = ruleByKey("reviewer.fallback.enabled"), on = fb ? !!ruleVal(fb) : true, sec = ruleByKey("reviewer.fallback.second"), secOn = sec ? !!ruleVal(sec) : true;
   const cxR = ruleByKey("reviewer.codex.enabled"), cxOn = cxR ? !!ruleVal(cxR) : false;
-  const role = (pos, k) => (pos < 0 ? "Not used" : pos === 0 ? "Reviews first when Claude is full." : secOn ? "Next with room: reviews, or gives the second look." : "Reviews when the ones above are full.") + (k === "codex" && cxOn ? " Always gives Claude's second look." : "");
-  const claudeRow = `<div class="forow fixed"><span class="fgrip" aria-hidden="true"></span><span class="fon">P</span>${plogo("claude")}<div class="fot"><b>Claude</b><span>Primary while it has room</span></div><span class="sp"></span><span class="pill mute">Fixed</span></div>`;
+  const hasClaude = avail.has("claude"), claudeRow = hasClaude ? "" : `<div class="forow fixed"><span class="fgrip" aria-hidden="true"></span><span class="fon">P</span>${plogo("claude")}<div class="fot"><b>Claude</b><span>Primary while it has room</span></div><span class="sp"></span><span class="pill mute">Fixed</span></div>`;
+  const role = (pos, k) => (pos < 0 ? "Not used" : pos === 0 ? (k === "claude" ? "Reviews first while it has room." : "Reviews first while it has room, ahead of Claude.") : !on ? "Not used while fallback is off." : secOn && k !== "claude" ? "Next with room: reviews, or gives the second look." : "Reviews when the ones above are full.") + (k === "codex" && cxOn ? " Always gives Claude's second look." : "");
   V("forder").html = (on ? "" : '<div class="msub" style="margin-bottom:8px">Fallback is off. <a href="#agents/reviewer/fallback">Turn on</a></div>') + claudeRow + all.map((k) => {
-    const used = cur.includes(k), pos = cur.indexOf(k), nm = FB_NAME[k] ?? k, tog = used ? cur.filter((c) => c !== k) : [...cur, k], canTog = tog.length && ok.has(tog.join(","));
-    return `<div class="forow${used ? "" : " off"}" ${used ? `draggable="true" data-fo="${esc(k)}"` : ""}><span class="fgrip" aria-hidden="true">${used ? '<i class="ph ph-dots-six-vertical"></i>' : ""}</span><span class="fon">${used ? pos + 1 : "–"}</span>${plogo({ codex: "codex", agy: "agy", opencode: "or" }[k] ?? "")}<div class="fot"><b>${esc(nm)}</b><span>${esc(role(pos, k))}</span></div><span class="sp"></span>${used ? `<button class="small ghost" data-fomv="${esc(k)}:-1" aria-label="Move ${esc(nm)} up"${pos === 0 ? " disabled" : ""}><i class="ph ph-arrow-up" aria-hidden="true"></i></button><button class="small ghost" data-fomv="${esc(k)}:1" aria-label="Move ${esc(nm)} down"${pos === cur.length - 1 ? " disabled" : ""}><i class="ph ph-arrow-down" aria-hidden="true"></i></button>` : '<span class="fsp"></span><span class="fsp"></span>'}<button class="tsw" role="switch" aria-checked="${used}" aria-label="Use ${esc(nm)}" data-fotog="${esc(k)}"${canTog ? "" : ' disabled title="Keep at least one"'}><span class="knob"></span></button></div>`;
+    const used = cur.includes(k), pos = cur.indexOf(k), nm = FB_NAME[k] ?? k, tog = used ? cur.filter((c) => c !== k) : [...cur, k], canTog = okList(tog);
+    return `<div class="forow${used ? "" : " off"}" ${used ? `draggable="true" data-fo="${esc(k)}"` : ""}><span class="fgrip" aria-hidden="true">${used ? '<i class="ph ph-dots-six-vertical"></i>' : ""}</span><span class="fon">${used ? pos + 1 : "–"}</span>${plogo({ claude: "claude", codex: "codex", agy: "agy", opencode: "or", nvidia: "nv", zai: "zai" }[k] ?? "")}<div class="fot"><b>${esc(nm)}</b><span>${esc(role(pos, k))}</span></div><span class="sp"></span>${used ? `<button class="small ghost" data-fomv="${esc(k)}:-1" aria-label="Move ${esc(nm)} up"${pos === 0 ? " disabled" : ""}><i class="ph ph-arrow-up" aria-hidden="true"></i></button><button class="small ghost" data-fomv="${esc(k)}:1" aria-label="Move ${esc(nm)} down"${pos === cur.length - 1 ? " disabled" : ""}><i class="ph ph-arrow-down" aria-hidden="true"></i></button>` : '<span class="fsp"></span><span class="fsp"></span>'}<button class="tsw" role="switch" aria-checked="${used}" aria-label="Use ${esc(nm)}" data-fotog="${esc(k)}"${canTog ? "" : ' disabled title="Keep at least one"'}><span class="knob"></span></button></div>`;
   }).join("") + `<div class="fosave"${dirty ? "" : " hidden"}><span class="small dim">Order changed: ${esc(cur.map((k) => FB_NAME[k] ?? k).join(", then "))}</span><span class="sp"></span><button class="small" data-fosave="0">Cancel</button><button class="small primary" data-fosave="1">Save order</button></div>`;
 }
 let FOP = null, FO_DRAG = null;
-const foCur = () => FOP ?? String(ruleVal(ruleByKey("reviewer.fallback.order")) ?? "").split(",").filter(Boolean);
+const foCur = () => { if (FOP) return FOP; const r = ruleByKey("reviewer.fallback.order"), a = String(ruleVal(r) ?? "").split(",").filter(Boolean); return r?.items?.includes("claude") && !a.includes("claude") ? ["claude", ...a] : a; };
 document.addEventListener("click", (ev) => {
   const m = ev.target.closest("[data-fomv]"), t = ev.target.closest("[data-fotog]"), sv = ev.target.closest("[data-fosave]");
   if (!m && !t && !sv) return;
@@ -2833,7 +2834,7 @@ function homeLimits() {
   const o = u.openrouter;
   if (o?.free) rows.push(`<a class="lr" href="#usage"><span class="lt">${plogo("or")}<b>OpenRouter</b><span class="dim small">free fallback</span><span class="sp"></span><span class="pc">${o.blocked ? '<span class="pill warn">day used up</span>' : `<b>${esc(o.requestsToday ?? 0)}</b> of ${esc(o.requestLimit ?? 50)} requests`}</span></span><span class="lb">${bar(Math.min(1, (o.requestsToday ?? 0) / (o.requestLimit || 50)), "--c-or")}</span><span class="lm">${esc(o.reviewsToday ?? 0)} of ${esc(o.reviewCap ?? 10)} reviews today${o.dayResets ? " · resets " + hm(o.dayResets) : ""}</span></a>`);
   V("meters").html = rows.join("") || '<div class="empty">No reading yet</div>';
-  const ord = rv["reviewer.fallback.order"], NM = { codex: "Codex", agy: "Antigravity", opencode: "OpenRouter", openrouter: "OpenRouter" };
+  const ord = rv["reviewer.fallback.order"], NM = { claude: "Claude", codex: "Codex", agy: "Antigravity", opencode: "OpenRouter", openrouter: "OpenRouter", nvidia: "NVIDIA", zai: "Z.ai" };
   const list = (Array.isArray(ord) ? ord : typeof ord === "string" ? ord.split(/[,\s]+/) : []).filter(Boolean).map((k) => NM[k] ?? k);
   const on = rv["reviewer.fallback.enabled"] !== false && list.length, wk = capV("reviewer.caps.weekPct", null);
   $("limFoot").hidden = !on;
