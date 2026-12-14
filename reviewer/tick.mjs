@@ -6,14 +6,14 @@
 //
 // By default it is a dry run: a finished review is written to <dataDir>/runs/<run>/review.md and nothing is posted.
 // Set "post": true in the config to post it as a plain PR comment.
-import { hint } from "../core/efficiency.mjs";
+import { hint, recordRun, recorded, runKey } from "../core/efficiency.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff } from "./diffparts.mjs";
 import { FREE_REQUESTS_PER_DAY, logFile, readLog } from "./openroutermeter.mjs";
 import { observeClaude, providerReset, quotaPauseUntil } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -232,6 +232,24 @@ function dayStatus(id) {
   const meter = id === "opencode" ? readLog(logFile(dataDir()), Date.now()) : { requests: 0, limitedUntil: null };
   return { five: null, week: null, day: n, dayCap: cap, blocked: n >= cap ? `daily cap of ${cap} reviews reached` : meter.limitedUntil || meter.requests >= FREE_REQUESTS_PER_DAY ? "free daily requests used" : null };
 }
+function backfillEfficiency(limit = 60) {
+  const have = recorded(), since = Date.now() - 30 * 864e5;
+  let n = 0;
+  for (const d of readdirSync(cfg.runsDir)) {
+    if (n >= limit) break;
+    const dir = slash(join(cfg.runsDir, d)), done = readJson(join(dir, "done.json"), null);
+    if (!done) continue;
+    const job = readJson(join(dir, "job.json"), null), repo = job?.repo ?? String(readJson(join(dir, "receipt.json"), null)?.pr ?? "").split("#")[0];
+    if (!job || !/^[\w.-]+\/[\w.-]+$/.test(repo)) continue;
+    for (const [f, model, ok] of [["run.log", job.model, (done.primary ?? done.claude)?.reason === "ok"], ["second.log", job.second?.model, done.second?.reason === "ok"], ["codex.log", job.codex ? job.codex.model || "codex" : null, done.codex?.reason === "ok"]]) {
+      const log = slash(join(dir, f));
+      if (!model || have.has(runKey(log)) || !existsSync(log) || statSync(log).mtimeMs < since) continue;
+      if (recordRun({ repo, kind: "review", model, logFile: log, ok, assisted: f === "run.log" && !!job.assisted })) n++;
+    }
+  }
+  return n;
+}
+
 function fallbackOptions() {
   let providers = [];
   try { providers = providersFor(loadRouteConfig()); } catch {}
@@ -372,6 +390,7 @@ else for (const c of candidates) {
 state.checkedAt = now();
 state.lastReport = report;
 save();
+if (!PLAN) { try { backfillEfficiency(); } catch {} }
 if (!PLAN && !activeLimit()) { try { const r = prStates({ history: state.history, file: join(cfg.dataDir, "pr-states.json"), ghFn: gh }); if (r.error) log(`could not read whether reviewed PRs are open, merged or closed: ${oneLine(r.error)}`); } catch {} }
 // Acknowledge only after persisting the skip and only for repositories we could read.
 if (!PLAN && (stops.length || first.length)) {

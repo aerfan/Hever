@@ -4592,13 +4592,13 @@ function renderEfficiency() {
   const share=total?`<div class="effshare" role="img" aria-label="Token share: ${shown.map(m=>short(m.model)+" "+pct(m.tokens,total)).join(", ")}">${shown.map(m=>`<i style="flex:${m.tokens};background:${colour(models.indexOf(m))}" data-tip="${esc(short(m.model))} · ${big(m.tokens)} tokens · ${pct(m.tokens,total)}"></i>`).join("")}</div>
     <div class="effleg">${shown.map(m=>`<span><i style="background:${colour(models.indexOf(m))}"></i>${esc(short(m.model))}<b>${pct(m.tokens,total)}</b></span>`).join("")}</div>`:"";
   const top=Math.max(1,...models.map(m=>m.tokens||0));
-  const costCell=m=>m.priced?`<span class="tok">${m.estimated?info(`${m.estimated===m.priced?"All":m.estimated+" of "+m.priced} priced runs are estimated from the model's list price${m.price?" ("+m.price.replace(/^https?:\/\//,"")+")":""}. Your plan may bill differently.`):""}${m.priced<m.runs?info(`${m.runs-m.priced} of ${m.runs} runs have no price: their logs held only a token total, with no input and output split.`):""}${usd(m.cost)}</span>`
+  const costCell=m=>m.free?`<span class="effpill" tabindex="0" data-tip="Runs on a free key, so it costs nothing.">Free</span>`:m.priced?`<span class="tok">${m.estimated?info(`${m.estimated===m.priced?"All":m.estimated+" of "+m.priced} priced runs are estimated from the model's list price${m.price?" ("+m.price.replace(/^https?:\/\//,"")+")":""}. Your plan may bill differently.`):""}${m.priced<m.runs?info(`${m.runs-m.priced} of ${m.runs} runs have no price: their logs held only a token total, with no input and output split.`):""}${usd(m.cost)}</span>`
     :`<span class="effpill" tabindex="0" data-tip="No price for this model. Add one in model-prices.json in Hever's data folder to estimate it.">no price</span>`;
   const row=m=>`<tr><td><span class="mname"><span class="dot" style="background:${colour(models.indexOf(m))}"></span>${plogo(provOf(m.model))}${esc(short(m.model))}</span></td>
     <td class="n hide-s">${num(m.runs)}</td>
     <td class="n">${m.metered?`<span class="tok">${m.metered<m.runs?info(`${m.metered} of ${m.runs} runs measured. The others left no token count in their logs.`):""}${big(m.tokens)}<span class="capbar"><i style="width:${Math.max(2,Math.round(m.tokens/top*100))}%;background:${colour(models.indexOf(m))}"></i></span></span>`:`<span class="effpill" tabindex="0" data-tip="None of these runs left a token count in their logs.">not metered</span>`}</td>
     <td class="n hide-s">${costCell(m)}</td>
-    <td class="n hide-s">${m.priced?usd(m.cost/m.priced):"–"}</td>
+    <td class="n hide-s">${m.free?"–":m.priced?usd(m.cost/m.priced):"–"}</td>
     <td class="n">${pct(m.completed,m.runs)}</td></tr>`;
   const table=`<table class="efft"><thead><tr><th>Model</th><th class="n hide-s">Runs</th><th class="n">Tokens</th><th class="n hide-s">Est. cost</th><th class="n hide-s">Per run</th><th class="n">Clean</th></tr></thead><tbody>${models.map(row).join("")}</tbody></table>`;
   const tools=(v.tools??[]).filter(t=>t.calls>0), failing=tools.filter(t=>t.failed>0).slice(0,8), worst=Math.max(0.0001,...failing.map(t=>t.failed/t.calls));

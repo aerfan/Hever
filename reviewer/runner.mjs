@@ -122,7 +122,7 @@ if (primary.reason === "ok" && job.codex) {
   const c = job.codex;
   const args = ["exec", ...(c.model ? ["-m", c.model] : []), ...(c.effort ? ["-c", `model_reasoning_effort=${c.effort}`] : []), "-s", "read-only", "-C", job.cwd, "--skip-git-repo-check", "-o", join(runDir, "codex.md"), "-"];
   result.codex = await step({ name: "codex", command: c.command, args, logFile: join(runDir, "codex.log"), minutes: c.minutes, silenceMinutes: job.silenceMinutes, stdin: readFileSync(join(runDir, "codex-prompt.md"), "utf8") });
-  if (c.model) recordRun({ repo: job.repo, kind: "review", model: c.model, logFile: join(runDir, "codex.log"), ok: result.codex.code === 0, assisted: false });
+  recordRun({ repo: job.repo, kind: "review", model: c.model || "codex", logFile: join(runDir, "codex.log"), ok: result.codex.code === 0, assisted: false });
 }
 if (primary.reason === "ok" && job.second && !job.codex) {
   try {

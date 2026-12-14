@@ -105,7 +105,7 @@ export function analyze(log) {
   const tools=Array.isArray(init?.tools) ? init.tools : [];
   const cost=result?.total_cost_usd;
   const split = codex && Number.isSafeInteger(usage?.input_tokens) ? { input: input - Math.min(cache, input), cached: Math.min(cache, input), output } : null;
-  return {model:clean(init?.model ?? plainModel), split, tools:Object.fromEntries(Object.entries(perTool).slice(0, 40)), complete:!!result && !result.is_error, total, errors, repeats,
+  return {model:clean(init?.model ?? plainModel), split, structured:!!result, tools:Object.fromEntries(Object.entries(perTool).slice(0, 40)), complete:!!result && !result.is_error, total, errors, repeats,
     tokens, cache, cost:Number.isFinite(cost) && cost>=0 ? cost : null,
     offered:optional.filter(t=>tools.includes(t)), used:optional.filter(t=>used.has(t)),
     passed:[...passed].filter(t=>!failed.has(t)), failed:[...failed]};
@@ -137,17 +137,22 @@ export function withPrice(r, model, dir=home()) {
   return p ? { ...rest, cost: (split.input * p.input + split.cached * (p.cached ?? p.input) + split.output * p.output) / 1e6, estimated: true } : rest;
 }
 
+export const isFree = (m) => /^nvidia\/|:free$|^zai\//.test(String(m ?? ""));
+export function recorded(dir=home()) { try { return new Set(readdirSync(join(dir,"efficiency-runs")).map((f)=>f.slice(14,38))); } catch { return new Set(); } }
+export const runKey = (logFile) => hash(logFile);
 export function recordRun({repo,kind,model,logFile,ok=true,assisted=false,dir=home()}) {
   try {
     if(!repoOK(repo)||!kinds.includes(kind)||mode(dir)==="off")return false;
     const stat=statSync(logFile);
     if(!stat.isFile()||stat.size>8*1024*1024||stat.mtimeMs<Date.now()-30*86400000)return false;
     const r=withPrice(analyze(readFileSync(logFile,"utf8")),model,dir);
-    if(!r.total && !r.complete && r.tokens===null)return false;
+    if(!r.total && !r.complete && r.tokens===null && stat.size===0)return false;
     const at=Math.floor(stat.mtimeMs), root=join(dir,"efficiency-runs");
     mkdirSync(root,{recursive:true});
-    atomic(join(root,at+"-"+hash(logFile)+".json"),{...r,repo:repo.toLowerCase(),kind,at,
-      model:r.model==="unknown"?clean(model):r.model,complete:ok && r.complete,assisted:!!assisted});
+    const { structured, ...keep } = r, key=hash(logFile);
+    for(const f of readdirSync(root)) if(f.endsWith("-"+key+".json") && f!==at+"-"+key+".json") try { unlinkSync(join(root,f)); } catch {}
+    atomic(join(root,at+"-"+key+".json"),{...keep,repo:repo.toLowerCase(),kind,at,
+      model:r.model==="unknown"?clean(model):r.model,complete:ok && (r.complete || !r.structured),assisted:!!assisted,...(isFree(clean(model))||isFree(r.model)?{free:true}:{})});
     history(dir,true);
     return true;
   } catch { return false; } // Metrics must never block completion or cause retries.
@@ -197,7 +202,7 @@ export function summary(dir=home()) {
     byModel:[...new Set(rs.map(r=>clean(r.model)))].map(model=>{
       const ms=rs.filter(r=>clean(r.model)===model);
       return {model,runs:ms.length,completed:ms.filter(r=>r.complete).length,tokens:sum(ms,"tokens"),
-        metered:ms.filter(r=>Number.isFinite(r.tokens)).length,cost:money(ms),priced:ms.filter(r=>Number.isFinite(r.cost)).length,estimated:ms.filter(r=>r.estimated).length,price:PRICES[model]?.source??null};
+        metered:ms.filter(r=>Number.isFinite(r.tokens)).length,cost:money(ms),priced:ms.filter(r=>Number.isFinite(r.cost)).length,estimated:ms.filter(r=>r.estimated).length,price:PRICES[model]?.source??null,free:ms.some(r=>r.free)||isFree(model)};
     }).sort((a,b)=>b.tokens-a.tokens||b.runs-a.runs),
     toolRuns:rs.filter(r=>r.tools&&typeof r.tools==="object").length,
     tools:Object.entries(rs.reduce((acc,r)=>{for(const [k,v] of Object.entries(r.tools??{})){if(!Array.isArray(v))continue;const a=acc[toolName(k)]??=[0,0];a[0]+=count(v[0]);a[1]+=count(v[1]);}return acc;},{}))
