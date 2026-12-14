@@ -1,10 +1,10 @@
-# Working on Pitwall
+# Working on Hever
 
-Read this before you change Pitwall, whether you are a person or a coding agent. CONTRIBUTING.md has the setup and the checks.
+Read this before you change Hever, whether you are a person or a coding agent. CONTRIBUTING.md has the setup and the checks.
 
 ## Think a feature through before you build it
 
-Pitwall is public. Other people run it with their own repositories, CI systems, brains and machines, so a feature that only fits one setup is a bug for everyone else. Before you write code for a feature:
+Hever is public. Other people run it with their own repositories, CI systems, brains and machines, so a feature that only fits one setup is a bug for everyone else. Before you write code for a feature:
 
 1. **Find the best experience, not the first one that works.** Decide what the person sees and does. Show only what matters for the choice they made. For example, a method picker shows only the picked method's own box, never every box at once.
 2. **Look for the universal way.** List the other ways people solve the same problem (other CI systems, other git hosts, other operating systems) and support the common ones, or leave a clean place to add them. Prefer a generic building block that any brain can use (for example a catalog field described in `docs/state-schema.md`) over a special case in the page.

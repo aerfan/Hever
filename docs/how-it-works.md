@@ -1,14 +1,14 @@
-# What Pitwall does and how
+# What Hever does and how
 
 ![One round: an issue is built into a draft PR, the builder reviews its own work, opens it for review, the review watcher posts a verdict, and the PR is merged](loop.svg)
 
-Pitwall is a control panel for AI coding agents that work in the background. The agents review pull requests and build GitHub issues. Pitwall shows what they are doing, tells you when a person is needed, and gives you a few safe buttons to steer them.
+Hever is a control panel for AI coding agents that work in the background. The agents review pull requests and build GitHub issues. Hever shows what they are doing, tells you when a person is needed, and gives you a few safe buttons to steer them.
 
 This page explains each part of the panel: what starts it, and what each button does. The same text is in the panel, on the How it works page. Next to each main heading in the panel there is a small "?" that jumps to the matching part here.
 
 ## First run
 
-On the computer running Pitwall, enter a GitHub repository and choose Monitor only to see recent checks without giving an agent work. To switch projects, open Setup and stop monitoring first.
+On the computer running Hever, enter a GitHub repository and choose Monitor only to see recent checks without giving an agent work. To switch projects, open Setup and stop monitoring first.
 
 For automatic builds, sign in to GitHub and a supported local agent. Auto uses a configured local catalog or detects signed-in Claude Code and Codex installations. Choose a dedicated clone. Saving runs a preview. Read the selected provider or waiting reason before enabling the five-minute schedule. A successful preview does not establish write access inside the agent sandbox.
 

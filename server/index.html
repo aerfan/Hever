@@ -9,9 +9,9 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Pitwall">
+<meta name="apple-mobile-web-app-title" content="Hever">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Pitwall</title>
+<title>Hever</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2/src/regular/style.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <script>/* theme before first paint, so a saved Light never flashes dark */try{const q=new URLSearchParams(location.search).get("look");if(/^(dark|light|auto)$/.test(q??""))localStorage.setItem("pw-theme",q);const t=localStorage.getItem("pw-theme");if(t)document.documentElement.dataset.theme=t;const mq=matchMedia("(prefers-color-scheme: light)"),bar=()=>{const v=document.documentElement.dataset.theme||"dark";document.querySelector('meta[name="theme-color"]').content=(v==="light"||(v==="auto"&&mq.matches))?"#f4f6f8":"#16191d";};bar();mq.addEventListener("change",bar);window.pwThemeBar=bar;}catch{}</script>
@@ -626,7 +626,7 @@ nav a.cur i.ph{color:var(--accent)}
 nav .sep{margin:12px 8px}
 .top{padding:12px 40px;min-height:52px;border-bottom:1px solid var(--line2)}
 .top h1{font:500 14px var(--sans);letter-spacing:0}
-.top h1::before{content:"Pitwall";color:var(--dim);font-weight:400;margin-right:8px}
+.top h1::before{content:"Hever";color:var(--dim);font-weight:400;margin-right:8px}
 .top h1::after{content:"";display:none}
 .tl{align-items:center}
 .top .tl h1{display:inline-flex;align-items:center}
@@ -1088,7 +1088,7 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 <body class="loading">
 <div class="app">
 <nav aria-label="Pages">
-  <div class="brand"><span class="lamp" id="lamp"></span><span id="brandName">Pitwall</span><button type="button" class="railbtn" id="railBtn" aria-label="Collapse sidebar" title="Collapse sidebar"><i class="ph ph-sidebar-simple" aria-hidden="true"></i></button></div>
+  <div class="brand"><span class="lamp" id="lamp"></span><span id="brandName">Hever</span><button type="button" class="railbtn" id="railBtn" aria-label="Collapse sidebar" title="Collapse sidebar"><i class="ph ph-sidebar-simple" aria-hidden="true"></i></button></div>
   <a href="#overview" data-p="overview"><i class="ph ph-house" aria-hidden="true"></i><span class="full">Home</span><span class="short">Home</span><span class="cnt" id="navNeeds" role="img" hidden></span></a>
   <a href="#work" data-p="work"><i class="ph ph-list-checks" aria-hidden="true"></i><span class="full">Work</span><span class="short">Work</span></a>
   <a href="#agents" data-p="agents"><i class="ph ph-robot" aria-hidden="true"></i><span class="full">Agents</span><span class="short">Agents</span></a>
@@ -1104,7 +1104,7 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
   <div id="banner" role="status" hidden></div>
   <header class="top">
     <div class="tl">
-      <div class="crumbs" role="navigation" aria-label="Breadcrumb"><a href="#overview">Pitwall</a><span aria-hidden="true">›</span><h1 id="ptitle">Home</h1></div>
+      <div class="crumbs" role="navigation" aria-label="Breadcrumb"><a href="#overview">Hever</a><span aria-hidden="true">›</span><h1 id="ptitle">Home</h1></div>
       <span class="pill info" id="demoPill" hidden title="Made-up data: nothing here is real and the buttons change only this demo">Demo data</span>
       <span class="live"><span class="dot" id="liveDot"></span><span id="upd">Loading…</span></span>
       <details class="hchip" id="hchip" hidden><summary id="hchipSum" aria-label="Health checks"></summary><div class="hpop"><div class="hpoph">Health<a class="qh" href="#help/health" aria-label="How Health works" title="How Health works">?</a></div><div id="health"></div></div></details>
@@ -1243,7 +1243,7 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 
     <section class="page" id="p-help"><div class="hv">
       <div class="card hero">
-        <h1>How Pitwall works</h1>
+        <h1>How Hever works</h1>
         <p>Follow a task from issue to merge. Required checks can pause a step while other work continues.</p>
         <ol class="flow" aria-label="One round, from issue to merge">
           <li style="--i:0"><span class="ic"><i class="ph ph-info" aria-hidden="true"></i></span></span><div class="t"><b>Issue</b><span>An issue assigned to you, not Blocked.</span></div><span class="who gh">GitHub</span></li>
@@ -1259,10 +1259,10 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 
       <div class="card">
         <div class="sh"><h2>How the dashboard connects</h2></div>
-        <p class="dim" style="margin:0;max-width:64ch">Use the dashboard to monitor jobs and send commands to Pitwall on your PC.</p>
+        <p class="dim" style="margin:0;max-width:64ch">Use the dashboard to monitor jobs and send commands to Hever on your PC.</p>
         <div class="talk" aria-label="You, the panel, the brain and GitHub, in a line">
           <div><b>You</b><span>On the PC or your phone. You press buttons.</span></div><div class="wire" aria-hidden="true"><i></i></div>
-          <div><b>Pitwall panel</b><span>This page. Shows the state every 10 seconds.</span></div><div class="wire" aria-hidden="true"><i></i></div>
+          <div><b>Hever panel</b><span>This page. Shows the state every 10 seconds.</span></div><div class="wire" aria-hidden="true"><i></i></div>
           <div><b>Controller</b><span>Runs tasks and checks permissions.</span></div><div class="wire" aria-hidden="true"><i></i></div>
           <div><b>GitHub</b><span>Issues, pull requests, reviews and checks.</span></div>
         </div>
@@ -1282,7 +1282,7 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
             <div class="mrowx"><b>PR 1203</b><span class="pill info">review</span><span class="dim">opus · step: reading the files</span></div>
             <div class="mrowx"><span class="co">1</span><div class="mbar"><i style="--a:35%;--b:70%;background:var(--accent)"></i></div><span class="dim">14 of ~25 min</span></div>
           </div>
-          <dl class="wwh"><dt>Steps</dt><dd>Completed steps divided by all reported steps. This can change if the plan changes.</dd><dt>Time</dt><dd>Without a checklist, the bar compares elapsed time with typical duration. A full time bar does not mean the work is finished.</dd><dt>Activity</dt><dd>Last update shows when Pitwall last saw output. A quiet job may still be running.</dd></dl>
+          <dl class="wwh"><dt>Steps</dt><dd>Completed steps divided by all reported steps. This can change if the plan changes.</dd><dt>Time</dt><dd>Without a checklist, the bar compares elapsed time with typical duration. A full time bar does not mean the work is finished.</dd><dt>Activity</dt><dd>Last update shows when Hever last saw output. A quiet job may still be running.</dd></dl>
           <a class="more" href="#help/full-running-now">Full details</a></div>
 
         <div class="pcard" id="hv-auto-reviews"><h2>Auto reviews</h2>
@@ -1365,7 +1365,7 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 
 <script>
 // Title, links and time zone come from the server (config.json "ui"); these are the neutral defaults.
-let UI = { title: "Pitwall", tzOffsetHours: 0, tzLabel: "UTC", tzName: "UTC", links: {} };
+let UI = { title: "Hever", tzOffsetHours: 0, tzLabel: "UTC", tzName: "UTC", links: {} };
 const PAGES = { overview: "Home", work: "Work", agents: "Agents", usage: "Usage", settings: "Settings", help: "How it works", setup: "Setup" };
 // The address is "#page", or "#help/section" for a part of the How it works page. Anything else is the Overview.
 const route = () => { const [p, sec] = location.hash.slice(1).split("/"); return { p: Object.hasOwn(PAGES,p) ? p : "overview", sec: /^[a-z0-9-]{1,60}$/.test(sec ?? "") ? sec : "" }; };
@@ -2023,7 +2023,7 @@ function accounts(x) {
   const cxExtra = (x) => { const c = x.credits ?? {}, out = /credits_depleted/.test(x.blocked ?? ""), amt = c.unlimited ? "Unlimited" : c.balance != null ? c.balance.toLocaleString() : null; return `${amt != null ? `<div class="small" style="margin-top:8px"><b>${esc(amt)}</b> <span class="dim">extra credits</span></div>` : ""}${out ? '<div class="small" style="color:var(--bad);margin-top:8px">Out of credits: Codex second looks fail until the workspace is topped up.</div>' : x.blocked ? `<div class="small" style="color:var(--warn);margin-top:8px">Limit reached (${esc(x.blocked.replace(/_/g, " "))}).</div>` : ""}`; };
   const lbar = (label, v, cap, resets) => { const p = v == null ? 0 : Math.round(v * 100), c = col(v, cap); return `<div class="lb"><span class="small dim">${label}</span><div class="track" role="img" aria-label="${label}: ${v == null ? "not read" : p + "% used"}"><i style="width:${p}%;background:${c}"></i>${cap < 100 ? `<u style="left:calc(${cap}% - 1px)" title="cap ${cap}%"></u>` : ""}</div><div class="lbt">${v == null ? "not read" : `<b style="color:${c}">${p}% used</b>`}${cap < 100 ? ` · cap ${cap}%` : ""} · resets ${resets ? when(resets) : "?"}</div></div>`; };
   const step = (key, val, lo, hi, label) => `<div class="step"><span class="small dim" style="width:86px">${label}</span><button data-set2="${key}:${Math.max(lo, val - 5)}" ${val <= lo ? "disabled" : ""} aria-label="Lower ${label} by 5">−</button><b>${val}%</b><button data-set2="${key}:${Math.min(hi, val + 5)}" ${val >= hi ? "disabled" : ""} aria-label="Raise ${label} by 5">+</button></div>`;
-  const HELP = { auto: "Pitwall chooses automatically.", prefer: "Prefer this account when available.", avoid: "Use only if other accounts are unavailable.", off: "Never used." };
+  const HELP = { auto: "Hever chooses automatically.", prefer: "Prefer this account when available.", avoid: "Use only if other accounts are unavailable.", off: "Never used." };
   const acct = (a) => {
     const bad = a.login === "expired" || a.login === "missing", p = pf[a.key] ?? { mode: "auto", weekCap: 100, fiveCap: 100 };
     // The fix command comes from config.json ui.tokenHint ({dir} {email} {key} are filled in); without one, a plain sentence.
@@ -2395,7 +2395,7 @@ function providerRoutingView() {
   const providers = data.providers ?? [], choicesFor = (role) => providers.flatMap((p) => (p.models ?? []).filter((m) => !Array.isArray(m.kinds) || m.kinds.some((k) => (ROLE_KINDS[role] ?? []).includes(k))).map((m) => ({ value: `${p.id}/${m.id}`, label: `${p.label ?? p.id} · ${m.id}` })));
   const rows = Object.entries(PROVIDER_ROLES).map(([role, [label, help]]) => {
     const r = roles[role] ?? {}, pick = r.pick ?? "auto", fixed = pick !== "auto", key = `route.roles.${role}`, opts = [{ value: "auto", label: "Auto (default)" }, ...choicesFor(role)];
-    if (ro) return roles[role] ? `<div class="set provider-role"><div><div class="lb2">${label}</div><div class="sub">${help}. Pitwall chooses for each job.</div>${r.auto?.why ? `<div class="sub">${esc(r.auto.why)}</div>` : ""}</div><span class="pill mute">${esc(autoShort(r.auto))}</span></div>` : "";
+    if (ro) return roles[role] ? `<div class="set provider-role"><div><div class="lb2">${label}</div><div class="sub">${help}. Hever chooses for each job.</div>${r.auto?.why ? `<div class="sub">${esc(r.auto.why)}</div>` : ""}</div><span class="pill mute">${esc(autoShort(r.auto))}</span></div>` : "";
     if (!roles[role]) return "";
     if (role === "reviewer" && S.reviews?.router === false) return `<div class="set provider-role"><div><div class="lb2">${label}</div><div class="sub">${help}. Reviews use Models by PR type on Agents, and the fallback order above.</div></div><a class="btn small" href="#agents/reviewer">Models by PR type</a></div>`;
     if (fixed && !opts.some((o) => o.value === pick)) opts.push({ value: pick, label: `Unavailable: ${providerPickText(pick)}`, disabled: true });
@@ -2404,8 +2404,8 @@ function providerRoutingView() {
   }).join("");
   const TOOL_IC = { read: "book-open", edit: "pencil-simple", shell: "terminal-window", pen: "pen-nib", browser: "globe" };
   const inventory = providers.length ? `<div class="prov-grid">${providers.map((p) => `<div class="prov"><div class="provh"><b class="ptitle">${typeof plogo === "function" ? plogo(provOf(p.label ?? p.id)) : ""}${esc(p.label ?? p.id)}</b><span class="provtools">${(p.tools ?? []).map((t) => `<span title="${esc(t)}"><i class="ph ph-${TOOL_IC[t] ?? "wrench"}" aria-hidden="true"></i>${esc(t)}</span>`).join("") || '<span class="dim">no tools</span>'}</span></div><ul>${provModels(p).map((m) => `<li><span class="pmn" title="${esc(m.id)}">${esc(typeof mpName === "function" ? mpName(m.id) : m.id)}</span><span class="tier" title="Tier ${esc(m.tier)} of 4: higher is stronger"><span class="sr">Tier ${esc(m.tier)}</span>${[1, 2, 3, 4].map((n) => `<i class="${n <= +m.tier ? "on" : ""}"></i>`).join("")}</span>${m.use ? `<span class="puse" title="${esc(m.use)}"><span class="sr">${esc(m.use)}</span></span>` : ""}</li>`).join("")}</ul>${provFoot(p)}</div>`).join("")}</div>` : '<div class="empty">No providers</div>';
-  const why = data.decisions ? `<div class="sh" style="margin-top:20px"><h3>How Pitwall chooses models</h3><span class="note">Select a task to compare providers</span></div>${decisionsBlock(data.decisions, false)}` : "";
-  const intro = ro ? "Pitwall chooses a model based on task requirements and remaining capacity." : "Auto considers every configured provider. Fixed choices wait unless you turn on fallback.";
+  const why = data.decisions ? `<div class="sh" style="margin-top:20px"><h3>How Hever chooses models</h3><span class="note">Select a task to compare providers</span></div>${decisionsBlock(data.decisions, false)}` : "";
+  const intro = ro ? "Hever chooses a model based on task requirements and remaining capacity." : "Auto considers every configured provider. Fixed choices wait unless you turn on fallback.";
   V("providerSettings").html = `<div class="sh"><h2>Who does what</h2><span class="note">${ro ? "selected automatically" : "takes effect on the next job"}</span></div><div class="small dim">${intro}</div>${data.error ? `<div class="rerr" role="status">${esc(data.error)}</div>` : ""}${rows}${why}<div class="sh" style="margin-top:24px"><h3>Models available</h3><span class="note">bars show strength · <span class="puse" aria-hidden="true"></span> used for reviews</span></div>${inventory}`;
 }
 function settings() {
@@ -2842,7 +2842,7 @@ document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document
 const PLOGO = { claude: "claude", codex: "openai", agy: "googlegemini", or: "openrouter" };
 const provOf = (t) => { t = String(t ?? "").toLowerCase(); return /claude|anthropic|sonnet|opus|haiku|fable/.test(t) ? "claude" : /codex|openai|gpt/.test(t) ? "codex" : /antigravity|gemini|agy|hydrogen/.test(t) ? "agy" : /openrouter|opencode|nemotron|muse/.test(t) ? "or" : ""; };
 const plogo = (id) => PLOGO[id] ? `<span class="plogo" data-p="${id}" aria-hidden="true"></span>` : "";
-// The tab title carries how many things need you: "(2) Pitwall".
+// The tab title carries how many things need you: "(2) Hever".
 function setTitle() {
   const p = route().p, n = (S?.needsYou ?? []).filter((q) => !quiet(q)).length;
   document.title = `${n ? `(${n}) ` : ""}${PAGES[p]} · ${UI.title}`;
@@ -3529,7 +3529,7 @@ document.addEventListener("click", async (ev) => {
     if (!row || notLive()) return toast("Refresh the review list before trying again.", "bad");
     if (!(await ask({ title: (live ? "Stop reviewing " : "Skip this version of ") + (row.repo ? row.repo + " " : "") + "PR #" + row.n + "?",
       danger: true, yes: live ? "Stop review" : "Skip this version", no: "Cancel",
-      body: live ? "This ends the review and discards work in progress." : "Pitwall will skip this version. A new push can trigger another review." }))) return;
+      body: live ? "This ends the review and discards work in progress." : "Hever will skip this version. A new push can trigger another review." }))) return;
     if (notLive() || !current() || version(current()) !== before) return toast("The review changed or disconnected. Check its status and try again.", "bad");
   }
   // A card button may carry its own question (a hand-off to a model that may change files, for one): ask it first.
@@ -3591,7 +3591,7 @@ const isLocal = () => ["127.0.0.1", "localhost"].includes(location.hostname);
 const SU_PILL = { ok: ["ok", "Done"], need: ["warn", "Needs you"], warn: ["warn", "Check this"], fail: ["bad", "Failed"], wait: ["mute", "Waiting"], old: ["warn", "Preview again"] };
 const suPill = (s) => { const [k, t] = SU_PILL[s] ?? SU_PILL.wait; return `<span class="pill ${k}">${t}</span>`; };
 async function loadSetup(fresh) {
-  if (S?.demo) { $("setup").innerHTML = '<div class="card"><h2>Setup is unavailable in the demo</h2><p>The demo uses sample data. Open Pitwall on your computer to connect a repository.</p><a href="#overview">Back to Overview</a></div>'; return; }
+  if (S?.demo) { $("setup").innerHTML = '<div class="card"><h2>Setup is unavailable in the demo</h2><p>The demo uses sample data. Open Hever on your computer to connect a repository.</p><a href="#overview">Back to Overview</a></div>'; return; }
   if (!isLocal() || suLoading) return setupPage();
   if (!SU) setupPage();
   suLoading = true; if (fresh) { suBusy = "check"; setupPage(); }
@@ -3621,7 +3621,7 @@ async function setupStep(step,extra={}) {
   if (step === "save" && suMsg.ok) return setupStep("dry");
   if (step === "enable" && suMsg.ok) { toast("The builder is on. Opening the Builder page.", "ok"); setTimeout(() => { location.hash = "#builder"; poll(); }, 900); }
   if (step === "clone" && suMsg.ok) return setupStep("save"); // a fresh clone is saved at once
-  if (step === "disable" && suMsg.ok) toast(SU?.schedule?.kind === "launchd" ? "Pitwall's cron line is removed. The launchd agent is left as it is." : "The builder is off. Your settings are kept.", "ok");
+  if (step === "disable" && suMsg.ok) toast(SU?.schedule?.kind === "launchd" ? "Hever's cron line is removed. The launchd agent is left as it is." : "The builder is off. Your settings are kept.", "ok");
 }
 let suStep = null;
 function suPager() {
@@ -3646,7 +3646,7 @@ function setupPill() {
 function setupPage() { setupPageInner(); suPager(); }
 function setupPageInner() {
   const box = $("setup"); if (!box) return;
-  if (!isLocal()) { box.innerHTML = `<div class="card"><h2>Setup works only on the PC itself</h2><p class="dim">Open <span class="mono">http://127.0.0.1:${esc(S?.extra?.port ?? location.port)}</span> on the computer that runs Pitwall to set it up.</p></div>`; return; }
+  if (!isLocal()) { box.innerHTML = `<div class="card"><h2>Setup works only on the PC itself</h2><p class="dim">Open <span class="mono">http://127.0.0.1:${esc(S?.extra?.port ?? location.port)}</span> on the computer that runs Hever to set it up.</p></div>`; return; }
   if (!SU) { box.innerHTML = `<div class="card dim">Checking this PC…</div>`; return; }
   if (SU.error) { box.innerHTML = `<div class="card"><p class="bad-t">${esc(SU.error)}</p><button data-su="reload">Try again</button></div>`; return; }
   const T = SU.tools, P = SU.project, D = SU.dry, SC = SU.schedule, f = suForm(), busy = (s) => suBusy === s, dis = suBusy ? "disabled" : "";
@@ -3664,7 +3664,7 @@ function setupPageInner() {
 
   const fails = S?.setup?.reason === "fails" ? `<div class="need bad" role="alert"><span></span><div><b>The agents' controller did not start</b><p>${esc(S.setup.detail || "no output")}</p><p>Fix the controller command ("brain") in config.json, or set up the starter builder below. Turning it on sets that command for you.</p></div></div>` : "";
   const toolsBody = `<div class="sutools">${T.list.map((t) => `<div class="sutool"><div class="suname"><b>${esc(t.label)}</b><span class="dim small">${esc(t.detail)}</span>${t.fix ? `<div class="sufix"><span class="small dim">Run this in a terminal${t.fixNote ? `, ${esc(t.fixNote)}` : ""}:</span><div class="row"><code class="cmd">${esc(t.fix)}</code><button class="small" data-copy="${esc(t.fix)}">Copy</button></div></div>` : ""}</div>${suPill(t.state)}</div>`).join("")}</div>
-    <div class="row suact"><button data-su="check" ${dis}>${busy("check") ? "Checking…" : "Check again"}</button><span class="small dim">${T.ok ? "Tool check finished. Review the agent status above." : "Install what is missing, then check again. Pitwall never signs in for you."}</span></div>`;
+    <div class="row suact"><button data-su="check" ${dis}>${busy("check") ? "Checking…" : "Check again"}</button><span class="small dim">${T.ok ? "Tool check finished. Review the agent status above." : "Install what is missing, then check again. Hever never signs in for you."}</span></div>`;
   const projBody = `<p class="dim small">Choose Monitor only for read-only GitHub activity. Enabling Builder lets the selected agents edit a separate checkout, run tools and open pull requests.</p>
     <div class="sugrid">
       ${field("repo", "Repository", "owner/name, as in the GitHub address.", inp("repo", "octocat/hello-world"))}
@@ -3690,12 +3690,12 @@ function setupPageInner() {
       : `<div class="suresult"><b class="bad-t">${esc(D.why ?? "The dry run failed.")}</b><pre class="cmd">${esc((D.lines ?? []).join("\n") || "(no output)")}</pre></div>`) : ""}`;
   const agent = SC.kind === "launchd", stopped = agent && SC.loaded === false, blocked = stopped || SU.brain === "bothOther";
   const schedText = SC.kind === "schtasks" ? `Creates the Windows task <b>${esc(SC.name)}</b>. It runs every 5 minutes without opening a window${SC.exists ? ` (now: ${esc(SC.status ?? "set")})` : ""}.`
-    : stopped ? `The launchd agent <b>${esc(SC.label)}</b> runs this builder (<span class="mono">${esc(SC.plist ?? "")}</span>), but it is not loaded now. Pitwall did not make that agent, so it adds no cron line beside it.`
-    : agent ? `The launchd agent <b>${esc(SC.label)}</b> runs it every 5 minutes (<span class="mono">${esc(SC.plist ?? "")}</span>). Pitwall did not make that agent and leaves it as it is.`
+    : stopped ? `The launchd agent <b>${esc(SC.label)}</b> runs this builder (<span class="mono">${esc(SC.plist ?? "")}</span>), but it is not loaded now. Hever did not make that agent, so it adds no cron line beside it.`
+    : agent ? `The launchd agent <b>${esc(SC.label)}</b> runs it every 5 minutes (<span class="mono">${esc(SC.plist ?? "")}</span>). Hever did not make that agent and leaves it as it is.`
     : `Adds this line to your crontab, so it runs every 5 minutes:</p><code class="cmd block">${esc(SC.line ?? "")}</code><p class="dim small">`;
-  const brainNote = SU.brain === "both" ? `<p class="dim small">The panel's brain is the combined one (brains/both.mjs) with this builder config, and Pitwall keeps it as it is.</p>`
+  const brainNote = SU.brain === "both" ? `<p class="dim small">The panel's brain is the combined one (brains/both.mjs) with this builder config, and Hever keeps it as it is.</p>`
     : SU.brain === "bothOther" ? `<p class="bad-t small">config.json runs brains/both.mjs with another builder config, so Turn it on changes nothing. To use this setup, give that brain "--builder-config" with <span class="mono">${esc(P.file)}</span>.</p>` : "";
-  const cronNote = agent && SC.cron ? `<p class="bad-t small">${stopped ? "Pitwall's own cron line runs the builder every 5 minutes, without your keychain. Remove it and start the launchd agent instead." : "Pitwall's own cron line also runs the builder every 5 minutes, without your keychain. Remove it so only the launchd agent runs the builder."}</p>` : "";
+  const cronNote = agent && SC.cron ? `<p class="bad-t small">${stopped ? "Hever's own cron line runs the builder every 5 minutes, without your keychain. Remove it and start the launchd agent instead." : "Hever's own cron line also runs the builder every 5 minutes, without your keychain. Remove it so only the launchd agent runs the builder."}</p>` : "";
   const cronBtn = agent && SC.cron ? `<button class="small ghost" data-su="disable" data-ask="cron" ${dis}>${busy("disable") ? "Removing…" : "Remove the cron line"}</button>` : "";
   const oldBtn = agent ? cronBtn : SC.exists || (SU.brainOn && SU.brain !== "both") ? `<button class="small ghost" data-su="disable" ${dis}>Remove the old schedule</button>` : "";
   const cmdNote = (text, cmd) => `<div class="sufix"><span class="small dim">${text}</span><div class="row"><code class="cmd">${esc(cmd)}</code><button class="small" data-copy="${esc(cmd)}">Copy</button></div></div>`;
@@ -3733,7 +3733,7 @@ document.addEventListener("click", async (ev) => {
   if(s.endsWith("Project")){
     const repo=t.dataset.project||$("newProject").value.trim();
     if(s==="removeProject"&&!await ask({title:"Disconnect "+repo+"?",body:"Stop tracking new work. Local drafts and GitHub work stay intact.",yes:"Disconnect",danger:true}))return;
-    if(s==="buildProject"&&!await ask({title:"Build assigned issues in "+repo+"?",body:"Pitwall may push a new branch and open PRs into "+SU.buildTargets[repo]+" after verification. Review and CI still apply. No automatic merges.",yes:"Enable builds"}))return;
+    if(s==="buildProject"&&!await ask({title:"Build assigned issues in "+repo+"?",body:"Hever may push a new branch and open PRs into "+SU.buildTargets[repo]+" after verification. Review and CI still apply. No automatic merges.",yes:"Enable builds"}))return;
     if(s==="draftProject"&&!await ask({title:"Prepare local changes for "+repo+"?",body:"Eligible work can use your AI quota. No automatic GitHub writes.",yes:"Enable local drafts"}))return;
     return setupStep(s,{repo});
   }
@@ -3743,11 +3743,11 @@ document.addEventListener("click", async (ev) => {
   if (s === "suggest") { suDraft = { ...(suDraft ?? {}), checkout: t.dataset.val }; return setupPage(); }
   const project = suForm();
   const prompts = {
-    enable: ["Enable the builder?", "Pitwall checks " + (project.repo || "the saved repository") + " now and every 5 minutes. Eligible issues can start AI work and open pull requests.", "Enable builder"],
+    enable: ["Enable the builder?", "Hever checks " + (project.repo || "the saved repository") + " now and every 5 minutes. Eligible issues can start AI work and open pull requests.", "Enable builder"],
     disable: ["Turn off the builder?", "This removes the schedule. Running jobs can finish. Your settings are kept.", "Turn off builder"],
     clone: ["Clone and save this project?", "Copy " + (project.repo || "the repository") + " to " + (project.checkout || "the checkout folder") + ", save the settings and preview the next build.", "Clone and save"]
   };
-  if (s === "disable" && t.dataset.ask === "cron") prompts.disable = ["Remove Pitwall's cron line?", "The launchd agent keeps running the builder every 5 minutes.", "Remove the cron line"];
+  if (s === "disable" && t.dataset.ask === "cron") prompts.disable = ["Remove Hever's cron line?", "The launchd agent keeps running the builder every 5 minutes.", "Remove the cron line"];
   if (Object.hasOwn(prompts, s)) {
     const [title, body, yes] = prompts[s];
     if (!(await ask({title, body, yes, danger: s === "disable"}))) return;

@@ -2,7 +2,7 @@
   "brain": ["node", "C:/path/to/examples/minimal-brain.mjs"],
   "port": 47800,
   "ui": {
-    "title": "Pitwall",
+    "title": "Hever",
     "tzOffsetHours": 0,
     "tzLabel": "UTC",
     "tzName": "UTC",

@@ -1,4 +1,4 @@
-// Pitwall desktop app (Tauri, 2026-11-28). A window and a tray icon around the panel page served
+// Hever desktop app (Tauri, 2026-11-28). A window and a tray icon around the panel page served
 // by ../server.mjs on 127.0.0.1. The server stays the one source (the phone uses it too); this app never
 // writes config. Actions go through the server's /api/do, which only runs whitelisted ap.mjs verbs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -54,11 +54,11 @@ fn post(verb: &str, args: &[&str]) -> String {
                 let expected = if verb == "pause" { "paused" } else { "on" };
                 let parts = &v["state"]["control"];
                 let mismatches = ["reviews","builder","base","docker"].iter().any(|k| parts[*k].is_object() && parts[*k]["state"] != expected);
-                if mismatches { "Some switches did not change. Check Pitwall for details.".into() }
+                if mismatches { "Some switches did not change. Check Hever for details.".into() }
                 else { format!("Switches confirmed: {expected}.") }
             }
             Ok(v) if v["ok"] == false => format!("Action failed: {}", s(&v["output"])),
-            _ => "Could not confirm the change. Check Pitwall.".into(),
+            _ => "Could not confirm the change. Check Hever.".into(),
         },
         Err(e) => format!("Failed: {e}"),
     }
@@ -150,7 +150,7 @@ fn open(app: &AppHandle, page: Option<&str>) {
     let url = format!("{}/{}", base(), page.map(|p| format!("#{p}")).unwrap_or_default());
     let app2 = app.clone();
     let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
-        .title("Pitwall").inner_size(1440.0, 960.0).min_inner_size(420.0, 500.0)
+        .title("Hever").inner_size(1440.0, 960.0).min_inner_size(420.0, 500.0)
         .initialization_script(INIT)
         // Tauri's file-drop handler swallows the page's own drag and drop on Windows (Up next reordering, 2.9.0).
         .disable_drag_drop_handler()
@@ -176,7 +176,7 @@ fn outdated(v: &Value) -> bool {
 fn status_lines(v: &Value) -> (Vec<String>, Vec<String>) {
     let needs: Vec<String> = v["needsYou"].as_array().map(|a| a.iter().map(|n| s(&n["text"])).collect()).unwrap_or_default();
     if outdated(v) {
-        return (needs, vec!["Status unavailable".into(), "Open Pitwall to reconnect".into()]);
+        return (needs, vec!["Status unavailable".into(), "Open Hever to reconnect".into()]);
     }
     let ctl = |p: &str| v["control"][p]["state"].as_str().unwrap_or("unavailable");
     let prs: Vec<String> = v["watcher"]["prs"].as_array().map(|a| a.iter().filter(|p| p["status"] == "active").map(|p| p["n"].to_string()).collect()).unwrap_or_default();
@@ -219,7 +219,7 @@ fn build_menu(app: &AppHandle, v: Option<&Value>) -> tauri::Result<Menu<tauri::W
         }
     }
     m.append(&PredefinedMenuItem::separator(app)?)?;
-    m.append(&MenuItem::with_id(app, "open", "Open Pitwall", true, None::<&str>)?)?;
+    m.append(&MenuItem::with_id(app, "open", "Open Hever", true, None::<&str>)?)?;
     let go = Submenu::with_id(app, "go", "Go to", true)?;
     for (p, l) in PAGES { go.append(&MenuItem::with_id(app, format!("p:{p}"), l, true, None::<&str>)?)?; }
     m.append(&go)?;
@@ -258,18 +258,18 @@ fn poll(app: &AppHandle) {
             let level = if needs.iter().any(|n| n["severity"] == "high") { "bad" } else if outdated(v) || !needs.is_empty() { "warn" } else { "ok" };
             let keys: HashSet<String> = needs.iter().map(need_key).collect();
             let fresh: Vec<&Value> = { let st = STATE.lock().unwrap(); match &st.seen { Some(seen) => needs.iter().filter(|n| !seen.contains(&need_key(n))).collect(), None => vec![] } };
-            for n in fresh { toast(app, if n["severity"] == "high" { "Pitwall: something broke" } else { "Pitwall: needs you" }, &short(&s(&n["text"]), 240), false); }
+            for n in fresh { toast(app, if n["severity"] == "high" { "Hever: something broke" } else { "Hever: needs you" }, &short(&s(&n["text"]), 240), false); }
             { let mut st = STATE.lock().unwrap(); st.seen = Some(keys); st.level = level; }
             let _ = tray.set_icon(Some(tray_img(level)));
             let (nl, lines) = status_lines(v);
-            let tip = format!("Pitwall\n{}\n{}\n{}", if outdated(v) { "Check connection or setup".to_string() } else if nl.is_empty() { "No alerts".to_string() } else { format!("{} need you", nl.len()) }, lines[0], lines[1]);
+            let tip = format!("Hever\n{}\n{}\n{}", if outdated(v) { "Check connection or setup".to_string() } else if nl.is_empty() { "No alerts".to_string() } else { format!("{} need you", nl.len()) }, lines[0], lines[1]);
             let _ = tray.set_tooltip(Some(short(&tip, 127)));
-            if let Some(w) = app.get_webview_window("main") { let _ = w.set_title(&if nl.is_empty() { "Pitwall".to_string() } else { format!("Pitwall ({} need you)", nl.len()) }); }
+            if let Some(w) = app.get_webview_window("main") { let _ = w.set_title(&if nl.is_empty() { "Hever".to_string() } else { format!("Hever ({} need you)", nl.len()) }); }
         }
         Err(_) => {
             STATE.lock().unwrap().level = "off";
             let _ = tray.set_icon(Some(tray_img("off")));
-            let _ = tray.set_tooltip(Some("Pitwall: server not answering"));
+            let _ = tray.set_tooltip(Some("Hever: server not answering"));
             ensure_server(app);
         }
     }
@@ -279,7 +279,7 @@ fn poll(app: &AppHandle) {
 fn on_menu(app: &AppHandle, id: &str) {
     match id {
         "open" => open_async(app, None),
-        "test" => toast(app, "Pitwall", "Test notification: toasts work. You get one whenever something new needs you.", true),
+        "test" => toast(app, "Hever", "Test notification: toasts work. You get one whenever something new needs you.", true),
         "quit" => app.exit(0),
         "notify" => { let mut st = STATE.lock().unwrap(); st.notify = !st.notify; save_prefs(app, st.notify); }
         "autostart" => { let a = app.autolaunch(); let _ = if a.is_enabled().unwrap_or(false) { a.disable() } else { a.enable() }; }
@@ -315,7 +315,7 @@ fn main() {
             STATE.lock().unwrap().notify = p["notify"].as_bool().unwrap_or(true);
             if p["autostartSet"].as_bool() != Some(true) { let _ = h.autolaunch().enable(); save_prefs(&h, STATE.lock().unwrap().notify); }
             TrayIconBuilder::with_id("main")
-                .icon(tray_img("off")).tooltip("Pitwall")
+                .icon(tray_img("off")).tooltip("Hever")
                 .menu(&build_menu(&h, None)?).show_menu_on_left_click(false)
                 .on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()))
                 .on_tray_icon_event(|tray, ev| {
@@ -336,6 +336,6 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("could not start Pitwall")
+        .expect("could not start Hever")
         .run(|_app, ev| { if let tauri::RunEvent::ExitRequested { api, code, .. } = ev { if code.is_none() { api.prevent_exit(); } } });
 }

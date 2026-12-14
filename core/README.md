@@ -50,7 +50,7 @@ You can instead fix a role to a locally configured pair:
 
 A fixed role uses the model you chose regardless of Auto's tier table, but waits if it lacks room, required tools or kind/size eligibility. `fallbackToAuto` is off by default; turn it on only if you want Auto to choose another eligible pair when the fixed pick cannot run. Settings > Who does what offers the same choices, with the fallback switch visible only for a fixed pick. Overview summarizes the roles. A role applies only to jobs the brain routes; choosing Live does not start an interactive session.
 
-The panel selects from locally defined pairs. It cannot add providers, models, tools, executable paths, meter paths or commands. Role overrides are kept separately in `route-settings.json` in the Pitwall data folder and validated again when read.
+The panel selects from locally defined pairs. It cannot add providers, models, tools, executable paths, meter paths or commands. Role overrides are kept separately in `route-settings.json` in the Hever data folder and validated again when read.
 
 ## Short tasks and local decisions
 
@@ -126,7 +126,7 @@ node core/meter.mjs --json [--force] [--config core/route.config.json]
 node core/meter.mjs --show
 ```
 
-For Claude subscription accounts the meter makes a small headless Haiku call with no tools or MCP servers, using the account's `CLAUDE_CONFIG_DIR`. Its rate-limit windows are cached in `usage.json` in the Pitwall data folder (`PITWALL_DATA`, otherwise the panel default) for 30 minutes. API-key logins do not provide subscription windows. Failed reads carry an error; expired logins also carry `loginExpired`.
+For Claude subscription accounts the meter makes a small headless Haiku call with no tools or MCP servers, using the account's `CLAUDE_CONFIG_DIR`. Its rate-limit windows are cached in `usage.json` in the Hever data folder (`PITWALL_DATA`, otherwise the panel default) for 30 minutes. API-key logins do not provide subscription windows. Failed reads carry an error; expired logins also carry `loginExpired`.
 
 A local file meter contains one reading:
 
@@ -135,7 +135,7 @@ A local file meter contains one reading:
   "fiveResets": 1796994000000, "weekResets": 1797595200000 }
 ```
 
-Usage values are fractions from 0 to 1, reset times are epoch milliseconds, and `at` is required. Your meter writes this file; Pitwall does not invent an allowance for a provider. Custom brains can also supply `usage.providers[providerId]`. A stale, failed or unreadable configured meter makes that provider unavailable. It is not silently treated as unmetered. Explicit `meter: "unknown"` allows routing with unknown room.
+Usage values are fractions from 0 to 1, reset times are epoch milliseconds, and `at` is required. Your meter writes this file; Hever does not invent an allowance for a provider. Custom brains can also supply `usage.providers[providerId]`. A stale, failed or unreadable configured meter makes that provider unavailable. It is not silently treated as unmetered. Explicit `meter: "unknown"` allows routing with unknown room.
 
 A routed builder with explicit providers remembers an actual quota rejection until one minute past the reported reset, even if the cached meter says there is room. The other providers remain eligible. A fixed pick still waits unless fallback is enabled, and a queued check waits for its named checker. A legacy pause without an account holds all Claude accounts, not the CLI peers. Manual pauses, GitHub limits and router-off behavior stay separate.
 
@@ -174,7 +174,7 @@ if (selected.hold) {
 
 ## Existing configurations
 
-Old `accounts`, string `models`, `first`, `ceiling`, `floor` and `noStepDown` remain readable. A Claude-only configuration with no new provider or role choices keeps its existing routing outcomes; you do not need to migrate just to update Pitwall. Its legacy no-reading behavior also remains: use the configured model and first account with rung 0. This exception is distinct from the unavailable configured-meter rule for peer routing.
+Old `accounts`, string `models`, `first`, `ceiling`, `floor` and `noStepDown` remain readable. A Claude-only configuration with no new provider or role choices keeps its existing routing outcomes; you do not need to migrate just to update Hever. Its legacy no-reading behavior also remains: use the configured model and first account with rung 0. This exception is distinct from the unavailable configured-meter rule for peer routing.
 
 An enabled `otherBuilder` is adapted to a tier 3 CLI provider, retaining its kind and size allow-lists. Its executable settings stay local. The old `when` field is deprecated: `always` migrates to a fixed Builder pick with Auto fallback when no role override exists; `claudeLow` joins ordinary Auto selection. Move it to `providers` to declare its models, tiers and tools directly, and use model `kinds` plus job `requirements` for eligibility. `draftTool` is deprecated; peer routing has no draft-only rung 4.
 

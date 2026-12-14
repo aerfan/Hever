@@ -9,7 +9,7 @@ Only the latest release gets security fixes. Update to it before reporting.
 Please **don't open a public issue**. Report it privately instead:
 
 - Use GitHub's [private vulnerability reporting](https://github.com/suv0/pitwall/security/advisories/new) (Security tab, "Report a vulnerability"), or
-- email me@suvo.me with "Pitwall security" in the subject.
+- email me@suvo.me with "Hever security" in the subject.
 
 Include what an attacker can do, the steps to reproduce, and the version or commit. You'll get a reply within 7 days. Once a fix is out, the advisory is published and you're credited unless you'd rather not be.
 

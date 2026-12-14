@@ -103,10 +103,10 @@ try {
     const before = w.bytes();
     const st = await w.s.status(false);
     assert.equal(st.on, true);
-    assert.equal(st.schedule.cron, true, "Pitwall's own cron line is reported beside the launchd agent");
+    assert.equal(st.schedule.cron, true, "Hever's own cron line is reported beside the launchd agent");
     const off = await step(w, "disable");
     assert.equal(off.ok, true);
-    assert.match(off.output, /^Removed Pitwall's own cron line\./);
+    assert.match(off.output, /^Removed Hever's own cron line\./);
     assert.equal(w.wrote().length, 1);
     assert.ok(!w.cron().includes(w.MARK), "the cron line is gone");
     assert.ok(w.cron().includes("0 1 * * * /usr/bin/true"), "other cron lines stay");
@@ -223,14 +223,14 @@ try {
     assert.equal(st.on, false);
     const on = await step(w, "enable");
     assert.equal(on.ok, false, "Turn it on refuses while the agent is stopped");
-    assert.match(on.output, /not loaded now, so Pitwall adds no cron line/);
+    assert.match(on.output, /not loaded now, so Hever adds no cron line/);
     assert.equal(w.bytes(), before);
     assert.deepEqual(w.wrote(), [], "no cron line beside a stopped launchd agent");
     assert.deepEqual(w.spawns, []);
     assert.deepEqual(w.brains, []);
     const off = await step(w, "disable");
     assert.equal(off.ok, true);
-    assert.match(off.output, /is not loaded now, and Pitwall leaves it as it is/);
+    assert.match(off.output, /is not loaded now, and Hever leaves it as it is/);
     assert.equal(w.bytes(), before);
     assert.ok(!w.calls.some((c) => c[0] === "launchctl" && c[1] !== "print"), "a stopped agent is never started or changed");
   }

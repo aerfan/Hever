@@ -1,6 +1,6 @@
-# Contributing to Pitwall
+# Contributing to Hever
 
-Thanks for taking a look. Pitwall is a small, one-maintainer project, so the process is short.
+Thanks for taking a look. Hever is a small, one-maintainer project, so the process is short.
 
 ## Before you start
 

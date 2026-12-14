@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Pitwall",
+  "productName": "Hever",
   "version": "2.23.0",
   "identifier": "me.suvo.pitwall",
   "build": {

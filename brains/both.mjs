@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A Pitwall brain that runs the builder and the reviewer together. The panel runs one brain, so this one starts
+// A Hever brain that runs the builder and the reviewer together. The panel runs one brain, so this one starts
 // builder/brain.mjs and reviewer/brain.mjs, merges their state into one, and sends each button to the right part.
 //
 //   node brains/both.mjs [--builder-config file] [--reviewer-config file] --json
@@ -11,7 +11,7 @@
 //   node brains/both.mjs set rule.reviewer.<key> <value>        -> reviewer
 //   node brains/both.mjs defaults                               -> both: every setting back to its default
 //
-// Point Pitwall at it in config.json:
+// Point Hever at it in config.json:
 //   "brain": ["node", "/path/to/brains/both.mjs", "--builder-config", "/path/builder.config.json", "--reviewer-config", "/path/reviewer.config.json"]
 // A config flag is optional: without it that part reads BUILDER_CONFIG / REVIEWER_CONFIG or the default file next to its tick.
 // If one part fails to answer, the other still shows, with a card saying which one is broken. Never calls GitHub itself.

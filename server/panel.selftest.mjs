@@ -68,10 +68,10 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
   assert.match(h, /combined one \(brains\/both\.mjs\)/);
   assert.match(h, /launchctl bootout gui\/501\/com\.pitwall\.builder/);
   assert.ok(!/data-su="enable"/.test(h), "no Turn it on while launchd runs it");
-  assert.ok(!/data-su="disable"/.test(h), "no Turn it off for an agent Pitwall did not make");
+  assert.ok(!/data-su="disable"/.test(h), "no Turn it off for an agent Hever did not make");
   assert.ok(!/crontab/.test(h));
   h = draw({ schedule: { ...launchd, cron: true }, brain: "both", brainOn: true, on: true });
-  assert.match(h, /Pitwall's own cron line also runs the builder/);
+  assert.match(h, /Hever's own cron line also runs the builder/);
   assert.match(h, /data-su="disable" data-ask="cron"/);
   h = draw({ schedule: { kind: "cron", exists: false, cron: false, line: "x" }, brain: "bothOther" });
   assert.match(h, /with another builder config, so Turn it on changes nothing/);
@@ -80,7 +80,7 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
   assert.equal((h.match(/data-su="check"/g) ?? []).length, 2, "Check again in step 4 too");
   h = draw({ schedule: { ...launchd, loaded: false, exists: false, stop: null, start: "launchctl bootstrap gui/501 /h/Library/LaunchAgents/com.pitwall.builder.plist" }, brain: "both", brainOn: true, on: false });
   assert.ok(!h.includes("undefined"));
-  assert.match(h, /is not loaded now\. Pitwall did not make that agent, so it adds no cron line beside it/);
+  assert.match(h, /is not loaded now\. Hever did not make that agent, so it adds no cron line beside it/);
   assert.match(h, /To start it, run this in a terminal/);
   assert.match(h, /data-copy="launchctl bootstrap gui\/501 /);
   assert.ok(!/data-su="enable"/.test(h), "no Turn it on while a stopped agent owns the schedule");

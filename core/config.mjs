@@ -1,4 +1,4 @@
-// Shared config loading for meter.mjs and route.mjs. Standalone: imports nothing from the rest of Pitwall.
+// Shared config loading for meter.mjs and route.mjs. Standalone: imports nothing from the rest of Hever.
 import { managed } from './auto.mjs';
 import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
@@ -11,7 +11,7 @@ export const CORE_DIR = dirname(fileURLToPath(import.meta.url));
 const slash = (p) => String(p).split(String.fromCharCode(92)).join("/");
 export const expand = (p) => (typeof p !== "string" || !p ? "" : slash(/^~(\/|\\|$)/.test(p) ? join(homedir(), p.slice(1)) : isAbsolute(p) ? p : resolve(p)));
 
-// The Pitwall data folder: $PITWALL_DATA, else the same default the panel server uses.
+// The Hever data folder: $PITWALL_DATA, else the same default the panel server uses.
 export const dataDir = () => slash(process.env.PITWALL_DATA || join(homedir(), ".claude", "control-panel"));
 
 export const DEFAULTS = {

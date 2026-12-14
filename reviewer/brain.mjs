@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A Pitwall brain for the starter reviewer (contract: ../docs/state-schema.md). It reads the reviewer's own files
+// A Hever brain for the starter reviewer (contract: ../docs/state-schema.md). It reads the reviewer's own files
 // (state.json, reviewer.log, control.json, settings.json) and never calls GitHub, so --json is fast.
 //
 //   node reviewer/brain.mjs --json
@@ -9,7 +9,7 @@
 //   node reviewer/brain.mjs set rule.reviewer.<key> <value>
 //   node reviewer/brain.mjs defaults                         every setting back to its default (settings.json is copied first)
 //
-// Point Pitwall at it in config.json:  "brain": ["node", "/path/to/reviewer/brain.mjs"]
+// Point Hever at it in config.json:  "brain": ["node", "/path/to/reviewer/brain.mjs"]
 // Use the same --config / REVIEWER_CONFIG as the scheduled tick if your config is not next to tick.mjs.
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { readCache } from "../core/meter.mjs";

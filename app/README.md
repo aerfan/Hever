@@ -1,6 +1,6 @@
-# Pitwall desktop app
+# Hever desktop app
 
-A small Tauri 2 app (Rust) for Windows, macOS and Linux. It puts a tray icon and a window around the Pitwall panel, a local web page served by `server/server.mjs` on `127.0.0.1`.
+A small Tauri 2 app (Rust) for Windows, macOS and Linux. It puts a tray icon and a window around the Hever panel, a local web page served by `server/server.mjs` on `127.0.0.1`.
 
 ## What it does
 
@@ -44,7 +44,7 @@ Pushing a tag like `v2.2.0` (or running the Release workflow by hand) builds all
 The builds are not code signed.
 
 - Windows: SmartScreen warns "Windows protected your PC". Click "More info", then "Run anyway".
-- macOS: Gatekeeper blocks the first launch. Right-click the app, choose Open, then Open again. If macOS says the app is damaged, run `xattr -dr com.apple.quarantine /Applications/Pitwall.app`.
+- macOS: Gatekeeper blocks the first launch. Right-click the app, choose Open, then Open again. If macOS says the app is damaged, run `xattr -dr com.apple.quarantine /Applications/Hever.app`.
 - Linux: `chmod +x Pitwall_*.AppImage`, then run it, or `sudo apt install ./Pitwall_*.deb`.
 
 ## Icons

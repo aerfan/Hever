@@ -1,5 +1,5 @@
 import {portfolio,reviewFile} from "./projects.mjs";
-// Pitwall server. Plain node, no npm. 127.0.0.1 only (plus an optional Tailscale door).
+// Hever server. Plain node, no npm. 127.0.0.1 only (plus an optional Tailscale door).
 // A "brain" command is the one source of truth: this server reads `<brain> --json` and runs whitelisted
 // `<brain> <verb> ...` calls (contract: docs/state-schema.md). It never writes the brain's own files.
 // `--demo` (or PITWALL_DEMO=1) serves a made-up state instead, writes no files and starts no door.
@@ -73,7 +73,7 @@ function setBrain(b) {
 let brainFail = null; // why the brain could not start, while it has never given data
 // What the page shows: title, links and time zone. Defaults are neutral; personal values go in config.json.
 const UI = {
-  title: "Pitwall",
+  title: "Hever",
   tzOffsetHours: 0, tzLabel: "UTC", tzName: "UTC", hour12: false,
   links: { pr: null, issue: null, defaultRepo: "" }, // "https://github.com/{owner}/{repo}/pull/{n}" style templates
   tokenHint: null, // optional command shown when a login has expired; {dir} {email} {key} are filled in
@@ -329,7 +329,7 @@ function argsFor(verb, args) {
   // runs); sync-apply does one proposed comment, after the Okay step in the page.
   if (verb === "sync") return a.length === 0 ? a : null;
   if (verb === "sync-apply") return a.length === 1 && /^[\w.][\w.-]{0,39}:\d{1,6}$/.test(a[0]) ? a : null;
-  // rule.* keys are the brain's rules catalog (Pitwall Settings > Rules); the brain checks each against its catalog.
+  // rule.* keys are the brain's rules catalog (Hever Settings > Rules); the brain checks each against its catalog.
   // A brain's own rule.* setting may hold a comment ("/check", "jenkins rebuild") or a web address with {placeholders}
   // (2026-12-10, CI trigger): one line, no leading "-", up to 400 characters. The brain checks it against its catalog;
   // execFile passes it as one argument with no shell, so spaces and & are safe.
@@ -452,7 +452,7 @@ const STATIC = {
   "/icon-192.png": ["icon-192.png", "image/png"], "/icon-512.png": ["icon-512.png", "image/png"], "/icon-maskable-512.png": ["icon-maskable-512.png", "image/png"],
 };
 const MANIFEST = JSON.stringify({
-  name: "Pitwall", short_name: "Pitwall", description: "Steer your background AI coding agents", start_url: "/#overview", scope: "/", display: "standalone",
+  name: "Hever", short_name: "Hever", description: "Steer your background AI coding agents", start_url: "/#overview", scope: "/", display: "standalone",
   background_color: "#16191d", theme_color: "#16191d", // the page's dark colour (index.html theme-color)
   icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }, { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }],
 });
@@ -579,7 +579,7 @@ const server = http.createServer(async (req, res) => {
 // every spare start think nothing was running, and they piled up).
 // 1) A lock file in DATA: pid plus a heartbeat (the file's modified time). A live pid with a fresh heartbeat means a copy is
 //    running, so this one exits. A dead pid or an old heartbeat is stale and is taken over.
-// 2) The port check: a port that accepts the connection but answers slowly is still a Pitwall; only a clear "not Pitwall" moves on.
+// 2) The port check: a port that accepts the connection but answers slowly is still a Hever; only a clear "not Hever" moves on.
 const LOCK = join(DATA, "server.lock"), LOCK_FRESH_MS = 3 * 60_000;
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
 function takeLock() {
@@ -589,14 +589,14 @@ function takeLock() {
       if (e.code !== "EEXIST") return; // cannot lock (read-only folder): carry on without
       let pid = 0, fresh = false;
       try { pid = Number(readFileSync(LOCK, "utf8").trim()) || 0; fresh = Date.now() - statSync(LOCK).mtimeMs < LOCK_FRESH_MS; } catch {}
-      if (pid && pid !== process.pid && fresh && alive(pid)) { console.error(`another Pitwall (pid ${pid}) holds ${LOCK}: exiting`); process.exit(0); }
+      if (pid && pid !== process.pid && fresh && alive(pid)) { console.error(`another Hever (pid ${pid}) holds ${LOCK}: exiting`); process.exit(0); }
       try { writeFileSyncReal(LOCK, String(process.pid)); break; } catch { return; } // stale: take it over
     }
   }
   const beat = setInterval(() => { try { const t = new Date(); utimesSync(LOCK, t, t); } catch {} }, 30_000); beat.unref();
   process.on("exit", () => { try { if (readFileSync(LOCK, "utf8").trim() === String(process.pid)) unlinkSync(LOCK); } catch {} });
 }
-// "yes" a Pitwall answered, "busy" the port took the connection but gave no answer in time, "no" anything else.
+// "yes" a Hever answered, "busy" the port took the connection but gave no answer in time, "no" anything else.
 async function pitwallAt(p, tries = 3, timeoutMs = 6000) {
   let busy = false;
   for (let i = 0; i < tries; i++) {
@@ -615,16 +615,16 @@ function listen(port) {
   PORT = port;
   server.once("error", async (e) => {
     if (e.code !== "EADDRINUSE" || port >= BASE_PORT + 20) { console.error(e); process.exit(1); }
-    // The configured port is taken: if that is a Pitwall (maybe just slow), this copy is a duplicate and exits.
+    // The configured port is taken: if that is a Hever (maybe just slow), this copy is a duplicate and exits.
     if (!DEMO && port === BASE_PORT && await isPitwall(port)) process.exit(0);
     listen(port + 1);
   });
   server.listen(port, "127.0.0.1", async () => {
     if (DEMO) console.log(`demo panel: http://127.0.0.1:${port}`);
     else {
-      // Never overwrite port.txt while another live Pitwall is named in it.
+      // Never overwrite port.txt while another live Hever is named in it.
       const other = savedPort();
-      if (other && other !== port && await isPitwall(other, 2)) console.error(`another Pitwall answers on port ${other}: leaving port.txt alone`);
+      if (other && other !== port && await isPitwall(other, 2)) console.error(`another Hever answers on port ${other}: leaving port.txt alone`);
       else writeFileSync(join(DATA, "port.txt"), String(port));
     }
     loop(); if (!DEMO) listenTailnet();

@@ -1,6 +1,6 @@
 # The starter builder
 
-A small, config-driven issue builder you can run with your own repository, plus a Pitwall brain that shows it on the panel. Plain Node 20 or newer, no packages. It uses `gh` and a locally configured coding provider. The default runner is Claude; with routing enabled, any eligible provider can do the job.
+A small, config-driven issue builder you can run with your own repository, plus a Hever brain that shows it on the panel. Plain Node 20 or newer, no packages. It uses `gh` and a locally configured coding provider. The default runner is Claude; with routing enabled, any eligible provider can do the job.
 
 Every few minutes a scheduler runs `tick.mjs`. The tick asks GitHub and starts at most one job at a time:
 
@@ -29,7 +29,7 @@ What you should do:
 
 ## Setup
 
-The easy way: start Pitwall (`node server/server.mjs`) and follow its **Setup** page. It does the steps below with buttons and keeps the files in Pitwall's data folder. The manual steps are here if you'd rather run them yourself.
+The easy way: start Hever (`node server/server.mjs`) and follow its **Setup** page. It does the steps below with buttons and keeps the files in Hever's data folder. The manual steps are here if you'd rather run them yourself.
 
 ### By hand, in 5 steps
 
@@ -37,7 +37,7 @@ The easy way: start Pitwall (`node server/server.mjs`) and follow its **Setup** 
 2. **GitHub.** `gh auth login` as the account the PRs will come from. It needs read and write on issues and pull requests.
 3. **Provider.** For the default Claude runner, run `claude` once and sign in; jobs use the tools in `allowedTools`. For provider routing, install and sign in to your chosen CLI, set `router: true`, and configure [providers locally](#provider-routing).
 4. **Check it.** `node builder/tick.mjs --dry` reads GitHub, prints what it would start and why each issue and PR is skipped, and starts nothing.
-5. **Schedule it** every 5 minutes, and point Pitwall at the brain.
+5. **Schedule it** every 5 minutes, and point Hever at the brain.
 
    Windows:
 
@@ -53,7 +53,7 @@ The easy way: start Pitwall (`node server/server.mjs`) and follow its **Setup** 
 
    Cron starts programs with a minimal `PATH`. The tick adds `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, `~/.npm-global/bin` and the folder of the `node` that runs it, so `gh`, `git` and `claude` are usually found. If yours live elsewhere, set `PATH` at the top of the crontab. On Linux, `gh` often cannot read its login from the desktop keyring under cron: set `GH_TOKEN=<a token for this repo>` in the crontab too (or log in with `gh auth login --insecure-storage`). On Windows the runner finds `claude.exe` or the npm `claude.cmd` shim by itself; `claudeCommand` may also be a full path.
 
-   Pitwall `config.json`:
+   Hever `config.json`:
 
    ```json
    { "brain": ["node", "/path/to/pitwall/builder/brain.mjs"] }
@@ -167,7 +167,7 @@ Commands, tools, meter paths and login folders come only from local config, neve
 
 The runner resolves and validates the chosen provider from local config again and stops the command and its children after the smaller of `timeoutSeconds` (5400 by default, range 1–36000) and the job's time cap. Output streams into the normal log and ends with the same `runner_exit` marker. The prompt explains which tools are unavailable. The provider must write `result.json` exactly as the common prompt describes; a clean exit without it is a failed turn. Configuration does not install tools or grant credentials.
 
-**Checked providers.** A provider with `checkedBy` in the route config commits only: git refuses its push through the job's environment, and its prompt asks for outcome `committed`. The builder then queues a check job on the checker named in the route's `checkBy`. That job starts before any new work, reviews the diff and the first run's notes, fixes what it finds, pushes and opens the PR (`prompts/check.md`). History records the original job with `checked` naming who did the first pass. With the optional provider `engine`, the builder also appends each routed job to `provider-decisions.jsonl` in the Pitwall data folder, which the panel shows as recent decisions. See [the core guide](../core/README.md#checked-providers).
+**Checked providers.** A provider with `checkedBy` in the route config commits only: git refuses its push through the job's environment, and its prompt asks for outcome `committed`. The builder then queues a check job on the checker named in the route's `checkBy`. That job starts before any new work, reviews the diff and the first run's notes, fixes what it finds, pushes and opens the PR (`prompts/check.md`). History records the original job with `checked` naming who did the first pass. With the optional provider `engine`, the builder also appends each routed job to `provider-decisions.jsonl` in the Hever data folder, which the panel shows as recent decisions. See [the core guide](../core/README.md#checked-providers).
 
 Old Claude `accounts`, `first` and string `models` remain compatible. An enabled `otherBuilder` becomes a tier 3 peer while keeping its kind/size allow-lists. The deprecated `when: "always"` maps to a fixed Builder pick with Auto fallback when there is no role override; `claudeLow` joins Auto selection. Migrate to `providers` to declare models, tiers and tools explicitly. Provider routing has no draft-only rung and does not change the merge checks below.
 
@@ -200,7 +200,7 @@ A job can add `"lessons"` to its `result.json`: up to 3 notes with a slug, title
 | --- | --- |
 | `tick.mjs` | One scheduler tick. |
 | `runner.mjs` | Runs the selected provider, writes its log and heartbeat. |
-| `brain.mjs` | The Pitwall brain (`--json`, pause, resume, stop, build, note, set). |
+| `brain.mjs` | The Hever brain (`--json`, pause, resume, stop, build, note, set). |
 | `selftest.mjs` | `node builder/selftest.mjs`: the issue query, the limit pause, the Settings caps and the self-review step, with a fake `gh` (no GitHub, no Claude). |
 | `lessons.mjs`, `common.mjs`, `jobkit.mjs` | Lessons, shared helpers, failure classes, prompt assembly and the receipt. |
 | `prompts/` | `common.md`, `build.md` and `fix.md`. Edit them to taste. |

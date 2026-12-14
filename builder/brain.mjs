@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A Pitwall brain for the issue builder (contract: ../docs/state-schema.md). It reads the builder's own files
+// A Hever brain for the issue builder (contract: ../docs/state-schema.md). It reads the builder's own files
 // (state.json, builder.log, control.json) and never calls GitHub, so --json is fast.
 //
 //   node builder/brain.mjs --json
@@ -10,7 +10,7 @@
 //   node builder/brain.mjs hold-merge|hold-keep <PR>           the buttons of a held-merge card (Merge and track / Hold)
 //   node builder/brain.mjs defaults                           every cap back to its default (settings.json is copied first)
 //
-// Point Pitwall at it in config.json:  "brain": ["node", "/path/to/builder/brain.mjs"]
+// Point Hever at it in config.json:  "brain": ["node", "/path/to/builder/brain.mjs"]
 // Use the same --config / BUILDER_CONFIG as the scheduled tick if your config is not next to tick.mjs.
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { readCache, readUsage } from "../core/meter.mjs";

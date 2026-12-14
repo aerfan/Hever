@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-label="How Pitwall works: the server reads the autopilot's state, the tray and Windows notifications alert you, and your clicks go back as whitelisted commands">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-label="How Hever works: the server reads the autopilot's state, the tray and Windows notifications alert you, and your clicks go back as whitelisted commands">
 <style>
   .bg { fill: #0d1014; }
   .box { fill: #151b22; stroke: #2a333e; stroke-width: 1.5; }
@@ -35,7 +35,7 @@
 
 <!-- left: where you see it -->
 <rect class="box hi" x="40" y="60" width="270" height="290" rx="12"/>
-<text class="t" x="60" y="92">Pitwall</text>
+<text class="t" x="60" y="92">Hever</text>
 <text class="s" x="60" y="112">desktop app (Windows, macOS, Linux) · phone home-screen app</text>
 <circle class="lamp" cx="285" cy="87" r="8"/>
 <rect x="60" y="130" width="230" height="44" rx="8" fill="#1d252e"/>
@@ -76,7 +76,7 @@
 <!-- Windows notification -->
 <g class="toast">
   <rect x="40" y="368" width="330" height="54" rx="10" fill="#202a35" stroke="#e3a33b"/>
-  <text class="t" x="56" y="390" style="font-size:13px">Pitwall: needs you</text>
+  <text class="t" x="56" y="390" style="font-size:13px">Hever: needs you</text>
   <text class="s" x="56" y="408">Notification: issue 409 failed 3 builds</text>
 </g>
 <g class="done"><circle cx="905" cy="262" r="11" fill="#3fb27f"/><path d="M899 262 l4 4 l8 -9" stroke="#06140d" stroke-width="2.6" fill="none"/></g>

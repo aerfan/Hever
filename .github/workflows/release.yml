@@ -54,7 +54,7 @@ jobs:
         with:
           projectPath: app
           tagName: v__VERSION__
-          releaseName: "Pitwall v__VERSION__"
+          releaseName: "Hever v__VERSION__"
           releaseBody: "Unsigned builds. See app/README.md for the first-run steps on Windows and macOS."
           releaseDraft: true
           prerelease: false

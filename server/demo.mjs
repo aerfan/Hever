@@ -8,7 +8,7 @@ import { decisionBrief, route, routingState } from "../core/route.mjs";
 import { validateRoleSetting } from "../core/provider-settings.mjs";
 
 export const UI = {
-  title: "Pitwall",
+  title: "Hever",
   tzOffsetHours: 0, tzLabel: "UTC", tzName: "UTC",
   links: { pr: "https://github.com/octo-org/{repo}/pull/{n}", issue: "https://github.com/octo-org/{repo}/issues/{n}", defaultRepo: "storefront" },
   tokenHint: "claude setup-token   # sign in as {email}, then save the token for the {key} account",
@@ -300,7 +300,7 @@ function handoffButtons(key) {
     confirm: `${name} gets the card, its logs, the code it comes from and the related settings. ${how} It may change files on this PC (with backups first) and never posts anywhere without you.` })),
     { label: "Copy context", verb: "handoff", args: ["copy", key], copy: true }];
 }
-const DEMO_PACK = (n) => ["# Pitwall hand-off (demo)", "", "## The card", "", `- Text: ${n.text}`, "", "## Ground rules", "", "1. Back up every file before you change it.", "2. Never post anywhere without asking first.", "3. Log what you changed.", "", "## Files this code lives in", "", "- reviewer/tick.mjs", "- reviewer/runner.mjs", "", "## Activity events (last 4)", "", "12:01 reviews info check failed: GitHub request timed out", "12:31 reviews info check failed: GitHub request timed out", "", "## Related settings", "", "- Look for new PRs every (review.checkEveryMin = 5)"].join("\n");
+const DEMO_PACK = (n) => ["# Hever hand-off (demo)", "", "## The card", "", `- Text: ${n.text}`, "", "## Ground rules", "", "1. Back up every file before you change it.", "2. Never post anywhere without asking first.", "3. Log what you changed.", "", "## Files this code lives in", "", "- reviewer/tick.mjs", "- reviewer/runner.mjs", "", "## Activity events (last 4)", "", "12:01 reviews info check failed: GitHub request timed out", "12:31 reviews info check failed: GitHub request timed out", "", "## Related settings", "", "- Look for new PRs every (review.checkEveryMin = 5)"].join("\n");
 const note = (text) => W.mine.push({ t: iso(Date.now()), src: "actions", text });
 export function act(verb, args) {
   const [a, b] = args;

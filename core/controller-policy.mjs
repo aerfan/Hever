@@ -72,7 +72,7 @@ export function recheckSnapshot(peer) {
 export function verificationProgress(peer, by = "") {
   const stages = {
     independent: "reading the PR", evidence: "collecting missing evidence", rechecking: "verifying new evidence", comparison: "comparing findings",
-    validating: "checking publication rules", publishing: "submitting through Pitwall"
+    validating: "checking publication rules", publishing: "submitting through Hever"
   };
   if (recheckSnapshot(peer)) return "Rechecking the live base and PR diff";
   if (!Object.hasOwn(stages, peer?.phase)) return "Preparing independent verification";

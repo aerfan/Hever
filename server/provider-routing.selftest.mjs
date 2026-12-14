@@ -82,7 +82,7 @@ assert.equal((element("providerSettings").html.match(/role="switch"/g) ?? []).le
 // Provider engine: why each job goes where, recent decisions, every provider compared; all escaped.
 assert.match(element("providerSummary").html, /Examples for new jobs/);
 assert.match(element("providerSummary").html, /Light fix/);
-assert.match(element("providerSettings").html, /How Pitwall chooses models/);
+assert.match(element("providerSettings").html, /How Hever chooses models/);
 assert.match(element("providerSettings").html, /Recent decisions \(4\)/);
 assert.match(element("providerSettings").html, /checks it before it is pushed/);
 assert.match(element("providerSettings").html, /<ul class="pcands"/);

@@ -20,7 +20,7 @@ export function reviewMessage({phase, next, notes, concerns, author, checker, ch
   if (phase === "publishing" || /readback|publication status/i.test(phase ?? ""))
     return card("Confirming","Checking whether the review was posted.");
   if (paused) return card("Paused","Reviews are paused.");
-  if (baseRetry) return card("Queued","Pitwall will recheck the target branch.");
+  if (baseRetry) return card("Queued","Hever will recheck the target branch.");
   if (next) return card("Queued",draft + "Next check: " + next + ". Nothing posted.");
   if (held) {
     const reason = phase.slice(6).trim();

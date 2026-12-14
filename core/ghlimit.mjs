@@ -1,7 +1,7 @@
 // One shared GitHub-limit pause for the builder and the reviewer. When GitHub says a rate limit is used up,
 // both stop calling GitHub until the reset time, log it once, and the panel shows one card, instead of a
 // "check failed" line every tick. Asking GitHub for the reset time (gh api rate_limit) costs no limit.
-// Standalone: imports nothing from the rest of Pitwall except the data folder.
+// Standalone: imports nothing from the rest of Hever except the data folder.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";

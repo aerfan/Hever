@@ -1,4 +1,4 @@
-// Draws the Pitwall icon (a watch face on a dark rounded square) into app/icons.
+// Draws the Hever icon (a watch face on a dark rounded square) into app/icons.
 // No packages: shapes are tested per sample with 4x4 supersampling, then written as PNG and ICO.
 // Run: node scripts/make-icons.mjs
 import { writeFileSync } from "node:fs";

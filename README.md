@@ -1,4 +1,4 @@
-# Pitwall
+# Hever
 
 [![Check](https://github.com/suv0/pitwall/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/suv0/pitwall/actions/workflows/check.yml)
 [![Latest release](https://img.shields.io/github/v/release/suv0/pitwall?sort=semver)](https://github.com/suv0/pitwall/releases/latest)
@@ -9,10 +9,10 @@
 
 Monitor pull requests, prioritize reviews and manage background builds from a local dashboard. The desktop app adds a tray icon and notifications. Available controls depend on the connected automation.
 
-**[Download Pitwall](https://github.com/suv0/pitwall/releases/latest)** · [Try the demo with sample data](#quick-start-demo-one-command) · [Connect a repository](#use-it-with-your-own-repo)
+**[Download Hever](https://github.com/suv0/pitwall/releases/latest)** · [Try the demo with sample data](#quick-start-demo-one-command) · [Connect a repository](#use-it-with-your-own-repo)
 
 1. Install Node.js 20.11 or newer. Choose Windows `.exe`, macOS `.dmg` or Linux `.AppImage` or `.deb`. The installers are [unsigned](app/README.md).
-2. Open Pitwall. Start with **Monitor only** for a read-only view. GitHub access requires your own credentials.
+2. Open Hever. Start with **Monitor only** for a read-only view. GitHub access requires your own credentials.
 3. For automated builds, connect your tools and preview the next build in Setup before enabling the schedule. AI usage counts toward your account limits.
 
 The dashboard reads state and sends a limited set of commands to a local controller, called a [brain](#write-your-own-brain). You can bring your own automation. The demo below uses sample data.
@@ -121,7 +121,7 @@ Setup works only on the PC itself, never over the phone door. To change the repo
 
 ## Phone: add it to the home screen
 
-With phone access on (see Security model), open the panel in Safari on iPhone or Chrome on Android and choose **Add to Home Screen**. It opens full screen with the Pitwall icon, like an app. There is no App Store app: the phone is a remote control for the server on your computer.
+With phone access on (see Security model), open the panel in Safari on iPhone or Chrome on Android and choose **Add to Home Screen**. It opens full screen with the Hever icon, like an app. There is no App Store app: the phone is a remote control for the server on your computer.
 
 Every page on a phone (demo mode, made-up data):
 
@@ -184,7 +184,7 @@ The Windows installer is per-user (no admin). The app finds a running server thr
 
 ## The author's own setup
 
-Pitwall runs my own automation every day: a PR review watcher, an issue builder and an autopilot supervisor (`ap.mjs`). Those aren't in this repo as they are; `builder/` and `reviewer/` are generic starters built on the same practices. My `config.json` sets my own title, Bangladesh time and my repository links. The server defaults (`brain`, `paths`) still point at that setup, so anyone else sets `brain`.
+Hever runs my own automation every day: a PR review watcher, an issue builder and an autopilot supervisor (`ap.mjs`). Those aren't in this repo as they are; `builder/` and `reviewer/` are generic starters built on the same practices. My `config.json` sets my own title, Bangladesh time and my repository links. The server defaults (`brain`, `paths`) still point at that setup, so anyone else sets `brain`.
 
 ## Contributing
 

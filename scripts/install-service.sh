@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keeps the Pitwall server running on macOS and Linux (the Windows version is scripts/install-task.ps1).
+# Keeps the Hever server running on macOS and Linux (the Windows version is scripts/install-task.ps1).
 #   macOS: a launchd LaunchAgent (starts at login, restarts if it stops)
 #   Linux: a systemd --user service (starts at login, restarts if it stops)
 # Safe to run again: it rewrites the same file and reloads the service. Remove it with:  scripts/install-service.sh --remove
@@ -53,7 +53,7 @@ PLISTEOF
     mkdir -p "$UNIT_DIR"
     cat > "$UNIT" <<UNITEOF
 [Unit]
-Description=Pitwall server (dashboard for background AI coding agents)
+Description=Hever server (dashboard for background AI coding agents)
 
 [Service]
 ExecStart=$NODE $SERVER

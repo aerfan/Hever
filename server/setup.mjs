@@ -186,7 +186,7 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain, sys = {} }) {
   async function save(b) {
     const { errors, v } = checkForm(b);
     if (!errors.checkout) {
-      if (resolve(v.checkout) === ROOT || resolve(v.checkout).startsWith(ROOT + (WIN ? "\\" : "/"))) errors.checkout = "Pick a folder outside Pitwall itself.";
+      if (resolve(v.checkout) === ROOT || resolve(v.checkout).startsWith(ROOT + (WIN ? "\\" : "/"))) errors.checkout = "Pick a folder outside Hever itself.";
       else if (!existsSync(v.checkout)) errors.checkout = "This folder does not exist yet. Press \"Clone it for me\" to make it.";
       else if (!existsSync(join(v.checkout, ".git"))) errors.checkout = "This folder is not a git clone. Pick a clone of the repository, or an empty new folder to clone into.";
     }
@@ -240,7 +240,7 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain, sys = {} }) {
     const { errors, v } = checkForm({ ...b, model: "sonnet", branchPrefix: "x", trustedAuthors: "" });
     if (errors.repo || errors.checkout) return { ok: false, errors: { repo: errors.repo, checkout: errors.checkout }, output: "Not cloned. Fix the marked fields." };
     if (existsSync(v.checkout)) return { ok: false, errors: { checkout: existsSync(join(v.checkout, ".git")) ? "This folder is already a clone. Press Save instead." : "This folder already exists. Pick a new folder name to clone into." }, output: "Not cloned." };
-    if (resolve(v.checkout).startsWith(ROOT)) return { ok: false, errors: { checkout: "Pick a folder outside Pitwall itself." }, output: "Not cloned." };
+    if (resolve(v.checkout).startsWith(ROOT)) return { ok: false, errors: { checkout: "Pick a folder outside Hever itself." }, output: "Not cloned." };
     mkdirSync(dirname(v.checkout), { recursive: true });
     const r = await tool("gh", ["repo", "clone", v.repo, v.checkout], { timeout: 15 * 60_000 });
     if (!r.ok) return { ok: false, errors: { checkout: (r.err || r.out).split(/\r?\n/).filter(Boolean).slice(-2).join(" ").slice(0, 300) || "The clone failed." }, output: "The clone failed." };
@@ -372,8 +372,8 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain, sys = {} }) {
       return {ok:false, output:"Sign-in or tool availability changed. Check the tools and save again."};
     if (!d?.ok || d.revision !== digest() || d.configAt !== mtime(BCFG)) return { ok: false, output: "Run the dry run first (step 3) so you know what it will pick up." };
     const kind = brainKind();
-    if (kind === "bothOther") return { ok: false, output: `config.json runs brains/both.mjs with another builder config, so Pitwall leaves it as it is and changes nothing. To use this setup, give that brain "--builder-config" "${BCFG}".` };
-    if (existing.kind === "launchd" && !existing.loaded) return { ok: false, output: `The launchd agent ${existing.label} runs this builder but is not loaded now, so Pitwall adds no cron line beside it and changes nothing. To start it, run: ${existing.start}. Or delete ${existing.plist}, and Pitwall adds its own cron line, which runs without your keychain.` };
+    if (kind === "bothOther") return { ok: false, output: `config.json runs brains/both.mjs with another builder config, so Hever leaves it as it is and changes nothing. To use this setup, give that brain "--builder-config" "${BCFG}".` };
+    if (existing.kind === "launchd" && !existing.loaded) return { ok: false, output: `The launchd agent ${existing.label} runs this builder but is not loaded now, so Hever adds no cron line beside it and changes nothing. To start it, run: ${existing.start}. Or delete ${existing.plist}, and Hever adds its own cron line, which runs without your keychain.` };
     mkdirSync(DATA, { recursive: true });
     if (existing.kind !== "launchd") {
       if (WIN) {
@@ -391,7 +391,7 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain, sys = {} }) {
     }
     if (!(await schedule()).exists) return { ok: false, output: "Could not confirm the schedule. Check the system scheduler." };
     if (kind !== "both") writeBrain(true);
-    if (existing.kind === "launchd") return { ok: true, output: `The builder is on. The launchd agent ${existing.label} runs it every 5 minutes, so Pitwall added no schedule of its own.${kind === "both" ? " config.json keeps its combined brain (brains/both.mjs)." : ""}` };
+    if (existing.kind === "launchd") return { ok: true, output: `The builder is on. The launchd agent ${existing.label} runs it every 5 minutes, so Hever added no schedule of its own.${kind === "both" ? " config.json keeps its combined brain (brains/both.mjs)." : ""}` };
     try { (sys.spawn ?? spawn)(node, [TICK, "--config", BCFG], { cwd: ROOT, detached: true, stdio: "ignore", windowsHide: true })?.unref?.(); } catch {}
     return { ok: true, output: `The builder is on. It checks GitHub every 5 minutes.${kind === "both" ? " config.json keeps its combined brain (brains/both.mjs)." : ""}` };
   }
@@ -409,7 +409,7 @@ export function makeSetup({ DATA, CODE, readConfig, onBrain, sys = {} }) {
         removed = true;
       }
     }
-    if (s.kind === "launchd") return { ok: true, output: `${removed ? "Removed Pitwall's own cron line. " : "Pitwall has no schedule of its own here. "}${s.loaded ? `The builder still runs every 5 minutes from the launchd agent ${s.label}, which Pitwall did not make and leaves alone. To stop it, run: ${s.stop}` : `The launchd agent ${s.label} is not loaded now, and Pitwall leaves it as it is.`}` };
+    if (s.kind === "launchd") return { ok: true, output: `${removed ? "Removed Hever's own cron line. " : "Hever has no schedule of its own here. "}${s.loaded ? `The builder still runs every 5 minutes from the launchd agent ${s.label}, which Hever did not make and leaves alone. To stop it, run: ${s.stop}` : `The launchd agent ${s.label} is not loaded now, and Hever leaves it as it is.`}` };
     const after = await schedule();
     if (after.unknown || after.exists) return { ok: false, output: "Could not confirm removal. The schedule may still run." };
     const kind = brainKind();

@@ -1,7 +1,7 @@
-# Decision models: Kev and Jev, tried on Pitwall's small decisions
+# Decision models: Kev and Jev, tried on Hever's small decisions
 
-Checked on 9 December 2026. Result: **neither model is wired in.** Jev works and is cheap, but on Pitwall's real past
-data it did not beat what Pitwall does today by enough to justify a network call in the loop.
+Checked on 9 December 2026. Result: **neither model is wired in.** Jev works and is cheap, but on Hever's real past
+data it did not beat what Hever does today by enough to justify a network call in the loop.
 
 ## What they are
 
@@ -86,7 +86,7 @@ Jev caught one machine stall the regex missed, but the job's own `retry` field h
    the free-text rules are backstops that fire a few times a month.
 2. **A regex is free and instant.** Against a regex a decision model can only win on accuracy, and one more right
    answer in 14 does not pay for a network call, a timeout path and a new setting.
-3. **Speed and cost can only win where today's way is a model call per item.** Pitwall has no such small decision;
+3. **Speed and cost can only win where today's way is a model call per item.** Hever has no such small decision;
    its model calls read code or write text.
 
 ## When to look again

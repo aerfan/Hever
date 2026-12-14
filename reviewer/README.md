@@ -1,6 +1,6 @@
 # The starter reviewer
 
-A small, config-driven pull request reviewer you can run on your own repository, plus a Pitwall brain that shows it on the panel. Plain Node 20 or newer, no packages. It uses `gh` and a locally configured provider. Claude is the default runner; with routing enabled, any eligible provider can be the reviewer.
+A small, config-driven pull request reviewer you can run on your own repository, plus a Hever brain that shows it on the panel. Plain Node 20 or newer, no packages. It uses `gh` and a locally configured provider. Claude is the default runner; with routing enabled, any eligible provider can be the reviewer.
 
 It is built around one idea: **a review should cost as few tokens as it can without getting worse.** Every saving below is a setting you can read, change or turn off.
 
@@ -15,7 +15,7 @@ It is a **dry run until you say otherwise**. A finished review is written to a f
 5. When you like what it writes, set `"post": true`. It then posts a plain comment. It never approves and never requests changes.
 6. Schedule it every 5 minutes, the same way as the builder (see [builder/README.md](../builder/README.md), step 5), with `node reviewer/tick.mjs`.
 
-To show it on the panel, set `"brain": ["node", "/path/to/pitwall/reviewer/brain.mjs"]` in Pitwall's `config.json`. The panel runs one brain at a time: use this one, or the builder's, or a small wrapper of your own that merges the two JSON outputs.
+To show it on the panel, set `"brain": ["node", "/path/to/pitwall/reviewer/brain.mjs"]` in Hever's `config.json`. The panel runs one brain at a time: use this one, or the builder's, or a small wrapper of your own that merges the two JSON outputs.
 
 ## Safety
 
@@ -69,7 +69,7 @@ CLI commands, arguments, login folders, meters and tools stay in the local confi
 
 The optional Codex second look and PR map remain separate additions. They do not reserve the primary reviewer role for Claude or prevent another provider from producing the review. The existing `post` switch still controls whether the tick posts a comment; choosing a provider does not grant approval or merge actions.
 
-Old `accounts`, `first` and string `models` continue to work. Role choices from the panel are stored separately in the shared Pitwall `route-settings.json`; the panel cannot change executable configuration.
+Old `accounts`, `first` and string `models` continue to work. Role choices from the panel are stored separately in the shared Hever `route-settings.json`; the panel cannot change executable configuration.
 
 ## On the panel
 
@@ -97,6 +97,6 @@ Both config flags are optional (without them each part uses its own `BUILDER_CON
 | `runner.mjs` | Runs the selected provider and any optional second look with the time and silence limits. |
 | `triage.mjs`, `plan.mjs`, `prompt.mjs` | The decisions and the prompt, as pure functions. |
 | `codexmeter.mjs`, `prmap.mjs` | The Codex week reading and the PR map worker. |
-| `brain.mjs`, `common.mjs` | The Pitwall brain; config and helpers. |
+| `brain.mjs`, `common.mjs` | The Hever brain; config and helpers. |
 | `prompts/` | `review.md` (fixed) and `second-look.md`. Edit them to taste, and keep them fixed. |
 | `selftest.mjs` | `node reviewer/selftest.mjs`: checks lanes, re-reviews, the Codex cap, the PR map cap, prompt order and the dry-run default on fixtures. It calls no GitHub, Claude, Codex or OpenRouter. |

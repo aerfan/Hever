@@ -2,7 +2,7 @@
 register: product
 ---
 
-# Pitwall
+# Hever
 
 ## Product purpose
 
