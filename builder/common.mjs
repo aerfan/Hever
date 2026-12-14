@@ -171,6 +171,8 @@ export function jobState(j, quietDeadMin = QUIET_DEAD_MIN) {
 }
 
 export function replayCollected(g, branch, base, collected) {
+  try { g(["merge", "--abort"]); } catch {}
+  g(["reset", "--quiet", "--hard", "HEAD"]);
   g(["checkout", "--quiet", "-B", branch, base]);
   const kept = [], gone = [], already = [];
   for (const c of collected) {
