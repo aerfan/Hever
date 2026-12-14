@@ -512,6 +512,13 @@ const ckAfter = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
 check("C4 a finished check records the build as done by the checker and empties the queue", !ckAfter.job && !ckAfter.checks?.length && ckAfter.history?.[0]?.kind === "build" && ckAfter.history[0].checked === "tool/m" && ckAfter.history[0].outcome === "pr" && ckAfter.prs?.[31], ckAfter);
 for (let i = 0; i < 50; i++) { let tp; try { tp = JSON.parse(readFileSync(join(data, "tick.lock"), "utf8")).pid; } catch {} if (!tp || !pidUp(tp)) break; await new Promise((r) => setTimeout(r, 100)); }
 
+{
+  const { isTrusted } = await import("./common.mjs");
+  const base = { assignee: "me", trustedAuthors: [], botPattern: "\\[bot\\]$" };
+  check("trust 1 by default only the owner is trusted", isTrusted(base, "me") && !isTrusted(base, "sam"));
+  check("trust 2 a star trusts every person", isTrusted({ ...base, trustedAuthors: ["*"] }, "sam") && isTrusted({ ...base, trustedAuthors: ["*"] }, "me"));
+  check("trust 3 a star never trusts bots or an empty login", !isTrusted({ ...base, trustedAuthors: ["*"] }, "dependabot[bot]") && !isTrusted({ ...base, trustedAuthors: ["*"] }, ""));
+}
 for (const c of checks) console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : ` got ${JSON.stringify(c.got)}`}`);
 const bad = checks.filter((c) => !c.ok).length;
 console.log(`${checks.length - bad}/${checks.length} passed`);

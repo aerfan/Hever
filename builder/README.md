@@ -16,7 +16,7 @@ The builder runs a coding provider with shell and file-editing access, unattende
 
 What the builder does about it:
 
-- **Trusted authors only.** It builds only issues opened by you (the `assignee`) or by a login in `trustedAuthors`, and it reacts only to review comments and reviews from you or those logins. Everyone else's text is ignored by the tick and the job is told not to follow it. `trustedAuthors` is empty by default: only you. If teammates review your PRs, add their logins, or fix jobs will never wake up for their comments.
+- **Trusted authors only.** It builds only issues opened by you (the `assignee`) or by a login in `trustedAuthors`, and it reacts only to review comments and reviews from you or those logins. Everyone else's text is ignored by the tick and the job is told not to follow it. `trustedAuthors` is empty by default: only you. `["*"]` trusts every person who can write in the repository, never bots (logins that match `botPattern`); use it only on a private repository where you know everyone. If teammates review your PRs, add their logins, or fix jobs will never wake up for their comments.
 - It never merges unless `merge.enabled` is on, never uses `--admin`, and never pushes to the default branch (the prompt says so; your branch protection should enforce it).
 
 What you should do:
@@ -68,7 +68,7 @@ Pause, resume and stop on the panel write `control.json` in the data folder, and
 | Key | What it does |
 | --- | --- |
 | `repo`, `assignee` | Required. `owner/name` and the GitHub login whose issues and PRs it works on. |
-| `trustedAuthors` | List of GitHub logins, besides you, whose issues and review comments the builder may act on. Default `[]`: only you. See Safety. |
+| `trustedAuthors` | List of GitHub logins, besides you, whose issues and review comments the builder may act on. Default `[]`: only you. `["*"]`: every person, never bots. See Safety. |
 | `label` | Only issues with this label. Empty means every issue assigned to you. |
 | `checkout` | The clone jobs run in. |
 | `branchPrefix` | Prefix for new branches, e.g. `feat/issue-`. |

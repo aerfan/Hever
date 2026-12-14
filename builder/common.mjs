@@ -72,7 +72,8 @@ export function loadConfig() {
 
 // Whose words the builder may act on: the owner (assignee) and trustedAuthors. Anyone else's issue or comment is only data.
 export const trustedLogins = (c) => [...new Set([String(c.assignee).toLowerCase(), ...c.trustedAuthors])].filter(Boolean);
-export const isTrusted = (c, login) => !!login && trustedLogins(c).includes(String(login).toLowerCase());
+export const trustsEveryone = (c) => c.trustedAuthors.includes("*");
+export const isTrusted = (c, login) => !!login && ((trustsEveryone(c) && !new RegExp(c.botPattern, "i").test(login)) || trustedLogins(c).includes(String(login).toLowerCase()));
 
 export const paths = (c) => ({
   state: join(c.dataDir, "state.json"), log: join(c.dataDir, "builder.log"),
