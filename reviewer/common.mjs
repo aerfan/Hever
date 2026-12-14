@@ -28,6 +28,7 @@ export const DEFAULTS = {
   post: false, // false = dry run: the review is written to a file in the run folder and nothing is posted
   maxParallel: 2,
   effort: "",
+  efforts: {},
   dataDir: "",
   claudeCommand: "claude",
   router: false, // true: core/route.mjs picks the model and the account from the usage meter

@@ -7,7 +7,7 @@
 import { recordRun } from "../core/efficiency.mjs";
 import { guidance } from '../core/guidance.mjs';
 import { spawn } from "node:child_process";
-import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, extname, isAbsolute, join } from "node:path";
 import { killCommandTree } from "../builder/common.mjs";
 import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
@@ -144,6 +144,7 @@ if (primary.reason === "ok" && job.second && !job.codex) {
       note(secondLog, { type: "runner_retry", step: "second", reason: "answered without reading any file" });
       const again = join(dir, "prompt-reread.md");
       writeFileSync(again, readFileSync(promptFile, "utf8") + REREAD);
+      rmSync(join(dir, "primary.md"), { force: true });
       got = await attempt(again);
       if (got.run.reason === "ok" && got.reads === 0) { got.run.reason = "unread"; note(secondLog, { type: "runner_note", step: "second", reason: "answered twice without reading any file" }); }
     }

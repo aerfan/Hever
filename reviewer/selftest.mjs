@@ -373,6 +373,10 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
     for (let i = 0; i < 100 && !woke; i++) { woke = existsSync(join(wdata, "tick.lock")); if (!woke) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }
     for (let i = 0; i < 150; i++) { try { if (readFileSync(join(wdata, "tick.lock"), "utf8").trim() === "{}") break; } catch {} Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }
     check("B6y raising the parallel limit starts a tick at once", w.code === 0 && /start now/.test(w.out) && woke, w);
+    const e1 = run(BRAIN, ["--config", wcfg, "set", "rule.reviewer.claudeEffort.words", "high"], { ...env, PITWALL_NO_WAKE: "1" });
+    const e2 = run(BRAIN, ["--config", wcfg, "set", "rule.reviewer.claudeEffort.words", "huge"], { ...env, PITWALL_NO_WAKE: "1" });
+    const saved = JSON.parse(readFileSync(join(wdata, "settings.json"), "utf8"));
+    check("B6z Claude effort is set for one PR type, and an unknown level is refused", e1.code === 0 && e2.code !== 0 && saved.efforts?.words === "high" && !saved.efforts?.light, saved);
   }
   brain("review", "9"); brain("review", "7"); r = brain("review", "12");
   check("B7 review <n> puts the PR first, before the earlier picks", r.code === 0 && JSON.stringify(readCtl().reviewFirst) === "[12,7,9]", readCtl());
