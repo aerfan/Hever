@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../builder/common.mjs";
 import { orderDecision } from "./plan.mjs";
+import { runMark } from "./plan.mjs";
 import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
@@ -208,6 +209,16 @@ check("48j a clean review dismisses our older change request", r.posted && calls
 calls.length = 0;
 r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: staleGh, verdict: "CONCERNS" });
 check("48k a review with problems keeps the older change request", r.posted && !calls.some((a) => a.some((x) => /dismissals/.test(x))), calls);
+const sameHeadGh = (run) => (args) => {
+  if (args.includes("--slurp")) return JSON.stringify([[{ id: 11, user: { login: "owner" }, commit_id: head, state: "COMMENTED", body: "Looks good " + (run ? runMark(run) + " " : "") + MARK }]]);
+  return approveGh()(args);
+};
+calls.length = 0;
+r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: sameHeadGh("run-a"), verdict: "BLOCKERS", run: "run-b" });
+check("48l a new review of the same commit is posted, even when an earlier one is there", r.posted && calls.some((a) => a.includes("event=COMMENT")), { r, calls });
+calls.length = 0;
+r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: sameHeadGh("run-b"), verdict: "BLOCKERS", run: "run-b" });
+check("48m a retry of the same run is not posted twice", r.posted && !calls.some((a) => a.some((x) => /event=/.test(x))), { r, calls });
 mkdirSync(join(dir, "c"), { recursive: true });
 writeFileSync(join(dir, "c", "r.json"), JSON.stringify({ post: "true", repos: ["o/r", "bad repo"], trustedAuthors: [" Alice "] }));
 const loaded = loadConfig(join(dir, "c", "r.json"));

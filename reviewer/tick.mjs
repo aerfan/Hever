@@ -109,12 +109,13 @@ function finish(j, done) {
     const secondBy = j.codex ? "Codex" : j.secondName ?? j.second ?? "Codex";
     const verdict = first === "LOOKS_GOOD" && secondBlocks(second) ? "CONCERNS" : first;
     if (verdict !== first) log(`${key}: the ${secondBy} second look found something to fix before merge, so the review is posted as CONCERNS, not approved`);
-    const text = composeReview({ head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second, secondBy });
+    const run = String(j.runDir ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
+    const text = composeReview({ head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second, secondBy, run });
     const file = join(j.runDir, "review.md");
     writeFileSync(file, text);
     let pub;
     const secondMissing = Boolean(j.second) && done.second?.reason !== "ok";
-    try { pub = publishReview({ cfg: j.fallback && (!cfg.fallback.approve || secondMissing) ? { ...cfg, approve: false } : cfg, repo: j.repo, number: j.number, head: j.head, file, ghFn: gh, verdict }); }
+    try { pub = publishReview({ cfg: j.fallback && (!cfg.fallback.approve || secondMissing) ? { ...cfg, approve: false } : cfg, repo: j.repo, number: j.number, head: j.head, file, ghFn: gh, verdict, run }); }
     catch (e) {
       if (isLimitError(e)) { noteLimit(e, "reviewer"); log(`review ${key} is finished but GitHub's limit is used up: posting waits until it refills`); return "defer"; }
       return failed(j, st, "post failed", oneLine(e.message), ms);

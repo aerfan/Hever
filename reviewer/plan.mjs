@@ -139,18 +139,19 @@ export const MARK = "<!-- pitwall-reviewer -->";
 const MAX_POST = 60_000; // GitHub rejects a comment over 65 536 characters
 
 // The text of the file the review is saved as (and, when post is on, the comment).
-export function composeReview({ head, mode, lane, model, body, second, secondBy = "Codex" }) {
+export const runMark = (run) => `<!-- pitwall-run: ${String(run).replace(/[^\w.-]/g, "").slice(0, 120)} -->`;
+export function composeReview({ head, mode, lane, model, body, second, secondBy = "Codex", run = "" }) {
   const title = `Automated review of ${String(head).slice(0, 7)} (${mode === "delta" ? "changes since the last review" : "whole PR"}, ${lane} lane, ${model})`;
   const parts = [`**${title}**`, "", body.trim()];
   if (second && !/^\s*Nothing further\.?\s*$/i.test(second)) parts.push("", `### Second look (${secondBy})`, "", second.trim());
-  parts.push("", MARK);
+  parts.push("", ...(run ? [runMark(run)] : []), MARK);
   let text = parts.join("\n");
   if (text.length > MAX_POST) text = `${text.slice(0, MAX_POST - 80)}\n\n(cut at ${MAX_POST} characters)\n\n${MARK}`;
   return text;
 }
 
 // Dry run by default: the review is saved to a file and nothing is posted unless cfg.post is true.
-export function publishReview({ cfg, repo, number, head, file, ghFn, verdict }) {
+export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, run = "" }) {
   if (cfg.post !== true) return { posted: false, why: "post is off (dry run): the review is saved to a file only" };
   if (!/^[a-f0-9]{40}$/.test(head)) throw new Error("Missing reviewed commit");
   const current = JSON.parse(ghFn(["pr", "view", String(number), "-R", repo, "--json", "headRefOid,state,isDraft"]));
@@ -160,7 +161,7 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict }) 
   const me = ghFn(["api", "user", "--jq", ".login"]).trim();
   if (!me) throw new Error("Cannot verify the posting identity");
   const pages = JSON.parse(ghFn(["api", endpoint+"?per_page=100", "--paginate", "--slurp"]));
-  const prior = pages.flat().find(r => r.user?.login === me && r.commit_id === head && ["COMMENTED", "APPROVED", "CHANGES_REQUESTED"].includes(r.state) && r.body?.includes(MARK));
+  const prior = pages.flat().find(r => r.user?.login === me && r.commit_id === head && ["COMMENTED", "APPROVED", "CHANGES_REQUESTED"].includes(r.state) && r.body?.includes(MARK) && (!run || r.body.includes(runMark(run))));
   if (prior) return { posted: true, approved: prior.state === "APPROVED", requested: prior.state === "CHANGES_REQUESTED", why: "already posted for this commit" };
   const send = (event) => JSON.parse(ghFn(["api", endpoint, "-f", `event=${event}`, "-f", `commit_id=${head}`, "-F", `body=@${file}`]));
   const want = cfg.approve === true && verdict === "LOOKS_GOOD";
