@@ -12,6 +12,8 @@
 // Point Hever at it in config.json:  "brain": ["node", "/path/to/reviewer/brain.mjs"]
 // Use the same --config / REVIEWER_CONFIG as the scheduled tick if your config is not next to tick.mjs.
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { readCache } from "../core/meter.mjs";
 import { loadRouteConfig } from '../core/config.mjs';
 import { routingState } from '../core/route.mjs';
@@ -104,6 +106,11 @@ const CATALOG = [
 const SECTION_ORDER = ["Reviewer", "Reviewer lanes", "Reviewer models", "Reviewer second look", "Reviewer fallback", "Reviewer caps", "Claude limits", "Codex limits", "Antigravity limits", "OpenRouter limits (PR map)", "Reviewer PR map"];
 CATALOG.sort((a, b) => (SECTION_ORDER.indexOf(a.section) + 1 || 99) - (SECTION_ORDER.indexOf(b.section) + 1 || 99));
 
+function wakeTick() {
+  if (process.env.PITWALL_NO_WAKE) return false;
+  try { spawn(process.execPath, [fileURLToPath(new URL("./tick.mjs", import.meta.url)), "--config", cfg.configFile], { detached: true, stdio: "ignore", env: process.env }).unref(); return true; } catch { return false; }
+}
+
 function setRule(key, raw) {
   const k = String(key).replace(/^rule\./, "");
   const r = CATALOG.find((x) => x.key === k);
@@ -129,6 +136,7 @@ function setRule(key, raw) {
   mkdirSync(cfg.dataDir, { recursive: true });
   writeJsonAtomic(P.settings, saved);
   appendLog(cfg, `panel: set ${k} ${v}`);
+  if (k === "reviewer.maxParallel" && v > cfg.maxParallel && wakeTick()) say(true, `${r.label}: ${v}. Waiting reviews start now.`);
   say(true, k === "reviewer.requestChanges" ? (v ? "Reviews that find problems will be posted as change requests." : "Reviews that find problems are posted as plain comments.") : k === "reviewer.approve" ? (v ? "Reviews that look good will be posted as approvals." : "Every review is posted as a plain comment.") : k === "reviewer.post" ? (v ? "Reviews will be posted to GitHub as comments." : "Dry run: reviews are saved to files, nothing is posted.") : `${r.label}: ${v}`);
 }
 

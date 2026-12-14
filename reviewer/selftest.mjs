@@ -3,7 +3,7 @@
 import { parseAgyUsage } from "./agymeter.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff, wrapLongLines } from "./diffparts.mjs";
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
@@ -359,6 +359,21 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   check("B5 order refuses a running or finished PR, one not eligible or not queued, more than 50, a bad list and another part, and changes nothing", refusals.every((x) => x.r.code === 1 && x.r.out.trim().split(/\r?\n/).length === 1) && JSON.stringify(readCtl()) === before, refusals.filter((x) => x.r.code !== 1 || x.r.out.trim().split(/\r?\n/).length !== 1));
   r = brain("order", "review", "none");
   check("B6 order review none clears the picks", r.code === 0 && JSON.stringify(readCtl().reviewFirst) === "[]", { r, ctl: readCtl() });
+  {
+    const wdata = join(root, "wake-data"), wcfg = join(root, "wake.json");
+    mkdirSync(wdata, { recursive: true });
+    writeFileSync(wcfg, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: wdata, post: false, maxParallel: 2 }));
+    const set = (n, extra = {}) => run(BRAIN, ["--config", wcfg, "set", "rule.reviewer.maxParallel", String(n)], { ...env, ...extra });
+    let w = set(1);
+    check("B6w lowering the parallel limit starts no tick", w.code === 0 && !/start now/.test(w.out) && !existsSync(join(wdata, "tick.lock")), w);
+    w = set(3, { PITWALL_NO_WAKE: "1" });
+    check("B6x raising it with waking turned off only saves it", w.code === 0 && !/start now/.test(w.out) && !existsSync(join(wdata, "tick.lock")), w);
+    w = set(4);
+    let woke = false;
+    for (let i = 0; i < 100 && !woke; i++) { woke = existsSync(join(wdata, "tick.lock")); if (!woke) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }
+    for (let i = 0; i < 150; i++) { try { if (readFileSync(join(wdata, "tick.lock"), "utf8").trim() === "{}") break; } catch {} Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }
+    check("B6y raising the parallel limit starts a tick at once", w.code === 0 && /start now/.test(w.out) && woke, w);
+  }
   brain("review", "9"); brain("review", "7"); r = brain("review", "12");
   check("B7 review <n> puts the PR first, before the earlier picks", r.code === 0 && JSON.stringify(readCtl().reviewFirst) === "[12,7,9]", readCtl());
   r = brain("order", "review", "7,12,9");
