@@ -979,28 +979,27 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
 .mpbars i{width:3px;border-radius:1px;background:color-mix(in oklch,var(--dim) 35%,transparent)}
 .mpbars i:nth-child(1){height:5px}.mpbars i:nth-child(2){height:7px}.mpbars i:nth-child(3){height:9px}.mpbars i:nth-child(4){height:11px}.mpbars i:nth-child(5){height:14px}
 .mpbars i.on{background:var(--accent)}
-.mpbars.auto i.on{background:color-mix(in oklch,var(--accent) 45%,transparent)}
 .mpna{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);padding-left:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
-.mpop{position:fixed;z-index:45;width:320px;max-height:min(520px,80vh);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px var(--shadow,oklch(0 0 0 / .5));padding:6px}
+.mpop{position:fixed;z-index:45;width:340px;max-height:calc(100vh - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px var(--shadow,oklch(0 0 0 / .5));padding:6px}
 .mphd{display:flex;align-items:center;gap:8px;padding:8px 10px 10px;border-bottom:1px solid var(--line2);margin-bottom:4px}.mphd .plogo{width:16px;height:16px}.mphd b{font-weight:600;font-size:13.5px}.mphd span{font-size:12.5px;color:var(--dim)}
 .mplbl{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--dim);padding:6px 10px 4px;font-weight:500}.mplbl b{color:var(--fg);font-weight:600;font-size:12.5px}
-.mpopt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;cursor:pointer;outline:none;border:1px solid transparent;margin-bottom:2px}
+.mpopt{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:8px;cursor:pointer;outline:none;border:1px solid transparent;margin-bottom:2px}
 .mpopt:hover,.mpopt:focus-visible{background:var(--raise)}
 .mpopt.sel{background:color-mix(in oklch,var(--accent) 14%,transparent);border-color:color-mix(in oklch,var(--accent) 45%,transparent)}
-.mpopt i.ph{margin-top:3px;color:var(--accent);visibility:hidden;font-size:14px}.mpopt.sel i.ph{visibility:visible}
-.mpopt b{display:block;font-weight:500;font-size:13.5px}.mpopt.sel b{font-weight:600}.mpopt span{font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+.mpopt i.ph{margin-top:2px;color:var(--accent);visibility:hidden;font-size:14px}.mpopt.sel i.ph{visibility:visible}
+.mpopt>div{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:10px}.mpopt b{font-weight:500;font-size:13.5px;white-space:nowrap}.mpopt.sel b{font-weight:600}.mpopt span{font-size:11.5px;color:var(--dim);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mpeff{border-top:1px solid var(--line2);margin-top:6px;padding:4px 0 6px}
 .mplevels{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px 6px 0}
-.mplv{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:72px;padding:8px 2px 6px;border:1px solid transparent;border-radius:9px;background:transparent;box-shadow:none;color:var(--dim)}
-.mplv:hover:not(:disabled){background:var(--raise);border-color:transparent}
+.mplv,:root:not([data-theme=light]) .mplv{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:66px;padding:8px 2px 6px;border:1px solid transparent;border-radius:9px;background:transparent;box-shadow:none;color:var(--dim)}
+.mplv:hover:not(:disabled),:root:not([data-theme=light]) .mplv:hover:not(:disabled){background:var(--raise);border-color:transparent}
 .mplv .bar{width:14px;height:calc(var(--h) * 7px);border-radius:3px;background:color-mix(in oklch,var(--dim) 28%,transparent)}
-.mplv.on .bar{background:var(--accent)}
+.mplv.on .bar{background:var(--accent)}.mplv.soft .bar{background:color-mix(in oklch,var(--accent) 40%,transparent)}
 .mplv .t{font-size:11.5px;font-weight:500}
-.mplv.sel{border-color:color-mix(in oklch,var(--accent) 55%,transparent);background:color-mix(in oklch,var(--accent) 12%,transparent);color:var(--fg)}.mplv.sel .t{font-weight:600}
+.mplv.sel,:root:not([data-theme=light]) .mplv.sel{border-color:color-mix(in oklch,var(--accent) 55%,transparent);background:color-mix(in oklch,var(--accent) 12%,transparent);color:var(--fg)}.mplv.sel .t{font-weight:600}
 .mplv:disabled{opacity:.35;cursor:not-allowed}
 .mpnote{display:flex;align-items:center;gap:8px;padding:8px 10px 2px;font-size:12px;color:var(--dim);min-height:30px}
 .mpauto{padding:3px 10px;font-size:12px;border-radius:99px;box-shadow:none}
-.mpauto.sel{background:color-mix(in oklch,var(--accent) 14%,transparent);border-color:color-mix(in oklch,var(--accent) 55%,transparent);color:var(--fg);font-weight:600}
+.mpauto.sel,:root:not([data-theme=light]) .mpauto.sel{background:color-mix(in oklch,var(--accent) 14%,transparent);border-color:color-mix(in oklch,var(--accent) 55%,transparent);color:var(--fg);font-weight:600}
 #mpNames button.sel,:root:not([data-theme=light]) #mpNames button.sel{background:color-mix(in oklch,var(--fg) 14%,var(--raise));color:var(--fg)}
 #modelsR{container-type:inline-size}
 @container (max-width:760px){.mpgrid{grid-template-columns:1fr 1fr}.mpgrid>.mph{display:none}.mpgrid>div{border-top:0;padding:4px 12px;flex-direction:column;align-items:stretch;gap:3px}.mpgrid>.mprow{grid-column:1/-1;flex-direction:row;align-items:center;border-top:1px solid var(--line2);padding-top:12px}.mpgrid>.mprow:first-of-type{border-top:0}.mpgrid>.mpcell:last-child,.mpgrid>.mpcell{padding-bottom:8px}.mpcl{display:block!important}}
@@ -2601,7 +2600,7 @@ function mpName(id) {
   const out = [];
   for (const x of t) { if (/^\d+$/.test(x) && /^\d+(\.\d+)?$/.test(out.at(-1) ?? "") && !String(out.at(-1)).includes(".") && out.length) out[out.length - 1] += "." + x; else out.push(x); }
   const n = out.map((x) => x === "gpt" ? "GPT" : x === "glm" ? "GLM" : x === "minimax" ? "MiniMax" : x === "xhigh" ? "XHigh" : x.replace(/^./, (c) => c.toUpperCase())).join(" ");
-  return n.replace(/^GPT ([\d.]+) (\w+)$/, "$2 $1");
+  return /^(haiku|sonnet|opus|fable)$/i.test(String(id)) ? n + " (latest)" : n.replace(/^GPT ([\d.]+) (\w+)$/, "$2 $1");
 }
 const mpHint = (n) => Object.entries(MP_HINT).find(([k]) => n.includes(k))?.[1] ?? "";
 const mpEff = (v) => v === "" || v == null ? "Auto" : v === "xhigh" ? "XHigh" : String(v)[0].toUpperCase() + String(v).slice(1);
@@ -2648,13 +2647,15 @@ function mpOpen(btn) {
   if (levels.length) {
     const shown = c.level, note = c.auto ? (row[0] === "claude" ? `Follows Claude's main effort${shown ? " (" + mpEff(shown) + ")" : ""}` : "The provider's own default") : MP_LEVEL_NOTE[shown] ?? "";
     h += `<div class="mpeff"><div class="mplbl"><span>Effort</span><b>${esc(c.auto ? "Auto" : mpEff(shown))}</b></div><div class="mplevels" role="radiogroup" aria-label="Effort">`;
-    h += MP_LEVELS.map((lv, i) => { const ok = levels.includes(lv), on = !c.auto && MP_LEVELS.indexOf(shown) >= i, sel = !c.auto && lv === shown; return `<button class="mplv${on ? " on" : ""}${sel ? " sel" : ""}" role="radio" aria-checked="${sel}" ${ok ? `data-mpel="${lv}"` : "disabled"} title="${esc(mpEff(lv) + (ok ? " · " + MP_LEVEL_NOTE[lv] : " · not offered by this model"))}"><span class="bar" style="--h:${i + 1}"></span><span class="t">${esc(mpEff(lv))}</span></button>`; }).join("");
+    h += MP_LEVELS.map((lv, i) => { const ok = levels.includes(lv), on = MP_LEVELS.indexOf(shown) >= i, sel = !c.auto && lv === shown; return `<button class="mplv${on ? (c.auto ? " on soft" : " on") : ""}${sel ? " sel" : ""}" role="radio" aria-checked="${sel}" ${ok ? `data-mpel="${lv}"` : "disabled"} title="${esc(mpEff(lv) + (ok ? " · " + MP_LEVEL_NOTE[lv] : " · not offered by this model"))}"><span class="bar" style="--h:${i + 1}"></span><span class="t">${esc(mpEff(lv))}</span></button>`; }).join("");
     h += `</div><div class="mpnote">${canAuto ? `<button class="mpauto${c.auto ? " sel" : ""}" data-mpel="">Auto</button>` : ""}<span>${esc(note)}</span></div></div>`;
   }
   pop.innerHTML = h; pop.dataset.k = k; pop.dataset.ek = ek; pop.dataset.model = c.model; pop.dataset.row = row[0]; pop.dataset.lane = btn.dataset.mplane; pop.hidden = false;
   const b = btn.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight;
   pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.left)) + "px";
-  pop.style.top = (b.bottom + 6 + hh > innerHeight - 8 ? Math.max(8, b.top - hh - 6) : b.bottom + 6) + "px";
+  const below = innerHeight - b.bottom - 14, above = b.top - 14;
+  pop.style.top = (hh <= below || below >= above ? b.bottom + 6 : Math.max(8, b.top - Math.min(hh, above) - 6)) + "px";
+  pop.style.maxHeight = Math.max(below, above) + "px";
   pop.querySelector(".mpopt.sel, .mpopt")?.focus();
 }
 function mpSet(k, v) { if (!S?.rules) return; S.rules.values = { ...(S.rules.values ?? {}), [k]: v }; modelsView(); act("set", ["rule." + k, v]); }
