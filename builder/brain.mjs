@@ -48,6 +48,7 @@ const CATALOG = [
   { key: "builder.caps.jobMinutes.build", section: "Builder time limits", label: "Time cap for a build", help: "A build job is stopped after this long.", type: "num", default: 90, min: 5, max: 600, unit: "min" },
   { key: "builder.caps.jobMinutes.fix", section: "Builder time limits", label: "Time cap for a fix", help: "A fix job is stopped after this long.", type: "num", default: 45, min: 5, max: 600, unit: "min" },
   { key: "builder.caps.fixRoundsPer24h", section: "Builder caps", label: "Fix rounds per PR in 24 hours", help: "After this many fix rounds on one PR in a day, it waits for a person.", type: "num", default: 3, min: 1, max: 20, unit: "rounds" },
+  { key: "builder.caps.buildsPer24h", section: "Builder caps", label: "Issues started in 24 hours", help: "No new issue is started once this many were started in the last 24 hours. Fixes on open PRs still run, under Job starts in 24 hours.", type: "num", default: 10, min: 1, max: 200, unit: "issues" },
   { key: "builder.caps.startsPer24h", section: "Builder caps", label: "Job starts in 24 hours", help: "No new job starts once this many started in the last 24 hours.", type: "num", default: 20, min: 1, max: 200, unit: "jobs" },
   { key: "builder.caps.triesPerHead", section: "Builder caps", label: "Tries before it waits", help: "Tries per PR commit (and per issue update) before the builder waits for something new.", type: "num", default: 2, min: 1, max: 10, unit: "tries" },
   ...CI_ROWS,
@@ -273,6 +274,12 @@ const checkedMin = min(state.checkedAt);
 const configProblem = !cfg.repo || !cfg.assignee;
 if (configProblem) needsYou.unshift({ severity: "high", owner: "you", text: `Set "repo" and "assignee" in ${cfg.configFile}.`, status: "The builder has nothing to watch yet." });
 { const card = limitCard(); if (card) needsYou.push(card); }
+if (state.skippedByTitle?.length) {
+  const list = state.skippedByTitle, nums = list.map((x) => `#${x.n}`);
+  needsYou.push({ severity: "low", owner: "you", text: `${list.length} assigned issue${list.length === 1 ? " is" : "s are"} skipped as pen file work: ${nums.slice(0, 12).join(", ")}${list.length > 12 ? ` and ${list.length - 12} more` : ""}`,
+    status: "The builder does not start these. Do them yourself, or enter one under Build an issue to let the builder try it anyway.", since: state.checkedAt ?? new Date().toISOString(),
+    actions: list.slice(0, 3).map((x) => ({ label: `Open #${x.n}`, url: issueUrl(x.n) })) });
+}
 
 // What the running job was given (receipt.json, written by tick.mjs) and how many steering notes it has.
 const extras = (dir) => {

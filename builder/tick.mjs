@@ -17,7 +17,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { HERE, appendLog, gh, ghJson, isTrusted, jobState, killTree, loadConfig, now, paths, pidUp, readJson, slash, tailText, trustedLogins, trustsEveryone, writeJsonAtomic } from "./common.mjs";
 import { firstAvailable } from "../core/pr-continuity.mjs";
-import { buildLane } from "../core/build-work-selection.mjs";
+import { buildLane, buildScore, sizeOfScore } from "../core/build-work-selection.mjs";
 import { routeNow } from "../core/route.mjs";
 import { readUsage } from "../core/meter.mjs";
 import { sizeFromLabels } from "../core/other-builder.mjs";
@@ -42,7 +42,8 @@ const cfg = loadConfig();
 process.env.BUILDER_CONFIG = cfg.configFile; // the detached runner reads the same config
 const P = paths(cfg);
 const DAY_MS = 24 * 3600_000;
-const { triesPerHead: MAX_TRIES, fixRoundsPer24h: MAX_ROUNDS_24H, startsPer24h: MAX_STARTS_24H } = cfg.caps;
+const { triesPerHead: MAX_TRIES, fixRoundsPer24h: MAX_ROUNDS_24H, startsPer24h: MAX_STARTS_24H, buildsPer24h: MAX_BUILDS_24H } = cfg.caps;
+const SKIP_TITLE = (() => { try { return cfg.skipTitlePattern ? new RegExp(cfg.skipTitlePattern, "i") : null; } catch { return null; } })();
 const MARK = "<!-- pitwall-builder -->"; // every comment a job posts ends with it, so its words are told apart from yours
 const BOT = new RegExp(cfg.botPattern, "i");
 const log = (l) => appendLog(cfg, l, DRY);
@@ -58,7 +59,7 @@ const saved = readJson(P.state, {});
 const switched = !!saved.repo && saved.repo !== cfg.repo;
 const state = switched ? {} : saved;
 state.repo = cfg.repo;
-state.job ??= null; state.checks ??= []; state.retry ??= {}; state.prs ??= {}; state.issues ??= {}; state.history ??= []; state.rounds ??= {}; state.starts ??= []; state.alerts ??= {};
+state.job ??= null; state.checks ??= []; state.retry ??= {}; state.prs ??= {}; state.issues ??= {}; state.history ??= []; state.rounds ??= {}; state.starts ??= []; state.buildStarts ??= []; state.alerts ??= {};
 // A real provider rejection takes precedence over the cached usage reading. Older pauses didn't name an account.
 const routeConfig = cfg.router ? loadRouteConfig() : null;
 const peers = Array.isArray(routeConfig?.providers) || routeConfig?.otherBuilder?.enabled;
@@ -453,7 +454,7 @@ function prNeeds(n, p) {
 // Open issues assigned to you (and with the configured label). Not `gh issue list --assignee X --label Y`: with both flags
 // gh switches to GitHub search, whose own small hidden limit runs out ("API rate limit already exceeded" while
 // `gh api rate_limit` shows plenty). One GraphQL query with filterBy costs a normal call and has no such limit.
-const ISSUES_Q = "query($o:String!,$r:String!,$a:String!,$l:[String!],$c:String){repository(owner:$o,name:$r){issues(first:100,after:$c,states:OPEN,filterBy:{assignee:$a,labels:$l}){pageInfo{hasNextPage endCursor} nodes{number title updatedAt author{login} labels(first:30){nodes{name}}}}}}";
+const ISSUES_Q = "query($o:String!,$r:String!,$a:String!,$l:[String!],$c:String){repository(owner:$o,name:$r){issues(first:100,after:$c,states:OPEN,filterBy:{assignee:$a,labels:$l}){pageInfo{hasNextPage endCursor} nodes{number title body updatedAt author{login} labels(first:30){nodes{name}}}}}}";
 function assignedIssues() {
   const out = [];
   let cursor = "";
@@ -462,7 +463,7 @@ function assignedIssues() {
     if (cfg.label) args.push("-f", `l[]=${cfg.label}`);
     if (cursor) args.push("-f", `c=${cursor}`);
     const conn = ghJson(args).data.repository.issues;
-    for (const i of conn.nodes) out.push({ number: i.number, title: i.title, updatedAt: i.updatedAt, author: i.author, labels: i.labels.nodes });
+    for (const i of conn.nodes) out.push({ number: i.number, title: i.title, body: i.body ?? "", updatedAt: i.updatedAt, author: i.author, labels: i.labels.nodes });
     if (!conn.pageInfo.hasNextPage) break;
     cursor = conn.pageInfo.endCursor;
   }
@@ -475,8 +476,10 @@ function nextIssue(report) {
   const issues = assignedIssues();
   const open = ghJson(["pr", "list", "-R", cfg.repo, "--state", "open", "--limit", "200", "--json", "number,title,body,headRefName"]);
   const blocked = cfg.blockedLabels.map((l) => l.toLowerCase());
-  const picks = [];
-  for (const i of issues.sort((a, b) => (first.includes(b.number) - first.includes(a.number)) || a.number - b.number)) {
+  const picks = [], skippedByTitle = [];
+  const simplest = cfg.buildOrder === "simplest";
+  for (const i of issues) i.score = buildScore(i);
+  for (const i of issues.sort((a, b) => (first.includes(b.number) - first.includes(a.number)) || (simplest ? a.score - b.score : 0) || a.number - b.number)) {
     const n = i.number, rec = state.issues[n] ?? {};
     const ref = new RegExp(`(#|issues/)${n}(?!\\d)`);
     const mention = open.find((p) => ref.test(`${p.title}\n${p.body}`) || new RegExp(`(^|[-/])${n}(-|$)`).test(p.headRefName));
@@ -484,6 +487,7 @@ function nextIssue(report) {
     const builtPr = rec.pr ? state.prs[rec.pr] : null;
     const reason =
       !isTrusted(cfg, i.author?.login) ? `opened by ${i.author?.login ?? "unknown"}, who is not the owner or in trustedAuthors`
+      : SKIP_TITLE?.test(i.title) && !first.includes(n) ? "skipped by its title (skipTitlePattern)"
       : (i.labels ?? []).some((l) => blocked.includes(l.name.toLowerCase())) ? "labelled as blocked"
       : backoffFor("build", n) && !first.includes(n) ? "retry back-off after a retryable end (" + backoffFor("build", n).reason + "); waits until " + backoffFor("build", n).until
       : mention ? `open PR ${mention.number} mentions it`
@@ -493,10 +497,18 @@ function nextIssue(report) {
       : rec.status === "skipped" && unchanged ? `skipped: ${rec.note ?? ""}`
       : (rec.tries ?? 0) >= MAX_TRIES && unchanged ? `failed ${rec.tries} times; waits for an issue update`
       : null;
-    report.push({ issue: n, title: i.title, pick: !reason, reason: reason ?? "eligible" });
+    if (reason === "skipped by its title (skipTitlePattern)") skippedByTitle.push({ n, title: i.title });
+    report.push({ issue: n, title: i.title, size: sizeOfScore(i.score), score: i.score, pick: !reason, reason: reason ?? "eligible" });
     if (!reason) picks.push({ kind: "build", target: String(n), title: i.title, size: sizeFromLabels(i.labels, cfg.sizeLabels) ?? (cfg.inferBuildLane === true ? buildLane(i) ?? undefined : undefined), issueUpdatedAt: i.updatedAt, why: `assigned to ${cfg.assignee}${cfg.label ? ` with the label "${cfg.label}"` : ""}, no open PR` });
   }
+  state.skippedByTitle = skippedByTitle;
   eligibleBuilds.push(...picks);
+  state.buildStarts = state.buildStarts.filter((at) => Date.now() - Date.parse(at) < DAY_MS);
+  if (picks.length && state.buildStarts.length >= MAX_BUILDS_24H && !first.includes(Number(picks[0].target))) {
+    state.buildCapNote = `${state.buildStarts.length} issues started in 24 h (cap ${MAX_BUILDS_24H}): no new issue starts; fixes on open PRs go on`;
+    return null;
+  }
+  delete state.buildCapNote;
   return picks[0] ?? null;
 }
 
@@ -613,7 +625,7 @@ state.checkedAt = now();
 state.lastReport = report;
 if (!DRY) { const was = clearLimit(); if (was) log(`GitHub limit over: checks running again (paused since ${hhmm(was.since)})`); }
 if (!DRY && state.pausedUntil && Date.parse(state.pausedUntil) > Date.now()) { state.waiting = `paused until ${state.pausedUntil} (Claude usage limit)`; save(); process.exit(0); }
-state.waiting = job ? null : "nothing to start";
+state.waiting = job ? null : state.buildCapNote ?? "nothing to start";
 // Local merge checks use no model, including in a dry run. Recheck a queued checker's room without replacing it.
 let routed = null;
 if (job?.kind === "check" && !peers) routed = { ...job.checkBy, kind: "check", hold: false, why: `checks ${job.madeBy}'s work` };
@@ -711,6 +723,7 @@ const child = spawn(process.execPath, [join(here, "runner.mjs"), promptFile, joi
 child.unref();
 state.job = { ...job, ...(CHECK_BY ? { checkBy: CHECK_BY } : {}), builder: BUILDER, provider: PROVIDER || null, ...(BUILDER === "cli" ? { tool: PROVIDER } : {}), pid: child.pid, startedAt: now(), runDir, log: join(runDir, "run.log"), model: MODEL, ...(routed ? { account: routed.account, accountDir: routed.configDir } : {}) };
 state.starts.push(now());
+if (job.kind === "build") state.buildStarts.push(now());
 if (job.kind === "fix") state.rounds[job.target] = [...(state.rounds[job.target] ?? []), { at: now(), head: job.head }].filter((r) => Date.now() - Date.parse(r.at) < 7 * DAY_MS);
 if (job.kind === "build" && (control.buildFirst ?? []).map(Number).includes(Number(job.target))) {
   try { writeJsonAtomic(P.control, { ...readControl(), buildFirst: control.buildFirst.filter((x) => Number(x) !== Number(job.target)) }); } catch {}

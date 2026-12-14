@@ -26,6 +26,19 @@ export function buildLane({title = "", labels = []}) {
   return names.includes("Backend") || /^\s*\[(?:BE|BACKEND)\]/i.test(title) ? "light" : null;
 }
 
+const LANE_RANK = { words: 0, light: 1, screens: 3, critical: 4 };
+export function buildScore({ title = "", labels = [], body = "" }) {
+  const names = labels.map((l) => typeof l === "string" ? l : l.name);
+  const lane = buildLane({ title, labels });
+  const files = new Set(String(body).match(/[\w./-]+\.(?:md|mjs|js|ts|tsx|json|ya?ml|sql|py|css|html)\b/gi) ?? []).size;
+  return (LANE_RANK[lane] ?? 2) * 2
+    + names.filter((n) => / Module$/i.test(n)).length
+    + (names.some((n) => /^(high|critical|urgent|blocker)$/i.test(n)) ? 2 : 0)
+    + Math.min(3, Math.floor(String(body).length / 1500))
+    + Math.min(3, Math.floor(files / 3));
+}
+export const sizeOfScore = (s) => s <= 6 ? "small" : s <= 10 ? "medium" : "large";
+
 export function preferPeer(kind, lane, fiveHour, estimated, threshold = 0.8) {
   return ["build","fix","finish"].includes(kind) && ["words","light"].includes(lane)
     && Number.isFinite(fiveHour) && Number.isFinite(estimated) && fiveHour + estimated >= threshold;
