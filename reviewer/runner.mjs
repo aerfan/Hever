@@ -8,7 +8,8 @@ import { recordRun } from "../core/efficiency.mjs";
 import { guidance } from '../core/guidance.mjs';
 import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { delimiter, extname, isAbsolute, join } from "node:path";
+import { delimiter, dirname, extname, isAbsolute, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { killCommandTree } from "../builder/common.mjs";
 import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { providerInvocation, providersFor } from "../core/providers.mjs";
@@ -176,4 +177,5 @@ Object.assign(result, { firstEnd: stage.firstEnd, secondAt: stage.secondAt, seco
 result.endedAt = new Date().toISOString();
 note(join(runDir, "run.log"), { type: "runner_exit", code: primary.code });
 writeFileSync(join(runDir, "done.json"), JSON.stringify(result));
+if (job.configFile && !process.env.PITWALL_NO_WAKE) { try { spawn(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "tick.mjs"), "--config", job.configFile], { detached: true, stdio: "ignore", env: process.env, windowsHide: true }).unref(); } catch {} }
 setTimeout(() => process.exit(0), 300);

@@ -262,6 +262,17 @@ function backfillEfficiency(limit = 60) {
   return n;
 }
 
+function checkoutSlot(repo) {
+  const base = cfg.checkouts[repo], used = new Set(state.jobs.filter((j) => j.repo === repo && j.checkout).map((j) => j.checkoutDir ?? base));
+  for (let i = 0; i < Math.max(1, cfg.maxParallel); i++) { const dir = i ? `${base}-${i + 1}` : base; if (!used.has(dir)) return dir; }
+  return null;
+}
+function secondOrder(options) {
+  const recent = (id) => (state.history ?? []).filter((h) => h.second === id || h.tried?.includes(id)).slice(0, 3);
+  const flaky = (id) => recent(id).filter((h) => h.second !== id || h.secondOk === false).length >= 2;
+  return [...options.filter((o) => !flaky(o.id)), ...options.filter((o) => flaky(o.id))];
+}
+
 function fallbackOptions() {
   let providers = [];
   try { providers = providersFor(loadRouteConfig()); } catch {}
@@ -293,7 +304,8 @@ async function prepare({ repo, pr, st }) {
   if (t.huge && mode === "delta") risky = riskyFiles(deltaFiles.filter((f) => !matcher(cfg.triage.ignorePaths)(f.path)), cfg.triage);
   let useDiff = shrinkLongLines(t.huge ? filterDiff(diff, risky) : diff);
   if (useDiff.length > MAX_DIFF_CHARS) useDiff = `${useDiff.slice(0, MAX_DIFF_CHARS)}\n\n[the diff was cut here at ${MAX_DIFF_CHARS} characters]\n`;
-  const fb = !cfg.router ? orderDecision({ cfg, lane: t.lane, claudeFull, claudeWeekPct: weekUsed, claudeFivePct: fiveUsed, options: fallbackOptions() }) : null;
+  const busy = new Set(state.jobs.map((j) => j.provider ?? "claude"));
+  const fb = !cfg.router ? orderDecision({ cfg, lane: t.lane, claudeFull: claudeFull || busy.has("claude"), claudeWeekPct: busy.has("claude") ? 100 : weekUsed, claudeFivePct: busy.has("claude") ? 100 : fiveUsed, options: fallbackOptions().filter((o) => !busy.has(o.id)) }) : null;
   const route = fb ? (fb.use ? fb.route : { hold: true, why: fb.why, waitUntil: null }) : cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
   const model = route?.model || modelFor(cfg, t.lane);
   const week = cfg.codex.enabled ? readCodexWeek() : null;
@@ -306,10 +318,10 @@ async function prepare({ repo, pr, st }) {
   }
   const mp = mapDecision({ cfg, spentUsd: spentThisWeek(P.spend), hasKey: Boolean(cfg.prmap.keyEnv && process.env[cfg.prmap.keyEnv]) });
   const primaryId = route?.provider ?? "claude", skipBase = primaryId === "claude" ? ["codex"] : [];
-  const second = cx.use ? { use: false, why: "Codex gives the second look" } : fallbackSecond({ cfg, lane: t.lane, primary: primaryId, options: fallbackOptions(), skip: skipBase });
+  const second = cx.use ? { use: false, why: "Codex gives the second look" } : fallbackSecond({ cfg, lane: t.lane, primary: primaryId, options: secondOrder(fallbackOptions()), skip: skipBase });
   const backups = [];
   for (let i = 0; i < 2; i++) {
-    const r = fallbackSecond({ cfg, lane: t.lane, primary: primaryId, options: fallbackOptions(), skip: [...skipBase, ...(second.use ? [second.provider] : []), ...backups.map((b) => b.provider)] });
+    const r = fallbackSecond({ cfg, lane: t.lane, primary: primaryId, options: secondOrder(fallbackOptions()), skip: [...skipBase, ...(second.use ? [second.provider] : []), ...backups.map((b) => b.provider)] });
     if (!r.use) break;
     backups.push({ provider: r.provider, model: r.model, name: r.name });
   }
@@ -319,7 +331,8 @@ async function prepare({ repo, pr, st }) {
 function startJob(p) {
   const { repo, pr, tri } = p;
   const key = prKey(repo, pr.number);
-  const co = cfg.checkouts[repo] || "";
+  const co = p.slot ?? (cfg.checkouts[repo] || "");
+  if (co && !existsSync(co)) execFileSync("git", ["-C", cfg.checkouts[repo], "worktree", "add", "--quiet", "--detach", co], { timeout: 120_000, windowsHide: true });
   if (co) { // a throwaway clone: put it on the PR head
     execFileSync("git", ["-C", co, "fetch", "--quiet", "origin", `pull/${pr.number}/head`], { timeout: 180_000, windowsHide: true });
     execFileSync("git", ["-C", co, "checkout", "--quiet", "--force", "--detach", "FETCH_HEAD"], { timeout: 60_000, windowsHide: true });
@@ -338,7 +351,7 @@ function startJob(p) {
   try { commits = gh(["api", `repos/${repo}/pulls/${pr.number}/commits?per_page=100`, "--jq", '.[] | .sha[0:12] + " " + (.commit.message | split("\\n")[0])']).trim(); } catch {}
   if (commits) writeFileSync(`${inputDir}/commits.txt`, `${commits}\n`);
   writeFileSync(`${runDir}/settings.json`, JSON.stringify({ disableAllHooks: true })); // headless runs never run your hooks
-  const hdrArgs = { repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files };
+  const hdrArgs = { repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), checkoutDir: co || null, mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files };
   const baseHeader = runHeader(hdrArgs);
   let header = baseHeader;
   const fixed = readFixed("review.md");
@@ -357,7 +370,7 @@ function startJob(p) {
     writeFileSync(`${runDir}/second/prompt.md`, assemble(readFixed("second-look.md"), baseHeader + tip + sh + "\n\nAnswer with your findings only, under the two headings, or exactly: Nothing further. Do not write a VERDICT line.").text);
   }
   const secMin = cfg.caps.minutes[tri.lane] ?? cfg.codex.minutes ?? 20;
-  const job = { repo, assisted: !!tip, advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, effort: p.route ? undefined : cfg.efforts?.[tri.lane] || cfg.effort, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.models?.[tri.lane] || cfg.codex.model, effort: cfg.codex.efforts?.[tri.lane] || cfg.codex.effort, minutes: secMin } : null, second: p.second?.use ? { provider: p.second.provider, model: p.second.model, name: p.second.name, size: tri.lane, minutes: secMin } : null, backups: (p.backups ?? []).map((b) => ({ ...b, size: tri.lane, minutes: secMin })) };
+  const job = { configFile: cfg.configFile, repo, assisted: !!tip, advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, effort: p.route ? undefined : cfg.efforts?.[tri.lane] || cfg.effort, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.models?.[tri.lane] || cfg.codex.model, effort: cfg.codex.efforts?.[tri.lane] || cfg.codex.effort, minutes: secMin } : null, second: p.second?.use ? { provider: p.second.provider, model: p.second.model, name: p.second.name, size: tri.lane, minutes: secMin } : null, backups: (p.backups ?? []).map((b) => ({ ...b, size: tri.lane, minutes: secMin })) };
   writeJsonAtomic(`${runDir}/job.json`, job);
   writeJsonAtomic(`${runDir}/receipt.json`, { at: now(), pr: key, head: pr.headRefOid, lane: tri.lane, advisor: job.advisor, reasons: tri.reasons, mode: p.mode, since: p.since, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, fixedChars: prompt.fixedChars, fixedSha1: createHash("sha1").update(fixed.trimEnd()).digest("hex").slice(0, 12), headerChars: header.length, diffChars: p.diff.length, codex: p.codex.why, second: p.second?.why ?? null, map: p.map.why });
   if (p.map.use) { try { startMap({ runDir, inputDir, diffFile: `${inputDir}/diff.patch`, spendFile: P.spend, prmap: cfg.prmap }); } catch (e) { log(`${key}: could not start the PR map: ${oneLine(e.message)}`); } }
@@ -387,10 +400,14 @@ else for (const c of candidates) {
   if (slots <= 0) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "waits for a free slot"; continue; }
   if (weekUsed >= weekCap && !cfg.fallback.enabled && fallbackIds(cfg.fallback).indexOf("claude") <= 0) { state.waiting = `Claude week at ${Math.round(weekUsed)}%, the reviewer cap is ${weekCap}%: waits`; break; }
   if (state.starts.length >= cfg.caps.startsPer24h) { state.waiting = `${cfg.caps.startsPer24h} reviews started in 24 hours: waits`; break; }
-  if (cfg.checkouts[c.repo] && state.jobs.some((j) => j.repo === c.repo && j.checkout)) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "the checkout is busy with another review"; continue; }
+  const slot = cfg.checkouts[c.repo] ? checkoutSlot(c.repo) : undefined;
+  if (slot === null) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "every review checkout is busy"; continue; }
   let p;
   try { p = await prepare(c); } catch (e) { limitStop(e); log(`${prKey(c.repo, c.pr.number)}: could not prepare (${oneLine(e.message)})`); continue; }
   const row = report.find((r) => r.key === prKey(c.repo, c.pr.number));
+  if (!p.skip && slot !== undefined) p.slot = slot;
+  const by = p.route?.provider ?? "claude";
+  if (!p.skip && !p.route?.hold && state.jobs.some((j) => (j.provider ?? "claude") === by)) { row.wait = `waits: ${by === "claude" ? "Claude" : by} is already reviewing another PR`; continue; }
   if (p.skip) {
     row.why = p.skip;
     if (p.markReviewed && !PLAN) (state.prs[prKey(c.repo, c.pr.number)] ??= {}).lastHead = c.pr.headRefOid;
@@ -402,7 +419,7 @@ else for (const c of candidates) {
     break;
   }
   Object.assign(row, { lane: p.tri.lane, mode: p.mode, model: p.model, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", lines: p.tri.lines, huge: p.tri.huge, codex: p.codex.why, second: p.second?.why ?? null, map: p.map.why });
-  if (PLAN) { plans.push(row); slots--; continue; }
+  if (PLAN) { plans.push({ ...row, slot: p.slot ?? null }); state.jobs.push({ repo: c.repo, number: c.pr.number, provider: p.route?.provider ?? null, checkout: Boolean(p.slot), checkoutDir: p.slot ?? null }); slots--; continue; }
   try { startJob(p); slots--; }
   catch (e) { log(`${prKey(c.repo, c.pr.number)}: could not start (${oneLine(e.message)})`); }
 }
