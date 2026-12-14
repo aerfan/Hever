@@ -169,3 +169,17 @@ export function jobState(j, quietDeadMin = QUIET_DEAD_MIN) {
   if (tail.includes('"type":"result"') && logAgeMin > 3) return { alive: true, hung: true, why: "wrote its result but did not exit", quietMin };
   return { alive: true, quietMin };
 }
+
+export function replayCollected(g, branch, base, collected) {
+  g(["checkout", "--quiet", "-B", branch, base]);
+  const kept = [], gone = [], already = [];
+  for (const c of collected) {
+    const before = g(["rev-parse", "HEAD"]);
+    try {
+      g(["cherry-pick", "--empty=drop", "--allow-empty", c.commit]);
+      const after = g(["rev-parse", "HEAD"]);
+      if (after === before) already.push(c); else kept.push({ ...c, commit: after });
+    } catch { try { g(["cherry-pick", "--abort"]); } catch {} gone.push(c); }
+  }
+  return { kept, gone, already };
+}

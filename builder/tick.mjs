@@ -15,7 +15,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
-import { HERE, appendLog, gh, ghJson, isTrusted, jobState, killTree, loadConfig, now, paths, pidUp, readJson, slash, tailText, trustedLogins, trustsEveryone, writeJsonAtomic } from "./common.mjs";
+import { HERE, appendLog, gh, ghJson, isTrusted, jobState, killTree, loadConfig, now, paths, pidUp, readJson, replayCollected, slash, tailText, trustedLogins, trustsEveryone, writeJsonAtomic } from "./common.mjs";
 import { firstAvailable } from "../core/pr-continuity.mjs";
 import { buildLane, buildScore, sizeOfScore } from "../core/build-work-selection.mjs";
 import { routeNow } from "../core/route.mjs";
@@ -115,6 +115,15 @@ function giveBackBuild(j) {
   let best = -1;
   state.buildStarts.forEach((t, i) => { const d = Math.abs(Date.parse(t) - at); if (d < 60_000 && (best < 0 || d < Math.abs(Date.parse(state.buildStarts[best]) - at))) best = i; });
   if (best >= 0) state.buildStarts.splice(best, 1);
+}
+function rebuildCollect(g, C) {
+  const { kept, gone, already } = replayCollected(g, C.branch, "FETCH_HEAD", state.collected ?? []);
+  state.collected = kept;
+  for (const c of gone) if (c.kind === "build") delete state.issues[c.target];
+  try { g(["-C", C.repoDir, "fetch", "--quiet", cfg.checkout, `+refs/heads/${C.branch}:refs/heads/${C.branch}`]); } catch {}
+  const names = (list) => list.map((c) => `#${c.target}`).join(", ");
+  log(`your ${C.base} did not merge cleanly into ${C.branch}, so ${C.branch} was rebuilt on it: ${kept.length} fix${kept.length === 1 ? "" : "es"} kept${already.length ? `; already in ${C.base}: ${names(already)}` : ""}${gone.length ? `; no longer apply and will be redone: ${names(gone)}` : ""}`);
+  if (gone.length) alert(`collect-redo-${gone.map((c) => c.commit.slice(0, 7)).join("-")}`, `Fixes for ${names(gone)} no longer apply to your ${C.base} branch, so the builder dropped them from ${C.branch} and will redo them.`);
 }
 function undoStart(j) {
   const p = state.prs[j.target];
@@ -711,7 +720,7 @@ if (COLLECT) {
     let has = true; try { g(["rev-parse", "--verify", "--quiet", `refs/heads/${COLLECT.branch}`]); } catch { has = false; }
     if (has) {
       g(["checkout", "--quiet", COLLECT.branch]);
-      try { g(["merge", "--no-edit", "--quiet", "FETCH_HEAD"]); } catch (e) { try { g(["merge", "--abort"]); } catch {} throw new Error(`your ${COLLECT.base} does not merge cleanly into ${COLLECT.branch}`); }
+      try { g(["merge", "--no-edit", "--quiet", "FETCH_HEAD"]); } catch (e) { try { g(["merge", "--abort"]); } catch {} rebuildCollect(g, COLLECT); }
     } else g(["checkout", "--quiet", "-B", COLLECT.branch, "FETCH_HEAD"]);
     collectStart = g(["rev-parse", "HEAD"]);
   } catch (e) {

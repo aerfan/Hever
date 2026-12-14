@@ -108,6 +108,19 @@ check("12 a bad value or an unknown key is refused", run(BRAIN, ["set", "rule.bu
   writeFileSync(join(mine, "local.txt"), "mine\n");
   const add = run(BRAIN, ["collect-add"], env2);
   check("12c1 Add to my branch merges the collected fixes into the base, pushes nothing, and keeps uncommitted files", add.code === 0 && existsSync(join(mine, "b.md")) && readFileSync(join(mine, "local.txt"), "utf8") === "mine\n" && git(mine, "rev-parse", "--abbrev-ref", "HEAD") === "design", add);
+  {
+    const { replayCollected } = await import("./common.mjs");
+    const r = join(root, "replay"); mkdirSync(r); git(r, "init", "-q", "-b", "design"); git(r, "config", "user.email", "t@t"); git(r, "config", "user.name", "t");
+    writeFileSync(join(r, "a.md"), "top\nmid\nend\n"); writeFileSync(join(r, "c.md"), "c\n"); git(r, "add", "."); git(r, "commit", "-qm", "base");
+    git(r, "checkout", "-qb", "hever/fixes");
+    writeFileSync(join(r, "a.md"), "TOP fix\nmid\nend\n"); git(r, "commit", "-qam", "clash"); const clash = git(r, "rev-parse", "HEAD");
+    writeFileSync(join(r, "b.md"), "new\n"); git(r, "add", "."); git(r, "commit", "-qm", "clean"); const clean = git(r, "rev-parse", "HEAD");
+    writeFileSync(join(r, "c.md"), "c2\n"); git(r, "commit", "-qam", "same"); const same = git(r, "rev-parse", "HEAD");
+    git(r, "checkout", "-q", "design"); writeFileSync(join(r, "a.md"), "TOP other\nmid\nend\n"); writeFileSync(join(r, "c.md"), "c2\n"); git(r, "commit", "-qam", "design moved");
+    const g = (a) => git(r, ...a);
+    const out = replayCollected(g, "hever/fixes", "design", [{ kind: "build", target: 1, commit: clash }, { kind: "build", target: 2, commit: clean }, { kind: "build", target: 3, commit: same }]);
+    check("12c3 when design moves, the fixes branch is rebuilt on it: a clean fix is kept, a fix already in design is dropped, a clashing fix is dropped to be redone", out.kept.map((c) => c.target).join() === "2" && out.already.map((c) => c.target).join() === "3" && out.gone.map((c) => c.target).join() === "1" && existsSync(join(r, "b.md")) && git(r, "status", "--porcelain") === "" && git(r, "rev-parse", "--abbrev-ref", "HEAD") === "hever/fixes", { out, status: git(r, "status", "--porcelain") });
+  }
   git(mine, "checkout", "-qb", "other");
   const off = run(BRAIN, ["collect-add"], env2);
   check("12c2 it refuses when your folder is on another branch", off.code === 1 && /not design/.test(off.out), off);
