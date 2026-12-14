@@ -169,7 +169,7 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, ru
   const tryEvent = (event, state) => {
     let r = null;
     try { r = send(event); }
-    catch (e) { if (!/own pull request/i.test(String(e?.message ?? e))) throw e; }
+    catch (e) { if (!/own pull request|Unprocessable Entity|HTTP 422/i.test(`${e?.message ?? e} ${e?.stderr ?? ""}`)) throw e; }
     if (r && (!r.id || r.commit_id !== head || r.state !== state)) throw new Error("Review delivery is unconfirmed");
     return r;
   };

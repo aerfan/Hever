@@ -4,6 +4,7 @@ import { logFile, noteRequests } from "./openroutermeter.mjs";
 const [cmd, ...args] = process.argv.slice(2);
 if (!cmd) { console.error("usage: opencode-run.mjs <opencode> run ..."); process.exit(2); }
 const child = spawn(cmd, [...args, "--format", "json"], { stdio: ["ignore", "pipe", "pipe"] });
+const beat = setInterval(() => process.stderr.write(JSON.stringify({ type: "heartbeat", at: new Date().toISOString() }) + "\n"), 60_000);
 for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, () => { child.kill(sig); });
 const texts = [], errors = [];
 let steps = 0, limited = null;
@@ -24,6 +25,7 @@ const take = (line) => {
 child.stdout.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 1); } });
 child.stderr.on("data", (d) => { process.stderr.write(d); if (/free-models-per-day/.test(String(d))) { const r = /X-RateLimit-Reset\\?":\\?"?(\d{13})/.exec(String(d)); limited = r ? Number(r[1]) : Date.now() + 3600_000; } });
 child.on("close", (code) => {
+  clearInterval(beat);
   take(buf);
   if (model.startsWith("openrouter/")) noteRequests({ file: logFile(process.env.PITWALL_DATA), steps: Math.max(steps, limited ? 0 : 1), model, limited });
   const last = texts.at(-1)?.msg, answer = texts.filter((t) => t.msg === last).map((t) => t.text).join("\n").trim();

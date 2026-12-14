@@ -231,6 +231,14 @@ for (const [label, extra] of [["as a comment", {}], ["as a change request", { re
 calls.length = 0;
 r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approvedGh, verdict: "LOOKS_GOOD", run: "run-d" });
 check("48o a clean new review leaves the earlier approval alone", r.posted && !calls.some((a) => a.some((x) => /dismissals/.test(x))), calls);
+const own422 = (args) => {
+  if (args.includes("--slurp")) return "[]";
+  if (args.includes("event=REQUEST_CHANGES")) { const e = new Error("Command failed: gh api repos/o/r/pulls/7/reviews -f event=REQUEST_CHANGES"); e.stderr = "gh: Unprocessable Entity (HTTP 422)"; throw e; }
+  return approveGh()(args);
+};
+calls.length = 0;
+r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: own422, verdict: "BLOCKERS", run: "run-e" });
+check("48p a change request GitHub refuses with 422 (your own PR) falls back to a comment", r.posted && !r.requested && calls.some((a) => a.includes("event=COMMENT")), { r, calls });
 mkdirSync(join(dir, "c"), { recursive: true });
 writeFileSync(join(dir, "c", "r.json"), JSON.stringify({ post: "true", repos: ["o/r", "bad repo"], trustedAuthors: [" Alice "] }));
 const loaded = loadConfig(join(dir, "c", "r.json"));
