@@ -53,7 +53,7 @@ export function loadConfig() {
   }
   const base = dirname(file);
   c.dataDir = home(c.dataDir, base) || slash(join(HERE, "data"));
-  c.runsDir = home(c.runsDir, base) || `${c.dataDir}/runs`;
+  c.runsDir = home(c.runsDir, base) || (inClaudeDir(c.dataDir) ? slash(join(homedir(), ".hever", "builder-runs")) : `${c.dataDir}/runs`);
   c.lessonsDir = home(c.lessonsDir, base) || `${c.dataDir}/lessons`;
   c.rulesFile = home(c.rulesFile, base);
   const saved = readJson(join(c.dataDir, "settings.json"), {});
@@ -72,6 +72,7 @@ export function loadConfig() {
 
 // Whose words the builder may act on: the owner (assignee) and trustedAuthors. Anyone else's issue or comment is only data.
 export const trustedLogins = (c) => [...new Set([String(c.assignee).toLowerCase(), ...c.trustedAuthors])].filter(Boolean);
+export const inClaudeDir = (p) => { const r = resolve(String(p ?? "")), c = resolve(homedir(), ".claude"); return r === c || r.startsWith(c + (process.platform === "win32" ? "\\" : "/")); };
 export const trustsEveryone = (c) => c.trustedAuthors.includes("*");
 export const isTrusted = (c, login) => !!login && ((trustsEveryone(c) && !new RegExp(c.botPattern, "i").test(login)) || trustedLogins(c).includes(String(login).toLowerCase()));
 

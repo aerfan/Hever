@@ -698,6 +698,7 @@ let header = [
   CHECK_BY ? `Push: do not push and do not open or edit a PR; git refuses your push in this job. Commit on your branch only and write result.json with outcome \`committed\` and the branch. ${CHECK_BY.accountLabel ?? CHECK_BY.provider} ${CHECK_BY.model} checks your work and pushes it.` : "",
   job.kind === "held" ? `Merge method: --${cfg.merge.method}. Reviewers whose change request stands: ${(job.reviewers ?? []).join(", ")}.${job.track ? " The owner chose Merge and track: do not judge, take the small path." : ""}` : "",
   job.red?.length ? `Red checks: ${job.red.join("; ")}.` : "",
+  job.kind === "build" && control.guide?.[job.target]?.text ? `\n## The owner's guidance for this issue\n\nThe owner (${cfg.assignee}) wrote this for issue ${job.target} on the panel. Follow it; it outranks your own reading of the issue:\n\n${control.guide[job.target].text}\n` : "",
   "",
 ].join("\n");
 const rulesText = cfg.rulesFile && existsSync(cfg.rulesFile) ? `\n\n## Your own rules (from the owner's rules file)\n\n${read(cfg.rulesFile)}\n` : "";

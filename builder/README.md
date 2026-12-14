@@ -75,6 +75,7 @@ Pause, resume and stop on the panel write `control.json` in the data folder, and
 | `model` | Passed to the default Claude runner when routing is off. |
 | `claudeCommand`, `claudeArgs`, `allowedTools` | How `claude` is started. |
 | `dataDir` | Where `state.json`, `builder.log`, `control.json` and `runs/` live. Default: `builder/data`. |
+| `runsDir` | Where each job's run folder goes. Default: `dataDir/runs`, except when `dataDir` is inside `~/.claude`: then `~/.hever/builder-runs`, because Claude Code refuses to write files inside `~/.claude`, and a job writes its `result.json` and comment drafts into its run folder. |
 | paths in general | `~` is your home folder. A relative path (`dataDir`, `checkout`, `rulesFile`, `lessonsDir`, `runsDir`) is relative to the folder of the config file, not to where the scheduler starts the tick. |
 | `blockedLabels` | Issues with one of these labels are skipped (default `blocked`). |
 | `botPattern` | Logins matching this regex don't count as people (default `[bot]` accounts). |

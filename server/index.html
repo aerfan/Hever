@@ -1703,7 +1703,7 @@ function overview(x) {
   const ext = (u, label, cls = "btn") => { const w = safeUrl(u); return !w ? "" : pcOnly(w) ? `<span class="small dim">${esc(label)} (PC only)</span>` : `<a class="${cls}" href="${esc(w)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`; };
   const btn = (a) => a.verb ? (!a.copy && Date.now() - (sent.get(`${a.verb}:${(a.args ?? []).join(",")}`) ?? 0) < 180_000
       ? `<button disabled title="Sent. The card updates when the next state arrives.">Sent ✓</button>`
-      : `<button class="${a.primary || a.verb === "fix" || a.verb === "build" ? "primary" : ""}" data-do="${esc(a.verb)}:${esc((a.args ?? []).join(","))}"${a.copy ? ' data-copyout="1"' : ""}${a.confirm ? ` data-confirm="${esc(a.confirm)}"` : ""}>${esc(a.label)}</button>`)
+      : `<button class="${a.primary || a.verb === "fix" || a.verb === "build" ? "primary" : ""}" data-do="${esc(a.verb)}:${esc((a.args ?? []).join(","))}"${a.input ? ` data-input="${esc(JSON.stringify(a.input))}"` : ""}${a.copy ? ' data-copyout="1"' : ""}${a.confirm ? ` data-confirm="${esc(a.confirm)}"` : ""}>${esc(a.label)}</button>`)
     : a.go ? `<button data-go="${esc(a.go)}" data-gof="${esc(a.filter ?? "")}">${esc(a.label)}</button>`
     : a.log ? `<button data-log="${esc(a.log)}">${esc(a.label)}</button>`
     : a.url ? ext(a.url, a.label) : "";
@@ -1999,7 +1999,7 @@ function builder(x) {
   $("bldNextH").textContent = S.buildQueue ? "Issues on hold" : "Next in line";
   if (S.buildQueue) $("bldQNote").textContent = "";
   $("bldNext").closest(".card").hidden = !!S.buildQueue && !(d.skipped ?? []).length;
-  V("bldNext").html = q.slice(0, 8).map((j, i) => `<div class="item"><span class="pill ${j.kind === "build" ? "mute" : "info"}">${i + 1}. ${esc(j.kind)}</span><div><div class="title2" title="${esc(j.title ?? "")}">${j.kind === "build" ? isL(j.target) : prL(j.target)} ${esc(j.title ?? "")}</div><div class="sub">${first.includes(j.target) ? "you asked for it first · " : ""}${esc(j.why ?? "")}</div></div><span>${j.kind === "build" ? doNextBtn("build", { n: j.target }) : ""}</span></div>`).join("")
+  V("bldNext").html = q.slice(0, 8).map((j, i) => `<div class="item"><span class="pill ${j.kind === "build" ? "mute" : "info"}">${i + 1}. ${esc(j.kind)}</span><div><div class="title2" title="${esc(j.title ?? "")}">${j.kind === "build" ? isL(j.target) : prL(j.target)} ${esc(j.title ?? "")}</div><div class="sub">${first.includes(j.target) ? "you asked for it first · " : ""}${esc(j.why ?? "")}</div></div><span class="row" style="gap:6px;flex-wrap:nowrap">${j.kind === "build" ? guideBtn(j.target) + doNextBtn("build", { n: j.target }) : ""}</span></div>`).join("")
     + (q.length > 8 ? `<div class="small dim" style="padding-top:8px">and ${plural(q.length - 8, "more issue")} after these</div>` : "")
     || `<div class="empty">Nothing waiting</div>`;
   skips(d.skipped ?? []);
@@ -3076,6 +3076,17 @@ function doNextBtn(kind, p) {
 }
 // Build queue (2026-12-09): Up next and Next in line as one list, numbered in the order the builder takes the work.
 // Your picks carry up, down and remove; its own picks carry Do next. `when` says when it starts, `what` the reason.
+function guideBtn(n) {
+  const g = S.builder?.guides?.[n];
+  return `<button class="small ghost" data-guide="${esc(String(n))}"${g ? ` data-tip="${esc("Your guidance: " + g.text)}"` : ""}>${g ? '<i class="ph ph-check" aria-hidden="true"></i> Guided' : "Guide"}</button>`;
+}
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-guide]"); if (!b) return;
+  const n = b.dataset.guide, g = S.builder?.guides?.[n];
+  const text = await ask({ title: `Guide issue #${n}`, body: "The builder adds this to the issue's job as your own instructions. It stays in Hever and is not posted on GitHub." + (g ? " Clear the box and save to remove it." : ""), yes: "Save", comment: { label: "Your instructions for this issue", value: g?.text ?? "", allowEmpty: !!g } });
+  if (text == null) return;
+  act(text ? "tell" : "untell", text ? [n, text] : [n]);
+});
 function buildQueueView() {
   const box = $("bldUp"), Q = (S.buildQueue ?? []).filter(j => !isPrWork(j));
   $("bldUpH").textContent = "Build queue";
@@ -3380,7 +3391,7 @@ function ask({ title, body = "", yes, no = "Cancel", danger = false, list = null
     if (comment) { $("cfmLabel").textContent = comment.label; $("cfmBody").value = comment.value; }
     $("cfmYes").textContent = yes; $("cfmYes").className = danger ? "stop" : "primary"; $("cfmNo").textContent = no;
     $("cfmYes").onclick = () => {
-      if (comment) { const t = $("cfmBody").value.replace(/\s+/g, " ").trim(); if (!t) { $("cfmErr").textContent = "Write a short comment first."; $("cfmBody").focus(); return; } out = t; } else out = true;
+      if (comment) { const t = $("cfmBody").value.replace(/\s+/g, " ").trim(); if (!t && !comment.allowEmpty) { $("cfmErr").textContent = "Write a short comment first."; $("cfmBody").focus(); return; } out = t; } else out = true;
       d.close();
     };
     $("cfmNo").onclick = () => d.close();
@@ -3556,6 +3567,13 @@ document.addEventListener("click", async (ev) => {
       danger: true, yes: live ? "Stop review" : "Skip this version", no: "Cancel",
       body: live ? "This ends the review and discards work in progress." : "Hever will skip this version. A new push can trigger another review." }))) return;
     if (notLive() || !current() || version(current()) !== before) return toast("The review changed or disconnected. Check its status and try again.", "bad");
+  }
+  if (t.dataset.input) {
+    let inp = {}; try { inp = JSON.parse(t.dataset.input); } catch {}
+    const text = await ask({ title: String(inp.title ?? t.textContent.trim()), body: String(inp.body ?? ""), yes: String(inp.yes ?? "Send"), comment: { label: String(inp.label ?? "Your text"), value: String(inp.value ?? "") } });
+    if (text == null) return;
+    if (inp.number && !/^\d{1,6}$/.test(text)) return toast("Enter an issue number, digits only.", "bad");
+    return act(verb, [...(part ? part.split(",") : []), text]);
   }
   // A card button may carry its own question (a hand-off to a model that may change files, for one): ask it first.
   if (t.dataset.confirm && !(await ask({ title: `${t.textContent.trim()}?`, yes: "Go ahead", no: "Not now", body: t.dataset.confirm }))) return;

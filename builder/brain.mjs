@@ -19,7 +19,7 @@ import { routingState } from '../core/route.mjs';
 import { setRoleSetting, resetRoleSettings } from '../core/provider-settings.mjs';
 import { ciRows, commandText } from "../core/citrigger.mjs";
 import { limitCard } from "../core/ghlimit.mjs";
-import { appendLog, killTree, loadConfig, loadState, now, paths, pidUp, readJson, tailText, writeJsonAtomic } from "./common.mjs";
+import { appendLog, gh, killTree, loadConfig, loadState, now, paths, pidUp, readJson, tailText, writeJsonAtomic } from "./common.mjs";
 
 const cfg = loadConfig();
 function builderRouting(usage) {
@@ -131,6 +131,30 @@ if (verb && verb !== "--json") {
     saveControl({ ...control, buildFirst: [...new Set([n, ...(control.buildFirst ?? []).map(Number)])] });
     appendLog(cfg, `panel: build ${n} next`);
     say(true, `Issue ${n} goes first on the next tick.`);
+  }
+  if (verb === "approve" || verb === "reply") {
+    const n = Number(arg);
+    if (!Number.isInteger(n) || n <= 0) say(false, `${verb} needs an issue number`);
+    const text = verb === "approve" ? "approved" : REST.slice(2).join(" ").replace(/\s+/g, " ").trim();
+    if (!text) say(false, "reply needs some text");
+    if (text.length > 1500) say(false, `the reply is ${text.length} characters; the limit is 1500`);
+    try { gh(["issue", "comment", String(n), "-R", cfg.repo, "--body", text]); }
+    catch (e) { say(false, `Could not post on issue ${n}: ${String(e.message).split("\n")[0].slice(0, 200)}`); }
+    saveControl({ ...control, buildFirst: [...new Set([n, ...(control.buildFirst ?? []).map(Number)])] });
+    appendLog(cfg, `panel: ${verb === "approve" ? "approved" : "replied on"} issue ${n}`);
+    say(true, verb === "approve" ? `Posted "approved" on issue ${n}. The builder picks it up first on its next check.` : `Your reply is on issue ${n}. The builder picks it up first on its next check.`);
+  }
+  if (verb === "tell" || verb === "untell") {
+    const n = Number(arg);
+    if (!Number.isInteger(n) || n <= 0) say(false, `${verb} needs an issue number`);
+    const text = REST.slice(2).join(" ").replace(/\s+/g, " ").trim();
+    if (verb === "tell" && !text) say(false, "tell needs some text");
+    if (text.length > 1500) say(false, `the guidance is ${text.length} characters; the limit is 1500`);
+    const guide = { ...(control.guide ?? {}) };
+    if (verb === "tell") guide[n] = { text, at: now() }; else delete guide[n];
+    saveControl({ ...control, guide });
+    appendLog(cfg, `panel: ${verb === "tell" ? "guidance saved for" : "guidance removed from"} issue ${n}`);
+    say(true, verb === "tell" ? `Saved. Issue ${n}'s next job gets your guidance.` : `Guidance for issue ${n} removed.`);
   }
   if (verb === "note") {
     const text = REST.slice(1).join(" ").split("").map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? " " : c)).join("").replace(/\s+/g, " ").trim();
@@ -274,11 +298,29 @@ const checkedMin = min(state.checkedAt);
 const configProblem = !cfg.repo || !cfg.assignee;
 if (configProblem) needsYou.unshift({ severity: "high", owner: "you", text: `Set "repo" and "assignee" in ${cfg.configFile}.`, status: "The builder has nothing to watch yet." });
 { const card = limitCard(); if (card) needsYou.push(card); }
+const replyAction = (n) => ({ label: "Reply", verb: "reply", args: [String(n)], input: { title: `Reply on issue #${n}`, label: "Your answer. It is posted on the issue as you, and the builder reads it on its next try.", yes: "Post reply" } });
+const approveAction = (n) => ({ label: "Approve", verb: "approve", args: [String(n)], primary: true, confirm: `Posts "approved" on issue ${n} as you. The builder then follows the plan it posted there.` });
+const asking = Object.entries(state.issues ?? {}).filter(([n, r]) => r?.status === "answered" && String(n) !== busyIssue);
+for (const [n, r] of asking) {
+  const title = rowOf.get(Number(n))?.title;
+  needsYou.push({ severity: "medium", owner: "you", text: `Issue ${n} waits for your answer${title ? `: ${title}` : ""}`, since: r.at,
+    status: `${String(r.note ?? "The builder posted a question or a plan on the issue.").slice(0, 300)} Approve its plan, or reply with what to do.`,
+    actions: [approveAction(n), replyAction(n), { label: "Open issue", url: issueUrl(n) }] });
+}
+const askingSet = new Set(asking.map(([n]) => String(n)));
+for (let i = needsYou.length - 1; i >= 0; i--) {
+  const c = needsYou[i], open = (c.actions ?? []).find((a) => a.label === "Open issue" && /\/issues\/(\d+)$/.test(a.url ?? ""));
+  if (!open || c.text?.startsWith(`Issue ${/(\d+)$/.exec(open.url)[1]} waits for your answer`)) continue;
+  const n = /(\d+)$/.exec(open.url)[1];
+  if (askingSet.has(n)) needsYou.splice(i, 1);
+  else c.actions = [replyAction(n), ...c.actions];
+}
 if (state.skippedByTitle?.length) {
   const list = state.skippedByTitle, nums = list.map((x) => `#${x.n}`);
   needsYou.push({ severity: "low", owner: "you", text: `${list.length} assigned issue${list.length === 1 ? " is" : "s are"} skipped as pen file work: ${nums.slice(0, 12).join(", ")}${list.length > 12 ? ` and ${list.length - 12} more` : ""}`,
-    status: "The builder does not start these. Do them yourself, or enter one under Build an issue to let the builder try it anyway.", since: state.checkedAt ?? new Date().toISOString(),
-    actions: list.slice(0, 3).map((x) => ({ label: `Open #${x.n}`, url: issueUrl(x.n) })) });
+    status: "The builder does not start these. Do them yourself, or let the builder try one anyway: it does the parts it can and lists the pen file work for you in the PR.", since: state.checkedAt ?? new Date().toISOString(),
+    actions: [{ label: "Try one anyway", verb: "build", args: [], input: { title: "Let the builder try a pen issue", label: `Issue number, for example ${list[0].n}`, yes: "Put it first", number: true } },
+      ...list.slice(0, 2).map((x) => ({ label: `Open #${x.n}`, url: issueUrl(x.n) }))] });
 }
 
 // What the running job was given (receipt.json, written by tick.mjs) and how many steering notes it has.
@@ -307,7 +349,7 @@ const accounts = meterAccounts();
 const out = {
   ...(cfg.router ? { providerRouting: builderRouting({ ...readCache(), providerPauses: state.providerPauses }) } : {}),
   control: { builder: { state: ctl, since: control.since ?? null } },
-  builder: { state: ctl, eligible, checkedMin, buildFirst: (control.buildFirst ?? []).map(Number), pausedUntil: state.pausedUntil && Date.parse(state.pausedUntil) > Date.now() ? state.pausedUntil : null, waiting: state.waiting ?? null },
+  builder: { state: ctl, eligible, checkedMin, buildFirst: (control.buildFirst ?? []).map(Number), guides: control.guide ?? {}, pausedUntil: state.pausedUntil && Date.parse(state.pausedUntil) > Date.now() ? state.pausedUntil : null, waiting: state.waiting ?? null },
   builderDetail: {
     job: running ? { kind: running.kind, target: running.target, title: running.title, builder: running.builder ?? "claude", provider: running.provider ?? running.account ?? null, model: running.model ?? null, account: running.account ?? null, tool: running.tool ?? null, step: step(running), elapsed: min(running.startedAt), quietMin: Math.round(min(heartbeat?.at ?? running.startedAt) ?? 0), runDir: running.runDir, ...extras(running.runDir) } : null,
     openPrs,

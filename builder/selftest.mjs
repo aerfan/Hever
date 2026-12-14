@@ -72,6 +72,29 @@ s = run(BRAIN, ["set", "rule.builder.caps.quietDeadMinutes", "25"], bEnv);
 const out2 = JSON.parse(run(BRAIN, ["--json"], bEnv).out);
 check("11 the saved values show again and the other cap is kept", out2.rules.values["builder.caps.jobMinutes.build"] === 30 && out2.rules.values["builder.caps.quietDeadMinutes"] === 25 && out2.rules.values["builder.caps.jobMinutes.fix"] === 45, out2.rules.values);
 check("12 a bad value or an unknown key is refused", run(BRAIN, ["set", "rule.builder.caps.startsPer24h", "0"], bEnv).code === 1 && run(BRAIN, ["set", "rule.builder.model", "opus"], bEnv).code === 1 && run(BRAIN, ["set", "rule.builder.caps.startsPer24h", "abc"], bEnv).code === 1);
+{
+  const g1 = run(BRAIN, ["tell", "41", "Only change the wording, keep the table."], bEnv);
+  const gOut = JSON.parse(run(BRAIN, ["--json"], bEnv).out).builder?.guides?.["41"];
+  const g2 = run(BRAIN, ["untell", "41"], bEnv);
+  const gGone = JSON.parse(run(BRAIN, ["--json"], bEnv).out).builder?.guides?.["41"];
+  check("12r1 guidance is saved per issue, shown to the panel, and removed again", g1.code === 0 && gOut?.text === "Only change the wording, keep the table." && g2.code === 0 && gGone === undefined, { g1, gOut, g2 });
+  gh.clearCalls(); gh.setReply({ reply: { "issue comment": "https://github.com/o/r/issues/42#issuecomment-1" } });
+  const rp = run(BRAIN, ["reply", "42", "Use option 2 and skip the table."], { ...env({ BUILDER_CONFIG: cfgFile }), PITWALL_DATA: join(root, "pitwall-brain") });
+  const ap = run(BRAIN, ["approve", "43"], { ...env({ BUILDER_CONFIG: cfgFile }), PITWALL_DATA: join(root, "pitwall-brain") });
+  const ctlNow = JSON.parse(readFileSync(join(data, "control.json"), "utf8"));
+  check("12r2 reply and approve post on the issue as you and put it first", rp.code === 0 && ap.code === 0 && gh.calls().some((c) => c.includes("issue comment 42") && c.includes("Use option 2")) && gh.calls().some((c) => c.includes("issue comment 43") && c.includes("approved")) && [42, 43].every((n) => ctlNow.buildFirst.includes(n)), { rp, ap, calls: gh.calls() });
+  const stFile = join(data, "state.json"), keep = readFileSync(stFile, "utf8"), stNow = JSON.parse(keep);
+  writeFileSync(stFile, JSON.stringify({ ...stNow, issues: { ...(stNow.issues ?? {}), 44: { status: "answered", at: new Date().toISOString(), note: "Posted a plan for approval." } } }));
+  const card = (JSON.parse(run(BRAIN, ["--json"], bEnv).out).needsYou ?? []).find((c) => /^Issue 44 waits/.test(c.text));
+  writeFileSync(stFile, keep);
+  check("12r3 an issue that asks you gets a card with Approve, Reply and Open issue", card && card.actions.map((a) => a.label).join() === "Approve,Reply,Open issue" && card.actions[1].input?.title && card.actions[0].confirm, card);
+  writeFileSync(join(data, "control.json"), JSON.stringify({ ...ctlNow, buildFirst: [] }));
+}
+{
+  const { inClaudeDir } = await import("./common.mjs");
+  const { homedir } = await import("node:os");
+  check("12r4 a data folder inside ~/.claude sends run folders elsewhere", inClaudeDir(join(homedir(), ".claude", "control-panel")) && !inClaudeDir(join(homedir(), ".claude-other")) && !inClaudeDir(root));
+}
 // 12b: the CI trigger settings (choice and text): saved under ci.trigger, bad values refused, off by default.
 const ciVals = () => JSON.parse(run(BRAIN, ["--json"], bEnv).out).rules.values;
 const ciDefault = ciVals()["builder.ci.trigger.method"];

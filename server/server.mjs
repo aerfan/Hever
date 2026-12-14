@@ -306,8 +306,13 @@ function argsFor(verb, args) {
   // re-checks each issue on GitHub and refuses what does not fit (closed, not assigned, a bot report).
   // Up next order (2026-12-07): reorder or drop the queued builds or reviews; the brain refuses numbers not queued.
   if (verb === "order") return a.length === 2 && ["build", "review"].includes(a[0]) && /^(none|\d{1,6}(,\d{1,6}){0,49})$/.test(a[1]) ? a : null;
-  if (["okay", "hide", "unhide"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
-  if (["tell", "close"].includes(verb)) {
+  if (["okay", "hide", "unhide", "approve", "untell"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
+  if (verb === "reply" || verb === "tell") {
+    if (a.length !== 2 || !/^\d{1,6}$/.test(a[0])) return null;
+    const t = a[1].split("").map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? " " : c)).join("").replace(/\s+/g, " ").trim();
+    return t && t.length <= 1500 && !t.startsWith("-") ? [a[0], t] : null;
+  }
+  if (verb === "close") {
     if (a.length !== 2 || !/^\d{1,6}$/.test(a[0])) return null;
     const t = a[1].split("").map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? " " : c)).join("").replace(/\s+/g, " ").trim();
     return t && t.length <= 500 && !t.startsWith("-") ? [a[0], t] : null; // a leading "-" would read as an option
