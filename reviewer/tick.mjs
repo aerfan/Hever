@@ -262,6 +262,8 @@ function backfillEfficiency(limit = 60) {
   return n;
 }
 
+function atOnce(id) { return Math.max(1, Math.floor(Number(cfg.fallback?.caps?.[id]?.atOnce ?? 1)) || 1); }
+function hasRoom(id) { return state.jobs.filter((j) => (j.provider ?? "claude") === id).length < atOnce(id); }
 function checkoutSlot(repo) {
   const base = cfg.checkouts[repo], used = new Set(state.jobs.filter((j) => j.repo === repo && j.checkout).map((j) => j.checkoutDir ?? base));
   for (let i = 0; i < Math.max(1, cfg.maxParallel); i++) { const dir = i ? `${base}-${i + 1}` : base; if (!used.has(dir)) return dir; }
@@ -304,7 +306,7 @@ async function prepare({ repo, pr, st }) {
   if (t.huge && mode === "delta") risky = riskyFiles(deltaFiles.filter((f) => !matcher(cfg.triage.ignorePaths)(f.path)), cfg.triage);
   let useDiff = shrinkLongLines(t.huge ? filterDiff(diff, risky) : diff);
   if (useDiff.length > MAX_DIFF_CHARS) useDiff = `${useDiff.slice(0, MAX_DIFF_CHARS)}\n\n[the diff was cut here at ${MAX_DIFF_CHARS} characters]\n`;
-  const busy = new Set(state.jobs.map((j) => j.provider ?? "claude"));
+  const busy = new Set(state.jobs.map((j) => j.provider ?? "claude").filter((id) => !hasRoom(id)));
   const fb = !cfg.router ? orderDecision({ cfg, lane: t.lane, claudeFull: claudeFull || busy.has("claude"), claudeWeekPct: busy.has("claude") ? 100 : weekUsed, claudeFivePct: busy.has("claude") ? 100 : fiveUsed, options: fallbackOptions().filter((o) => !busy.has(o.id)) }) : null;
   const route = fb ? (fb.use ? fb.route : { hold: true, why: fb.why, waitUntil: null }) : cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
   const model = route?.model || modelFor(cfg, t.lane);
@@ -407,7 +409,7 @@ else for (const c of candidates) {
   const row = report.find((r) => r.key === prKey(c.repo, c.pr.number));
   if (!p.skip && slot !== undefined) p.slot = slot;
   const by = p.route?.provider ?? "claude";
-  if (!p.skip && !p.route?.hold && state.jobs.some((j) => (j.provider ?? "claude") === by)) { row.wait = `waits: ${by === "claude" ? "Claude" : by} is already reviewing another PR`; continue; }
+  if (!p.skip && !p.route?.hold && !hasRoom(by)) { row.wait = `waits: ${by === "claude" ? "Claude" : by} is already reviewing ${atOnce(by) > 1 ? `${atOnce(by)} PRs` : "another PR"}`; continue; }
   if (p.skip) {
     row.why = p.skip;
     if (p.markReviewed && !PLAN) (state.prs[prKey(c.repo, c.pr.number)] ??= {}).lastHead = c.pr.headRefOid;
