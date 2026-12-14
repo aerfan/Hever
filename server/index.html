@@ -1103,8 +1103,8 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 .plogo[data-p=claude]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/claude-color.svg")}
 .plogo[data-p=codex]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/codex-color.svg")}
 .plogo[data-p=agy]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/antigravity-color.svg")}
-.plogo[data-p=nv]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/nvidia-color.svg")}
-.plogo[data-p=zai]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/zhipu-color.svg")}
+.plogo[data-p=nv],.plogo[data-p=nvidia]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/nvidia-color.svg")}
+.plogo[data-p=zai],.plogo[data-p=zhipu]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/zhipu-color.svg")}
 .plogo[data-p=or]{background:var(--c-or);-webkit-mask:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/openrouter.svg") center/contain no-repeat;mask:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/openrouter.svg") center/contain no-repeat}
 .acct>.row .plogo{width:20px;height:20px;margin-right:2px}
 .ptitle{display:inline-flex;align-items:center;gap:7px}
@@ -2887,7 +2887,7 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.wf; if (k) { WF[k] = ev.target.value; ev.target.blur(); workDone(S.extra ?? {}); } });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelectorAll("details.wmore[open],details.qmenu[open]").forEach((d) => { d.open = false; }); });
-const PLOGO = { claude: "claude", codex: "openai", agy: "googlegemini", or: "openrouter", nv: "nvidia", zai: "zhipu" };
+const PLOGO = { claude: "claude", codex: "openai", agy: "googlegemini", or: "openrouter", nv: "nvidia", zai: "zhipu", nvidia: "nvidia" };
 const provOf = (t) => { t = String(t ?? "").toLowerCase(); return /claude|anthropic|sonnet|opus|haiku|fable/.test(t) ? "claude" : /codex|openai|gpt/.test(t) ? "codex" : /antigravity|gemini|agy|hydrogen/.test(t) ? "agy" : /openrouter|opencode|nemotron|muse/.test(t) ? "or" : /^nvidia|kimi|minimax/.test(t) ? "nv" : /^zai|glm|zhipu|z\.ai/.test(t) ? "zai" : ""; };
 const plogo = (id) => PLOGO[id] ? `<span class="plogo" data-p="${id}" aria-hidden="true"></span>` : "";
 // The tab title carries how many things need you: "(2) Hever".
