@@ -301,8 +301,11 @@ const shortName = (id) => (NAMES[id] ?? id ?? "").replace(/ \(free\)$/, "");
 function stagesOf(j) {
   const dir = j.runDir;
   const job = dir ? readJson(`${dir}/job.json`, null) : null, hb = dir ? readJson(`${dir}/heartbeat.json`, null) : null, done = j.done;
-  const two = job?.codex ? { provider: "codex", name: "Codex", model: job.codex.model ?? null, capMin: job.codex.minutes ?? null, log: `${dir}/codex.log`, reason: done?.codex?.reason }
+  let two = job?.codex ? { provider: "codex", name: "Codex", model: job.codex.model ?? null, capMin: job.codex.minutes ?? null, log: `${dir}/codex.log`, reason: done?.codex?.reason }
     : job?.second ? { provider: job.second.provider, name: j.secondName ?? shortName(job.second.provider), model: job.second.model ?? null, capMin: job.second.minutes ?? null, log: `${dir}/second.log`, reason: done?.second?.reason } : null;
+  const sw = done?.second?.provider ? { provider: done.second.provider, name: done.second.name, model: done.second.model, log: done.second.log, reason: done.second.reason } : hb?.secondProvider ? { provider: hb.secondProvider, name: hb.secondName, model: hb.secondModel, log: hb.secondLog } : null;
+  if (two && sw && sw.provider !== two.provider) Object.assign(two, { provider: sw.provider, name: shortName(sw.provider) || sw.name, model: sw.model ?? two.model, log: `${dir}/${sw.log ?? "second.log"}`, reason: sw.reason ?? two.reason });
+  if (!two && sw) Object.assign((two = {}), { provider: sw.provider, name: shortName(sw.provider) || sw.name, model: sw.model, capMin: job?.backups?.[0]?.minutes ?? null, log: `${dir}/${sw.log ?? "second.log"}`, reason: sw.reason });
   const guess = two ? fileAt(two.log, true) : null;
   const secondAt = done?.secondAt ?? hb?.secondAt ?? guess;
   const firstEnd = done?.firstEnd ?? hb?.firstEnd ?? secondAt ?? (done ? done.endedAt ?? null : null);
@@ -342,7 +345,7 @@ const values = Object.fromEntries(CATALOG.map((r) => { if (r.routeCap) return [r
 
 const { codexStatus, agyStatus } = writeMeters();
 const orStatus = modelsOf("opencode").length ? (() => { const st = readOpenRouterCached({ command: opencodeCommand, dataDir: dataDir(), file: join(cfg.dataDir, "openrouter-usage.json") }); if (!st) return null; const since = Date.now() - 864e5; return { ...st, reviewsToday: history.filter((h) => h.provider === "opencode" && Date.parse(h.at) > since).length, reviewCap: Number(cfg.fallback?.caps?.opencode?.dayReviews ?? 10), order: fallbackIds(cfg.fallback).indexOf("opencode") + 1 }; })() : null;
-const dailyStatus = DAILY.map((id) => { const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10), day = history.filter((h) => (h.provider === id || h.second === id) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
+const dailyStatus = DAILY.map((id) => { const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10), day = history.filter((h) => (h.provider === id || h.second === id || h.tried?.includes(id)) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
   return { id, name: NAMES[id], day, dayCap: cap, order: fallbackIds(cfg.fallback).indexOf(id) + 1, pausedUntil: Date.parse(state.providerPauses?.[id]) > Date.now() ? state.providerPauses[id] : null, models: modelsOf(id) }; });
 const out = {
   ...(codexStatus || agyStatus || orStatus || dailyStatus.length ? { usage: { ...(codexStatus ? { codex: codexStatus } : {}), ...(agyStatus ? { agy: agyStatus } : {}), ...(orStatus ? { openrouter: orStatus } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),

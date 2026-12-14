@@ -500,6 +500,26 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
   check("P3c3 a CLI review that read no file fails and is not posted", unread.done.primary?.reason === "error" && parseRun(unread.log).error && /read no file/.test(unread.log), unread);
   const readOne = runPeer("read-review", {}, { command: [process.execPath, "-e", 'console.log(JSON.stringify({type:"item.completed",item:{type:"command_execution",exit_code:0,status:"completed"}}));console.log(JSON.stringify({type:"turn.completed",usage:{}}));console.log(JSON.stringify({type:"result",result:"VERDICT: LOOKS_GOOD\\nFine."}))'] });
   check("P3c4 a CLI review that read a file with a shell command stands", readOne.done.primary?.reason === "ok" && !parseRun(readOne.log).error, readOne);
+  {
+    const goodRead = 'console.log(JSON.stringify({type:"item.completed",item:{type:"command_execution",exit_code:0,status:"completed"}}));console.log(JSON.stringify({type:"turn.completed",usage:{}}));console.log(JSON.stringify({type:"result",result:"VERDICT: LOOKS_GOOD\\nFine."}))';
+    const looker = (id, code) => ({ id, kind: "cli", models: [{ id: id + "-m", tier: 2 }], tools: [], command: [process.execPath, "-e", code], input: "stdin", timeoutSeconds: 5 });
+    const chain = (name, seconds, extra = {}) => {
+      const runDir = join(root, name); mkdirSync(join(runDir, "second"), { recursive: true });
+      writeFileSync(join(runDir, "prompt.md"), "Review this exact change."); writeFileSync(join(runDir, "second", "prompt.md"), "Second look."); writeFileSync(join(runDir, "settings.json"), "{}");
+      writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: "lead", builder: "cli", kind: "review", size: "light", model: "lead-m", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", second: { provider: seconds[0].id, model: seconds[0].id + "-m", name: seconds[0].id, size: "light", minutes: 1 }, backups: seconds.slice(1).map((x) => ({ provider: x.id, model: x.id + "-m", name: x.id, size: "light", minutes: 1 })), ...extra }));
+      writeFileSync(routeFile, JSON.stringify({ providers: [looker("lead", goodRead), ...seconds] }));
+      run(runner, [runDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall") }, 20000);
+      const read = (f) => { try { return readFileSync(join(runDir, f), "utf8"); } catch { return ""; } };
+      return { done: JSON.parse(read("done.json") || "{}"), md: read("second.md"), hb: JSON.parse(read("heartbeat.json") || "{}") };
+    };
+    const bad = looker("bad", "process.exit(1)"), good = looker("good", 'console.log("1. A small thing to fix.")'), good2 = looker("good2", 'console.log("Nothing further.")');
+    const a = chain("chain-backup", [bad, good]);
+    check("P3g a second look that fails passes to the backup, which gives it", a.done.second?.reason === "ok" && a.done.second.provider === "good" && /small thing/.test(a.md) && a.done.second.tried?.map((x) => x.provider).join() === "bad,good", a.done);
+    const b = chain("chain-first", [good2, bad]);
+    check("P3h a second look that finishes needs no backup", b.done.second?.provider === "good2" && b.done.second.tried?.length === 1, b.done);
+    const c = chain("chain-none", [bad, looker("bad2", "process.exit(2)")]);
+    check("P3i when every second look fails, done says which were tried and none is written", c.done.second?.reason !== "ok" && c.done.second.tried?.length === 2 && !c.md, c.done);
+  }
   const preload = join(root, "fake-claude.cjs"), claudeDir = join(root, "claude"); mkdirSync(claudeDir);
   writeFileSync(preload, `const cp=require('node:child_process'),fs=require('node:fs'),E=require('node:events'); const spawn=cp.spawn;
 cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,args,opts); const child=new E(); child.stdout=new E(); child.stderr=new E(); child.stdin=new E(); child.stdin.end=(prompt)=>{ fs.writeFileSync(process.env.PITWALL_FAKE_RECORD,JSON.stringify({args,prompt,configDir:opts.env.CLAUDE_CONFIG_DIR,token:opts.env.CLAUDE_CODE_OAUTH_TOKEN})); queueMicrotask(()=>{child.stdout.emit('data',Buffer.from(JSON.stringify({type:'result',is_error:false,result:'VERDICT: LOOKS_GOOD\\nClaude reviewed.'})+'\\n')); child.emit('close',0);}); }; return child; }; require('node:module').syncBuiltinESMExports();`);
@@ -619,9 +639,10 @@ let failed = 0;
     23: mk(23, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "done", firstAt: at(300_000), firstEnd: at(10_000), firstOk: false } }),
     24: mk(24, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(100_000), firstOk: true, secondAt: at(100_000), retry: 1 }, "second.log": "x" }),
     25: mk(25, { "run.log": "", "job.json": {} }),
+    26: mk(26, { "run.log": "", "job.json": { second, backups: [{ provider: "zai", model: "zai/glm", minutes: 20 }] }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(200_000), firstOk: true, secondAt: at(30_000), secondProvider: "zai", secondModel: "zai/glm", secondName: "Z.ai", secondLog: "second-2.log" }, "second-2.log": "x" }),
   };
   const job = (n, up) => ({ repo: "o/r", number: n, title: "pr " + n, head: "h" + n, lane: "critical", model: "sonnet", runDir: dirs[n], pid: up ? process.pid : 999999, startedAt: at(600_000), minutes: 45, secondName: n === 22 ? null : "NVIDIA", log: join(dirs[n], "run.log") });
-  writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [job(21, true), job(22, true), job(23, true), job(24, true), job(25, true)] }));
+  writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [job(21, true), job(22, true), job(23, true), job(24, true), job(25, true), job(26, true)] }));
   const r = run(BRAIN, ["--config", cfgFile, "--json"], {});
   let s = {}; try { s = JSON.parse(r.out); } catch {}
   const st = (n) => (s.watcher?.prs ?? []).find((p) => p.n === n)?.stages ?? [];
@@ -632,6 +653,7 @@ let failed = 0;
   check("B8d a second look asked to read again shows it is retrying", pair(24) === "done,running" && st(24)[1].retry === true && /read the files again/.test((s.watcher?.prs ?? []).find((p) => p.n === 24)?.step), st(24));
   check("B8f the step of a running second look counts its reads", (s.watcher?.prs ?? []).find((p) => p.n === 21)?.step === "2 files read", s.watcher?.prs);
   check("B8e a review with no second look says so", pair(25) === "running,none", st(25));
+  check("B8g after a backup takes over, the card shows the backup's model and its own start time", pair(26) === "done,running" && st(26)[1].model === "zai/glm" && Date.now() - Date.parse(st(26)[1].startedAt) < 60_000, st(26));
   rmDir(root);
 }
 {

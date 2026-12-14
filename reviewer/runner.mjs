@@ -124,41 +124,50 @@ if (primary.reason === "ok" && job.codex) {
   result.codex = await step({ name: "codex", command: c.command, args, logFile: join(runDir, "codex.log"), minutes: c.minutes, silenceMinutes: job.silenceMinutes, stdin: readFileSync(join(runDir, "codex-prompt.md"), "utf8") });
   recordRun({ repo: job.repo, kind: "review", model: c.model || "codex", logFile: join(runDir, "codex.log"), ok: result.codex.code === 0, assisted: false });
 }
-if (primary.reason === "ok" && job.second && !job.codex) {
-  try {
-    const s = job.second, dir = join(runDir, "second"), config = loadRouteConfig(), secondLog = join(runDir, "second.log");
-    const size = () => { try { return statSync(secondLog).size; } catch { return 0; } };
-    const attempt = async (promptFile) => {
-      const invocation = providerInvocation(config, { kind: "review", size: s.size, provider: s.provider, account: s.provider, model: s.model, builder: "cli" }, { promptFile, runDir: dir, cwd: job.cwd });
-      let output = "";
-      const from = size();
-      const run = await step({ name: s.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: secondLog, minutes: Math.min(s.minutes, invocation.timeoutMs / 60_000), silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
-      let answer = "", reads = null;
-      if (run.reason === "ok") {
-        try { const f = join(dir, "primary.md"); if (statSync(f).size <= 400_000) answer = readFileSync(f, "utf8").trim(); } catch {}
-        answer ||= parseRun(output).result || output.trim();
-        if (!answer) run.reason = "error";
-        try { reads = readsIn(readFileSync(secondLog).subarray(from).toString("utf8")); } catch {}
-      }
-      return { run, answer, reads };
-    };
-    const promptFile = join(dir, "prompt.md");
-    let got = await attempt(promptFile);
-    if (got.run.reason === "ok" && got.reads === 0) {
-      note(secondLog, { type: "runner_retry", step: "second", reason: "answered without reading any file" });
-      const again = join(dir, "prompt-reread.md");
-      writeFileSync(again, readFileSync(promptFile, "utf8") + REREAD);
-      rmSync(join(dir, "primary.md"), { force: true });
-      enter({ retry: 1 });
-      got = await attempt(again);
-      if (got.run.reason === "ok" && got.reads === 0) { got.run.reason = "unread"; note(secondLog, { type: "runner_note", step: "second", reason: "answered twice without reading any file" }); }
+async function secondLook(s, secondLog) {
+  const dir = join(runDir, "second"), config = loadRouteConfig();
+  const size = () => { try { return statSync(secondLog).size; } catch { return 0; } };
+  const attempt = async (promptFile) => {
+    const invocation = providerInvocation(config, { kind: "review", size: s.size, provider: s.provider, account: s.provider, model: s.model, builder: "cli" }, { promptFile, runDir: dir, cwd: job.cwd });
+    let output = "";
+    const from = size();
+    const run = await step({ name: s.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: secondLog, minutes: Math.min(s.minutes, invocation.timeoutMs / 60_000), silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
+    let answer = "", reads = null;
+    if (run.reason === "ok") {
+      try { const f = join(dir, "primary.md"); if (statSync(f).size <= 400_000) answer = readFileSync(f, "utf8").trim(); } catch {}
+      answer ||= parseRun(output).result || output.trim();
+      if (!answer) run.reason = "error";
+      try { reads = readsIn(readFileSync(secondLog).subarray(from).toString("utf8")); } catch {}
     }
-    result.second = got.run;
-    if (got.run.reason === "ok") writeFileSync(join(runDir, "second.md"), got.answer);
-    recordRun({ repo: job.repo, kind: "review", model: s.model, logFile: join(runDir, "second.log"), ok: result.second.reason === "ok", assisted: false });
-  } catch (e) {
-    note(join(runDir, "second.log"), { type: "runner_error", step: "second", message: String(e.message) });
-    result.second = { code: 127, reason: "error" };
+    return { run, answer, reads };
+  };
+  const promptFile = join(dir, "prompt.md");
+  rmSync(join(dir, "primary.md"), { force: true });
+  let got = await attempt(promptFile);
+  if (got.run.reason === "ok" && got.reads === 0) {
+    note(secondLog, { type: "runner_retry", step: "second", reason: "answered without reading any file" });
+    const again = join(dir, "prompt-reread.md");
+    writeFileSync(again, readFileSync(promptFile, "utf8") + REREAD);
+    rmSync(join(dir, "primary.md"), { force: true });
+    enter({ retry: 1 });
+    got = await attempt(again);
+    if (got.run.reason === "ok" && got.reads === 0) { got.run.reason = "unread"; note(secondLog, { type: "runner_note", step: "second", reason: "answered twice without reading any file" }); }
+  }
+  recordRun({ repo: job.repo, kind: "review", model: s.model, logFile: secondLog, ok: got.run.reason === "ok", assisted: false });
+  return got;
+}
+const looks = [...(job.second && !job.codex ? [job.second] : []), ...(job.backups ?? [])];
+if (primary.reason === "ok" && looks.length && result.codex?.reason !== "ok") {
+  const tried = [];
+  for (const [i, s] of looks.entries()) {
+    const secondLog = join(runDir, i ? `second-${i + 1}.log` : "second.log");
+    if (i || job.codex) { enter({ secondProvider: s.provider, secondModel: s.model, secondName: s.name ?? s.provider, retry: 0, secondAt: new Date().toISOString(), secondLog: secondLog.split(/[\\/]/).pop() }); note(join(runDir, "second.log"), { type: "runner_note", step: "second", reason: `trying ${s.name ?? s.provider} for the second look` }); }
+    let got;
+    try { got = await secondLook(s, secondLog); }
+    catch (e) { note(secondLog, { type: "runner_error", step: "second", message: String(e.message) }); got = { run: { code: 127, reason: "error" } }; }
+    tried.push({ provider: s.provider, name: s.name ?? s.provider, reason: got.run.reason });
+    result.second = { ...got.run, provider: s.provider, name: s.name ?? s.provider, model: s.model, log: secondLog.split(/[\\/]/).pop(), tried };
+    if (got.run.reason === "ok") { writeFileSync(join(runDir, "second.md"), got.answer); break; }
   }
 }
 clearInterval(hb);

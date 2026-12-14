@@ -1435,6 +1435,8 @@ button.tsw[aria-checked=true] .knob{background:var(--bg)}
 
 summary.btn.primary,:root:not([data-theme=light]) summary.btn.primary{background:var(--fg);border-color:var(--fg);color:var(--bg);font-weight:500}
 .seg button.sel,:root:not([data-theme=light]) .seg button.sel{background:var(--raise);color:var(--fg);border-color:var(--line);box-shadow:none;font-weight:500}
+
+.effgone{font-size:12.5px;color:var(--dim);padding:10px 0 4px}
 </style>
 </head>
 <body class="loading">
@@ -2931,6 +2933,7 @@ function settings() {
 
 function render() {
   if (!S) return;
+  if (S.rules?.catalog?.length && !render.effMapped) { render.effMapped = true; try { renderEfficiency(); } catch {} }
   try { watchEvents(); } catch {}
   try { navExtras(); } catch {}
   $("loadErr").hidden = true;
@@ -4563,6 +4566,15 @@ let effBusy=false, effAt=0, effData=null, effSel="all", effDays=30;
 const EFF_VIEWS=[["all","All"],["review","Reviews"],["build","Builds"]], EFF_RANGES=[[7,"7 days"],[15,"15 days"],[30,"30 days"]];
 const EFF_HELP={assist:"Adds tips to new jobs when past runs show a useful check, an unused tool or a failure loop.",observe:"Records summaries without changing prompts.",off:"No new hints and no new records."};
 const LOOP_TIP="A failure loop is the same tool called with the same input failing three times in a row, with no success between. Hever does not fix a run while it is going. With hints on, the next job in that repo is told to change approach or report the blocker.";
+function mappedModels() {
+  const ids = new Set(), alias = [];
+  const add = (v) => { v = String(v ?? "").trim(); if (!v || v === "auto") return; if (/^(haiku|sonnet|opus|fable)$/i.test(v)) alias.push(v.toLowerCase()); else ids.add(v); };
+  for (const r of S?.rules?.catalog ?? []) if (/model/i.test(r.key ?? "")) { const v = ruleVal(r); if (v === "" && /codex/i.test(r.key)) ids.add("codex"); else add(v); }
+  for (const role of Object.values(S?.providerRouting?.roles ?? {})) { add(role?.auto?.model); if (role?.pick && typeof role.pick === "object") add(role.pick.model); }
+  for (const j of [S?.builder?.job, S?.builderDetail?.job]) add(j?.model);
+  for (const p of S?.watcher?.prs ?? []) { add(p.model); for (const st of p.stages ?? []) add(st.model); }
+  return { ids, alias };
+}
 function renderEfficiency() {
   const d=effData;
   V("effView").html=EFF_VIEWS.map(([k,l])=>`<button class="${effSel===k?"sel":""}" role="radio" aria-checked="${effSel===k}" data-effview="${k}">${l}</button>`).join("");
@@ -4587,7 +4599,8 @@ function renderEfficiency() {
   const cmp=hasPrev?`<span class="effcmp">compared with the ${word} before</span>`:`<span class="effcmp">no earlier ${word} to compare ${info(`No runs in the ${word} before this one, so there is nothing to compare yet. Hever now keeps 60 days of runs.`)}</span>`;
   const stat=(l,val,sub,dl="",cls="")=>`<div><span class="tl">${l}</span><b class="${cls}">${val}${dl}</b><small>${sub}</small></div>`;
   const stats=`<div class="effstats">${stat("Runs",num(v.runs),num(v.assisted)+" with hints",delta(v.runs,prev?.runs,null))}${stat("Finished clean",pct(v.completed,v.runs),num(v.completed)+" of "+num(v.runs),delta(clean(v),clean(prev??{}),true))}${stat("Tool calls that failed",v.calls?pct(v.errors,v.calls):"–",v.calls?num(v.errors)+" of "+num(v.calls)+" calls":"no tool calls logged",delta(rate(v),rate(prev??{}),false),rate(v)>=0.15?"warn":"")}${stat("Cost per run",v.priced?usd(v.cost/v.priced):"–",v.priced?"across "+num(v.priced)+" priced runs":"not priced",delta(perRun(v),perRun(prev??{}),false))}</div>`;
-  const models=v.byModel, total=models.reduce((a,m)=>a+(m.tokens||0),0), colour=i=>`var(--k${i%8+1})`;
+  const mapped=S?.rules?.catalog?.length?mappedModels():null, inUse=m=>!mapped||mapped.ids.has(m.model)||mapped.alias.some(a=>new RegExp(`(^|[-/])${a}([-.]|$)`).test(m.model));
+  const models=v.byModel.filter(inUse), gone=v.byModel.filter(m=>!inUse(m)), total=models.reduce((a,m)=>a+(m.tokens||0),0), colour=i=>`var(--k${i%8+1})`;
   const shown=models.filter(m=>m.tokens>0);
   const share=total?`<div class="effshare" role="img" aria-label="Token share: ${shown.map(m=>short(m.model)+" "+pct(m.tokens,total)).join(", ")}">${shown.map(m=>`<i style="flex:${m.tokens};background:${colour(models.indexOf(m))}" data-tip="${esc(short(m.model))} · ${big(m.tokens)} tokens · ${pct(m.tokens,total)}"></i>`).join("")}</div>
     <div class="effleg">${shown.map(m=>`<span><i style="background:${colour(models.indexOf(m))}"></i>${esc(short(m.model))}<b>${pct(m.tokens,total)}</b></span>`).join("")}</div>`:"";
@@ -4601,13 +4614,14 @@ function renderEfficiency() {
     <td class="n hide-s">${m.free?"–":m.priced?usd(m.cost/m.priced):"–"}</td>
     <td class="n">${pct(m.completed,m.runs)}</td></tr>`;
   const table=`<table class="efft"><thead><tr><th>Model</th><th class="n hide-s">Runs</th><th class="n">Tokens</th><th class="n hide-s">Est. cost</th><th class="n hide-s">Per run</th><th class="n">Clean</th></tr></thead><tbody>${models.map(row).join("")}</tbody></table>`;
+  const goneRuns=gone.reduce((a,m)=>a+m.runs,0), goneNote=gone.length?`<div class="effgone">${num(goneRuns)} run${goneRuns===1?"":"s"} on ${gone.length} model${gone.length===1?"":"s"} no longer mapped are hidden from this list but still counted in the totals above: ${esc(gone.map(m=>short(m.model)).join(", "))}.</div>`:"";
   const tools=(v.tools??[]).filter(t=>t.calls>0), failing=tools.filter(t=>t.failed>0).slice(0,8), worst=Math.max(0.0001,...failing.map(t=>t.failed/t.calls));
   const toolTip=v.toolRuns<v.runs?` ${info(`Tool details come from ${v.toolRuns} of ${v.runs} runs. Runs from before this was tracked, and runs whose logs are gone, are left out.`)}`:"";
   const toolSec=`<div class="effsec"><h3>Tools that fail most</h3><span>${v.toolRuns?`${num(tools.reduce((a,t)=>a+t.calls,0))} calls in ${num(v.toolRuns)} runs`:"not tracked yet"}${toolTip}</span></div>`+
     (failing.length?`<table class="efft efftools"><thead><tr><th>Tool</th><th class="n">Failed</th><th class="n hide-s">Calls</th><th class="n">Failure rate</th></tr></thead><tbody>${failing.map(t=>`<tr><td><span class="mname mono">${esc(t.tool)}</span></td><td class="n">${num(t.failed)}</td><td class="n hide-s">${num(t.calls)}</td><td class="n"><span class="rate">${pct(t.failed,t.calls)}<span class="capbar"><i style="width:${Math.max(2,Math.round(t.failed/t.calls/worst*100))}%;background:${t.failed/t.calls>=0.25?"var(--bad)":"var(--warn)"}"></i></span></span></td></tr>`).join("")}</tbody></table>`
     :`<div class="dim small">${v.toolRuns?"No tool failed in this period.":"Runs from now on record which tools fail."}</div>`);
   const note=`<div class="effnote">${v.loops?`<span style="color:var(--bad)">${num(v.loops)} failure loop${v.loops===1?"":"s"}</span>`:"No failure loops"} ${info(LOOP_TIP)} · Cost is an estimate at API prices.</div>`;
-  V("effBody").html=`<div class="chhead">${head}${cmp}</div>${stats}${share}${table}${toolSec}${note}`;
+  V("effBody").html=`<div class="chhead">${head}${cmp}</div>${stats}${share}${table}${goneNote}${toolSec}${note}`;
 }
 async function loadEfficiency(mode) {
   if(effBusy) return;
