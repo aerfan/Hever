@@ -630,6 +630,7 @@ let failed = 0;
   const agy = quotaPauseUntil('error: Individual quota reached. Resets in 4h3m18s.\nAGY_ERROR: {"status":"RESOURCE_EXHAUSTED","error_code":429}', t0);
   check("Q1 a quota error with a reset time pauses the provider until then", agy === t0 + (4 * 3600 + 3 * 60 + 18) * 1000 + 60_000, new Date(agy).toISOString());
   check("Q2 a rate limit with no reset time pauses it for 30 minutes", quotaPauseUntil("HTTP 429 rate limited", t0) === t0 + 31 * 60_000);
+  check("Q2b Codex out of workspace credits pauses it for 30 minutes", quotaPauseUntil('{"type":"error","message":"Your workspace is out of credits. Ask your workspace owner to refill in order to continue."}', t0) === t0 + 31 * 60_000);
   check("Q3 an ordinary error does not pause it", quotaPauseUntil("TypeError: cannot read file", t0) === null);
 }
 {
