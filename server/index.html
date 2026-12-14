@@ -266,50 +266,6 @@ svg.chart .guide{stroke:var(--dim);stroke-width:1;stroke-dasharray:3 3}
 .list .meta{display:flex;align-items:center;gap:10px;justify-content:flex-end}
 .prog{height:4px;background:var(--line2);border-radius:2px;margin-top:8px;overflow:hidden;max-width:520px}.prog i{display:block;height:100%;background:var(--accent);border-radius:2px}
 .prog.over i{background:var(--warn)}
-.rc{border:1px solid var(--line2);border-radius:12px;background:var(--raise);padding:16px 18px;margin:10px 0;display:grid;gap:10px}
-.list>.rc{margin:12px 0}
-.rc-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
-.rc-phase{display:inline-flex;align-items:center;gap:7px;padding:3px 10px 3px 8px;border-radius:999px;font:600 12.5px var(--sans);background:var(--line2);color:var(--dim);white-space:nowrap}
-.rc-phase.live{background:color-mix(in oklch,var(--ok) 16%,transparent);color:var(--ok)}
-.rc-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
-.rc-phase.live .rc-dot{animation:rcpulse 1.6s var(--ease) infinite}
-@keyframes rcpulse{0%{box-shadow:0 0 0 0 color-mix(in oklch,var(--ok) 55%,transparent)}70%,100%{box-shadow:0 0 0 6px transparent}}
-.rc-of{font-weight:500;opacity:.8;padding-left:7px;margin-left:1px;border-left:1px solid currentColor}
-.rc-title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
-.rc-pr{font-weight:600}.rc-tt{color:var(--fg)}
-.rc-acts{display:flex;gap:6px}
-.rc-sub{font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;align-items:center;gap:0 2px}
-.rc-sep{padding:0 7px;opacity:.6}
-.rc-steps{list-style:none;margin:2px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;counter-reset:none}
-.rc-st{position:relative;border:1px solid var(--line2);border-radius:10px;padding:11px 13px;background:var(--panel);display:grid;gap:6px;min-width:0}
-.rc-st.is-running{border-color:color-mix(in oklch,var(--ok) 45%,var(--line2));box-shadow:0 0 0 3px color-mix(in oklch,var(--ok) 9%,transparent)}
-.rc-st.is-none,.rc-st.is-skipped,.rc-st.is-waiting{background:transparent;border-style:dashed}
-.rc-hd{display:flex;align-items:center;gap:7px;font-size:13.5px}
-.rc-ic{display:inline-flex;font-size:17px;color:var(--dim)}
-.rc-n{display:none}
-.is-done .rc-ic{color:var(--ok)}.is-running .rc-ic{color:var(--ok)}.is-failed .rc-ic,.is-unread .rc-ic{color:var(--bad)}
-.is-running .rc-ic i{animation:rcspin 1.1s linear infinite}
-@keyframes rcspin{to{transform:rotate(360deg)}}
-.rc-word{margin-left:auto;font-size:12px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
-.is-done .rc-word,.is-running .rc-word{color:var(--ok)}.is-failed .rc-word,.is-unread .rc-word{color:var(--bad)}
-.rc-who{display:flex;align-items:center;gap:6px;font-size:13.5px;min-width:0;flex-wrap:wrap}
-.rc-who .plogo{flex:none}
-.rc-dim{color:var(--dim);font-weight:400}
-.rc-time{font-size:13px;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px}
-.rc-note{margin-left:auto;color:var(--dim);font-size:12.5px}
-.rc-bar{height:5px;border-radius:3px;background:var(--line2);overflow:hidden}
-.rc-bar i{display:block;height:100%;border-radius:3px;background:color-mix(in oklch,var(--ok) 70%,var(--dim))}
-.is-running .rc-bar i{background:var(--ok)}
-.rc-bar.hot i{background:var(--warn)}
-.is-failed .rc-bar i,.is-unread .rc-bar i{background:var(--bad)}
-.rc-foot{font-size:12.5px;color:var(--dim)}
-.rc.compact{padding:0;border:0;background:transparent;margin:4px 0 14px}
-.rc.compact .rc-top{grid-template-columns:auto minmax(0,1fr) auto}
-.rc.compact .rc-title{grid-column:1/-1;grid-row:2;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.rc.compact .rc-acts{grid-column:3}
-.rc.compact .rc-st{background:var(--raise)}
-@media (max-width:640px){.rc-top{grid-template-columns:auto minmax(0,1fr)}.rc-acts{grid-column:1/-1}.rc-title{white-space:normal}}
-@media (prefers-reduced-motion:reduce){.rc-phase.live .rc-dot,.is-running .rc-ic i{animation:none}}
 .workMeter{margin-top:6px;max-width:520px;font-size:13px;color:var(--fg)}
 .workMeter .prog{height:7px;margin-top:4px}
 #revRunning{max-height:42vh;overflow:auto}
@@ -900,7 +856,7 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 .wmore-list{position:absolute;right:0;top:calc(100% + 4px);min-width:180px;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px var(--shadow,oklch(0 0 0 / .45));z-index:15}
 .wmore-list button,.wmore-list a{display:flex;align-items:center;gap:8px;border:0;box-shadow:none;background:none;padding:7px 10px;border-radius:7px;color:var(--fg);font-size:13px;text-align:left;width:100%}
 .wmore-list button:hover,.wmore-list a:hover{background:var(--raise);text-decoration:none}
-.ru{margin-top:14px;border-top:1px solid var(--line2);padding-top:12px}
+
 .ruh{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:6px}
 .rul{list-style:none;margin:0;padding:0}
 .ruN{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,.8fr);gap:10px;align-items:center;padding:7px 0;font-size:13.5px}
@@ -910,7 +866,8 @@ body.loading .page .needs,body.loading .page .mrow{min-height:60px;border-radius
 .ruW{min-width:0;color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:820px){.ruN{grid-template-columns:22px minmax(0,1fr)}.ruW{grid-column:2}}
 .wrow.wpr .wm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
-.wpt{color:var(--fg);font-weight:400}
+.wpt{color:var(--fg);font-weight:500}
+.wpr .wt .u-num{margin-right:4px}
 .prst{display:inline-flex;align-items:center;gap:4px;padding:1px 8px 1px 6px;border-radius:999px;font:600 12px var(--sans);background:var(--line2);color:var(--dim)}
 .prst.ok{background:color-mix(in oklch,var(--ok) 15%,transparent);color:var(--ok)}
 .prst.info{background:color-mix(in oklch,var(--info) 17%,transparent);color:var(--info)}
@@ -1194,6 +1151,130 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 .plegend span{display:inline-flex;align-items:center;gap:6px}
 .forow .plogo{width:18px;height:18px}
 .mpcl{display:none;font-size:11.5px;color:var(--dim)}
+
+.u-card{background:var(--panel);border:1px solid var(--line2);border-radius:14px;overflow:hidden}
+.u-head{display:flex;align-items:flex-start;gap:16px;padding:14px 18px 13px}
+.u-title{display:grid;gap:3px;min-width:0;flex:1}
+.u-t1{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:14.5px;font-weight:600;letter-spacing:-.005em}
+.u-num{color:var(--dim);font-weight:500;font-variant-numeric:tabular-nums;flex:none}
+.u-num:hover{color:var(--fg);text-decoration:none}
+.u-t2{display:flex;align-items:center;font-size:12.5px;color:var(--dim)}
+.u-sep{padding:0 7px;opacity:.5}
+.u-ell{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u-acts{display:flex;align-items:center;gap:2px;margin:-4px -8px 0 0;flex:none}
+button.u-act,:root:not([data-theme=light]) button.u-act{all:unset;box-sizing:border-box;cursor:pointer;padding:4px 8px;border-radius:7px;font:500 13px var(--sans);color:var(--accent);transition:background .15s var(--ease),color .15s var(--ease)}
+button.u-act:hover{background:var(--raise)}
+button.u-act.danger{color:var(--dim)}button.u-act.danger:hover{color:var(--bad);background:var(--bad-bg)}
+button.u-act:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.u-cells{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));border-top:1px solid var(--line2)}
+.u-cell{padding:13px 18px 15px;min-width:0;display:grid;gap:5px;align-content:start}
+.u-cell+.u-cell{border-left:1px solid var(--line2)}
+.u-lab{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--dim);min-width:0}
+.u-val{font-size:20px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--fg)}
+.u-lo{color:var(--dim);font-weight:400}
+.u-cap{color:var(--dim);font-weight:400;font-size:14px;letter-spacing:0}
+.u-none{color:var(--dim);font-weight:400;font-size:15px;letter-spacing:0}
+.u-model{display:inline-flex;align-items:center;gap:5px;margin-left:auto;color:var(--fg);opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.u-model .plogo{flex:none}
+.u-mark{font-size:13px}
+.is-done .u-mark{color:var(--ok)}.is-failed .u-mark,.is-unread .u-mark{color:var(--bad)}
+.is-hot .u-val{color:var(--warn)}
+.u-live{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none;animation:upulse 1.6s var(--ease) infinite}
+.u-live.hot{background:var(--warn)}
+@keyframes upulse{0%,100%{opacity:1}50%{opacity:.35}}
+.u-shine{background:linear-gradient(90deg,var(--dim) 0%,var(--dim) 40%,var(--fg) 50%,var(--dim) 60%,var(--dim) 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ushine 2.4s linear infinite}
+@keyframes ushine{from{background-position:100% 0}to{background-position:-150% 0}}
+.u-bar{height:3px;border-radius:2px;background:var(--line2);overflow:hidden;margin-top:6px}
+.u-bar i{display:block;height:100%;border-radius:2px;background:var(--dim);transition:width .6s var(--ease)}
+.is-running .u-bar i{background:var(--ok)}.is-hot .u-bar i{background:var(--warn)}.is-failed .u-bar i,.is-unread .u-bar i{background:var(--bad)}
+.is-done .u-bar i{background:color-mix(in oklch,var(--ok) 55%,var(--line))}
+.u-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 18px;border-top:1px solid var(--line2);background:color-mix(in oklch,var(--bg) 60%,var(--panel));font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.u-foot-l{display:flex;align-items:center;gap:7px;min-width:0}
+.u-foot-l i.ph{color:var(--warn);font-size:14px}
+.u-foot-r{white-space:nowrap}
+.u-tick{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--line);border-top-color:var(--ok);animation:uspin .9s linear infinite;flex:none}
+@keyframes uspin{to{transform:rotate(360deg)}}
+.list>.rc,.rc{margin:10px 0}
+.rc.compact .u-head{padding:12px 14px 11px}.rc.compact .u-cell{padding:11px 14px 13px}.rc.compact .u-foot{padding:8px 14px}.rc.compact .u-val{font-size:17px}
+.rc.compact .u-model{display:none}
+@media (max-width:640px){.u-cells{grid-template-columns:minmax(0,1fr)}.u-cell+.u-cell{border-left:0;border-top:1px solid var(--line2)}.u-model{display:none}}
+@media (prefers-reduced-motion:reduce){.u-live,.u-shine,.u-tick{animation:none}.u-shine{color:var(--dim);background:none}}
+
+#tstack{position:fixed;right:24px;bottom:24px;width:368px;max-width:calc(100vw - 24px);display:flex;flex-direction:column-reverse;z-index:60;pointer-events:none}
+.tst{pointer-events:auto;transition:margin .3s var(--ease),transform .3s var(--ease),filter .3s var(--ease),opacity .2s var(--ease);position:relative;display:flex;align-items:center;gap:12px;padding:12px 10px 12px 14px;background:var(--panel);border:1px solid var(--line2);border-radius:14px;box-shadow:0 10px 30px oklch(0 0 0 / .28),0 1px 3px oklch(0 0 0 / .2);transform-origin:50% 100%;animation:tin .32s var(--ease)}
+.tst:not(:first-child){margin-bottom:-52px;transform:scale(.95);filter:brightness(.82)}
+.tst:not(:first-child)>*{opacity:0;transition:opacity .2s var(--ease)}
+.tst:nth-child(n+3){transform:scale(.9);filter:brightness(.7)}
+#tstack:hover .tst>*{opacity:1}
+#tstack:hover .tst{margin-bottom:8px;transform:none;filter:none}
+#tstack:hover .tst:first-child{margin-bottom:0}
+.tst:first-child{z-index:4}.tst:nth-child(2){z-index:3}.tst:nth-child(3){z-index:2}
+.tst.out{opacity:0;transform:translateY(6px) scale(.98)}
+.tlead{flex:none;display:flex;justify-content:center;width:34px}
+.tic{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;color:var(--panel);background:var(--info)}
+.k-ok .tic{background:var(--ok)}.k-bad .tic{background:var(--bad)}.k-warn .tic{background:var(--warn)}
+.tic i.ph{font-weight:700;-webkit-text-stroke:.6px currentColor}
+.tb{flex:1;min-width:0;display:grid;gap:1px}
+.tt{font-size:13.5px;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx{font-size:12.5px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tact,button.tact,:root:not([data-theme=light]) button.tact{flex:none;height:28px;min-height:28px;padding:0 11px;border-radius:8px;border:1px solid var(--line);background:var(--raise);color:var(--fg);font:500 12.5px var(--sans);display:inline-flex;align-items:center;cursor:pointer;text-decoration:none}
+.tact:hover{border-color:var(--dim);text-decoration:none}
+button.tclose,:root:not([data-theme=light]) button.tclose{flex:none;width:26px;height:26px;min-height:26px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dim);display:inline-flex;align-items:center;justify-content:center;box-shadow:none}
+button.tclose:hover{background:var(--raise);color:var(--fg)}
+.tbusy{margin-right:6px}
+.tgrid{display:grid;grid-template-columns:repeat(4,7px);gap:2px;padding:2px}
+.tgrid i{width:7px;height:7px;border-radius:2px;background:var(--line)}
+.tgrid .tg-ok{background:var(--ok)}.tgrid .tg-warn{background:var(--warn)}.tgrid .tg-info{background:var(--info)}.tgrid .tg-bad{background:var(--bad)}
+@media (max-width:820px){#tstack{right:12px;left:12px;width:auto;bottom:calc(84px + env(safe-area-inset-bottom))}}
+@media (prefers-reduced-motion:reduce){.tst{animation:none;transition:none}}
+
+.usec{margin:0 0 28px}
+.usec-h{display:flex;align-items:baseline;gap:8px;margin:0 2px 10px}
+.usec-h h2{font-size:15px;font-weight:600;margin:0;letter-spacing:-.005em}
+.usec-h h3{font-size:13.5px;font-weight:600;margin:0}
+.usec-h.sub{margin-top:18px}
+.usec-c{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.usec-a{margin-left:auto;font-size:12.5px;font-weight:500}
+.ulist>.rc:first-child{margin-top:0}.ulist>.empty{background:var(--panel);border:1px dashed var(--line2);border-radius:14px;padding:22px;text-align:center;color:var(--dim)}
+.ubody{padding:4px 18px}.ubody .empty{padding:18px 0}
+.ut-row{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,.7fr);gap:12px;align-items:center;height:40px;padding:0 18px;font-size:13.5px}
+.ut.one .ut-row{grid-template-columns:22px minmax(0,1fr)}
+.ut-row+.ut-row{border-top:1px solid var(--line2)}
+.ut-row:hover{background:var(--raise)}
+.ut-n{color:var(--dim);font-variant-numeric:tabular-nums;text-align:right;font-size:12.5px}
+.ut-w{color:var(--dim);font-size:12.5px}
+.ut-t .u-num{margin-right:6px}
+
+.whd{display:grid;grid-template-columns:62px minmax(0,1fr) 230px 32px;gap:10px;align-items:center;height:38px;padding:0 16px;border-bottom:1px solid var(--line2);font-size:12px;color:var(--dim);background:color-mix(in oklch,var(--bg) 60%,var(--panel))}
+.whd span:nth-child(3){text-align:right;padding-right:6px}
+.u-card .wlistd .wrow{padding:12px 16px;border-top:1px solid var(--line2)}
+.u-card .wlistd>.wrow:first-child{border-top:0}
+.u-card .wlistd .wrow:hover{background:var(--raise)}
+.u-card .wlistd .wrow.open{background:color-mix(in oklch,var(--raise) 55%,var(--panel))}
+.u-card .wlistd .wits{margin:0 16px 0 78px;padding:2px 0 10px}
+.u-card .wlistd .wlog{margin:0 16px 12px 78px}
+.u-card .wlistd>.empty{padding:28px;text-align:center;color:var(--dim)}
+.wfilters{margin:0 0 12px}
+@media (max-width:820px){.whd{display:none}.u-card .wlistd .wits,.u-card .wlistd .wlog{margin-left:16px}}
+
+.uslide{display:inline-flex;align-items:center;gap:14px;width:min(280px,100%)}
+.uslide output{min-width:20px;text-align:right;font:500 14px var(--mono);color:var(--dim);font-variant-numeric:tabular-nums}
+.uslide-t{position:relative;flex:1;height:30px;border-radius:10px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2);overflow:hidden}
+.uslide-t::before{content:"";position:absolute;inset:0 auto 0 0;width:calc(15px + (100% - 30px) * var(--pf));background:var(--accent);border-radius:10px 0 0 10px;transition:width .12s var(--ease)}
+.uslide-t i{position:absolute;top:50%;width:2px;height:10px;margin:-5px 0 0 -1px;border-radius:1px;background:var(--line);pointer-events:none}
+.uslide input[type=range],:root:not([data-theme=light]) .uslide input[type=range]{-webkit-appearance:none;appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0 2px;background:transparent;border:0;box-shadow:none;cursor:pointer;z-index:2}
+.uslide input[type=range]::-webkit-slider-runnable-track{height:30px;background:transparent}
+.uslide input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:2px;border-radius:8px;background:#fff;box-shadow:0 1px 3px oklch(0 0 0 / .35),inset 0 0 0 1px oklch(0 0 0 / .08);background-image:linear-gradient(oklch(0.55 0 0),oklch(0.55 0 0));background-size:2px 10px;background-repeat:no-repeat;background-position:center}
+.uslide input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:8px;background:#fff;box-shadow:0 1px 3px oklch(0 0 0 / .35)}
+.uslide input[type=range]:focus-visible{outline:none}
+.uslide-t:has(input:focus-visible){box-shadow:inset 0 0 0 1px var(--line2),0 0 0 2px var(--accent)}
+
+.rc.compact .u-t1{display:block;font-size:13.5px;line-height:1.35}
+.rc.compact .u-t1 .u-num{margin-right:6px}
+.rc.compact .u-t1 .u-ell{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;display:inline}
+.rc.compact .u-t2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.rc.compact .u-foot{flex-wrap:wrap;row-gap:2px}
+.rc.compact .u-foot-l{flex:1 1 140px}
 </style>
 </head>
 <body class="loading">
@@ -1273,9 +1354,9 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
           <div class="qsec"><label class="qlab" for="bldIssue">Build an issue</label><form class="row addf" onsubmit="return false"><label class="sr" for="bldIssue">Issue number</label><input id="bldIssue" type="number" inputmode="numeric" min="1" placeholder="Issue number"><button type="button" data-act="build">Build next</button><span class="dim small" id="bldQueue"></span></form></div>
         </div></details></div>
       <div class="wtab" data-wtab="running">
-      <div class="card"><div class="sh"><h2>Reviews</h2><span class="note" id="revRunningCount"></span></div><div id="revRunning" class="list"></div><div id="revRunUp"></div></div>
-      <div class="card"><div class="sh"><h2>Builder</h2></div><div class="list" id="bldJob"></div><div class="list" id="bldProgress"></div><div id="bldRunUp"></div>
-        <form class="row addf" id="bldNoteRow" onsubmit="return false" hidden><label class="sr" for="bldNote">Note for the running job</label><input id="bldNote" type="text" maxlength="500" placeholder="Tell the running job something" style="flex:1;min-width:160px"><button type="button" data-act="note">Send note</button></form></div>
+      <div class="usec"><div class="usec-h"><h2>Reviews</h2><span class="usec-c" id="revRunningCount"></span></div><div id="revRunning" class="ulist"></div><div id="revRunUp"></div></div>
+      <div class="usec"><div class="usec-h"><h2>Builder</h2></div><div class="u-card ubody"><div class="list" id="bldJob"></div><div class="list" id="bldProgress"></div>
+        <form class="row addf" id="bldNoteRow" onsubmit="return false" hidden><label class="sr" for="bldNote">Note for the running job</label><input id="bldNote" type="text" maxlength="500" placeholder="Tell the running job something" style="flex:1;min-width:160px"><button type="button" data-act="note">Send note</button></form></div><div id="bldRunUp"></div></div>
       </div>
       <div class="wtab" data-wtab="upnext">
       <div class="card"><div class="sh"><h2>Reviews up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a></div><div id="revUp"></div></div>
@@ -1290,7 +1371,7 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
       <div class="card" id="followWorkCard" hidden><div class="sh"><h2>Queued follow-ups</h2></div><div class="list" id="followWork"></div></div>
       </div>
       <div class="wtab" data-wtab="done">
-      <div class="card"><div class="filters wfilters" id="wfilters"></div><div class="wlistd" id="wdone"></div></div>
+      <div class="usec"><div class="filters wfilters" id="wfilters"></div><div class="u-card"><div class="whd" aria-hidden="true"><span></span><span>Pull request or job</span><span>Latest result</span><span></span></div><div class="wlistd" id="wdone"></div></div></div>
       <div class="card"><div class="sh"><h2>Activity</h2></div>      <div class="filters" id="filters"></div>
       <div class="tablewrap"><table id="actTable"><colgroup><col class="c1"><col class="c2"><col></colgroup><tbody id="act"></tbody></table></div><div class="row addf" id="actMore"></div></div>
       </div>
@@ -1473,7 +1554,7 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
   </div>
 </main>
 </div>
-<div id="toast" hidden></div>
+<div id="toast" hidden></div><div id="tstack" aria-label="Notifications"></div>
 <div class="mpop" id="mpop" role="listbox" hidden></div>
 <dialog id="cmdk" aria-label="Search and commands"><div class="ckin"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input id="cmdq" type="text" placeholder="Search pages, PRs, settings and actions" autocomplete="off" spellcheck="false" role="combobox" aria-controls="cmdl" aria-expanded="true"><kbd>Esc</kbd></div><div id="cmdl" role="listbox"></div></dialog>
 <div class="dscrim" id="dscrim" hidden></div><aside class="drawer" id="drawer" hidden aria-labelledby="drawerT" role="dialog"><div class="dhead"><b id="drawerT"></b><span class="sp"></span><a class="dx" id="drawerX" href="#" aria-label="Close"><i class="ph ph-x" aria-hidden="true"></i></a></div><div class="dbody" id="drawerB"></div><div class="dfoot"><a class="btn primary" id="drawerOk" href="#">Done</a></div></aside>
@@ -1541,17 +1622,70 @@ const isL = (n, repo) => lk(linkTo(UI.links?.issue, repo, n), `issue ${+n}`) + a
 // "PR 2338" or "issue 2677" inside a reason line becomes a link too, so a waiting row opens what it waits on (2026-12-10).
 const refsL = (t, repo) => esc(t ?? "").replace(/\b(PR|issue) #?(\d+)\b/g, (m, k, n) => lk(linkTo(k === "PR" ? UI.links?.pr : UI.links?.issue, repo, n), `${k} ${n}`));
 // A toast says what happened; a pause or resume can be undone from it.
+const TK = { ok: "check", bad: "x", warn: "exclamation-mark", info: "info" };
+let tseq = 0;
+function notify(o) {
+  const box = $("tstack"); if (!box) return null;
+  const id = String(o.id ?? "t" + (++tseq)), kind = TK[o.kind] ? o.kind : "info";
+  [...box.children].find((c) => c.dataset.tid === id)?.remove();
+  const el = document.createElement("div");
+  el.className = "tst k-" + kind; el.dataset.tid = id; el.setAttribute("role", kind === "bad" ? "alert" : "status");
+  const act = o.action ? (o.action.href ? `<a class="tact" href="${esc(o.action.href)}" target="_blank" rel="noopener">${esc(o.action.label)}</a>` : `<button type="button" class="tact">${esc(o.action.label)}</button>`) : "";
+  el.innerHTML = `<span class="tlead">${o.glyph ?? `<span class="tic"><i class="ph ph-${TK[kind]}" aria-hidden="true"></i></span>`}</span><div class="tb"><b class="tt">${esc(o.title)}</b>${o.text ? `<span class="tx">${esc(o.text)}</span>` : ""}</div>${act}<button type="button" class="tclose" aria-label="Dismiss"><i class="ph ph-x" aria-hidden="true"></i></button>`;
+  box.prepend(el);
+  while (box.children.length > 4) box.lastElementChild.remove();
+  let timer;
+  const close = () => { clearTimeout(timer); el.classList.add("out"); setTimeout(() => el.remove(), 200); };
+  const arm = (ms) => { clearTimeout(timer); timer = setTimeout(close, ms); };
+  arm(o.ms ?? (o.action || kind === "bad" ? 12000 : 6000));
+  el.addEventListener("mouseenter", () => clearTimeout(timer));
+  el.addEventListener("mouseleave", () => arm(4000));
+  el.querySelector(".tclose").onclick = close;
+  const btn = el.querySelector("button.tact");
+  if (btn) btn.onclick = async () => {
+    clearTimeout(timer);
+    const tt = el.querySelector(".tt"), tx = el.querySelector(".tx");
+    btn.replaceWith(Object.assign(document.createElement("span"), { className: "tbusy u-tick" }));
+    tt.textContent = o.action.busy ?? "Working"; tt.classList.add("u-shine");
+    let ok = true, why = "";
+    try { const r = await o.action.run(); if (r && r.ok === false) { ok = false; why = tidy(r.output ?? r.error ?? ""); } } catch (e) { ok = false; why = String(e.message ?? e); }
+    el.querySelector(".tbusy")?.remove(); tt.classList.remove("u-shine");
+    el.className = "tst k-" + (ok ? "ok" : "bad");
+    el.querySelector(".tlead").innerHTML = `<span class="tic"><i class="ph ph-${ok ? "check" : "x"}" aria-hidden="true"></i></span>`;
+    tt.textContent = ok ? o.action.done ?? "Done" : "Not done";
+    if (tx) tx.textContent = ok ? o.action.doneText ?? tx.textContent : why || "No reason given."; else if (!ok) tt.insertAdjacentHTML("afterend", `<span class="tx">${esc(why || "No reason given.")}</span>`);
+    arm(ok ? 5000 : 12000);
+  };
+  return el;
+}
 function toast(t, kind = "", undo = null) {
-  const e = $("toast");
-  e.className = kind; $("toastLive").setAttribute("aria-live", kind === "bad" ? "assertive" : "polite"); $("toastLive").textContent = "";
-  setTimeout(() => { $("toastLive").textContent = t; }, 30); // an always-present live region: the text is announced when it changes
-  const ic = kind === "ok" ? "check-circle" : kind === "bad" ? "warning-circle" : "info";
+  $("toastLive").setAttribute("aria-live", kind === "bad" ? "assertive" : "polite"); $("toastLive").textContent = "";
+  setTimeout(() => { $("toastLive").textContent = t; }, 30);
   const m = /^([^:\n]{2,32}):\s+([\s\S]+)$/.exec(String(t));
-  e.innerHTML = `<i class="ph ph-${ic} tico" aria-hidden="true"></i><span class="tbody">${m ? `<b>${esc(m[1])}</b><span>${esc(m[2])}</span>` : `<b>${esc(t)}</b>`}</span>${undo ? '<button class="small" id="toastUndo">Undo</button>' : ""}<button class="small x" id="toastX" aria-label="Dismiss"><i class="ph ph-x" aria-hidden="true"></i></button>`;
-  e.hidden = false;
-  $("toastX").onclick = () => { e.hidden = true; };
-  if (undo) $("toastUndo").onclick = () => { e.hidden = true; undo(); };
-  clearTimeout(toast.h); toast.h = setTimeout(() => { e.hidden = true; }, undo ? 10000 : kind === "bad" ? 12000 : 7000);
+  notify({ id: "toast", kind: kind || "info", title: m ? m[1] : String(t), text: m ? m[2] : "", ms: undo ? 10000 : kind === "bad" ? 12000 : 7000,
+    action: undo ? { label: "Undo", busy: "Undoing", done: "Undone", run: async () => { undo(); } } : null });
+}
+const VTONE = { APPROVE: ["ok", "approved"], REQUEST_CHANGES: ["warn", "changes requested"], COMMENT: ["info", "reviewed"], SAVED: ["info", "review saved, not posted"] };
+const vCell = (v) => `<i class="tg-${(VTONE[v.event] ?? VTONE.COMMENT)[0]}"></i>`;
+function watchEvents() {
+  const vs = S?.extra?.verdicts ?? [], bs = S?.extra?.builds ?? [];
+  const vk = (v) => "v" + v.t + v.repo + v.n, bk = (b) => "b" + b.t + b.target;
+  if (!watchEvents.seen) { watchEvents.seen = new Set([...vs.map(vk), ...bs.map(bk)]); return; }
+  const seen = watchEvents.seen, fresh = (t) => Date.now() - Date.parse(t) < 15 * 60_000;
+  for (const v of vs.slice().reverse()) {
+    if (seen.has(vk(v))) continue; seen.add(vk(v)); if (!fresh(v.t)) continue;
+    const [kind, word] = VTONE[v.event] ?? VTONE.COMMENT, mine = vs.filter((x) => x.repo === v.repo && x.n === v.n).reverse();
+    const url = /^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") ? `https://github.com/${v.repo}/pull/${v.n}` : null;
+    notify({ id: vk(v), kind, title: `PR #${v.n} ${word}`, text: [tidy(v.title ?? ""), mine.length > 1 ? `review ${mine.length}` : "", v.minutes != null ? v.minutes + " min" : ""].filter(Boolean).join(" · "),
+      glyph: `<span class="tgrid" title="${mine.length} review${mine.length === 1 ? "" : "s"} of this PR">${mine.slice(-8).map(vCell).join("")}</span>`, action: url ? { label: "View", href: url } : null });
+  }
+  for (const b of bs.slice().reverse()) {
+    if (seen.has(bk(b))) continue; seen.add(bk(b)); if (!fresh(b.t)) continue;
+    const bad = ["failed", "error", "timeout", "timed"].includes(b.outcome), name = b.label ?? `#${b.target}`;
+    notify({ id: bk(b), kind: bad ? "bad" : b.outcome === "pr" ? "ok" : "info", title: bad ? `${String(b.kind ?? "build").replace(/^./, (c) => c.toUpperCase())} failed` : b.outcome === "pr" ? "Build opened a PR" : `${String(b.kind ?? "build").replace(/^./, (c) => c.toUpperCase())} finished`,
+      text: [name, b.minutes != null ? b.minutes + " min" : "", bad && b.note ? tidy(b.note).slice(0, 90) : ""].filter(Boolean).join(" · "),
+      action: bad && b.kind === "build" && /^\d{1,6}$/.test(String(b.target)) && !S.monitoring ? { label: "Retry", busy: "Queuing the build", done: "Build queued", doneText: `${name} builds next.`, run: () => callDo("build", [String(b.target)]) } : safeUrl(b.url) ? { label: "View", href: safeUrl(b.url) } : null });
+  }
 }
 const qh = (id, label) => `<a class="qh" href="#help/${id}" aria-label="How ${label} works" title="How ${label} works">?</a>`;
 const dot = (c) => `<span class="dot ${c}" aria-hidden="true"></span>`;
@@ -1950,9 +2084,11 @@ function jobMeter(j) {
 }
 function runUpNext(list, kind) {
   if (!list.length) return "";
-  const name = (u) => kind === "build" ? (u.kind === "build" || u.pr == null ? (u.n != null ? isL(u.n) : "") : prL(u.pr)) : u.repo?.includes("/") ? lk("https://github.com/" + u.repo + "/pull/" + u.n, "PR " + esc(u.n)) : prL(u.n, u.repo);
-  const rows = list.slice(0, 5).map((u, i) => `<li class="ruN"><span class="qn">${i + 1}</span><span class="ruT">${name(u)} ${esc(tidy(u.title ?? ""))}</span><span class="ruW">${esc(tidy(u.why ?? [u.when, u.what].filter(Boolean).join(" ")))}</span></li>`).join("");
-  return `<div class="ru"><div class="ruh"><b>Up next</b><span class="rc-dim">${list.length}</span><span class="sp"></span>${list.length > 5 ? `<a href="#work/upnext">Show all ${list.length} ›</a>` : ""}</div><ol class="rul">${rows}</ol></div>`;
+  const name = (u) => kind === "build" ? (u.kind === "build" || u.pr == null ? (u.n != null ? isL(u.n) : "") : prL(u.pr)) : u.repo?.includes("/") ? lk("https://github.com/" + u.repo + "/pull/" + u.n, "#" + esc(u.n), "u-num") : prL(u.n, u.repo);
+  const why = (u) => tidy(u.why ?? [u.when, u.what].filter(Boolean).join(" ")).replace(/\.$/, "");
+  const same = list.every((u) => why(u) === why(list[0])), shared = same && why(list[0]) ? why(list[0]) : "";
+  const rows = list.slice(0, 5).map((u, i) => `<div class="ut-row"><span class="ut-n">${i + 1}</span><span class="ut-t u-ell">${name(u)} ${esc(tidy(u.title ?? ""))}</span>${shared ? "" : `<span class="ut-w u-ell">${esc(why(u))}</span>`}</div>`).join("");
+  return `<div class="ru"><div class="usec-h sub"><h3>Up next</h3><span class="usec-c">${list.length}${shared ? `<span class="u-sep">·</span>${esc(shared[0].toLowerCase() + shared.slice(1))}` : ""}</span>${list.length > 5 ? '<a class="usec-a" href="#work/upnext">Show all</a>' : ""}</div><div class="u-card ut${shared ? " one" : ""}">${rows}</div></div>`;
 }
 function reviewTiming(p) {
   if (p.status !== "active") return "";
@@ -1983,32 +2119,38 @@ function reviewMeta(p) {
   return by+log;
 }
 const rcDur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60; return h ? h + "h " + m + "m" : m ? m + "m " + String(x).padStart(2, "0") + "s" : x + "s"; };
-const RC_STATE = { done: ["check-circle", "Done"], running: ["circle-notch", "Running"], waiting: ["clock", "Up next"], failed: ["x-circle", "Failed"], skipped: ["minus-circle", "Skipped"], unread: ["warning-circle", "Not used"], none: ["minus-circle", "Not planned"] };
-function rcStage(st, i, n) {
-  const [icon, word] = RC_STATE[st.state] ?? RC_STATE.waiting;
+const uDur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60; return h ? `${h}h <span class="u-lo">${m}m</span>` : m ? `${m}m <span class="u-lo">${String(x).padStart(2, "0")}s</span>` : `${x}<span class="u-lo">s</span>`; };
+const uCell = (label, value, opts = {}) => `<div class="u-cell${opts.cls ? " " + opts.cls : ""}"><div class="u-lab">${label}</div><div class="u-val">${value}</div>${opts.extra ?? ""}</div>`;
+const uAct = (label, attrs, cls = "") => `<button type="button" class="u-act${cls ? " " + cls : ""}" ${attrs}>${label}</button>`;
+const RC_ICON = { done: "check", running: "", waiting: "clock", failed: "x", skipped: "minus", unread: "warning", none: "minus" };
+function rcCell(st) {
   const a = Date.parse(st.startedAt ?? ""), b = Date.parse(st.endedAt ?? "");
   const sec = Number.isFinite(a) ? ((Number.isFinite(b) ? b : Date.now()) - a) / 1000 : null;
-  const cap = Number.isFinite(st.capMin) && st.capMin > 0 ? st.capMin : null;
-  const pct = sec != null && cap ? Math.min(100, Math.round(100 * sec / (cap * 60))) : 0;
-  const who = st.model ? `${plogo(provOf(st.model + " " + (st.provider ?? "")))}<span>${esc(mpName(st.model))}</span>${st.name || st.account ? `<span class="rc-dim">${esc([st.name, st.account && st.account !== st.provider ? st.account + " account" : ""].filter(Boolean).join(" · "))}</span>` : ""}` : st.state === "none" ? `<span class="rc-dim">This review has no second look</span>` : "";
-  const time = st.state === "running" ? `<b>${rcDur(sec ?? 0)}</b>${cap ? `<span class="rc-dim"> of ${cap} min limit</span>` : ""}`
-    : st.state === "done" || st.state === "failed" || st.state === "unread" ? (sec != null ? `<b>${rcDur(sec)}</b>${cap ? `<span class="rc-dim"> of ${cap} min limit</span>` : ""}` : "")
-    : st.state === "waiting" ? `<span class="rc-dim">Starts when the first review ends${cap ? ` · up to ${cap} min` : ""}</span>`
-    : st.state === "skipped" ? `<span class="rc-dim">The first review did not finish</span>` : "";
-  const note = st.retry ? "Asked to read the files again" : st.reads ? `${st.reads} file${st.reads === 1 ? "" : "s"} read` : st.state === "unread" ? "Answered without reading any file" : "";
-  const bar = st.state === "none" || st.state === "skipped" || st.state === "waiting" ? "" : `<div class="rc-bar${pct >= 85 && st.state === "running" ? " hot" : ""}" role="meter" aria-label="${esc(st.label)} time used of its limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${Math.max(st.state === "running" ? 3 : 0, pct)}%"></i></div>`;
-  return `<li class="rc-st is-${esc(st.state)}"><div class="rc-hd"><span class="rc-ic"><i class="ph ph-${icon}" aria-hidden="true"></i></span><span class="rc-n">${i + 1}</span><b>${esc(st.label)}</b><span class="rc-word">${word}</span></div>${who ? `<div class="rc-who">${who}</div>` : ""}${time ? `<div class="rc-time">${time}${note ? `<span class="rc-note">${esc(note)}</span>` : ""}</div>` : ""}${bar}</li>`;
+  const cap = Number.isFinite(st.capMin) && st.capMin > 0 ? st.capMin : null, pct = sec != null && cap ? Math.min(100, 100 * sec / (cap * 60)) : 0;
+  const hot = st.state === "running" && pct >= 85, icon = RC_ICON[st.state];
+  const mark = st.state === "running" ? `<span class="u-live${hot ? " hot" : ""}" aria-hidden="true"></span>` : `<i class="ph ph-${icon} u-mark" aria-hidden="true"></i>`;
+  const model = st.model ? `<span class="u-model">${plogo(provOf(st.model + " " + (st.provider ?? "")))}${esc(mpName(st.model))}</span>` : "";
+  const label = `${mark}<span class="${st.state === "running" ? "u-shine" : ""}">${esc(st.label)}</span>${model}`;
+  const value = st.state === "none" ? '<span class="u-none">Not planned</span>'
+    : st.state === "waiting" ? `<span class="u-none">Waiting</span>${cap ? `<span class="u-lo"> · up to ${cap}m</span>` : ""}`
+    : st.state === "skipped" ? '<span class="u-none">Skipped</span>'
+    : sec != null ? `${uDur(sec)}${cap ? `<span class="u-cap"> / ${cap}m</span>` : ""}` : '<span class="u-none">Starting</span>';
+  const bar = ["running", "done", "failed", "unread"].includes(st.state) && cap ? `<div class="u-bar" role="meter" aria-label="${esc(st.label)}: time used of its ${cap} minute limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${Math.max(st.state === "running" ? 2 : 0, pct).toFixed(1)}%"></i></div>` : "";
+  return uCell(label, value, { cls: `is-${st.state}${hot ? " is-hot" : ""}`, extra: bar });
 }
 function reviewCard(p, opts = {}) {
-  const stages = Array.isArray(p.stages) && p.stages.length ? p.stages : [{ key: "first", label: "First review", state: "running", model: p.model, name: p.provider, account: p.account, startedAt: Number.isFinite(p.elapsed) ? new Date(Date.now() - p.elapsed * 60_000).toISOString() : null, capMin: p.typical }];
-  const live = stages.find((x) => x.state === "running"), li = live ? stages.indexOf(live) : -1, total = stages.filter((x) => x.state !== "none").length;
-  const phase = S.monitoring ? "CI running" : live ? `${live.label}` : "Finishing";
+  const stages = Array.isArray(p.stages) && p.stages.length ? p.stages : [{ key: "first", label: "First review", state: "running", model: p.model, provider: p.provider, startedAt: Number.isFinite(p.elapsed) ? new Date(Date.now() - p.elapsed * 60_000).toISOString() : null, capMin: p.typical }, { key: "second", label: "Second look", state: "none" }];
+  const live = stages.find((x) => x.state === "running");
   const a = Date.parse(stages[0].startedAt ?? ""), totalSec = Number.isFinite(a) ? (Date.now() - a) / 1000 : null;
-  const title = p.repo?.includes("/") ? lk("https://github.com/" + p.repo + "/pull/" + p.n, "PR " + esc(p.n)) : prL(p.n, p.repo);
-  const sub = [p.repo?.includes("/") ? esc(p.repo.split("/").pop()) : "", p.lane ? esc(p.lane[0].toUpperCase() + p.lane.slice(1)) + " size" : "", p.step && !/^starting$/i.test(p.step) ? esc(tidy(p.step)) : "", totalSec != null ? rcDur(totalSec) + " total" : ""].filter(Boolean).join('<span class="rc-sep">·</span>');
+  const num = p.repo?.includes("/") ? lk("https://github.com/" + p.repo + "/pull/" + p.n, "#" + esc(p.n), "u-num") : prL(p.n, p.repo);
+  const sub = [p.repo?.includes("/") ? esc(p.repo.split("/").pop()) : "", p.lane ? esc(p.lane[0].toUpperCase() + p.lane.slice(1)) : "", live ? esc(live.label) : "Finishing"].filter(Boolean).join('<span class="u-sep">·</span>');
   const logFile = p.progress?.logFile ? `review:${p.progress.logFile}` : `review:${+p.n}`;
-  const acts = `<button class="small" data-log="${esc(logFile)}" data-who="${esc((p.repo ?? "") + " #" + p.n)}"><i class="ph ph-terminal-window" aria-hidden="true"></i>Log</button>${S.monitoring ? "" : `<button class="small stop ghost" data-do="review-stop:${esc(p.target ?? +p.n)}" data-confirm="Stop the review of PR ${+p.n} now?" aria-label="Stop the review of PR ${+p.n}" title="Stop this review now. A new push reviews it again."><i class="ph ph-stop" aria-hidden="true"></i>Stop</button>`}`;
-  return `<article class="rc${opts.compact ? " compact" : ""}"><header class="rc-top"><span class="rc-phase${live ? " live" : ""}"><span class="rc-dot" aria-hidden="true"></span>${esc(phase)}${li >= 0 && total > 1 ? `<span class="rc-of">Step ${li + 1} of ${total}</span>` : ""}</span><div class="rc-title"><span class="rc-pr">${title}</span> <span class="rc-tt" title="${esc(p.title ?? "")}">${esc(tidy(p.title ?? ""))}</span></div><div class="rc-acts">${acts}</div></header>${sub ? `<div class="rc-sub">${sub}</div>` : ""}${notLive() ? '<div class="rc-sub rc-dim">Waiting for fresh data.</div>' : `<ol class="rc-steps">${stages.map((x, i) => rcStage(x, i, stages.length)).join("")}</ol>`}${opts.foot ? `<div class="rc-foot">${opts.foot}</div>` : ""}</article>`;
+  const acts = uAct("Log", `data-log="${esc(logFile)}" data-who="${esc((p.repo ?? "") + " #" + p.n)}"`) + (S.monitoring ? "" : uAct("Stop", `data-do="review-stop:${esc(p.target ?? +p.n)}" data-confirm="Stop the review of PR ${+p.n} now?" aria-label="Stop the review of PR ${+p.n}"`, "danger"));
+  const second = stages.find((x) => x.key === "second");
+  const say = second?.retry ? ["warning", "Asked to read the files again"] : live && p.step && !/^starting$/i.test(p.step) ? ["", tidy(p.step)[0].toUpperCase() + tidy(p.step).slice(1)] : live ? ["", "Starting up"] : ["", "Writing up the review"];
+  const foot = `<footer class="u-foot"><span class="u-foot-l">${say[0] ? `<i class="ph ph-${say[0]}" aria-hidden="true"></i>` : '<span class="u-tick" aria-hidden="true"></span>'}<span class="u-ell">${esc(say[1])}</span></span><span class="u-foot-r">${totalSec != null ? `${uDur(totalSec)} total` : ""}${opts.foot ? `<span class="u-sep">·</span>${opts.foot}` : ""}</span></footer>`;
+  const body = notLive() ? '<div class="u-cells"><div class="u-cell"><div class="u-lab">Waiting for fresh data</div></div></div>' : `<div class="u-cells" style="--n:${stages.length}">${stages.map(rcCell).join("")}</div>`;
+  return `<article class="u-card rc${opts.compact ? " compact" : ""}"><header class="u-head"><div class="u-title"><span class="u-t1">${num}<span class="u-ell" title="${esc(p.title ?? "")}">${esc(tidy(p.title ?? ""))}</span></span><span class="u-t2">${sub}</span></div><div class="u-acts">${acts}</div></header>${body}${foot}</article>`;
 }
 function reviewRow(p) {
   if(S.reviewCatalog && p.target) {
@@ -2323,6 +2465,11 @@ const ruleVis = (r, depth = 0) => { const p = ruleParent(r); if (!p) return true
 const isDep = (r) => !!ruleParent(r);
 const ruleShow = (r, v) => r.type === "bool" ? (v ? "On" : "Off") : r.type === "choice" ? (r.choiceLabels?.[v] ?? v) : v === "" || v == null ? "none" : `${v}${r.unit ? " " + r.unit : ""}`;
 const isAdv = (r) => !isDep(r) && (r.advanced ?? r.type === "num"); // only numbers fold by default; switches, choices and text boxes show (docs/state-schema.md, Settings)
+const isSlide = (r) => r.type === "num" && Number.isFinite(r.min) && Number.isFinite(r.max) && r.max - r.min >= 2 && r.max - r.min <= 10;
+function uSlider(r, v, id, k) {
+  const lo = r.min, hi = r.max, pc = (x) => ((x - lo) / (hi - lo)).toFixed(4);
+  return `<span class="uslide" style="--pf:${pc(+v)}"><span class="uslide-t"><input id="${id}" type="range" min="${lo}" max="${hi}" step="1" value="${esc(v)}" data-rule="${k}" aria-label="${esc(r.label)}" aria-valuetext="${esc(v)}${r.unit ? " " + esc(r.unit) : ""}">${Array.from({ length: hi - lo - 1 }, (_, i) => `<i style="left:calc(15px + (100% - 30px) * ${pc(lo + i + 1)})"></i>`).join("")}</span><output for="${id}">${esc(v)}</output></span>`;
+}
 function ruleRow(r) {
   const v = ruleVal(r), changed = ruleChanged(r), k = esc(r.key), id = "r-" + k.replace(/\./g, "-");
   const dv = r.default === "" ? "none" : r.default;
@@ -2336,6 +2483,7 @@ function ruleRow(r) {
   else if (r.type === "choice" && r.dropdown) ctrl = `<select class="rsel" id="${id}" data-rule-choice="${k}" aria-label="${esc(r.label)}">${(r.choices ?? []).map((c) => `<option value="${esc(c)}"${c === v ? " selected" : ""}>${esc(r.choiceLabels?.[c] ?? c)}</option>`).join("")}</select>`;
   else if (r.type === "choice") ctrl = `<span class="seg sw" role="radiogroup" aria-label="${esc(r.label)}">${(r.choices ?? []).map((c) => `<button class="${c === v ? "sel" : ""}" role="radio" aria-checked="${c === v}" data-set2="rule.${k}:${esc(c)}">${esc(r.choiceLabels?.[c] ?? c)}</button>`).join("")}</span>`;
   else if (r.type === "text") ctrl = `<span class="num"><input class="rtext" id="${id}" type="${r.textKind === "url" ? "url" : "text"}" maxlength="${r.textKind === "url" ? 400 : 80}" size="${r.textKind === "url" ? 40 : 26}" value="${esc(v)}" data-rule="${k}" data-text="${esc(r.textKind ?? "name")}" placeholder="${esc(r.placeholder ?? "none")}" aria-label="${esc(r.label)}"></span>`;
+  else if (isSlide(r)) ctrl = uSlider(r, v, id, k);
   else ctrl = `<span class="num"><input id="${id}" type="number" inputmode="numeric" min="${r.min ?? 0}" max="${r.max ?? 99999}" value="${esc(v)}" data-rule="${k}" aria-label="${esc(r.label)}"><span class="u">${esc(r.unit ?? "")}</span></span>`;
   const hint = r.type !== "bool" && r.zeroMeans ? ` 0 means ${esc(r.zeroMeans)}.` : "";
   const where = r.type === "choice" && r.choiceHelp?.[v] ? `<div class="rowhere">${esc(r.choiceHelp[v])}</div>` : r.readOnly ? `<div class="rowhere">Set ${r.setIn ? "in " + esc(r.setIn) : "in the brain's own config file"}. The panel shows it but can't change it.</div>` : "";
@@ -2429,6 +2577,7 @@ function mCard(r) {
   else if (r.type === "choice" && r.dropdown) ctrl = `<select class="rsel" id="${id}" data-rule-choice="${k}" aria-label="${esc(r.label)}">${(r.choices ?? []).map((c) => `<option value="${esc(c)}"${c === v ? " selected" : ""}>${esc(r.choiceLabels?.[c] ?? c)}</option>`).join("")}</select>`;
   else if (r.type === "choice") ctrl = `<span class="seg sw" role="radiogroup" aria-label="${esc(r.label)}">${(r.choices ?? []).map((c) => `<button class="${c === v ? "sel" : ""}" role="radio" aria-checked="${c === v}" data-set2="rule.${k}:${esc(c)}">${esc(r.choiceLabels?.[c] ?? c)}</button>`).join("")}</span>`;
   else if (r.type === "text") ctrl = `<input class="rtext" id="${id}" type="${r.textKind === "url" ? "url" : "text"}" maxlength="${r.textKind === "url" ? 400 : 80}" size="24" value="${esc(v)}" data-rule="${k}" data-text="${esc(r.textKind ?? "name")}" placeholder="${esc(r.placeholder ?? "none")}" aria-label="${esc(r.label)}">`;
+  else if (isSlide(r)) ctrl = uSlider(r, v, id, k);
   else {
     const st = ["%", "min"].includes(r.unit) ? 5 : 1, pend = NFP.has(r.key) ? NFP.get(r.key) : null, u = NF_UNIT[r.unit] ?? "";
     ctrl = `<span class="nfok"${pend == null ? " hidden" : ""}><button type="button" class="nfno" data-nfx="${k}" aria-label="Cancel the change to ${esc(r.label)}" title="Cancel"><i class="ph ph-x" aria-hidden="true"></i></button><button type="button" class="nfyes" data-nfy="${k}" aria-label="Save ${esc(r.label)}" title="Save"><i class="ph ph-check" aria-hidden="true"></i></button></span><span class="nf${pend == null ? "" : " pend"}"><button type="button" data-stp="${k}:-${st}" aria-label="Lower ${esc(r.label)}"><i class="ph ph-minus" aria-hidden="true"></i></button><label class="nfv">${r.unit === "USD" ? '<span class="u">$</span>' : ""}<input id="${id}" type="number" inputmode="numeric" min="${r.min ?? 0}" max="${r.max ?? 99999}" value="${esc(pend ?? v)}" data-nf="${k}" data-orig="${esc(v)}" aria-label="${esc(r.label)}${r.unit ? " in " + esc(r.unit) : ""}">${u ? `<span class="u">${u}</span>` : ""}</label><button type="button" data-stp="${k}:${st}" aria-label="Raise ${esc(r.label)}"><i class="ph ph-plus" aria-hidden="true"></i></button></span>`;
@@ -2611,6 +2760,7 @@ function settings() {
 
 function render() {
   if (!S) return;
+  try { watchEvents(); } catch {}
   $("loadErr").hidden = true;
   if (S.ui) { UI = S.ui; $("brandName").textContent = UI.title; show(true); }
   $("demoPill").hidden = !S.demo && !S.monitoring;
@@ -3042,13 +3192,13 @@ function prIter(r, i, n) {
   const v = r.v ?? {}, sec = v.secondModel ? mpName(v.secondModel) : v.second ? (v.secondName ?? ({ codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA", zai: "Z.ai", opencode: "OpenRouter" })[v.second] ?? v.second) : "";
   const models = [v.model ? [mpName(v.model), v.model + " " + (v.provider ?? "")] : null, sec ? [sec + (v.secondOk === false ? " (did not finish)" : ""), (v.secondModel ?? "") + " " + (v.second ?? "")] : null].filter(Boolean);
   const sha = v.head ? `<a class="mono" href="${esc(r.url + "/commits/" + v.head)}" target="_blank" rel="noopener">${esc(String(v.head).slice(0, 7))}</a>` : "";
-  const meta = [esc(when(r.t)), sha, v.minutes != null ? esc(v.minutes + " min") : "", v.posted ? "Posted" : "Saved only"].filter(Boolean).join('<span class="rc-sep">·</span>');
-  return `<li class="wit"><span class="witn">Review ${n - i}</span><div class="witb"><div class="witm">${models.length ? models.map(([m, raw], k) => `${k ? '<span class="rc-dim">then</span>' : ""}${plogo(provOf(raw))}<span>${esc(m)}</span>`).join("") : '<span class="rc-dim">Model not recorded</span>'}</div><div class="witx">${meta}</div></div><span class="pill ${r.tone}">${esc(r.word)}</span></li>`;
+  const meta = [esc(when(r.t)), sha, v.minutes != null ? esc(v.minutes + " min") : "", v.posted ? "Posted" : "Saved only"].filter(Boolean).join('<span class="u-sep">·</span>');
+  return `<li class="wit"><span class="witn">Review ${n - i}</span><div class="witb"><div class="witm">${models.length ? models.map(([m, raw], k) => `${k ? '<span class="u-lo">then</span>' : ""}${plogo(provOf(raw))}<span>${esc(m)}</span>`).join("") : '<span class="u-lo">Model not recorded</span>'}</div><div class="witx">${meta}</div></div><span class="pill ${r.tone}">${esc(r.word)}</span></li>`;
 }
 function prGroupRow(g) {
   const open = wOpen.has(g.key), n = g.iters.length;
   const menu = [g.again ? `<button data-do="review:${esc(g.again)}"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>Review again</button>` : "", g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out" aria-hidden="true"></i>Open on GitHub</a>` : "", g.log ? `<button data-log="${esc(g.log)}"><i class="ph ph-file-text" aria-hidden="true"></i>Latest log</button>` : ""].join("");
-  return `<div class="wrow wpr${open ? " open" : ""}"><button class="wexp" data-wexp="${esc(g.key)}" data-wlog="" aria-expanded="${open}" aria-label="Show the ${n} review${n === 1 ? "" : "s"} of ${esc(g.plain)}"><i class="ph ph-caret-right" aria-hidden="true"></i></button><span class="wic"><i class="ph ph-git-pull-request" aria-hidden="true"></i></span><div class="wmain"><div class="wt">${g.title}${g.name ? ` <span class="wpt">${esc(tidy(g.name))}</span>` : ""}</div><div class="wm">${prStateBadge(g.prState)}<span>${n} review${n === 1 ? "" : "s"}</span><span class="rc-sep">·</span><span>latest ${esc(when(g.t))}</span></div></div><span class="pill ${g.latest.tone}" title="Latest review">${esc(g.latest.word)}</span><details class="wmore"><summary aria-label="More actions"><i class="ph ph-dots-three" aria-hidden="true"></i></summary><div class="wmore-list">${menu}</div></details></div>${open ? `<ol class="wits">${g.iters.map((r, i) => prIter(r, i, n)).join("")}</ol>` : ""}`;
+  return `<div class="wrow wpr${open ? " open" : ""}"><button class="wexp" data-wexp="${esc(g.key)}" data-wlog="" aria-expanded="${open}" aria-label="Show the ${n} review${n === 1 ? "" : "s"} of ${esc(g.plain)}"><i class="ph ph-caret-right" aria-hidden="true"></i></button><span class="wic"><i class="ph ph-git-pull-request" aria-hidden="true"></i></span><div class="wmain"><div class="wt">${g.url ? `<a class="u-num" href="${esc(g.url)}" target="_blank" rel="noopener">#${esc(g.plain.split("#").pop())}</a>` : g.title}${g.name ? ` <span class="wpt">${esc(tidy(g.name))}</span>` : ""}</div><div class="wm">${prStateBadge(g.prState)}${g.repo ? `<span>${esc(String(g.repo).split("/").pop())}</span><span class="u-sep">·</span>` : ""}<span>${n} review${n === 1 ? "" : "s"}</span><span class="u-sep">·</span><span>latest ${esc(when(g.t))}</span></div></div><span class="pill ${g.latest.tone}" title="Latest review">${esc(g.latest.word)}</span><details class="wmore"><summary aria-label="More actions"><i class="ph ph-dots-three" aria-hidden="true"></i></summary><div class="wmore-list">${menu}</div></details></div>${open ? `<ol class="wits">${g.iters.map((r, i) => prIter(r, i, n)).join("")}</ol>` : ""}`;
 }
 let prPing = 0;
 function prStatesPing() { if (S?.monitoring || !S?.extra?.verdicts?.length || Date.now() - prPing < 60_000) return; prPing = Date.now(); callDo("pr-states", []).catch(() => {}); }
@@ -3832,6 +3982,7 @@ document.addEventListener("click", (ev) => {
 });
 lookBtn();
 // Enter in a number or note field presses its button.
+document.addEventListener("input", (ev) => { const t = ev.target; if (!t.matches?.(".uslide input")) return; const box = t.closest(".uslide"), f = (+t.value - +t.min) / (+t.max - +t.min); box.style.setProperty("--pf", f.toFixed(4)); box.querySelector("output").textContent = t.value; t.setAttribute("aria-valuetext", t.value); });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.dataset?.rule) { ev.preventDefault(); ev.target.dispatchEvent(new Event("change", { bubbles: true })); return; } if (ev.key === "Enter" && ev.target.matches?.("form:not([data-skf]) input")) { ev.preventDefault(); ev.target.closest("form").querySelector("button[data-act]")?.click(); } });
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.set; if (k) { if (k.startsWith("route.roles.")) ev.target.blur(); act("set", [k, ev.target.value]); } const rk = ev.target.dataset?.rule; if (rk) ruleChange(ev.target, rk);
   // A dropdown choice: show the picked method's rows at once (the page does not redraw while the select has focus).
