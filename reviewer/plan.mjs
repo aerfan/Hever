@@ -173,8 +173,18 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, ru
     if (r && (!r.id || r.commit_id !== head || r.state !== state)) throw new Error("Review delivery is unconfirmed");
     return r;
   };
+  const problems = verdict === "CONCERNS" || verdict === "BLOCKERS";
+  const withdraw = () => {
+    if (!problems) return 0;
+    let n = 0;
+    for (const r of pages.flat().filter((r) => r.user?.login === me && r.state === "APPROVED" && r.body?.includes(MARK))) {
+      try { ghFn(["api", "-X", "PUT", `${endpoint}/${r.id}/dismissals`, "-f", `message=A newer review of ${String(head).slice(0, 7)} found ${verdict === "BLOCKERS" ? "blockers" : "concerns"}, so this approval no longer stands.`, "-f", "event=DISMISS"]); n++; }
+      catch {}
+    }
+    return n;
+  };
   if (want && tryEvent("APPROVE", "APPROVED")) return { posted: true, approved: true, why: "posted as an approval" };
-  if (ask && tryEvent("REQUEST_CHANGES", "CHANGES_REQUESTED")) return { posted: true, requested: true, why: "posted as a change request" };
+  if (ask && tryEvent("REQUEST_CHANGES", "CHANGES_REQUESTED")) { const n = withdraw(); return { posted: true, requested: true, why: `posted as a change request${n ? `; withdrew ${n} earlier approval${n === 1 ? "" : "s"}` : ""}` }; }
   const posted = send("COMMENT");
   if (!posted.id || posted.commit_id !== head || posted.state !== "COMMENTED") throw new Error("Review delivery is unconfirmed");
   if (verdict === "LOOKS_GOOD") {
@@ -183,6 +193,8 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, ru
       catch {}
     }
   }
+  const pulled = withdraw();
+  if (pulled) return { posted: true, why: `posted as a comment; withdrew ${pulled} earlier approval${pulled === 1 ? "" : "s"}` };
   if (want) return { posted: true, why: "posted as a comment: GitHub does not let you approve your own pull request" };
   if (ask) return { posted: true, why: "posted as a comment: GitHub does not let you request changes on your own pull request" };
   return { posted: true, why: "posted as a comment" };

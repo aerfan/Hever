@@ -219,6 +219,18 @@ check("48l a new review of the same commit is posted, even when an earlier one i
 calls.length = 0;
 r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: sameHeadGh("run-b"), verdict: "BLOCKERS", run: "run-b" });
 check("48m a retry of the same run is not posted twice", r.posted && !calls.some((a) => a.some((x) => /event=/.test(x))), { r, calls });
+const approvedGh = (args) => {
+  if (args.includes("--slurp")) return JSON.stringify([[{ id: 21, user: { login: "owner" }, commit_id: "1".repeat(40), state: "APPROVED", body: "ok " + MARK }, { id: 22, user: { login: "someone" }, commit_id: "1".repeat(40), state: "APPROVED", body: "human ok" }]]);
+  return approveGh()(args);
+};
+for (const [label, extra] of [["as a comment", {}], ["as a change request", { requestChanges: true }]]) {
+  calls.length = 0;
+  r = publishReview({ cfg: { ...dflt, post: true, ...extra }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approvedGh, verdict: "CONCERNS", run: "run-c" });
+  check(`48n new problems posted ${label} withdraw our earlier approval, never a person's`, r.posted && calls.some((a) => a.includes("repos/o/r/pulls/7/reviews/21/dismissals")) && !calls.some((a) => a.some((x) => /reviews\/22\/dismissals/.test(x))) && /withdrew 1/.test(r.why), { r, calls });
+}
+calls.length = 0;
+r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approvedGh, verdict: "LOOKS_GOOD", run: "run-d" });
+check("48o a clean new review leaves the earlier approval alone", r.posted && !calls.some((a) => a.some((x) => /dismissals/.test(x))), calls);
 mkdirSync(join(dir, "c"), { recursive: true });
 writeFileSync(join(dir, "c", "r.json"), JSON.stringify({ post: "true", repos: ["o/r", "bad repo"], trustedAuthors: [" Alice "] }));
 const loaded = loadConfig(join(dir, "c", "r.json"));
