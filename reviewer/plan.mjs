@@ -116,6 +116,19 @@ export function mapDecision({ cfg, spentUsd, hasKey }) {
 export const modelFor = (cfg, lane) => cfg.models[lane] ?? cfg.models.light;
 
 // Reads the final answer from a stream-json log. The review is the text of the last "result" event.
+export function readsIn(text) {
+  let counted = false, reads = 0;
+  for (const l of String(text).split("\n")) {
+    if (!l.startsWith("{")) continue;
+    let j; try { j = JSON.parse(l); } catch { continue; }
+    if (j.type === "turn.completed") counted = true;
+    if (j.type === "tool.completed" && !j.error && /^(read|grep|glob|list|view|find|search)/i.test(String(j.name ?? ""))) reads++;
+  }
+  return counted ? reads : null;
+}
+
+export const REREAD = "\n\nYour last answer came without reading any file, so it was not used. Read files.txt and every part file it lists before you answer. An answer with no file read is thrown away again.\n";
+
 export function parseRun(text) {
   let result = null, error = false;
   const limit = /usage_limit_reached|rate_limit_error|overloaded_error/.test(String(text)); // only read when the run failed

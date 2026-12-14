@@ -106,7 +106,7 @@ function finish(j, done) {
     else if (j.codex) log(`${key}: the Codex second look did not finish (${done.codex?.reason ?? "not run"}); the review stands without it`);
     else if (done.second?.reason === "ok") { const t = readText(join(j.runDir, "second.md")).replace(/^\s*VERDICT:[^\n]*\n?/i, "").trim(); if (t && !/^[`*\s]*nothing further\.?[`*\s]*$/i.test(t)) second = t; }
     else if (j.second) {
-      log(`${key}: the ${j.secondName ?? j.second} second look did not finish (${done.second?.reason ?? "not run"}); the review stands without it`);
+      log(done.second?.reason === "unread" ? `${key}: the ${j.secondName ?? j.second} second look answered twice without reading any file, so it was not used; the review stands without it` : `${key}: the ${j.secondName ?? j.second} second look did not finish (${done.second?.reason ?? "not run"}); the review stands without it`);
       const until = done.second?.reason === "error" ? quotaPauseUntil(readText(join(j.runDir, "second.log"))) : null;
       if (until) { (state.providerPauses ??= {})[j.second] = new Date(until).toISOString(); log(`${j.secondName ?? j.second} is out of quota; it is not used again until ${new Date(until).toISOString()}`); }
     }

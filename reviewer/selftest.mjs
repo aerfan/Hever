@@ -11,7 +11,7 @@ import { killCommandTree } from "../builder/common.mjs";
 import { orderDecision } from "./plan.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { parseCodexWeek } from "./codexmeter.mjs";
@@ -537,6 +537,12 @@ rmSync(dir, { recursive: true, force: true });
   check("long lines: short diffs are untouched", shrinkLongLines("-a\n+b") === "-a\n+b", null);
 }
 check("second look: a Fix before merge heading holds the approval", secondBlocks("**Fix before merge**\n\n1. **Q?** a.js:1") && !secondBlocks("**Worth a look, not blocking**\n\n1. x") && !secondBlocks(null), null);
+const tc = (name, error = false) => JSON.stringify({ type: "tool.completed", name, error });
+const turn = JSON.stringify({ type: "turn.completed", usage: {} });
+check("second look reads: a counted run with no file read is zero", readsIn([JSON.stringify({ type: "provider.internal" }), turn].join("\n")) === 0, null);
+check("second look reads: read and grep count, failed calls and other tools do not", readsIn([tc("read"), tc("grep"), tc("read", true), tc("bash"), turn].join("\n")) === 2, null);
+check("second look reads: a tool that reports no events is not judged", readsIn("**Fix before merge**\n1. x") === null && readsIn(tc("read")) === null, null);
+check("second look reads: the retry prompt asks for the part files", /files\.txt/.test(REREAD) && /part file/.test(REREAD), null);
 let failed = 0;
 {
   const long = "diff --git a/docs/a.md b/docs/a.md\n--- a/docs/a.md\n+++ b/docs/a.md\n@@ -1,2 +1,2 @@\n-" + "o".repeat(5000) + "\n+" + "n".repeat(4100) + "\n diff --git a/x b/x\n";

@@ -12,7 +12,7 @@ import { delimiter, extname, isAbsolute, join } from "node:path";
 import { killCommandTree } from "../builder/common.mjs";
 import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { providerInvocation, providersFor } from "../core/providers.mjs";
-import { parseRun } from "./plan.mjs";
+import { parseRun, readsIn, REREAD } from "./plan.mjs";
 import { requirementFor } from "../core/peer-route.mjs";
 
 const runDir = process.argv[2];
@@ -122,16 +122,33 @@ if (primary.reason === "ok" && job.codex) {
 }
 if (primary.reason === "ok" && job.second && !job.codex) {
   try {
-    const s = job.second, dir = join(runDir, "second"), config = loadRouteConfig(), promptFile = join(dir, "prompt.md");
-    const invocation = providerInvocation(config, { kind: "review", size: s.size, provider: s.provider, account: s.provider, model: s.model, builder: "cli" }, { promptFile, runDir: dir, cwd: job.cwd });
-    let output = "";
-    result.second = await step({ name: s.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: join(runDir, "second.log"), minutes: Math.min(s.minutes, invocation.timeoutMs / 60_000), silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
-    let answer = "";
-    if (result.second.reason === "ok") {
-      try { const f = join(dir, "primary.md"); if (statSync(f).size <= 400_000) answer = readFileSync(f, "utf8").trim(); } catch {}
-      answer ||= parseRun(output).result || output.trim();
-      if (answer) writeFileSync(join(runDir, "second.md"), answer); else result.second.reason = "error";
+    const s = job.second, dir = join(runDir, "second"), config = loadRouteConfig(), secondLog = join(runDir, "second.log");
+    const size = () => { try { return statSync(secondLog).size; } catch { return 0; } };
+    const attempt = async (promptFile) => {
+      const invocation = providerInvocation(config, { kind: "review", size: s.size, provider: s.provider, account: s.provider, model: s.model, builder: "cli" }, { promptFile, runDir: dir, cwd: job.cwd });
+      let output = "";
+      const from = size();
+      const run = await step({ name: s.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: secondLog, minutes: Math.min(s.minutes, invocation.timeoutMs / 60_000), silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
+      let answer = "", reads = null;
+      if (run.reason === "ok") {
+        try { const f = join(dir, "primary.md"); if (statSync(f).size <= 400_000) answer = readFileSync(f, "utf8").trim(); } catch {}
+        answer ||= parseRun(output).result || output.trim();
+        if (!answer) run.reason = "error";
+        try { reads = readsIn(readFileSync(secondLog).subarray(from).toString("utf8")); } catch {}
+      }
+      return { run, answer, reads };
+    };
+    const promptFile = join(dir, "prompt.md");
+    let got = await attempt(promptFile);
+    if (got.run.reason === "ok" && got.reads === 0) {
+      note(secondLog, { type: "runner_retry", step: "second", reason: "answered without reading any file" });
+      const again = join(dir, "prompt-reread.md");
+      writeFileSync(again, readFileSync(promptFile, "utf8") + REREAD);
+      got = await attempt(again);
+      if (got.run.reason === "ok" && got.reads === 0) { got.run.reason = "unread"; note(secondLog, { type: "runner_note", step: "second", reason: "answered twice without reading any file" }); }
     }
+    result.second = got.run;
+    if (got.run.reason === "ok") writeFileSync(join(runDir, "second.md"), got.answer);
     recordRun({ repo: job.repo, kind: "review", model: s.model, logFile: join(runDir, "second.log"), ok: result.second.reason === "ok", assisted: false });
   } catch (e) {
     note(join(runDir, "second.log"), { type: "runner_error", step: "second", message: String(e.message) });
