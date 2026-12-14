@@ -18,7 +18,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, secondBlocks, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
@@ -113,8 +113,11 @@ function finish(j, done) {
       if (until) { (state.providerPauses ??= {})[j.second] = new Date(until).toISOString(); log(`${j.secondName ?? j.second} is out of quota; it is not used again until ${new Date(until).toISOString()}`); }
     }
     const secondBy = j.codex ? "Codex" : j.secondName ?? j.second ?? "Codex";
-    const verdict = first === "LOOKS_GOOD" && secondBlocks(second) ? "CONCERNS" : first;
-    if (verdict !== first) log(`${key}: the ${secondBy} second look found something to fix before merge, so the review is posted as CONCERNS, not approved`);
+    const soft = onlyNotBlocking(first, body);
+    if (soft) log(`${key}: the review found only points that need not hold the merge, so it counts as LOOKS_GOOD`);
+    const base = soft ? "LOOKS_GOOD" : first;
+    const verdict = base === "LOOKS_GOOD" && secondBlocks(second) ? "CONCERNS" : base;
+    if (verdict !== base) log(`${key}: the ${secondBy} second look found something to fix before merge, so the review is posted as CONCERNS, not approved`);
     const run = String(j.runDir ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
     const text = composeReview({ head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second, secondBy, run });
     const file = join(j.runDir, "review.md");

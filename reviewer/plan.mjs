@@ -148,6 +148,7 @@ export function splitVerdict(text) {
 }
 
 export const secondBlocks = (t) => /^\s*(\*\*|#+\s*)?Fix before merge\b/im.test(String(t ?? ""));
+export const onlyNotBlocking = (verdict, body) => verdict === "CONCERNS" && !secondBlocks(body) && !/^\s*(\*\*|#+\s*)?Not checked\b/im.test(String(body ?? "")) && /^\s*(\*\*|#+\s*)?Worth a look\b/im.test(String(body ?? ""));
 
 export const MARK = "<!-- pitwall-reviewer -->";
 const MAX_POST = 60_000; // GitHub rejects a comment over 65 536 characters

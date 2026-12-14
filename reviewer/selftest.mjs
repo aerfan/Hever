@@ -11,7 +11,7 @@ import { killCommandTree } from "../builder/common.mjs";
 import { orderDecision } from "./plan.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { parseCodexWeek } from "./codexmeter.mjs";
@@ -560,6 +560,7 @@ rmSync(dir, { recursive: true, force: true });
   check("long lines: short diffs are untouched", shrinkLongLines("-a\n+b") === "-a\n+b", null);
 }
 check("second look: a Fix before merge heading holds the approval", secondBlocks("**Fix before merge**\n\n1. **Q?** a.js:1") && !secondBlocks("**Worth a look, not blocking**\n\n1. x") && !secondBlocks(null), null);
+check("only not-blocking findings count as looks good", onlyNotBlocking("CONCERNS", "**Impact.** x\n\n**Worth a look, not blocking.**\n\n1. **Q?** a.md:1") && !onlyNotBlocking("CONCERNS", "**Fix before merge.**\n\n1. x\n\n**Worth a look, not blocking.**\n\n1. y") && !onlyNotBlocking("BLOCKERS", "**Worth a look, not blocking.**\n\n1. y") && !onlyNotBlocking("CONCERNS", "**Not checked.** the tests\n\n**Worth a look, not blocking.**\n\n1. y") && !onlyNotBlocking("CONCERNS", "Something is off."), null);
 const tc = (name, error = false) => JSON.stringify({ type: "tool.completed", name, error });
 const turn = JSON.stringify({ type: "turn.completed", usage: {} });
 check("second look reads: a counted run with no file read is zero", readsIn([JSON.stringify({ type: "provider.internal" }), turn].join("\n")) === 0, null);
