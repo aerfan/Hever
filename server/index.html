@@ -1394,6 +1394,47 @@ button.ut2-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2p
   .app.rail .ncard{display:none}
 }
 @media (max-width:820px){.ncard{display:none!important}}
+
+button.primary,a.btn.primary,:root:not([data-theme=light]) button.primary{background:var(--fg);border-color:var(--fg);color:var(--bg);font-weight:500}
+button.primary:hover,a.btn.primary:hover{background:color-mix(in oklch,var(--fg) 85%,var(--bg));border-color:transparent}
+button.u-act,:root:not([data-theme=light]) button.u-act{color:var(--dim)}
+button.u-act:hover{color:var(--fg)}
+.ut2 a,.ut2 a:hover,.dt a{color:inherit}
+.ut2 a:hover,.dt-links>a:hover{text-decoration:underline;text-decoration-color:var(--line)}
+.dt-links>a{color:var(--dim);font-size:12.5px}
+.u-chip,.u-chip.ok,.u-chip.warn,.u-chip.info,.u-chip.bad{box-shadow:none;height:22px;padding:0 8px;border-radius:6px;font-size:12px}
+.u-chip{background:var(--raise);color:var(--dim)}
+.prs{font-weight:400}.prs:not(.info):not(.bad){color:var(--dim)}
+.u-tile,.u-tile.ok,.u-tile.info,.u-tile.bad{color:var(--dim);background:transparent;box-shadow:inset 0 0 0 1px var(--line2)}
+.ut2-h{color:var(--dim);font-weight:400}
+.u-model .plogo{opacity:.85}
+.is-done .u-mark{color:var(--dim)}
+.is-done .u-bar i{background:var(--line)}
+.u-lab{font-weight:400;color:var(--dim)}
+.is-running .u-lab{color:var(--fg)}
+@media (min-width:821px){
+  .napp,.napp.rev,.napp.bld{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--dim)}
+  .napp i.ph{color:var(--dim)!important}
+  .nst.ok{display:none}
+  .nrc.ok{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ok)}.nrc.ok i.ph{color:var(--ok)!important}
+  .nrc.warn{background:transparent;box-shadow:inset 0 0 0 1.5px var(--warn)}.nrc.warn i.ph{color:var(--warn)!important}
+  .ncard{box-shadow:inset 0 0 0 1px var(--line2)}
+}
+
+main a:not(.btn):not(.u-num):not(.ut2-more){color:var(--fg)}
+main a:not(.btn):hover{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.control-note{background:transparent;color:var(--dim);font-size:12.5px;border-bottom:1px solid var(--line2)}
+.control-note a,main .control-note a{color:var(--dim)}
+button.tsw[aria-checked=true],:root:not([data-theme=light]) button.tsw[aria-checked=true]{background:var(--fg);border-color:transparent}
+button.tsw[aria-checked=true] .knob{background:var(--bg)}
+.setnav a.cur{color:var(--fg);font-weight:500}
+.aic i.ph{color:var(--dim)}.fcard.on .aic i.ph{color:var(--fg)}
+.pill.ok,.pill.info,.pill.mute{background:var(--raise);color:var(--dim)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.lbt b,.lbt [style*="--ok"],.lbt [style*="--warn"]{color:var(--fg)!important}
+
+summary.btn.primary,:root:not([data-theme=light]) summary.btn.primary{background:var(--fg);border-color:var(--fg);color:var(--bg);font-weight:500}
+.seg button.sel,:root:not([data-theme=light]) .seg button.sel{background:var(--raise);color:var(--fg);border-color:var(--line);box-shadow:none;font-weight:500}
 </style>
 </head>
 <body class="loading">
@@ -2273,7 +2314,7 @@ function reviewCard(p, opts = {}) {
   const live = stages.find((x) => x.state === "running");
   const a = Date.parse(stages[0].startedAt ?? ""), totalSec = Number.isFinite(a) ? (Date.now() - a) / 1000 : null;
   const num = p.repo?.includes("/") ? lk("https://github.com/" + p.repo + "/pull/" + p.n, "#" + esc(p.n), "u-num") : prL(p.n, p.repo);
-  const sub = [p.repo?.includes("/") ? esc(p.repo.split("/").pop()) : "", p.lane ? esc(p.lane[0].toUpperCase() + p.lane.slice(1)) : "", live ? esc(live.label) : "Finishing"].filter(Boolean).join('<span class="u-sep">·</span>');
+  const sub = [p.repo?.includes("/") ? esc(p.repo.split("/").pop()) : "", p.lane ? esc(p.lane[0].toUpperCase() + p.lane.slice(1)) : "", live ? "" : "Finishing"].filter(Boolean).join('<span class="u-sep">·</span>');
   const logFile = p.progress?.logFile ? `review:${p.progress.logFile}` : `review:${+p.n}`;
   const acts = uAct("Log", `data-log="${esc(logFile)}" data-who="${esc((p.repo ?? "") + " #" + p.n)}"`) + (S.monitoring ? "" : uAct("Stop", `data-do="review-stop:${esc(p.target ?? +p.n)}" data-confirm="Stop the review of PR ${+p.n} now?" aria-label="Stop the review of PR ${+p.n}"`, "danger"));
   const second = stages.find((x) => x.key === "second");
@@ -2464,7 +2505,7 @@ function orCard(u, p, v) {
 }
 function accounts(x) {
   const u = S.usage, rt = S.routing ?? {}, pf = rt.prefs ?? {};
-  const col = (v, cap) => v == null ? "var(--dim)" : v > .85 || (cap < 100 && v >= cap / 100) ? "var(--bad)" : v >= .6 ? "var(--warn)" : "var(--ok)";
+  const col = (v, cap) => v == null ? "var(--dim)" : v >= .95 || (cap < 100 && v >= cap / 100) ? "var(--bad)" : "color-mix(in oklch,var(--fg) 60%,var(--line))";
   const cxExtra = (x) => { const c = x.credits ?? {}, out = /credits_depleted/.test(x.blocked ?? ""), amt = c.unlimited ? "Unlimited" : c.balance != null ? c.balance.toLocaleString() : null; return `${amt != null ? `<div class="small" style="margin-top:8px"><b>${esc(amt)}</b> <span class="dim">extra credits</span></div>` : ""}${out ? '<div class="small" style="color:var(--bad);margin-top:8px">Out of credits: Codex second looks fail until the workspace is topped up.</div>' : x.blocked ? `<div class="small" style="color:var(--warn);margin-top:8px">Limit reached (${esc(x.blocked.replace(/_/g, " "))}).</div>` : ""}`; };
   const lbar = (label, v, cap, resets) => { const p = v == null ? 0 : Math.round(v * 100), c = col(v, cap); return `<div class="lb"><span class="small dim">${label}</span><div class="track" role="img" aria-label="${label}: ${v == null ? "not read" : p + "% used"}"><i style="width:${p}%;background:${c}"></i>${cap < 100 ? `<u style="left:calc(${cap}% - 1px)" title="cap ${cap}%"></u>` : ""}</div><div class="lbt">${v == null ? "not read" : `<b style="color:${c}">${p}% used</b>`}${cap < 100 ? ` · cap ${cap}%` : ""} · ${resets === "rolling" ? "last 24 hours" : `resets ${resets ? when(resets) : "?"}`}</div></div>`; };
   const step = (key, val, lo, hi, label) => `<div class="step"><span class="small dim" style="width:86px">${label}</span><button data-set2="${key}:${Math.max(lo, val - 5)}" ${val <= lo ? "disabled" : ""} aria-label="Lower ${label} by 5">−</button><b>${val}%</b><button data-set2="${key}:${Math.min(hi, val + 5)}" ${val >= hi ? "disabled" : ""} aria-label="Raise ${label} by 5">+</button></div>`;
@@ -2715,7 +2756,7 @@ function mCard(r) {
   const used = useOf(r.key), cap = Number(v);
   const slide = used != null && r.unit === "%" && !r.readOnly && r.type === "num";
   const bar = used == null ? "" : slide ? `<div class="capwrap"><div class="capbar"><i style="width:${Math.min(100, used)}%;background:var(${used >= cap ? "--bad" : "--ok"})"></i></div><input class="caprange" type="range" min="0" max="100" step="5" value="${esc(v)}" data-caprule="${k}" data-lo="${r.min ?? 0}" data-hi="${r.max ?? 100}" aria-label="${esc(r.label)} slider"><div class="capmarks">${[25, 50, 75, 90, 100].map((m) => `<span style="left:${m}%">${m}</span>`).join("")}</div></div>` : `<div class="capbar"><i style="width:${Math.min(100, used)}%;background:var(${used >= cap ? "--bad" : "--ok"})"></i><u style="left:calc(${Math.min(100, cap)}% - 1px)"></u></div>`;
-  const usedTxt = used == null ? "" : `<b style="color:var(${used >= cap ? "--bad" : "--ok"});font-weight:600">${used}% used</b> · `;
+  const usedTxt = used == null ? "" : `<b style="color:var(${used >= cap ? "--bad" : "--fg"});font-weight:500">${used}% used</b> · `;
   return `<div class="mcard${isDep(r) ? " dep" : ""}"><div class="mrow"><div class="mtxt"><label for="${id}">${esc(r.label)}</label><div class="msub" title="${esc(help)}">${usedTxt}${esc(sub)}</div></div>${changed ? `<button class="mreset" data-set2="rule.${k}:${esc(dv)}"${NFP.has(r.key) ? " hidden" : ""} title="Back to the default: ${esc(ruleShow(r, r.default))}">Reset</button>` : ""}${ctrl}</div>${bar}</div>`;
 }
 function mCardDeps(r, depth = 0) {
@@ -3355,14 +3396,14 @@ function doneTable(rows) {
     if (r.group) {
       const g = r, st = g.prState?.state, num = esc(g.plain.split("#").pop());
       const l1 = `<span class="u-n">#${num}</span><span class="u-ell">${esc(tidy(g.name || ""))}</span>`;
-      const l2 = [st ? `<span class="prs ${PR_BADGE[st][1]}">${PR_STATE[st][1]}</span>` : '<span>State not read yet</span>', g.repo ? esc(String(g.repo).split("/").pop()) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
-      const main = `<button type="button" class="ut2-open" data-wexp="${esc(g.key)}" data-wlog="" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} the reviews of PR ${num}">${uTwo(uTile(st === "MERGED" ? "git-merge" : st === "CLOSED" ? "git-pull-request" : "git-pull-request", null, st ? PR_BADGE[st][1] : ""), l1, l2)}<i class="ph ph-caret-down ut2-car" aria-hidden="true"></i></button>`;
-      return { cls: "click" + (open ? " open" : ""), cells: [main, uChip(TONE_CHIP[g.latest.tone] ?? "mute", g.latest.word), `<span class="u-num2">${g.iters.length}</span>`, `<span class="u-time">${esc(when(g.t))}</span>`], after: open ? prDetails(g) : "" };
+      const l2 = [st ? `<span class="prs ${st === "OPEN" ? "" : PR_BADGE[st][1]}">${PR_STATE[st][1]}</span>` : '<span>Checking state</span>', g.repo ? esc(String(g.repo).split("/").pop()) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
+      const main = `<button type="button" class="ut2-open" data-wexp="${esc(g.key)}" data-wlog="" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} the reviews of PR ${num}">${uTwo(uTile(st === "MERGED" ? "git-merge" : "git-pull-request", null, ""), l1, l2)}<i class="ph ph-caret-down ut2-car" aria-hidden="true"></i></button>`;
+      return { cls: "click" + (open ? " open" : ""), cells: [main, uChip(TONE_CHIP[g.latest.tone] ?? "mute", g.latest.word.split(" · ")[0]), `<span class="u-num2">${g.iters.length}</span>`, `<span class="u-time">${esc(when(g.t))}</span>`], after: open ? prDetails(g) : "" };
     }
-    const bad = r.status === "failed";
-    const l1 = `<span class="u-ell">${r.title}</span>`, l2 = [esc(r.agent), r.meta ? esc(r.meta) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
+    const bad = r.status === "failed", btone = bad ? "bad" : /^(PR opened|Fixed|Merged|Folded|Success)$/i.test(r.word) ? "ok" : "mute";
+    const l1 = `<span class="u-ell">${r.plain ? esc(r.plain.replace(/^(\w)/, (c) => c.toUpperCase())) : r.title}</span>`, l2 = [esc(r.agent), r.v ? "" : esc(String(r.meta ?? "").split(" · ")[0])].filter(Boolean).join('<span class="u-sep">·</span>');
     const main = r.log ? `<button type="button" class="ut2-open" data-wexp="${esc(r.key)}" data-wlog="${esc(r.log)}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} the log">${uTwo(uTile(r.icon.replace(/^ph-/, ""), bad ? ["x", "bad"] : null), l1, l2)}<i class="ph ph-caret-down ut2-car" aria-hidden="true"></i></button>` : uTwo(uTile(r.icon.replace(/^ph-/, ""), null), l1, l2);
-    return { cls: (r.log ? "click" : "") + (open ? " open" : ""), cells: [main, uChip(TONE_CHIP[r.tone] ?? "mute", r.word), '<span class="u-lo">–</span>', `<span class="u-time">${esc(when(r.t))}</span>`], after: open ? `<pre class="wlog">${esc(wLog.get(r.key) ?? "Loading…")}</pre>` : "" };
+    return { cls: (r.log ? "click" : "") + (open ? " open" : ""), cells: [main, uChip(btone, r.word), '<span class="u-lo">–</span>', `<span class="u-time">${esc(when(r.t))}</span>`], after: open ? `<pre class="wlog">${esc(wLog.get(r.key) ?? "Loading…")}</pre>` : "" };
   }) });
 }
 
