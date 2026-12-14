@@ -525,7 +525,9 @@ let failed = 0;
   check("D2 a long line keeps its mark and continues with ↪", wrapLongLines("+" + "a".repeat(4500), 2000).split("\n").every((l, i) => l.startsWith(i ? "+↪ " : "+")));
   check("D3 one part file per changed file, and a big file is split into parts", parts[0].file === "docs/a.md" && parts.filter((pt) => pt.file === "b.md").length > 1 && parts.every((pt) => pt.text.length <= 60000), parts.map((pt) => [pt.name, pt.text.length]));
   check("D4 the index names every part and its file", parts.every((pt) => partsIndex(parts).includes(`${pt.name}  ${pt.file}`)));
-  const hd = runHeader({ repo: "o/r", number: 1, head: "a".repeat(40), lane: "light", mode: "full", diffFile: "/r/input/diff.patch", inputDir: "/r/input", commitsFile: "/r/input/commits.txt", diffLines: 3, files: [], title: "t" });
+  const hd = runHeader({ repo: "o/r", number: 1, head: "a".repeat(40), lane: "light", mode: "full", diffFile: "/r/input/diff.patch", inputDir: "/r/input", commitsFile: "/r/input/commits.txt", noShell: true, diffLines: 3, files: [], title: "t" });
+  const hdCli = runHeader({ repo: "o/r", number: 1, head: "a".repeat(40), lane: "light", mode: "full", diffFile: "/r/input/diff.patch", inputDir: "/r/input", noShell: false, diffLines: 3, files: [], title: "t" });
+  check("D6 a CLI reviewer such as Codex is not told it has no shell, since it reads files through its shell", !/no shell/.test(hdCli) && hdCli.includes("/r/input/files.txt"), hdCli);
   check("D5 the run header points to the part files and commits, and says there is no shell", hd.includes("/r/input/files.txt") && hd.includes("/r/input/commits.txt") && /no shell/.test(hd) && /ripgrep/.test(hd), hd);
 }
 {

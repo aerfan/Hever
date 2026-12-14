@@ -290,7 +290,7 @@ function startJob(p) {
   try { commits = gh(["api", `repos/${repo}/pulls/${pr.number}/commits?per_page=100`, "--jq", '.[] | .sha[0:12] + " " + (.commit.message | split("\\n")[0])']).trim(); } catch {}
   if (commits) writeFileSync(`${inputDir}/commits.txt`, `${commits}\n`);
   writeFileSync(`${runDir}/settings.json`, JSON.stringify({ disableAllHooks: true })); // headless runs never run your hooks
-  const baseHeader = runHeader({ repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, commitsFile: commits ? `${inputDir}/commits.txt` : "", diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files });
+  const baseHeader = runHeader({ repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files });
   let header = baseHeader;
   const fixed = readFixed("review.md");
   if (p.route?.provider) header += `\n\n${missingToolsPrompt(loadRouteConfig(), p.route, `${fixed}\n${header}`)}`;

@@ -20,7 +20,7 @@ export function runHeader(r) {
     `Diff file: ${r.diffFile} (${r.diffLines} changed lines).`,
     r.inputDir ? `The same diff, one file at a time: ${r.inputDir}/files.txt lists a small part file in ${r.inputDir}/parts/ for each changed file. Read the part files whole; each fits in one read. Do not read the whole diff file at once.` : "",
     r.commitsFile ? `The PR's commits, newest last: ${r.commitsFile}.` : "",
-    "There is no shell here. Bash, git and other terminal commands are refused, so do not try them. Use your file-reading and search tools, and the files above. Search patterns use ripgrep syntax.",
+    r.noShell ? "There is no shell here. Bash, git and other terminal commands are refused, so do not try them. Use your file-reading and search tools, and the files above. Search patterns use ripgrep syntax." : "",
     r.huge ? `This PR is huge, so the diff file holds only its riskiest files (${r.riskyFiles.length} of ${r.fileCount}). Say in the review that the rest was not read.` : "",
     r.checkout ? "Your working folder is a checkout of the PR head. You may read files in it for context." : "Your working folder is empty: you only have the diff file.",
     r.mapFile ? `A PR map may exist at ${r.mapFile}. Read it if the file is there when you start; never wait for it and never quote it.` : "",
