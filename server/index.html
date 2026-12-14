@@ -1371,6 +1371,29 @@ button.ut2-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2p
   .app.rail .nst{position:absolute;top:6px;right:8px;width:6px;height:6px}
 }
 @media (max-width:820px){.nq,.nlab,.ntool,.nlist{display:none!important}}
+
+@media (min-width:821px){
+  .ncard{margin:auto 0 var(--s2);border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2),0 1px 2px oklch(0 0 0 / .12);overflow:hidden}
+  .lookq{margin-top:0}
+  button.ncard-h,:root:not([data-theme=light]) button.ncard-h{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;height:42px;padding:0 var(--s3);cursor:pointer;font:500 13px var(--sans);color:var(--fg)}
+  button.ncard-h:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}
+  .ncard-t,.ncard-c{white-space:nowrap}
+  .ncard-c{color:var(--dim);font-weight:500;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .ncard-b a.nrrow{width:100%;box-sizing:border-box;overflow:hidden}
+  .ncard-h i.ph{margin-left:auto;color:var(--dim);font-size:13px;transition:transform .2s var(--ease)}
+  .ncard.open .ncard-h i.ph{transform:rotate(180deg)}
+  .ncard-b{border-top:1px solid var(--line2);padding:var(--s1)}
+  nav a.nrrow{height:34px;gap:10px;padding:0 var(--s2);font-size:13px;font-weight:400;color:var(--fg);border-radius:8px}
+  nav a.nrrow .u-ell{flex:1;min-width:0;display:block}
+  .nrgo{font-size:12px!important;color:var(--dim);opacity:0;transition:opacity .15s}
+  nav a.nrrow:hover .nrgo{opacity:1}
+  .nrc{flex:none;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--panel)}
+  .nrc i.ph{font-size:11px!important;color:var(--panel)!important;-webkit-text-stroke:.5px currentColor}
+  .nrc.ok{background:var(--ok)}.nrc.warn{background:var(--warn)}.nrc.mute{box-shadow:inset 0 0 0 1.5px var(--line)}
+  .nrc.live .u-tick{width:14px;height:14px}
+  .app.rail .ncard{display:none}
+}
+@media (max-width:820px){.ncard{display:none!important}}
 </style>
 </head>
 <body class="loading">
@@ -1387,7 +1410,7 @@ button.ut2-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2p
   <a href="#agents/reviewer" class="ntool" id="ntRev"><span class="napp rev" aria-hidden="true"><i class="ph ph-check-square"></i></span><span class="full">Reviewer</span><span class="nst" id="nstRev" role="img"></span></a>
   <a href="#agents/builder" class="ntool" id="ntBld"><span class="napp bld" aria-hidden="true"><i class="ph ph-wrench"></i></span><span class="full">Builder</span><span class="nst" id="nstBld" role="img"></span></a>
   <div class="nlab" id="navPinL" hidden>Pinned</div><div class="nlist" id="navPins"></div>
-  <div class="nlab" id="navRecentL" hidden>Recent reviews</div><div class="nlist" id="navRecent"></div>
+  <div class="ncard" id="navRecentCard" hidden><button type="button" class="ncard-h" id="navRecentBtn" aria-expanded="false" aria-controls="navRecent"><span class="ncard-t">Recent reviews</span><span class="ncard-c" id="navRecentC"></span><i class="ph ph-caret-down" aria-hidden="true"></i></button><div class="ncard-b" id="navRecent" hidden></div></div>
   <div class="sep"></div>
   <a href="#settings" data-p="settings"><i class="ph ph-gear-six" aria-hidden="true"></i><span class="full">Settings</span><span class="short">Settings</span></a>
   <a href="#help" data-p="help"><i class="ph ph-question" aria-hidden="true"></i><span class="full">How it works</span><span class="short">Help</span></a>
@@ -3176,6 +3199,8 @@ function cmdOpen() { const d = $("cmdk"); if (d.open) return; $("cmdq").value = 
 function cmdRun(i) { const x = cmdItems[i]; if (!x) return; $("cmdk").close(); x.run(); }
 $("kbtn").onclick = cmdOpen;
 $("navQuick").onclick = cmdOpen;
+$("navRecentBtn").onclick = () => { const open = $("navRecentBtn").getAttribute("aria-expanded") !== "true"; try { localStorage.setItem("hever.recentOpen", open ? "1" : "0"); } catch {} navExtras(); };
+document.addEventListener("click", (ev) => { if (ev.target.closest("[data-go-running]")) { ev.preventDefault(); location.hash = "#work/running"; } });
 if (!/Mac|iPhone|iPad/.test(navigator.platform)) { $("kkey").textContent = "Ctrl K"; $("nqKey").textContent = "Ctrl K"; }
 $("cmdq").addEventListener("input", () => { cmdSel = 0; cmdRender(); });
 $("cmdl").addEventListener("click", (ev) => { const e = ev.target.closest("[data-cki]"); if (e) cmdRun(+e.dataset.cki); });
@@ -3360,9 +3385,16 @@ function navExtras() {
   const titles = new Map((S?.extra?.verdicts ?? []).filter((v) => v.title).map((v) => [v.repo + "#" + v.n, v.title]));
   const pins = pinList().map((x) => ({ ...x, title: titles.get(x.repo + "#" + x.n) ?? x.title }));
   $("navPinL").hidden = !pins.length; V("navPins").html = pins.map((x) => navItem(x, "push-pin")).join("");
-  const seen = new Set(pins.map((x) => x.repo + "#" + x.n)), recent = [];
-  for (const v of S?.extra?.verdicts ?? []) { const k = v.repo + "#" + v.n; if (!/^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") || seen.has(k)) continue; seen.add(k); recent.push({ repo: v.repo, n: v.n, title: v.title }); if (recent.length >= 4) break; }
-  $("navRecentL").hidden = !recent.length; V("navRecent").html = recent.map((x) => navItem(x, "")).join("");
+  const live = (S?.watcher?.prs ?? []).filter((p) => p.status === "active" && /^[\w.-]+\/[\w.-]+$/.test(p.repo ?? ""));
+  const seen = new Set(live.map((p) => p.repo + "#" + p.n)), recent = live.map((p) => ({ repo: p.repo, n: p.n, title: p.title, live: true }));
+  for (const v of S?.extra?.verdicts ?? []) { const k = v.repo + "#" + v.n; if (!/^[\w.-]+\/[\w.-]+$/.test(v.repo ?? "") || seen.has(k)) continue; seen.add(k); recent.push({ repo: v.repo, n: v.n, title: v.title, event: v.event }); if (recent.length >= 5) break; }
+  const ok = recent.filter((x) => x.event === "APPROVE").length, done = recent.filter((x) => !x.live).length;
+  $("navRecentCard").hidden = !recent.length;
+  $("navRecentC").textContent = live.length ? `${live.length} live` : `${ok}/${done}`; $("navRecentC").title = live.length ? `${live.length} reviewing now` : `${ok} of the last ${done} approved`;
+  const open = localStorage.getItem("hever.recentOpen") === "1";
+  $("navRecentBtn").setAttribute("aria-expanded", String(open)); $("navRecent").hidden = !open; $("navRecentCard").classList.toggle("open", open);
+  const mark = (x) => x.live ? '<span class="nrc live" aria-label="Reviewing now"><span class="u-tick"></span></span>' : x.event === "APPROVE" ? '<span class="nrc ok" aria-label="Approved"><i class="ph ph-check"></i></span>' : x.event === "REQUEST_CHANGES" ? '<span class="nrc warn" aria-label="Changes requested"><i class="ph ph-exclamation-mark"></i></span>' : '<span class="nrc mute" aria-label="Commented"></span>';
+  V("navRecent").html = recent.map((x) => `<a href="#work/done" class="nrrow${x.live ? " live" : ""}" ${x.live ? 'data-go-running="1"' : `data-open-pr="${esc(x.repo + "#" + x.n)}"`} title="${esc(x.repo.split("/").pop() + " #" + x.n + " " + (x.title ?? ""))}">${mark(x)}<span class="u-ell"><span class="u-n">#${esc(x.n)}</span> ${esc(tidy(x.title ?? ""))}</span><i class="ph ph-caret-right nrgo" aria-hidden="true"></i></a>`).join("");
 }
 document.addEventListener("click", (ev) => {
   const pb = ev.target.closest("[data-pin]"); if (pb) { ev.preventDefault(); const [repo, n] = pb.dataset.pin.split("#"); return togglePin(repo, +n, pb.dataset.title); }
