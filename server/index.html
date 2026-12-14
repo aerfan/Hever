@@ -2491,6 +2491,7 @@ function banner(text, key) {
 const FEATURES = [
   ["post", "reviewer.post", "Post to GitHub", "paper-plane-tilt", "Reviews go to the PR.", ["reviewer.maxParallel", "reviewer.caps.startsPer24h", "reviewer.caps.quietDeadMinutes"]],
   ["approve", "reviewer.approve", "Approve", "seal-check", "Approves PRs that look good.", []],
+  ["changes", "reviewer.requestChanges", "Request changes", "warning-octagon", "Blocks PRs with problems.", []],
   ["second", "reviewer.codex.enabled", "Second look", "eyes", "Codex checks Claude's draft.", ["reviewer.codex.secondLanes", "reviewer.codex.effort", "reviewer.codex.weekCap"]],
   ["docs", "reviewer.codex.words", "Codex on docs PRs", "file-text", "Codex reviews docs-only PRs.", []],
   ["fallback", "reviewer.fallback.enabled", "Fallback", "arrows-left-right", "Other AIs review when Claude is full.", ["reviewer.fallback.order", "reviewer.fallback.second", "reviewer.fallback.approve", "reviewer.fallback.claudeFivePct", "reviewer.fallback.codexWeekCap", "reviewer.fallback.codexFivePct", "reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct", "reviewer.fallback.opencodeDayCap"]],

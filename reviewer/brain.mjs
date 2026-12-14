@@ -57,6 +57,7 @@ const MAX_PICKS = 50;
 const CATALOG = [
   { key: "reviewer.post", section: "Reviewer", label: "Post reviews to GitHub", help: "Off: each review is saved to a file and nothing is posted. On: it is posted as a comment.", type: "bool", default: false },
   { key: "reviewer.approve", section: "Reviewer", label: "Approve when it looks good", help: "On: a LOOKS_GOOD review is posted as an approval from your GitHub account, except on your own PRs. Off: every review is a plain comment.", type: "bool", default: false },
+  { key: "reviewer.requestChanges", section: "Reviewer", label: "Request changes when it finds problems", help: "On: a CONCERNS or BLOCKERS review is posted as a change request, which blocks merging until a newer review clears it. Not possible on your own PRs, so those stay comments. Off: those reviews are plain comments.", type: "bool", default: false },
   { key: "reviewer.maxParallel", section: "Reviewer", label: "Reviews at once", help: "How many reviews may run side by side.", type: "num", default: 2, min: 1, max: 6 },
   { key: "reviewer.caps.quietDeadMinutes", section: "Reviewer", label: "Quiet minutes before a review counts as dead", help: "A running review with no heartbeat for this long is ended and retried.", type: "num", default: 10, min: 3, max: 120, unit: "min" },
   { key: "reviewer.triage.criticalMinLines", section: "Reviewer lanes", label: "Critical from this many lines", help: "A PR this big goes in the critical lane even without a risky path.", type: "num", default: 800, min: 50, max: 20000, unit: "lines" },
@@ -121,7 +122,7 @@ function setRule(key, raw) {
   mkdirSync(cfg.dataDir, { recursive: true });
   writeJsonAtomic(P.settings, saved);
   appendLog(cfg, `panel: set ${k} ${v}`);
-  say(true, k === "reviewer.approve" ? (v ? "Reviews that look good will be posted as approvals." : "Every review is posted as a plain comment.") : k === "reviewer.post" ? (v ? "Reviews will be posted to GitHub as comments." : "Dry run: reviews are saved to files, nothing is posted.") : `${r.label}: ${v}`);
+  say(true, k === "reviewer.requestChanges" ? (v ? "Reviews that find problems will be posted as change requests." : "Reviews that find problems are posted as plain comments.") : k === "reviewer.approve" ? (v ? "Reviews that look good will be posted as approvals." : "Every review is posted as a plain comment.") : k === "reviewer.post" ? (v ? "Reviews will be posted to GitHub as comments." : "Dry run: reviews are saved to files, nothing is posted.") : `${r.label}: ${v}`);
 }
 
 // "defaults": every setting back to its default. The saved changes are copied to settings.json.bak-<time> first,
@@ -323,7 +324,7 @@ const out = {
   rules: { reset: true, catalog: CATALOG, values },
   settings: {},
   extra: {
-    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.posted ? "COMMENT" : "SAVED" })),
+    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED" })),
     activity,
   },
 };

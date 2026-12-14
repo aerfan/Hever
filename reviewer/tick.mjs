@@ -119,10 +119,10 @@ function finish(j, done) {
       return failed(j, st, "post failed", oneLine(e.message), ms);
     }
     st.lastHead = j.head;
-    st.lastReview = { at: now(), verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", file, posted: pub.posted, approved: Boolean(pub.approved), second: Boolean(second), minutes };
+    st.lastReview = { at: now(), verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", file, posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), second: Boolean(second), minutes };
     delete st.retry;
-    state.history = [{ at: now(), repo: j.repo, number: j.number, title: j.title, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: j.second ?? null, posted: pub.posted, approved: Boolean(pub.approved), file, minutes }, ...state.history].slice(0, 50);
-    log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.approved ? " [approved]" : pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${took(ms)}`);
+    state.history = [{ at: now(), repo: j.repo, number: j.number, title: j.title, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: j.second ?? null, posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), file, minutes }, ...state.history].slice(0, 50);
+    log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.approved ? " [approved]" : pub.requested ? " [changes requested]" : pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${took(ms)}`);
     return;
   }
   const reset = cfg.router && j.provider && primary?.reason !== "stopped" && providerReset(output);

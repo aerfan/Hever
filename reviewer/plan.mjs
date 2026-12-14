@@ -135,7 +135,6 @@ export function composeReview({ head, mode, lane, model, body, second, secondBy 
 }
 
 // Dry run by default: the review is saved to a file and nothing is posted unless cfg.post is true.
-// Even then it is a plain comment, never an approval or a change request. ghFn runs a gh command (injected, so tests need no network).
 export function publishReview({ cfg, repo, number, head, file, ghFn, verdict }) {
   if (cfg.post !== true) return { posted: false, why: "post is off (dry run): the review is saved to a file only" };
   if (!/^[a-f0-9]{40}$/.test(head)) throw new Error("Missing reviewed commit");
@@ -146,21 +145,29 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict }) 
   const me = ghFn(["api", "user", "--jq", ".login"]).trim();
   if (!me) throw new Error("Cannot verify the posting identity");
   const pages = JSON.parse(ghFn(["api", endpoint+"?per_page=100", "--paginate", "--slurp"]));
-  const prior = pages.flat().find(r => r.user?.login === me && r.commit_id === head && ["COMMENTED", "APPROVED"].includes(r.state) && r.body?.includes(MARK));
-  if (prior) return { posted: true, approved: prior.state === "APPROVED", why: "already posted for this commit" };
+  const prior = pages.flat().find(r => r.user?.login === me && r.commit_id === head && ["COMMENTED", "APPROVED", "CHANGES_REQUESTED"].includes(r.state) && r.body?.includes(MARK));
+  if (prior) return { posted: true, approved: prior.state === "APPROVED", requested: prior.state === "CHANGES_REQUESTED", why: "already posted for this commit" };
   const send = (event) => JSON.parse(ghFn(["api", endpoint, "-f", `event=${event}`, "-f", `commit_id=${head}`, "-F", `body=@${file}`]));
   const want = cfg.approve === true && verdict === "LOOKS_GOOD";
-  let posted = null;
-  if (want) {
-    try { posted = send("APPROVE"); }
+  const ask = cfg.requestChanges === true && (verdict === "CONCERNS" || verdict === "BLOCKERS");
+  const tryEvent = (event, state) => {
+    let r = null;
+    try { r = send(event); }
     catch (e) { if (!/own pull request/i.test(String(e?.message ?? e))) throw e; }
-    if (posted) {
-      if (!posted.id || posted.commit_id !== head || posted.state !== "APPROVED") throw new Error("Review delivery is unconfirmed");
-      return { posted: true, approved: true, why: "posted as an approval" };
+    if (r && (!r.id || r.commit_id !== head || r.state !== state)) throw new Error("Review delivery is unconfirmed");
+    return r;
+  };
+  if (want && tryEvent("APPROVE", "APPROVED")) return { posted: true, approved: true, why: "posted as an approval" };
+  if (ask && tryEvent("REQUEST_CHANGES", "CHANGES_REQUESTED")) return { posted: true, requested: true, why: "posted as a change request" };
+  const posted = send("COMMENT");
+  if (!posted.id || posted.commit_id !== head || posted.state !== "COMMENTED") throw new Error("Review delivery is unconfirmed");
+  if (verdict === "LOOKS_GOOD") {
+    for (const r of pages.flat().filter((r) => r.user?.login === me && r.state === "CHANGES_REQUESTED" && r.body?.includes(MARK))) {
+      try { ghFn(["api", "-X", "PUT", `${endpoint}/${r.id}/dismissals`, "-f", "message=A newer review of this PR looks good.", "-f", "event=DISMISS"]); }
+      catch {}
     }
   }
-  posted = send("COMMENT");
-  if (!posted.id || posted.commit_id !== head || posted.state !== "COMMENTED") throw new Error("Review delivery is unconfirmed");
   if (want) return { posted: true, why: "posted as a comment: GitHub does not let you approve your own pull request" };
+  if (ask) return { posted: true, why: "posted as a comment: GitHub does not let you request changes on your own pull request" };
   return { posted: true, why: "posted as a comment" };
 }

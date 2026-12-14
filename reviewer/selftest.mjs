@@ -168,6 +168,7 @@ const approveGh = (ownPr = false) => (args) => {
   calls.push(args);
   if (args[0] === "pr") return JSON.stringify({ headRefOid: head, state: "OPEN", isDraft: false });
   if (args.includes("event=APPROVE")) { if (ownPr) throw new Error("Review Can not approve your own pull request"); return JSON.stringify({ id: 2, commit_id: head, state: "APPROVED" }); }
+  if (args.includes("event=REQUEST_CHANGES")) { if (ownPr) throw new Error("Review Can not request changes on your own pull request"); return JSON.stringify({ id: 3, commit_id: head, state: "CHANGES_REQUESTED" }); }
   return JSON.stringify({ id: 1, commit_id: head, state: "COMMENTED" });
 };
 calls.length = 0;
@@ -183,6 +184,28 @@ calls.length = 0;
 r = publishReview({ cfg: { ...dflt, post: true, approve: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approveGh(true), verdict: "LOOKS_GOOD" });
 check("48d own PR: the approval falls back to a comment", r.posted && !r.approved && calls.some((a) => a.includes("event=COMMENT")), calls);
 check("48e approve is off by default", dflt.approve === false);
+check("48f request changes is off by default", dflt.requestChanges === false);
+for (const v of ["CONCERNS", "BLOCKERS"]) {
+  calls.length = 0;
+  r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approveGh(), verdict: v });
+  check(`48g request changes on: ${v} posts a change request`, r.posted && r.requested && calls.some((a) => a.includes("event=REQUEST_CHANGES")) && !calls.some((a) => a.includes("event=COMMENT")), calls);
+}
+calls.length = 0;
+r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approveGh(), verdict: "LOOKS_GOOD" });
+check("48h request changes on: LOOKS_GOOD stays a comment", r.posted && !r.requested && calls.some((a) => a.includes("event=COMMENT")) && !calls.some((a) => a.includes("event=REQUEST_CHANGES")), calls);
+calls.length = 0;
+r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approveGh(true), verdict: "CONCERNS" });
+check("48i own PR: the change request falls back to a comment", r.posted && !r.requested && calls.some((a) => a.includes("event=COMMENT")) && /own pull request/.test(r.why), calls);
+const staleGh = (args) => {
+  if (args.includes("--slurp")) return JSON.stringify([[{ id: 9, user: { login: "owner" }, commit_id: "0".repeat(40), state: "CHANGES_REQUESTED", body: "x " + MARK }]]);
+  return approveGh()(args);
+};
+calls.length = 0;
+r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: staleGh, verdict: "LOOKS_GOOD" });
+check("48j a clean review dismisses our older change request", r.posted && calls.some((a) => a.includes("repos/o/r/pulls/7/reviews/9/dismissals")), calls);
+calls.length = 0;
+r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: staleGh, verdict: "CONCERNS" });
+check("48k a review with problems keeps the older change request", r.posted && !calls.some((a) => a.some((x) => /dismissals/.test(x))), calls);
 mkdirSync(join(dir, "c"), { recursive: true });
 writeFileSync(join(dir, "c", "r.json"), JSON.stringify({ post: "true", repos: ["o/r", "bad repo"], trustedAuthors: [" Alice "] }));
 const loaded = loadConfig(join(dir, "c", "r.json"));
