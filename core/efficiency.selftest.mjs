@@ -73,5 +73,9 @@ try {
   assert.equal(Math.round(withPrice(analyze(codexJson),"some-unpriced-model",dir).cost*100),120);
   const per=summary(dir).periods;
   assert.equal(per[7].all.runs,summary(dir).runs);assert.equal(per[7].previous.all.runs,0);assert(Array.isArray(per[30].all.tools));
+  const oc=analyze('VERDICT: LOOKS_GOOD\nAll fine.\n'+dump([{type:"tool.completed",name:"read",error:false},{type:"tool.completed",name:"read",error:true},{type:"turn.completed",usage:{input_tokens:7400,cached_input_tokens:1152,output_tokens:194},total_cost_usd:0}]));
+  assert.equal(oc.tokens,7594);assert.equal(oc.cost,0);assert.deepEqual(oc.tools,{read:[2,1]});assert.equal(oc.errors,1);
+  assert(recordRun({...ctx,model:"nvidia/moonshotai/kimi-k3.1-pro",logFile:(()=>{const f=join(dir,"oc.log");writeFileSync(f,'VERDICT: LOOKS_GOOD\n'+dump([{type:"turn.completed",usage:{input_tokens:10,cached_input_tokens:0,output_tokens:5},total_cost_usd:0}]));return f;})()}));
+  assert(summary(dir).views.all.byModel.some(m=>m.model==="nvidia/moonshotai/kimi-k3.1-pro"&&m.tokens===15));
   console.log("Efficiency privacy, isolation, tool protections and accounting passed");
 } finally { rmSync(dir,{recursive:true,force:true}); }

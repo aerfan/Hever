@@ -11,7 +11,7 @@ const optional = ["NotebookEdit", "WebSearch", "WebFetch", "Monitor", "TodoWrite
 const checks = ["pnpm test", "npm test", "yarn test", "python -m pytest", "pytest", "cargo test", "go test ./...", "pnpm typecheck", "npm run typecheck", "pnpm lint", "npm run lint", "node --test"];
 const hash = s => createHash("sha256").update(s).digest("hex").slice(0,24);
 const count = n => Number.isSafeInteger(n) && n >= 0 && n < 1e12 ? n : 0;
-const clean = x => typeof x === "string" && /^[\w.-]{1,70}$/.test(x) ? x : "unknown";
+const clean = x => typeof x === "string" && /^[\w.:-]+(\/[\w.:-]+){0,3}$/.test(x) && x.length <= 100 ? x : "unknown";
 const repoOK = s => typeof s === "string" && /^[\w.-]{1,80}\/[\w.-]{1,100}$/.test(s);
 const settings = dir => join(dir, "efficiency-mode.json");
 const KEEP_DAYS = 60, KEEP_RUNS = 1000;
@@ -69,6 +69,7 @@ export function analyze(log) {
     if (e.type==="system" && e.subtype==="init") init=e;
     if (e.type==="result" && (e.usage || !result)) result=e;
     if (e.type==="turn.completed" && e.usage) { codex=true; result=e; }
+    if (e.type==="tool.completed" && typeof e.name==="string") finish(e.name, {}, e.error===true, "");
     if (e.type==="item.completed" && e.item?.type==="command_execution") {
       finish("shell", {command:e.item.command}, e.item.exit_code!==0, e.item.aggregated_output);
     }

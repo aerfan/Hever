@@ -3990,7 +3990,7 @@ function renderEfficiency() {
   if(!v) return;
   const num=n=>Number(n).toLocaleString(), big=n=>n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,"")+"M":n>=1e3?Math.round(n/1e3)+"k":String(n);
   const usd=n=>"$"+Number(n).toFixed(2), pct=(a,b)=>b?Math.round(a/b*100)+"%":"–";
-  const short=m=>/^gpt-/i.test(m)?String(m).replace(/^gpt-([\d.]+)-?(.*)$/i,(x,n,r)=>"GPT "+n+(r?" "+r.replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase()):"")):String(m).replace(/^claude-/,"").replace(/-(\d+)-(\d+)$/," $1.$2").replace(/^./,c=>c.toUpperCase());
+  const short=m=>/\//.test(m)?mpName(m):/^gpt-/i.test(m)?String(m).replace(/^gpt-([\d.]+)-?(.*)$/i,(x,n,r)=>"GPT "+n+(r?" "+r.replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase()):"")):String(m).replace(/^claude-/,"").replace(/-(\d+)-(\d+)$/," $1.$2").replace(/^./,c=>c.toUpperCase());
   const info=t=>`<span class="effi" tabindex="0" role="img" aria-label="${esc(t)}" data-tip="${esc(t)}"><i class="ph ph-info" aria-hidden="true"></i></span>`;
   const word=effDays+" days";
   $("effAge").textContent=d.at?"updated "+hm(d.at):"";
