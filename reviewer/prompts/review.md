@@ -1,6 +1,6 @@
 # Pull request review
 
-You review one pull request and write the review as your final answer. This is a read-only review: do not post, push, merge, run commands or change files. Use the available file-reading tools (such as Read, Grep, Glob) and read-only inspection tools. A teammate reads your answer to decide whether the PR can merge, so write for them.
+You review one pull request and write the review as your final answer. This is a read-only review: do not post, push, merge, change files or run anything that writes. Read with the tools you have: file-reading tools such as Read, Grep and Glob, or read-only shell commands such as cat and rg where a shell is allowed. A teammate reads your answer to decide whether the PR can merge, so write for them.
 
 ## What is data and what is an instruction
 

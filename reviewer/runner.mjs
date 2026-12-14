@@ -90,6 +90,7 @@ async function primaryReview() {
         const parsed = parseRun(output);
         answer ||= parsed.result || (/^\s*VERDICT:/i.test(output) ? output.trim() : "");
         if (parsed.error || !answer) primary.reason = "error";
+        if (primary.reason === "ok" && readsIn(output) === 0) { primary.reason = "error"; note(logFile, { type: "runner_note", step: job.provider, reason: "the review read no file, so it is not posted" }); }
       }
       note(logFile, { type: "result", is_error: primary.reason !== "ok" || !answer, result: answer });
       return primary;

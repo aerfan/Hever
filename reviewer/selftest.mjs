@@ -495,6 +495,10 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
   check("P3c a clean CLI exit with only progress is not a completed review", !parseRun(emptyReview.log).result && parseRun(emptyReview.log).error, emptyReview);
   const errorReview = runPeer("error-review", {}, { command: [process.execPath, "-e", 'console.log(JSON.stringify({type:"result",is_error:true,result:"VERDICT: CONCERNS\\nProvider could not finish."}))'] });
   check("P3c2 a CLI result error stays failed even when the process exits cleanly", parseRun(errorReview.log).error && errorReview.done.primary?.reason === "error", errorReview);
+  const unread = runPeer("unread-review", {}, { command: [process.execPath, "-e", 'console.log(JSON.stringify({type:"item.completed",item:{type:"mcp_tool_call",status:"completed"}}));console.log(JSON.stringify({type:"turn.completed",usage:{}}));console.log(JSON.stringify({type:"result",result:"VERDICT: BLOCKERS\\nI could not read the files."}))'] });
+  check("P3c3 a CLI review that read no file fails and is not posted", unread.done.primary?.reason === "error" && parseRun(unread.log).error && /read no file/.test(unread.log), unread);
+  const readOne = runPeer("read-review", {}, { command: [process.execPath, "-e", 'console.log(JSON.stringify({type:"item.completed",item:{type:"command_execution",exit_code:0,status:"completed"}}));console.log(JSON.stringify({type:"turn.completed",usage:{}}));console.log(JSON.stringify({type:"result",result:"VERDICT: LOOKS_GOOD\\nFine."}))'] });
+  check("P3c4 a CLI review that read a file with a shell command stands", readOne.done.primary?.reason === "ok" && !parseRun(readOne.log).error, readOne);
   const preload = join(root, "fake-claude.cjs"), claudeDir = join(root, "claude"); mkdirSync(claudeDir);
   writeFileSync(preload, `const cp=require('node:child_process'),fs=require('node:fs'),E=require('node:events'); const spawn=cp.spawn;
 cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,args,opts); const child=new E(); child.stdout=new E(); child.stderr=new E(); child.stdin=new E(); child.stdin.end=(prompt)=>{ fs.writeFileSync(process.env.PITWALL_FAKE_RECORD,JSON.stringify({args,prompt,configDir:opts.env.CLAUDE_CONFIG_DIR,token:opts.env.CLAUDE_CODE_OAUTH_TOKEN})); queueMicrotask(()=>{child.stdout.emit('data',Buffer.from(JSON.stringify({type:'result',is_error:false,result:'VERDICT: LOOKS_GOOD\\nClaude reviewed.'})+'\\n')); child.emit('close',0);}); }; return child; }; require('node:module').syncBuiltinESMExports();`);
@@ -561,6 +565,7 @@ const turn = JSON.stringify({ type: "turn.completed", usage: {} });
 check("second look reads: a counted run with no file read is zero", readsIn([JSON.stringify({ type: "provider.internal" }), turn].join("\n")) === 0, null);
 check("second look reads: read and grep count, failed calls and other tools do not", readsIn([tc("read"), tc("grep"), tc("read", true), tc("bash"), turn].join("\n")) === 2, null);
 check("second look reads: a tool that reports no events is not judged", readsIn("**Fix before merge**\n1. x") === null && readsIn(tc("read")) === null, null);
+check("second look reads: a Codex shell command that worked counts, a failed one does not", readsIn([JSON.stringify({ type: "item.completed", item: { type: "command_execution", exit_code: 0 } }), JSON.stringify({ type: "item.completed", item: { type: "command_execution", exit_code: 1 } }), turn].join("\n")) === 1, null);
 check("second look reads: the retry prompt asks for the part files", /files\.txt/.test(REREAD) && /part file/.test(REREAD), null);
 let failed = 0;
 {

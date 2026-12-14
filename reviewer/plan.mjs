@@ -123,6 +123,7 @@ export function readsIn(text) {
     let j; try { j = JSON.parse(l); } catch { continue; }
     if (j.type === "turn.completed") counted = true;
     if (j.type === "tool.completed" && !j.error && /^(read|grep|glob|list|view|find|search)/i.test(String(j.name ?? ""))) reads++;
+    if (j.type === "item.completed" && j.item?.type === "command_execution" && j.item.exit_code === 0) reads++;
   }
   return counted ? reads : null;
 }

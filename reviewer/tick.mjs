@@ -72,6 +72,8 @@ function limitStop(e) {
   save(); process.exit(0);
 }
 
+const SHELL_READ = "\n\nHow to read here: use read-only shell commands such as cat, sed -n, head, ls and rg on the files named above and in your working folder. They are allowed, and they are the only way to read in this run; the rule against running commands covers commands that write, install or go online. Do not use GitHub or other online tools: the repository is private, so they answer 404. A review that read no file is thrown away and run again.";
+
 // ---- one tick at a time -------------------------------------------------------------------------------------------
 if (!PLAN) {
   mkdirSync(cfg.dataDir, { recursive: true });
@@ -294,17 +296,19 @@ function startJob(p) {
   try { commits = gh(["api", `repos/${repo}/pulls/${pr.number}/commits?per_page=100`, "--jq", '.[] | .sha[0:12] + " " + (.commit.message | split("\\n")[0])']).trim(); } catch {}
   if (commits) writeFileSync(`${inputDir}/commits.txt`, `${commits}\n`);
   writeFileSync(`${runDir}/settings.json`, JSON.stringify({ disableAllHooks: true })); // headless runs never run your hooks
-  const baseHeader = runHeader({ repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files });
+  const hdrArgs = { repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files };
+  const baseHeader = runHeader(hdrArgs);
   let header = baseHeader;
   const fixed = readFixed("review.md");
   if (p.route?.provider) header += `\n\n${missingToolsPrompt(loadRouteConfig(), p.route, `${fixed}\n${header}`)}`;
   if (p.route?.builder === "cli") header += `\n\nReturn the final review as plain text beginning with VERDICT: on stdout. If the local command captures a final-answer file, its path is ${runDir}/primary.md. Progress messages do not count as a review.`;
   if (p.route?.fallback && (cfg.fallback.noShell ?? []).includes(p.route.provider)) header += "\n\nRead files only with your file-reading tools. Do not run terminal or shell commands: they are not allowed here and would end the review with no answer.";
+  else if (p.route?.builder === "cli") header += SHELL_READ;
   const tip = hint(repo, "review");
   header += tip;
   const prompt = assemble(fixed, header);
   writeFileSync(`${runDir}/prompt.md`, prompt.text);
-  if (p.codex.use) writeFileSync(`${runDir}/codex-prompt.md`, assemble(readFixed("second-look.md"), header).text);
+  if (p.codex.use) writeFileSync(`${runDir}/codex-prompt.md`, assemble(readFixed("second-look.md"), runHeader({ ...hdrArgs, noShell: false }) + tip + SHELL_READ).text);
   if (p.second?.use) {
     mkdirSync(`${runDir}/second`, { recursive: true });
     const sh = (cfg.fallback.noShell ?? []).includes(p.second.provider) ? "\n\nRead files only with your file-reading tools. Do not run terminal or shell commands: they are not allowed here and would end the review with no answer." : "";
