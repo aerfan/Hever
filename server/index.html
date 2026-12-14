@@ -896,7 +896,16 @@ button.tsw::after{content:"";position:absolute;inset:-10px}
 .effshare{display:flex;height:10px;border-radius:99px;overflow:hidden;gap:2px;background:var(--line2)}.effshare i{display:block;min-width:3px}
 .effleg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 18px;font-size:12.5px;color:var(--dim)}.effleg i,.efft .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:-1px;flex:none}.effleg b{color:var(--fg);font-weight:600;margin-left:4px;font-variant-numeric:tabular-nums}
 .efft th{background:transparent;font-weight:500;color:var(--dim);font-size:12.5px;padding:0 14px 10px;border-bottom:1px solid var(--line2);text-align:left}
-.efft td{border-bottom:1px solid color-mix(in oklch,var(--line2) 55%,transparent);height:48px}.efft tr:last-child td{border-bottom:0}
+.efft td{border-bottom:1px solid color-mix(in oklch,var(--line2) 55%,transparent);height:48px;vertical-align:middle;overflow-wrap:normal}
+.efft tbody tr:hover td{background:transparent}
+.effcmp{margin-left:auto;font-size:12.5px;color:var(--dim);display:inline-flex;align-items:center;gap:6px}
+.effsec{display:flex;align-items:center;gap:8px;margin:28px 0 10px}.effsec h3{margin:0;font-size:14px;font-weight:600}.effsec span{font-size:12.5px;color:var(--dim);display:inline-flex;align-items:center;gap:6px}
+.effstats .dl{font-size:11.5px;font-weight:500;margin-left:6px;font-variant-numeric:tabular-nums}.dl.good{color:var(--ok)}.dl.bad{color:var(--bad)}.dl.flat{color:var(--dim)}
+.effi{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:99px;color:var(--dim);cursor:help;font-size:14px;line-height:1}.effi:hover,.effi:focus-visible{color:var(--fg);outline:none}
+.efftools td.n,.efftools th.n{width:110px}.efftools td.n:last-child,.efftools th.n:last-child{width:200px}.efft .rate{display:flex;align-items:center;gap:10px;justify-content:flex-end}.efft .rate .capbar{width:90px;height:4px;flex:none}
+#tip{position:fixed;z-index:1000;pointer-events:none;max-width:260px;padding:6px 12px;border-radius:6px;background:var(--fg);color:var(--bg);font:500 12px/1.4 var(--sans);box-shadow:0 4px 12px oklch(0 0 0 / .25);opacity:0;transform:scale(.95);transform-origin:var(--to,bottom center);transition:opacity .12s ease,transform .12s ease}
+#tip.on{opacity:1;transform:scale(1)}#tip::after{content:"";position:absolute;left:var(--ax,50%);width:8px;height:8px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:1px}
+#tip[data-side=top]::after{bottom:-4px}#tip[data-side=bottom]::after{top:-4px}.efft tr:last-child td{border-bottom:0}
 .efft .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.efft th.n{text-align:right}
 .efft .mname{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .efft .tok{display:flex;align-items:center;gap:10px;justify-content:flex-end}.efft .tok .capbar{width:90px;height:4px;flex:none}
@@ -1242,6 +1251,7 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
       </div>
       <div class="card" id="effCard">
         <div class="sh"><h2>AI efficiency</h2><span id="effAge" class="note"></span><span class="sp"></span>
+          <span class="seg" role="radiogroup" aria-label="Period" id="effRange"></span>
           <span class="seg" role="radiogroup" aria-label="Which agent" id="effView"></span>
           <details class="effmenu" id="effMenu"><summary aria-label="AI efficiency options" title="Options"><i class="ph ph-dots-three" aria-hidden="true"></i></summary>
             <div class="effpop"><label for="effMode">Hints for new jobs</label><select id="effMode" disabled><option value="assist">Hints on</option><option value="observe">Observe only</option><option value="off">Off</option></select><p id="effModeHelp"></p></div></details>
@@ -3916,38 +3926,55 @@ function renderWiw() {
   // A block too narrow for its share prints none (hover and the list still give it).
   requestAnimationFrame(() => document.querySelectorAll("#wiw .wbar i").forEach((i) => { if (i.scrollWidth > i.clientWidth + 1) i.textContent = ""; }));
 }
-let effBusy=false, effAt=0, effData=null, effSel="all";
-const EFF_VIEWS=[["all","All"],["review","Reviews"],["build","Builds"]];
+let effBusy=false, effAt=0, effData=null, effSel="all", effDays=30;
+const EFF_VIEWS=[["all","All"],["review","Reviews"],["build","Builds"]], EFF_RANGES=[[7,"7 days"],[15,"15 days"],[30,"30 days"]];
 const EFF_HELP={assist:"Adds tips to new jobs when past runs show a useful check, an unused tool or a failure loop.",observe:"Records summaries without changing prompts.",off:"No new hints and no new records."};
+const LOOP_TIP="A failure loop is the same tool called with the same input failing three times in a row, with no success between. Hever does not fix a run while it is going. With hints on, the next job in that repo is told to change approach or report the blocker.";
 function renderEfficiency() {
   const d=effData;
   V("effView").html=EFF_VIEWS.map(([k,l])=>`<button class="${effSel===k?"sel":""}" role="radio" aria-checked="${effSel===k}" data-effview="${k}">${l}</button>`).join("");
+  V("effRange").html=EFF_RANGES.map(([k,l])=>`<button class="${effDays===k?"sel":""}" role="radio" aria-checked="${effDays===k}" data-effrange="${k}">${l}</button>`).join("");
   if(!d) return;
-  const v=d.views?.[effSel] ?? {runs:d.runs,completed:d.groups.reduce((a,g)=>a+g.completed,0),assisted:d.assisted,metered:d.metered,tokens:d.tokens,cache:d.cache,priced:d.priced,cost:d.cost,calls:d.groups.reduce((a,g)=>a+g.calls,0),errors:d.groups.reduce((a,g)=>a+g.errors,0),loops:d.groups.reduce((a,g)=>a+g.loops,0),byModel:d.byModel??[]};
+  const per=d.periods?.[effDays], v=per?.[effSel] ?? d.views?.[effSel], prev=per?.previous?.[effSel];
+  if(!v) return;
   const num=n=>Number(n).toLocaleString(), big=n=>n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,"")+"M":n>=1e3?Math.round(n/1e3)+"k":String(n);
   const usd=n=>"$"+Number(n).toFixed(2), pct=(a,b)=>b?Math.round(a/b*100)+"%":"–";
   const short=m=>/^gpt-/i.test(m)?String(m).replace(/^gpt-([\d.]+)-?(.*)$/i,(x,n,r)=>"GPT "+n+(r?" "+r.replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase()):"")):String(m).replace(/^claude-/,"").replace(/-(\d+)-(\d+)$/," $1.$2").replace(/^./,c=>c.toUpperCase());
-  if(!v.runs){ V("effBody").html=`<div class="empty">No ${effSel==="all"?"":effSel==="review"?"review ":"builder "}runs in the last 30 days</div>`; return; }
+  const info=t=>`<span class="effi" tabindex="0" role="img" aria-label="${esc(t)}" data-tip="${esc(t)}"><i class="ph ph-info" aria-hidden="true"></i></span>`;
+  const word=effDays+" days";
+  $("effAge").textContent=d.at?"updated "+hm(d.at):"";
+  if(!v.runs){ V("effBody").html=`<div class="empty">No ${effSel==="all"?"":effSel==="review"?"review ":"builder "}runs in the last ${word}</div>`; return; }
+  const hasPrev=prev&&prev.runs>0;
+  const delta=(now,was,goodUp)=>{ if(!hasPrev||!Number.isFinite(now)||!Number.isFinite(was)) return ""; if(was===0&&now===0) return `<span class="dl flat">no change</span>`; if(was===0) return "";
+    const ch=(now-was)/Math.abs(was); if(Math.abs(ch)<0.005) return `<span class="dl flat">no change</span>`;
+    const cls=goodUp===null?"flat":(ch>0)===goodUp?"good":"bad"; return `<span class="dl ${cls}">${ch>0?"▲":"▼"} ${Math.abs(Math.round(ch*100))}%</span>`; };
+  const rate=x=>x.calls?x.errors/x.calls:NaN, clean=x=>x.runs?x.completed/x.runs:NaN, perRun=x=>x.priced?x.cost/x.priced:NaN;
   const head=v.priced?`<b>${usd(v.cost)}</b><span>estimated API cost · ${v.metered?big(v.tokens)+" tokens":"tokens not measured"}${v.metered&&v.cache?" · "+pct(v.cache,v.tokens)+" from cache":""}</span>`
     :`<b>${v.metered?big(v.tokens):"–"}</b><span>${v.metered?"tokens":"tokens not measured"} in ${num(v.runs)} runs</span>`;
-  const stat=(l,val,sub,cls="")=>`<div><span class="tl">${l}</span><b class="${cls}">${val}</b><small>${sub}</small></div>`;
-  const errRate=v.calls?v.errors/v.calls:0;
-  const stats=`<div class="effstats">${stat("Runs",num(v.runs),num(v.assisted)+" with hints")}${stat("Finished clean",pct(v.completed,v.runs),num(v.completed)+" of "+num(v.runs))}${stat("Tool calls that failed",v.calls?pct(v.errors,v.calls):"–",v.calls?num(v.errors)+" of "+num(v.calls)+" calls":"no tool calls logged",errRate>=0.15?"warn":"")}${stat("Cost per run",v.priced?usd(v.cost/v.priced):"–",v.priced?"across "+num(v.priced)+" priced runs":"not priced")}</div>`;
+  const cmp=hasPrev?`<span class="effcmp">compared with the ${word} before</span>`:`<span class="effcmp">no earlier ${word} to compare ${info(`No runs in the ${word} before this one, so there is nothing to compare yet. Hever now keeps 60 days of runs.`)}</span>`;
+  const stat=(l,val,sub,dl="",cls="")=>`<div><span class="tl">${l}</span><b class="${cls}">${val}${dl}</b><small>${sub}</small></div>`;
+  const stats=`<div class="effstats">${stat("Runs",num(v.runs),num(v.assisted)+" with hints",delta(v.runs,prev?.runs,null))}${stat("Finished clean",pct(v.completed,v.runs),num(v.completed)+" of "+num(v.runs),delta(clean(v),clean(prev??{}),true))}${stat("Tool calls that failed",v.calls?pct(v.errors,v.calls):"–",v.calls?num(v.errors)+" of "+num(v.calls)+" calls":"no tool calls logged",delta(rate(v),rate(prev??{}),false),rate(v)>=0.15?"warn":"")}${stat("Cost per run",v.priced?usd(v.cost/v.priced):"–",v.priced?"across "+num(v.priced)+" priced runs":"not priced",delta(perRun(v),perRun(prev??{}),false))}</div>`;
   const models=v.byModel, total=models.reduce((a,m)=>a+(m.tokens||0),0), colour=i=>`var(--k${i%8+1})`;
   const shown=models.filter(m=>m.tokens>0);
-  const share=total?`<div class="effshare" role="img" aria-label="Token share: ${shown.map(m=>short(m.model)+" "+pct(m.tokens,total)).join(", ")}">${shown.map(m=>`<i style="flex:${m.tokens};background:${colour(models.indexOf(m))}" title="${esc(short(m.model))} · ${big(m.tokens)} tokens · ${pct(m.tokens,total)}"></i>`).join("")}</div>
+  const share=total?`<div class="effshare" role="img" aria-label="Token share: ${shown.map(m=>short(m.model)+" "+pct(m.tokens,total)).join(", ")}">${shown.map(m=>`<i style="flex:${m.tokens};background:${colour(models.indexOf(m))}" data-tip="${esc(short(m.model))} · ${big(m.tokens)} tokens · ${pct(m.tokens,total)}"></i>`).join("")}</div>
     <div class="effleg">${shown.map(m=>`<span><i style="background:${colour(models.indexOf(m))}"></i>${esc(short(m.model))}<b>${pct(m.tokens,total)}</b></span>`).join("")}</div>`:"";
   const top=Math.max(1,...models.map(m=>m.tokens||0));
-  const notMetered=m=>/^gpt|codex/i.test(m.model)?"This run's log held no token count.":/^ma$|unknown/i.test(m.model)?"No usage in the log.":"The provider's log held no token count.";
+  const costCell=m=>m.priced?`<span class="tok">${m.estimated?info(`${m.estimated===m.priced?"All":m.estimated+" of "+m.priced} priced runs are estimated from the model's list price${m.price?" ("+m.price.replace(/^https?:\/\//,"")+")":""}. Your plan may bill differently.`):""}${m.priced<m.runs?info(`${m.runs-m.priced} of ${m.runs} runs have no price: their logs held only a token total, with no input and output split.`):""}${usd(m.cost)}</span>`
+    :`<span class="effpill" tabindex="0" data-tip="No price for this model. Add one in model-prices.json in Hever's data folder to estimate it.">no price</span>`;
   const row=m=>`<tr><td><span class="mname"><span class="dot" style="background:${colour(models.indexOf(m))}"></span>${plogo(provOf(m.model))}${esc(short(m.model))}</span></td>
     <td class="n hide-s">${num(m.runs)}</td>
-    <td class="n">${m.metered?`<span class="tok">${big(m.tokens)}<span class="capbar"><i style="width:${Math.max(2,Math.round(m.tokens/top*100))}%;background:${colour(models.indexOf(m))}"></i></span></span>${m.metered<m.runs?`<span class="subl">${m.metered} of ${m.runs} runs measured</span>`:""}`:`<span class="effpill" title="${notMetered(m)}">not metered</span>`}</td>
-    <td class="n hide-s">${m.priced?usd(m.cost):`<span class="effpill" title="Subscription plans have no per-call price.">no price</span>`}</td>
+    <td class="n">${m.metered?`<span class="tok">${m.metered<m.runs?info(`${m.metered} of ${m.runs} runs measured. The others left no token count in their logs.`):""}${big(m.tokens)}<span class="capbar"><i style="width:${Math.max(2,Math.round(m.tokens/top*100))}%;background:${colour(models.indexOf(m))}"></i></span></span>`:`<span class="effpill" tabindex="0" data-tip="None of these runs left a token count in their logs.">not metered</span>`}</td>
+    <td class="n hide-s">${costCell(m)}</td>
     <td class="n hide-s">${m.priced?usd(m.cost/m.priced):"–"}</td>
     <td class="n">${pct(m.completed,m.runs)}</td></tr>`;
   const table=`<table class="efft"><thead><tr><th>Model</th><th class="n hide-s">Runs</th><th class="n">Tokens</th><th class="n hide-s">Est. cost</th><th class="n hide-s">Per run</th><th class="n">Clean</th></tr></thead><tbody>${models.map(row).join("")}</tbody></table>`;
-  const note=`<div class="effnote">${v.loops?`<span style="color:var(--bad)">${num(v.loops)} failure loop${v.loops===1?"":"s"}</span>`:"No failure loops"} · Cost is an estimate at API prices, shown only where the provider reports it.</div>`;
-  V("effBody").html=`<div class="chhead">${head}</div>${stats}${share}${table}${note}`;
+  const tools=(v.tools??[]).filter(t=>t.calls>0), failing=tools.filter(t=>t.failed>0).slice(0,8), worst=Math.max(0.0001,...failing.map(t=>t.failed/t.calls));
+  const toolTip=v.toolRuns<v.runs?` ${info(`Tool details come from ${v.toolRuns} of ${v.runs} runs. Runs from before this was tracked, and runs whose logs are gone, are left out.`)}`:"";
+  const toolSec=`<div class="effsec"><h3>Tools that fail most</h3><span>${v.toolRuns?`${num(tools.reduce((a,t)=>a+t.calls,0))} calls in ${num(v.toolRuns)} runs`:"not tracked yet"}${toolTip}</span></div>`+
+    (failing.length?`<table class="efft efftools"><thead><tr><th>Tool</th><th class="n">Failed</th><th class="n hide-s">Calls</th><th class="n">Failure rate</th></tr></thead><tbody>${failing.map(t=>`<tr><td><span class="mname mono">${esc(t.tool)}</span></td><td class="n">${num(t.failed)}</td><td class="n hide-s">${num(t.calls)}</td><td class="n"><span class="rate">${pct(t.failed,t.calls)}<span class="capbar"><i style="width:${Math.max(2,Math.round(t.failed/t.calls/worst*100))}%;background:${t.failed/t.calls>=0.25?"var(--bad)":"var(--warn)"}"></i></span></span></td></tr>`).join("")}</tbody></table>`
+    :`<div class="dim small">${v.toolRuns?"No tool failed in this period.":"Runs from now on record which tools fail."}</div>`);
+  const note=`<div class="effnote">${v.loops?`<span style="color:var(--bad)">${num(v.loops)} failure loop${v.loops===1?"":"s"}</span>`:"No failure loops"} ${info(LOOP_TIP)} · Cost is an estimate at API prices.</div>`;
+  V("effBody").html=`<div class="chhead">${head}${cmp}</div>${stats}${share}${table}${toolSec}${note}`;
 }
 async function loadEfficiency(mode) {
   if(effBusy) return;
@@ -3963,7 +3990,6 @@ async function loadEfficiency(mode) {
     select.value=d.mode;
     $("effModeHelp").textContent=EFF_HELP[d.mode]??"";
     $("effStatus").hidden=true;
-    $("effAge").textContent="Last 30 days"+(d.at?" · updated "+hm(d.at):"");
     effData=d; renderEfficiency();
     select.disabled=false;
     effAt=Date.now();
@@ -3974,8 +4000,20 @@ async function loadEfficiency(mode) {
 }
 $("effMode").onchange=e=>loadEfficiency(e.target.value);
 $("effRefresh").onclick=()=>loadEfficiency();
-document.addEventListener("click",ev=>{const b=ev.target.closest("[data-effview]"); if(b){effSel=b.dataset.effview; renderEfficiency(); return;} const m=$("effMenu"); if(m?.open && !ev.target.closest("#effMenu")) m.open=false;});
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-effview]"); if(b){effSel=b.dataset.effview; renderEfficiency(); return;} const rg=ev.target.closest("[data-effrange]"); if(rg){effDays=Number(rg.dataset.effrange); renderEfficiency(); return;} const m=$("effMenu"); if(m?.open && !ev.target.closest("#effMenu")) m.open=false;});
 renderEfficiency();
+{
+  const tip=document.createElement("div"); tip.id="tip"; tip.setAttribute("role","tooltip"); document.body.append(tip);
+  let at=null, timer=0;
+  const show=el=>{ at=el; tip.textContent=el.dataset.tip; tip.classList.remove("on"); const r=el.getBoundingClientRect(), t=tip.getBoundingClientRect();
+    const top=r.top-t.height-8>=8, y=top?r.top-t.height-8:r.bottom+8, x=Math.min(innerWidth-t.width-8,Math.max(8,r.left+r.width/2-t.width/2));
+    tip.dataset.side=top?"top":"bottom"; tip.style.left=x+"px"; tip.style.top=y+"px"; tip.style.setProperty("--ax",(r.left+r.width/2-x)+"px"); tip.style.setProperty("--to",top?"bottom center":"top center");
+    el.setAttribute("aria-describedby","tip"); requestAnimationFrame(()=>tip.classList.add("on")); };
+  const hide=()=>{ clearTimeout(timer); if(at) at.removeAttribute("aria-describedby"); at=null; tip.classList.remove("on"); };
+  document.addEventListener("pointerover",e=>{ const el=e.target.closest?.("[data-tip]"); if(el===at) return; hide(); if(el) timer=setTimeout(()=>show(el),200); });
+  document.addEventListener("focusin",e=>{ const el=e.target.closest?.("[data-tip]"); hide(); if(el) show(el); });
+  document.addEventListener("focusout",hide); document.addEventListener("scroll",hide,true); document.addEventListener("keydown",e=>{ if(e.key==="Escape") hide(); });
+}
 async function loadUsage(force) {
   if(route().p==="usage" && !document.hidden && Date.now()-effAt>60000) loadEfficiency();
   if (route().p !== "usage" || document.hidden || (!force && Date.now() - wiwAt < 60_000)) return;

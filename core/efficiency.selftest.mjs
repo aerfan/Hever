@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { analyze, hint, mode, recordRun, setMode, summary } from "./efficiency.mjs";
+import { analyze, hint, mode, recordRun, setMode, summary, withPrice } from "./efficiency.mjs";
 
 const dir=mkdtempSync(join(tmpdir(),"pitwall-eff-"));
 const ctx={dir,repo:"org/shop",kind:"review"};
@@ -63,5 +63,15 @@ try {
   assert(!recordRun({...ctx,repo:"../../bad",logFile:join(dir,"1.log")}));
   utimesSync(join(dir,"1.log"),1,1);
   assert(!recordRun({...ctx,logFile:join(dir,"1.log")}));
+  const toolLog=analyze(dump([init,...pair("ls"),...pair("bad",true),...pair("x",true,"Read"),end]));
+  assert.deepEqual(toolLog.tools,{Bash:[2,1],Read:[1,1]});
+  const codexJson=dump([{type:"item.completed",item:{type:"command_execution",command:"ls",exit_code:1,aggregated_output:"SECRET"}},{type:"turn.completed",usage:{input_tokens:1000000,cached_input_tokens:500000,output_tokens:100000}}]);
+  const priced=withPrice(analyze(codexJson),"gpt-6.3-astra",dir);
+  assert.equal(Math.round(priced.cost*100),820);assert.equal(priced.estimated,true);assert.equal(priced.split,undefined);assert.deepEqual(priced.tools,{shell:[1,1]});
+  assert.equal(withPrice(analyze(codexJson),"some-unpriced-model",dir).cost,null);
+  writeFileSync(join(dir,"model-prices.json"),JSON.stringify({"some-unpriced-model":{input:1,output:2}}));
+  assert.equal(Math.round(withPrice(analyze(codexJson),"some-unpriced-model",dir).cost*100),120);
+  const per=summary(dir).periods;
+  assert.equal(per[7].all.runs,summary(dir).runs);assert.equal(per[7].previous.all.runs,0);assert(Array.isArray(per[30].all.tools));
   console.log("Efficiency privacy, isolation, tool protections and accounting passed");
 } finally { rmSync(dir,{recursive:true,force:true}); }

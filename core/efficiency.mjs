@@ -14,6 +14,17 @@ const count = n => Number.isSafeInteger(n) && n >= 0 && n < 1e12 ? n : 0;
 const clean = x => typeof x === "string" && /^[\w.-]{1,70}$/.test(x) ? x : "unknown";
 const repoOK = s => typeof s === "string" && /^[\w.-]{1,80}\/[\w.-]{1,100}$/.test(s);
 const settings = dir => join(dir, "efficiency-mode.json");
+const KEEP_DAYS = 60, KEEP_RUNS = 1000;
+const toolName = x => typeof x === "string" && /^[\w.:-]{1,64}$/.test(x) ? x : "other";
+export const PRICES = {
+  "gpt-6.3-astra": { input: 8, cached: 0.4, output: 40, source: "https://openrouter.ai/openai/gpt-6.3-astra" },
+};
+function priceOf(model, dir) {
+  let own = {};
+  try { own = JSON.parse(readFileSync(join(dir, "model-prices.json"), "utf8")); } catch {}
+  const p = own?.[model] ?? PRICES[model];
+  return p && [p.input, p.cached ?? p.input, p.output].every(n => Number.isFinite(n) && n >= 0) ? p : null;
+}
 function atomic(file, data) {
   const tmp = file + "." + randomUUID();
   try {
@@ -36,10 +47,11 @@ export function setMode(body,dir=home(),demo=false) {
 // One top-level session. Repeated errors must have the same tool, input and error,
 // with no intervening success. Never infer approval from process exit or cost.
 export function analyze(log) {
-  const calls = new Map(), used = new Set(), passed = new Set(), failed = new Set();
+  const calls = new Map(), used = new Set(), passed = new Set(), failed = new Set(), perTool = {};
   let last="", streak=0, repeats=0, errors=0, total=0, init, result, codex=false;
   function finish(name,args,err,output) {
     total++; used.add(name);
+    const t = perTool[toolName(name)] ??= [0, 0]; t[0]++; if (err) t[1]++;
     const cmd = /^(Bash|PowerShell|shell)$/.test(name) ? args?.command?.trim?.() : "";
     if (checks.includes(cmd)) (err ? failed : passed).add(cmd);
     if (!err) { last=""; streak=0; return; }
@@ -83,7 +95,8 @@ export function analyze(log) {
     ? input+output+(codex ? 0 : cache+count(usage.cache_creation_input_tokens)) : plainTokens;
   const tools=Array.isArray(init?.tools) ? init.tools : [];
   const cost=result?.total_cost_usd;
-  return {model:clean(init?.model ?? plainModel), complete:!!result && !result.is_error, total, errors, repeats,
+  const split = codex && Number.isSafeInteger(usage?.input_tokens) ? { input: input - Math.min(cache, input), cached: Math.min(cache, input), output } : null;
+  return {model:clean(init?.model ?? plainModel), split, tools:Object.fromEntries(Object.entries(perTool).slice(0, 40)), complete:!!result && !result.is_error, total, errors, repeats,
     tokens, cache, cost:Number.isFinite(cost) && cost>=0 ? cost : null,
     offered:optional.filter(t=>tools.includes(t)), used:optional.filter(t=>used.has(t)),
     passed:[...passed].filter(t=>!failed.has(t)), failed:[...failed]};
@@ -92,7 +105,7 @@ export function analyze(log) {
 function history(dir,prune=false) {
   const root=join(dir,"efficiency-runs");
   const files=readdirSync(root).filter(f=>/^\d{13}-[a-f0-9]{24}\.json$/.test(f)).sort().reverse();
-  const valid=files.filter(f=>Number(f.slice(0,13))>=Date.now()-30*86400000).slice(0,200);
+  const valid=files.filter(f=>Number(f.slice(0,13))>=Date.now()-KEEP_DAYS*86400000).slice(0,KEEP_RUNS);
   if(prune) {
     for(const f of files.slice(valid.length)) try { unlinkSync(join(root,f)); } catch {}
     return;
@@ -100,7 +113,7 @@ function history(dir,prune=false) {
   return valid.flatMap(f=>{
     try {
       const file=join(root,f);
-      if(statSync(file).size>8192) return [];
+      if(statSync(file).size>16384) return [];
       const r=JSON.parse(readFileSync(file,"utf8"));
       if(!repoOK(r.repo)||!kinds.includes(r.kind)||!["passed","failed","offered","used"].every(k=>Array.isArray(r[k])))return [];
       return [r];
@@ -108,12 +121,19 @@ function history(dir,prune=false) {
   });
 }
 
+export function withPrice(r, model, dir=home()) {
+  const { split, ...rest } = r;
+  if (Number.isFinite(rest.cost) || !split) return rest;
+  const p = priceOf(rest.model === "unknown" ? clean(model) : rest.model, dir);
+  return p ? { ...rest, cost: (split.input * p.input + split.cached * (p.cached ?? p.input) + split.output * p.output) / 1e6, estimated: true } : rest;
+}
+
 export function recordRun({repo,kind,model,logFile,ok=true,assisted=false,dir=home()}) {
   try {
     if(!repoOK(repo)||!kinds.includes(kind)||mode(dir)==="off")return false;
     const stat=statSync(logFile);
     if(!stat.isFile()||stat.size>8*1024*1024||stat.mtimeMs<Date.now()-30*86400000)return false;
-    const r=analyze(readFileSync(logFile,"utf8"));
+    const r=withPrice(analyze(readFileSync(logFile,"utf8")),model,dir);
     if(!r.total && !r.complete && r.tokens===null)return false;
     const at=Math.floor(stat.mtimeMs), root=join(dir,"efficiency-runs");
     mkdirSync(root,{recursive:true});
@@ -151,6 +171,9 @@ export function hint(repo,kind,dir=home()) {
 export function summary(dir=home()) {
   let rows=[];
   try { rows=history(dir); } catch {}
+  const now=Date.now(), all=rows, within=(a,b)=>all.filter(r=>r.at>=now-a*86400000&&r.at<now-b*86400000);
+  const since=all.length?Math.min(...all.map(r=>r.at)):null;
+  rows=within(30,0);
   const groups=new Map();
   for(const r of rows) {
     const key=r.repo+" "+r.kind;
@@ -165,8 +188,14 @@ export function summary(dir=home()) {
     byModel:[...new Set(rs.map(r=>clean(r.model)))].map(model=>{
       const ms=rs.filter(r=>clean(r.model)===model);
       return {model,runs:ms.length,completed:ms.filter(r=>r.complete).length,tokens:sum(ms,"tokens"),
-        metered:ms.filter(r=>Number.isFinite(r.tokens)).length,cost:money(ms),priced:ms.filter(r=>Number.isFinite(r.cost)).length};
-    }).sort((a,b)=>b.tokens-a.tokens||b.runs-a.runs)});
+        metered:ms.filter(r=>Number.isFinite(r.tokens)).length,cost:money(ms),priced:ms.filter(r=>Number.isFinite(r.cost)).length,estimated:ms.filter(r=>r.estimated).length,price:PRICES[model]?.source??null};
+    }).sort((a,b)=>b.tokens-a.tokens||b.runs-a.runs),
+    toolRuns:rs.filter(r=>r.tools&&typeof r.tools==="object").length,
+    tools:Object.entries(rs.reduce((acc,r)=>{for(const [k,v] of Object.entries(r.tools??{})){if(!Array.isArray(v))continue;const a=acc[toolName(k)]??=[0,0];a[0]+=count(v[0]);a[1]+=count(v[1]);}return acc;},{}))
+      .map(([tool,[calls,failed]])=>({tool,calls,failed})).sort((a,b)=>b.failed-a.failed||b.calls-a.calls)});
+  const split=rs=>({all:view(rs),review:view(rs.filter(r=>r.kind==="review")),build:view(rs.filter(r=>r.kind!=="review"))});
+  const periods=Object.fromEntries([7,15,30].map(d=>[d,{...split(within(d,0)),previous:split(within(2*d,d))}]));
+
   return {mode:mode(dir),runs:rows.length,at:rows[0]?.at,assisted:rows.filter(r=>r.assisted).length,
     metered:rows.filter(r=>Number.isFinite(r.tokens)).length,tokens:sum(rows,"tokens"),cache:sum(rows,"cache"),
     priced:rows.filter(r=>Number.isFinite(r.cost)).length,cost:rows.reduce((n,r)=>n+(Number.isFinite(r.cost)?r.cost:0),0),
@@ -178,5 +207,5 @@ export function summary(dir=home()) {
     groups:[...groups.values()].map(rs=>({repo:rs[0].repo,kind:rs[0].kind,runs:rs.length,
       completed:rs.filter(r=>r.complete).length,calls:sum(rs,"total"),errors:sum(rs,"errors"),loops:sum(rs,"repeats"),
       models:[...new Set(rs.map(r=>clean(r.model)))],...learn(rs)})),
-    views:{all:view(rows),review:view(rows.filter(r=>r.kind==="review")),build:view(rows.filter(r=>r.kind!=="review"))}};
+    views:split(rows),periods,since};
 }
