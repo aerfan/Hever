@@ -1042,7 +1042,12 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 .prov li{display:flex;align-items:center;gap:10px;font-size:13.5px}
 .prov .pmn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tier{display:inline-flex;gap:2px;flex:none}.tier i{width:5px;height:12px;border-radius:2px;background:var(--line)}.tier i.on{background:var(--accent)}
-.provroom{margin-top:auto;padding-top:8px;border-top:1px solid var(--line2);font-size:12px;color:var(--dim)}
+.provroom{margin-top:auto;padding-top:10px;border-top:1px solid var(--line2);font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:7px;min-height:74px}
+.provroom .pu{display:grid;grid-template-columns:44px 1fr 34px;align-items:center;gap:8px}
+.provroom .pu b{font-weight:500;color:var(--fg);text-align:right;font-variant-numeric:tabular-nums}
+.provroom .pu .hbar{width:100%}
+.provroom .pnote{min-height:32px;line-height:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.puse{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none;display:inline-block}.prov li .puse{order:-1;margin-right:-4px}.prov li:not(:has(.puse)) .pmn{padding-left:8px}
 @media(max-width:820px){.provider-role{grid-template-columns:minmax(0,1fr)}}
 .provider-role>.btn{justify-self:start}
 
@@ -2348,6 +2353,34 @@ function decisionsBlock(dec, compact) {
   return (now.length ? `<div class="pdecs"><div class="pdh">Examples for new jobs</div>${now.map((d) => decisionRow(d, false)).join("")}</div>` : "")
     + (recent.length ? `<details class="more pdrecent"${compact ? "" : " open"}><summary>Recent decisions (${recent.length})</summary>${recent.map((d) => decisionRow(d, true)).join("")}</details>` : "");
 }
+const MODEL_RULES = { claude: "reviewer.claudeModel.", codex: "reviewer.codex.laneModel.", agy: "reviewer.fallback.agyModel.", or: "reviewer.fallback.opencodeModel." };
+const famOf = (id) => String(typeof mpName === "function" ? mpName(id) : id).replace(/^claude-/, "").toLowerCase().split(/[ -]/)[0];
+const pidOf = (p) => typeof provOf === "function" ? provOf(p.label ?? p.id) : "";
+function provModels(p) {
+  const pid = pidOf(p), rv = S.rules?.values ?? {}, pre = MODEL_RULES[pid], list = (p.models ?? []).map((m) => ({ ...m }));
+  if (!pre) return list;
+  const used = [...new Set(Object.entries(rv).filter(([k, v]) => k.startsWith(pre) && typeof v === "string" && v).map(([, v]) => v))];
+  for (const id of used) {
+    const hit = list.find((m) => m.id === id) ?? (pid === "claude" ? list.find((m) => famOf(m.id) === famOf(id)) : null);
+    if (hit) { hit.use = "Used for reviews"; if (pid === "claude" && hit.id !== id && /\d/.test(id) && !/\d/.test(hit.id)) hit.id = id; }
+    else list.push({ id, tier: /fable|astra|xhigh|ultra/i.test(id) ? 4 : /haiku|ember/i.test(id) ? 1 : 3, use: "Used for reviews" });
+  }
+  const R = { haiku: 1, sonnet: 2, opus: 3, fable: 4 };
+  return pid === "claude" ? list.sort((a, b) => (R[famOf(a.id)] ?? 9) - (R[famOf(b.id)] ?? 9)) : list;
+}
+function provFoot(p) {
+  const pid = pidOf(p), u = S.usage ?? {}, ac = S.accounts ?? [];
+  const bar = (v) => `<span class="hbar"><i style="width:${Math.max(0, Math.min(100, (v ?? 0) * 100)).toFixed(1)}%;background:var(--c-${pid || "claude"})"></i></span>`;
+  const line = (lb, v, txt) => `<div class="pu"><span>${lb}</span>${bar(v)}<b>${txt ?? pc(v)}</b></div>`;
+  let five = null, week = null, note = "", rows = "";
+  if (pid === "claude") { const a = ac.find((x) => x.key === p.id) ?? ac[0]; if (a && !a.usageError) { five = a.fiveHour; week = a.week; note = a.fiveResets && typeof hm === "function" ? "5 h resets " + hm(a.fiveResets) : ""; } }
+  else if (pid === "codex" || pid === "agy") { const x = u[pid]; if (x) { five = x.five; week = x.week; note = x.blocked ? (/credits/.test(x.blocked) ? "out of credits" : "blocked") : x.weekResets ? "week resets " + when(x.weekResets) : ""; } }
+  else if (pid === "or") { const o = u.openrouter; if (o) { const lim = o.requestLimit || 50, cap = o.reviewCap ?? 10; rows = line("Today", (o.requestsToday ?? 0) / lim, `${o.requestsToday ?? 0}/${lim}`) + line("Reviews", (o.reviewsToday ?? 0) / cap, `${o.reviewsToday ?? 0}/${cap}`); note = o.blocked ? "day used up" : o.dayResets ? "resets " + hm(o.dayResets) : "free requests, resets daily"; } }
+  if (!rows && (five != null || week != null)) rows = line("5 h", five) + line("Week", week);
+  const pace = (String(p.room ?? "").match(/(fast|on|slow) pace|at its goal/) ?? [""])[0];
+  if (!rows) return `<div class="provroom">${line("5 h", 0, "?")}${line("Week", 0, "?")}<div class="pnote">${esc(p.room ?? "No usage reading yet")}</div></div>`;
+  return `<div class="provroom">${rows}<div class="pnote">${esc([pace, note].filter(Boolean).join(" · ") || "\u00a0")}</div></div>`;
+}
 function providerRoutingView() {
   const data = S.providerRouting, box = $("providerSettings"), summary = $("providerSummary");
   const show = !!(data?.roles || data?.decisions);
@@ -2370,10 +2403,10 @@ function providerRoutingView() {
       + (fixed ? `<div class="provider-fallback"><div><span>Fall back to Auto</span><div class="sub">${r.fallbackToAuto ? "On: Auto can choose another provider if this choice is unavailable." : "Off: wait if this provider or model is unavailable."}</div></div><button class="tsw" role="switch" aria-label="${label}: fall back to Auto" aria-checked="${!!r.fallbackToAuto}" data-set2="${key}.fallbackToAuto:${r.fallbackToAuto ? "off" : "on"}"><span class="knob"></span></button></div>` : "");
   }).join("");
   const TOOL_IC = { read: "book-open", edit: "pencil-simple", shell: "terminal-window", pen: "pen-nib", browser: "globe" };
-  const inventory = providers.length ? `<div class="prov-grid">${providers.map((p) => `<div class="prov"><div class="provh"><b class="ptitle">${typeof plogo === "function" ? plogo(provOf(p.label ?? p.id)) : ""}${esc(p.label ?? p.id)}</b><span class="provtools">${(p.tools ?? []).map((t) => `<span title="${esc(t)}"><i class="ph ph-${TOOL_IC[t] ?? "wrench"}" aria-hidden="true"></i>${esc(t)}</span>`).join("") || '<span class="dim">no tools</span>'}</span></div><ul>${(p.models ?? []).map((m) => `<li><span class="pmn" title="${esc(m.id)}">${esc(typeof mpName === "function" ? mpName(m.id) : m.id)}</span><span class="tier" title="Tier ${esc(m.tier)} of 4: higher is stronger"><span class="sr">Tier ${esc(m.tier)}</span>${[1, 2, 3, 4].map((n) => `<i class="${n <= +m.tier ? "on" : ""}"></i>`).join("")}</span></li>`).join("")}</ul><div class="provroom">${esc(p.room ?? "Room unknown")}</div></div>`).join("")}</div>` : '<div class="empty">No providers</div>';
+  const inventory = providers.length ? `<div class="prov-grid">${providers.map((p) => `<div class="prov"><div class="provh"><b class="ptitle">${typeof plogo === "function" ? plogo(provOf(p.label ?? p.id)) : ""}${esc(p.label ?? p.id)}</b><span class="provtools">${(p.tools ?? []).map((t) => `<span title="${esc(t)}"><i class="ph ph-${TOOL_IC[t] ?? "wrench"}" aria-hidden="true"></i>${esc(t)}</span>`).join("") || '<span class="dim">no tools</span>'}</span></div><ul>${provModels(p).map((m) => `<li><span class="pmn" title="${esc(m.id)}">${esc(typeof mpName === "function" ? mpName(m.id) : m.id)}</span><span class="tier" title="Tier ${esc(m.tier)} of 4: higher is stronger"><span class="sr">Tier ${esc(m.tier)}</span>${[1, 2, 3, 4].map((n) => `<i class="${n <= +m.tier ? "on" : ""}"></i>`).join("")}</span>${m.use ? `<span class="puse" title="${esc(m.use)}"><span class="sr">${esc(m.use)}</span></span>` : ""}</li>`).join("")}</ul>${provFoot(p)}</div>`).join("")}</div>` : '<div class="empty">No providers</div>';
   const why = data.decisions ? `<div class="sh" style="margin-top:20px"><h3>How Pitwall chooses models</h3><span class="note">Select a task to compare providers</span></div>${decisionsBlock(data.decisions, false)}` : "";
   const intro = ro ? "Pitwall chooses a model based on task requirements and remaining capacity." : "Auto considers every configured provider. Fixed choices wait unless you turn on fallback.";
-  V("providerSettings").html = `<div class="sh"><h2>Who does what</h2><span class="note">${ro ? "selected automatically" : "takes effect on the next job"}</span></div><div class="small dim">${intro}</div>${data.error ? `<div class="rerr" role="status">${esc(data.error)}</div>` : ""}${rows}${why}<div class="sh" style="margin-top:24px"><h3>Models available</h3><span class="note">from your provider list · bars show strength</span></div>${inventory}`;
+  V("providerSettings").html = `<div class="sh"><h2>Who does what</h2><span class="note">${ro ? "selected automatically" : "takes effect on the next job"}</span></div><div class="small dim">${intro}</div>${data.error ? `<div class="rerr" role="status">${esc(data.error)}</div>` : ""}${rows}${why}<div class="sh" style="margin-top:24px"><h3>Models available</h3><span class="note">bars show strength · <span class="puse" aria-hidden="true"></span> used for reviews</span></div>${inventory}`;
 }
 function settings() {
   if (document.activeElement?.matches?.("input,textarea,select") && document.activeElement.closest("#settings")) return;
