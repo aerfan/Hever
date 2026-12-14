@@ -328,7 +328,7 @@ function argsFor(verb, args) {
     const t = a[0].split("").map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? " " : c)).join("").trim();
     return t && t.length <= 500 && !t.startsWith("-") ? [t] : null; // a leading "-" would read as an option
   }
-  if (verb === "defaults") return a.length === 0 ? a : null; // every rule.* setting back to its default (the brain keeps a copy first)
+  if (verb === "defaults" || verb === "collect-add") return a.length === 0 ? a : null; // every rule.* setting back to its default (the brain keeps a copy first)
   if (verb === "meter") return a.length === 0 ? a : null; // ap.mjs refuses a second read within 5 minutes
   // Issue sync (2026-12-07): sync starts the check of your open issues now (the brain refuses a second one while it
   // runs); sync-apply does one proposed comment, after the Okay step in the page.

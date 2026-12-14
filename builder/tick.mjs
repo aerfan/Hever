@@ -59,7 +59,8 @@ const saved = readJson(P.state, {});
 const switched = !!saved.repo && saved.repo !== cfg.repo;
 const state = switched ? {} : saved;
 state.repo = cfg.repo;
-state.job ??= null; state.checks ??= []; state.retry ??= {}; state.prs ??= {}; state.issues ??= {}; state.history ??= []; state.rounds ??= {}; state.starts ??= []; state.buildStarts ??= []; state.alerts ??= {};
+state.job ??= null; state.checks ??= []; state.collected ??= [];
+{ const added = readJson(P.control, {}).collectAddedAt; if (added) state.collected = state.collected.filter((x) => Date.parse(x.at) > Date.parse(added)); } state.retry ??= {}; state.prs ??= {}; state.issues ??= {}; state.history ??= []; state.rounds ??= {}; state.starts ??= []; state.buildStarts ??= []; state.alerts ??= {};
 // A real provider rejection takes precedence over the cached usage reading. Older pauses didn't name an account.
 const routeConfig = cfg.router ? loadRouteConfig() : null;
 const peers = Array.isArray(routeConfig?.providers) || routeConfig?.otherBuilder?.enabled;
@@ -171,6 +172,16 @@ function finishJob(code) {
   }
   const entry = { at: now(), kind: j.kind, target: j.target, title: j.title, builder: j.builder ?? "claude", provider: j.provider ?? null, model: j.model ?? null, account: j.account ?? null, tool: j.tool ?? null, outcome, class: cls, reason, pr: result?.pr ?? null, note: oneLine(result?.note), minutes, log: j.log, ...(j.checked ? { checked: j.checked } : {}) };
   state.history = [entry, ...state.history].slice(0, 30);
+  if (j.collect && outcome === "committed" && !retry && !j.checkBy) {
+    let commit = /^[a-f0-9]{7,40}$/.test(String(result?.commit ?? "")) ? result.commit : null;
+    try { commit ??= execFileSync("git", ["-C", cfg.checkout, "rev-parse", "HEAD"], { encoding: "utf8", windowsHide: true, timeout: 20_000 }).trim(); } catch {}
+    if (commit && commit !== j.collectStart) {
+      state.collected = [...(state.collected ?? []).filter((x) => !(x.kind === j.kind && String(x.target) === String(j.target))), { kind: j.kind, target: j.target, title: j.title, commit, at: now() }];
+      try { if (cfg.collect.repoDir) execFileSync("git", ["-C", cfg.collect.repoDir, "fetch", "--quiet", cfg.checkout, `+refs/heads/${j.collect}:refs/heads/${j.collect}`], { windowsHide: true, timeout: 120_000, stdio: "pipe" }); } catch {}
+      if (j.kind === "build" && !DRY) try { gh(["issue", "comment", String(j.target), "-R", cfg.repo, "--body", `A fix for this issue is ready in ${cfg.assignee}'s local work (commit ${commit.slice(0, 7)}). It goes in with the next PR.\n\n${MARK}`]); } catch {}
+      log(`${j.kind} ${j.target}: fix collected on ${j.collect} (${commit.slice(0, 7)}); it waits for you to add it to your branch`);
+    }
+  }
   if (result?.alert) alert(`run-${j.kind}-${j.target}-${String(j.head ?? j.issueUpdatedAt ?? "").slice(0, 10)}`, `${j.kind === "build" ? "Issue" : "PR"} ${j.target} (${j.title}): ${oneLine(result.alert)}`);
   if (j.kind === "build") {
     const rec = state.issues[j.target] ?? {};
@@ -494,6 +505,7 @@ function nextIssue(report) {
       : builtPr && !builtPr.closedAt && !builtPr.mergedAt ? `built as PR ${rec.pr}`
       : builtPr?.closedAt && unchanged ? `its PR ${rec.pr} was closed without merging; waits for an issue update`
       : rec.status === "answered" && unchanged ? "answered on the issue; waits for a reply or an edit"
+      : rec.status === "committed" && unchanged && (state.collected ?? []).some((x) => x.kind === "build" && String(x.target) === String(n)) ? "fix collected; waits for you to add it to your branch"
       : rec.status === "skipped" && unchanged ? `skipped: ${rec.note ?? ""}`
       : (rec.tries ?? 0) >= MAX_TRIES && unchanged ? `failed ${rec.tries} times; waits for an issue update`
       : null;
@@ -679,6 +691,26 @@ if (job.kind === "fix") {
   if (job.failing) p.failHead = job.head;
   if (job.conflict) p.conflictHead = job.head;
 }
+const COLLECT = cfg.collect.enabled && cfg.collect.repoDir && cfg.collect.base && job.kind !== "held" && job.kind !== "check" ? cfg.collect : null;
+let collectStart = null;
+if (COLLECT) {
+  const g = (args, t = 120_000) => execFileSync("git", ["-C", cfg.checkout, ...args], { encoding: "utf8", windowsHide: true, timeout: t, stdio: "pipe" }).trim();
+  try {
+    if (g(["status", "--porcelain"])) throw new Error("the checkout has uncommitted changes");
+    try { g(["remote", "get-url", "mine"]); g(["remote", "set-url", "mine", COLLECT.repoDir]); } catch { g(["remote", "add", "mine", COLLECT.repoDir]); }
+    g(["fetch", "--quiet", "mine", COLLECT.base], 300_000);
+    let has = true; try { g(["rev-parse", "--verify", "--quiet", `refs/heads/${COLLECT.branch}`]); } catch { has = false; }
+    if (has) {
+      g(["checkout", "--quiet", COLLECT.branch]);
+      try { g(["merge", "--no-edit", "--quiet", "FETCH_HEAD"]); } catch (e) { try { g(["merge", "--abort"]); } catch {} throw new Error(`your ${COLLECT.base} does not merge cleanly into ${COLLECT.branch}`); }
+    } else g(["checkout", "--quiet", "-B", COLLECT.branch, "FETCH_HEAD"]);
+    collectStart = g(["rev-parse", "HEAD"]);
+  } catch (e) {
+    state.waiting = `could not prepare ${COLLECT.branch}: ${oneLine(String(e.message).split("\n")[0])}`;
+    alert(`collect-${String(state.waiting).slice(0, 40)}`, `The builder could not prepare ${COLLECT.branch} in ${cfg.checkout}: ${oneLine(String(e.message).split("\n")[0]).slice(0, 200)}`);
+    save(); process.exit(0);
+  }
+}
 const runDir = `${slash(cfg.runsDir)}/${job.kind}-${job.target}-${now().replace(/[:.]/g, "-")}`;
 mkdirSync(runDir, { recursive: true });
 let defaultBranch = "main";
@@ -698,6 +730,7 @@ let header = [
   CHECK_BY ? `Push: do not push and do not open or edit a PR; git refuses your push in this job. Commit on your branch only and write result.json with outcome \`committed\` and the branch. ${CHECK_BY.accountLabel ?? CHECK_BY.provider} ${CHECK_BY.model} checks your work and pushes it.` : "",
   job.kind === "held" ? `Merge method: --${cfg.merge.method}. Reviewers whose change request stands: ${(job.reviewers ?? []).join(", ")}.${job.track ? " The owner chose Merge and track: do not judge, take the small path." : ""}` : "",
   job.red?.length ? `Red checks: ${job.red.join("; ")}.` : "",
+  COLLECT ? `\n## Where your work goes (this overrides the job steps above)\n\nThe owner collects fixes and opens one PR himself. You are on branch ${COLLECT.branch} in the checkout, already up to date with his ${COLLECT.base} branch, at commit ${collectStart}. Do not create, switch or rebase branches. Do not push, and do not open, edit or comment on any PR: git refuses your push. Skip every step above that makes a branch, pushes or opens a PR. Commit your change on this branch with a plain message that ends with "Fixes #${job.kind === "build" ? job.target : "<issue>"}". For your self-review, read git diff ${collectStart}..HEAD. Then write result.json with outcome \`committed\`, "branch": "${COLLECT.branch}" and "commit": the new commit's full sha. If there is nothing to commit, use answered or skipped as usual.\n` : "",
   job.kind === "build" && control.guide?.[job.target]?.text ? `\n## The owner's guidance for this issue\n\nThe owner (${cfg.assignee}) wrote this for issue ${job.target} on the panel. Follow it; it outranks your own reading of the issue:\n\n${control.guide[job.target].text}\n` : "",
   "",
 ].join("\n");
@@ -720,9 +753,9 @@ try {
   writeJsonAtomic(join(runDir, "receipt.json"), { ...buildReceipt({ common: commonText, prompt: kindText, rules: rulesText, lessons, header, text: assembled.text, job, model: MODEL, account: routed?.account ?? null, slot: slash(cfg.checkout), head, runDir }), provider: PROVIDER || null, builder: BUILDER, advisor: routed?.advisor ?? null });
 } catch (e) { log("receipt not written: " + oneLine(String(e.message).split(/\r?\n/)[0])); }
 // The runner holds claude's pipes and streams them into run.log; detached so this tick can end while the job runs.
-const child = spawn(process.execPath, [join(here, "runner.mjs"), promptFile, join(runDir, "run.log"), MODEL, cfg.checkout, BUILDER, job.kind, job.size ?? "", PROVIDER, CHECK_BY ? "nopush" : "", cfg.repo, tip ? "assisted" : ""], { cwd: here, detached: true, stdio: "ignore", windowsHide: true, env: jobEnv });
+const child = spawn(process.execPath, [join(here, "runner.mjs"), promptFile, join(runDir, "run.log"), MODEL, cfg.checkout, BUILDER, job.kind, job.size ?? "", PROVIDER, CHECK_BY || COLLECT ? "nopush" : "", cfg.repo, tip ? "assisted" : ""], { cwd: here, detached: true, stdio: "ignore", windowsHide: true, env: jobEnv });
 child.unref();
-state.job = { ...job, ...(CHECK_BY ? { checkBy: CHECK_BY } : {}), builder: BUILDER, provider: PROVIDER || null, ...(BUILDER === "cli" ? { tool: PROVIDER } : {}), pid: child.pid, startedAt: now(), runDir, log: join(runDir, "run.log"), model: MODEL, ...(routed ? { account: routed.account, accountDir: routed.configDir } : {}) };
+state.job = { ...job, ...(CHECK_BY ? { checkBy: CHECK_BY } : {}), ...(COLLECT ? { collect: COLLECT.branch, collectStart } : {}), builder: BUILDER, provider: PROVIDER || null, ...(BUILDER === "cli" ? { tool: PROVIDER } : {}), pid: child.pid, startedAt: now(), runDir, log: join(runDir, "run.log"), model: MODEL, ...(routed ? { account: routed.account, accountDir: routed.configDir } : {}) };
 state.starts.push(now());
 if (job.kind === "build") state.buildStarts.push(now());
 if (job.kind === "fix") state.rounds[job.target] = [...(state.rounds[job.target] ?? []), { at: now(), head: job.head }].filter((r) => Date.now() - Date.parse(r.at) < 7 * DAY_MS);

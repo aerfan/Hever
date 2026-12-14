@@ -21,7 +21,7 @@ const home = (p, base) => {
 
 const DEFAULTS = {
   repo: "", assignee: "", label: "", checkout: "", branchPrefix: "issue-", model: "sonnet", claudeCommand: "claude",
-  allowedTools: ["Bash", "Read", "Write", "Edit", "Glob", "Grep"], claudeArgs: [], trustedAuthors: [], skipTitlePattern: "", buildOrder: "number",
+  allowedTools: ["Bash", "Read", "Write", "Edit", "Glob", "Grep"], claudeArgs: [], trustedAuthors: [], skipTitlePattern: "", buildOrder: "number", collect: { enabled: false, branch: "hever/fixes", base: "", repoDir: "" },
   blockedLabels: ["blocked"], botPattern: "\\[bot\\]$", dataDir: "", runsDir: "", lessonsDir: "", rulesFile: "",
   caps: { triesPerHead: 2, fixRoundsPer24h: 3, startsPer24h: 20, buildsPer24h: 10, quietDeadMinutes: 10, jobMinutes: { build: 90, fix: 45, held: 30 } },
   fix: { adoptOwnPrs: false },
@@ -66,6 +66,7 @@ export function loadConfig() {
   if (["hold", "ask", "ai"].includes(saved.merge?.whenHeld)) c.merge = { ...c.merge, whenHeld: saved.merge.whenHeld };
   if (typeof saved.merge?.foldStacked === "boolean") c.merge.foldStacked = saved.merge.foldStacked;
   c.checkout = home(c.checkout, base);
+  c.collect = { enabled: c.collect?.enabled === true, branch: /^[\w./-]{1,80}$/.test(c.collect?.branch ?? "") ? c.collect.branch : "hever/fixes", base: /^[\w./-]{1,80}$/.test(c.collect?.base ?? "") ? c.collect.base : "", repoDir: home(c.collect?.repoDir ?? "", base) };
   c.trustedAuthors = (Array.isArray(c.trustedAuthors) ? c.trustedAuthors : []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
   return c;
 }

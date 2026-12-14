@@ -1,6 +1,6 @@
 // node builder/selftest.mjs: checks of the builder's GitHub reads, limit pause and settings. Calls no real GitHub and
 // starts no claude job: `gh` is a fake (core/fakegh.cjs) that answers from a file. Exits 1 on any failure.
-import { mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fakeGh, rmDir, run, tempDir } from "../core/testkit.mjs";
@@ -85,15 +85,32 @@ check("12 a bad value or an unknown key is refused", run(BRAIN, ["set", "rule.bu
   check("12r2 reply and approve post on the issue as you and put it first", rp.code === 0 && ap.code === 0 && gh.calls().some((c) => c.includes("issue comment 42") && c.includes("Use option 2")) && gh.calls().some((c) => c.includes("issue comment 43") && c.includes("approved")) && [42, 43].every((n) => ctlNow.buildFirst.includes(n)), { rp, ap, calls: gh.calls() });
   const stFile = join(data, "state.json"), keep = readFileSync(stFile, "utf8"), stNow = JSON.parse(keep);
   writeFileSync(stFile, JSON.stringify({ ...stNow, issues: { ...(stNow.issues ?? {}), 44: { status: "answered", at: new Date().toISOString(), note: "Posted a plan for approval." } } }));
-  const card = (JSON.parse(run(BRAIN, ["--json"], bEnv).out).needsYou ?? []).find((c) => /^Issue 44 waits/.test(c.text));
+  const bOut = JSON.parse(run(BRAIN, ["--json"], bEnv).out), card = (bOut.builderInbox?.asks ?? []).find((c) => c.n === 44);
+  check("12r3b an issue that asks you is not a Needs you card on Home", !(bOut.needsYou ?? []).some((c) => /Issue 44/.test(c.text ?? "")));
   writeFileSync(stFile, keep);
-  check("12r3 an issue that asks you gets a card with Approve, Reply and Open issue", card && card.actions.map((a) => a.label).join() === "Approve,Reply,Open issue" && card.actions[1].input?.title && card.actions[0].confirm, card);
+  check("12r3 an issue that asks you is in the builder inbox with Approve, Reply and Open issue", card && card.actions.map((a) => a.label).join() === "Approve,Reply,Open issue" && card.actions[1].input?.title && card.actions[0].confirm, card);
   writeFileSync(join(data, "control.json"), JSON.stringify({ ...ctlNow, buildFirst: [] }));
 }
 {
   const { inClaudeDir } = await import("./common.mjs");
   const { homedir } = await import("node:os");
   check("12r4 a data folder inside ~/.claude sends run folders elsewhere", inClaudeDir(join(homedir(), ".claude", "control-panel")) && !inClaudeDir(join(homedir(), ".claude-other")) && !inClaudeDir(root));
+}
+{
+  const git = (d, ...a) => execFileSync("git", ["-C", d, ...a], { encoding: "utf8", stdio: "pipe" }).trim();
+  const mine = join(root, "mine"), work = join(root, "work");
+  mkdirSync(mine); git(mine, "init", "-q", "-b", "design"); git(mine, "config", "user.email", "t@t"); git(mine, "config", "user.name", "t");
+  writeFileSync(join(mine, "a.md"), "one\n"); git(mine, "add", "."); git(mine, "commit", "-qm", "start");
+  execFileSync("git", ["clone", "-q", mine, work]); git(work, "config", "user.email", "t@t"); git(work, "config", "user.name", "t");
+  git(work, "checkout", "-qb", "hever/fixes"); writeFileSync(join(work, "b.md"), "fix\n"); git(work, "add", "."); git(work, "commit", "-qm", "Fix b. Fixes #5");
+  const cfg2 = join(root, "collect.json"); writeFileSync(cfg2, JSON.stringify({ ...JSON.parse(readFileSync(cfgFile, "utf8")), checkout: work, collect: { enabled: true, branch: "hever/fixes", base: "design", repoDir: mine } }));
+  const env2 = { ...process.env, BUILDER_CONFIG: cfg2, PITWALL_DATA: join(root, "pitwall-brain") };
+  writeFileSync(join(mine, "local.txt"), "mine\n");
+  const add = run(BRAIN, ["collect-add"], env2);
+  check("12c1 Add to my branch merges the collected fixes into the base, pushes nothing, and keeps uncommitted files", add.code === 0 && existsSync(join(mine, "b.md")) && readFileSync(join(mine, "local.txt"), "utf8") === "mine\n" && git(mine, "rev-parse", "--abbrev-ref", "HEAD") === "design", add);
+  git(mine, "checkout", "-qb", "other");
+  const off = run(BRAIN, ["collect-add"], env2);
+  check("12c2 it refuses when your folder is on another branch", off.code === 1 && /not design/.test(off.out), off);
 }
 // 12b: the CI trigger settings (choice and text): saved under ci.trigger, bad values refused, off by default.
 const ciVals = () => JSON.parse(run(BRAIN, ["--json"], bEnv).out).rules.values;

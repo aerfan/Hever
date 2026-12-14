@@ -13,6 +13,7 @@
 // Point Hever at it in config.json:  "brain": ["node", "/path/to/builder/brain.mjs"]
 // Use the same --config / BUILDER_CONFIG as the scheduled tick if your config is not next to tick.mjs.
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { readCache, readUsage } from "../core/meter.mjs";
 import { loadRouteConfig } from '../core/config.mjs';
 import { routingState } from '../core/route.mjs';
@@ -143,6 +144,21 @@ if (verb && verb !== "--json") {
     saveControl({ ...control, buildFirst: [...new Set([n, ...(control.buildFirst ?? []).map(Number)])] });
     appendLog(cfg, `panel: ${verb === "approve" ? "approved" : "replied on"} issue ${n}`);
     say(true, verb === "approve" ? `Posted "approved" on issue ${n}. The builder picks it up first on its next check.` : `Your reply is on issue ${n}. The builder picks it up first on its next check.`);
+  }
+  if (verb === "collect-add") {
+    const k = cfg.collect;
+    if (!k.enabled || !k.repoDir || !k.base) say(false, "Collecting fixes is not set up in the builder config (collect.enabled, collect.base, collect.repoDir).");
+    const g = (args) => execFileSync("git", ["-C", k.repoDir, ...args], { encoding: "utf8", windowsHide: true, timeout: 120_000, stdio: "pipe" }).trim();
+    const errLine = (e) => String(e?.stderr || e?.message || e).split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 3).join(" ").slice(0, 300);
+    let current = "";
+    try { current = g(["rev-parse", "--abbrev-ref", "HEAD"]); } catch (e) { say(false, `Could not read ${k.repoDir}: ${errLine(e)}`); }
+    if (current !== k.base) say(false, `Your folder is on ${current}, not ${k.base}. Switch to ${k.base} first, then add the fixes.`);
+    try { g(["fetch", "--quiet", cfg.checkout, `+refs/heads/${k.branch}:refs/heads/${k.branch}`]); } catch (e) { say(false, `Could not read ${k.branch} from the builder's folder: ${errLine(e)}`); }
+    try { g(["merge", "--no-edit", k.branch]); }
+    catch (e) { try { g(["merge", "--abort"]); } catch {} say(false, `Nothing changed. Git could not merge ${k.branch} into ${k.base}: ${errLine(e)}`); }
+    saveControl({ ...control, collectAddedAt: now() });
+    appendLog(cfg, `panel: added ${k.branch} to ${k.base}`);
+    say(true, `The collected fixes are in ${k.base} now. Nothing was pushed; they go up with your next push or PR.`);
   }
   if (verb === "tell" || verb === "untell") {
     const n = Number(arg);
@@ -301,26 +317,27 @@ if (configProblem) needsYou.unshift({ severity: "high", owner: "you", text: `Set
 const replyAction = (n) => ({ label: "Reply", verb: "reply", args: [String(n)], input: { title: `Reply on issue #${n}`, label: "Your answer. It is posted on the issue as you, and the builder reads it on its next try.", yes: "Post reply" } });
 const approveAction = (n) => ({ label: "Approve", verb: "approve", args: [String(n)], primary: true, confirm: `Posts "approved" on issue ${n} as you. The builder then follows the plan it posted there.` });
 const asking = Object.entries(state.issues ?? {}).filter(([n, r]) => r?.status === "answered" && String(n) !== busyIssue);
-for (const [n, r] of asking) {
-  const title = rowOf.get(Number(n))?.title;
-  needsYou.push({ severity: "medium", owner: "you", text: `Issue ${n} waits for your answer${title ? `: ${title}` : ""}`, since: r.at,
-    status: `${String(r.note ?? "The builder posted a question or a plan on the issue.").slice(0, 300)} Approve its plan, or reply with what to do.`,
-    actions: [approveAction(n), replyAction(n), { label: "Open issue", url: issueUrl(n) }] });
-}
+const inbox = { asks: [], ready: null, pen: null };
+for (const [n, r] of asking) inbox.asks.push({ n: Number(n), title: rowOf.get(Number(n))?.title ?? "", note: String(r.note ?? "The builder posted a question or a plan on the issue.").slice(0, 300), since: r.at,
+  actions: [approveAction(n), replyAction(n), { label: "Open issue", url: issueUrl(n) }] });
 const askingSet = new Set(asking.map(([n]) => String(n)));
 for (let i = needsYou.length - 1; i >= 0; i--) {
   const c = needsYou[i], open = (c.actions ?? []).find((a) => a.label === "Open issue" && /\/issues\/(\d+)$/.test(a.url ?? ""));
-  if (!open || c.text?.startsWith(`Issue ${/(\d+)$/.exec(open.url)[1]} waits for your answer`)) continue;
+  if (!open || /failed \d+ builds/.test(c.text ?? "")) continue;
   const n = /(\d+)$/.exec(open.url)[1];
-  if (askingSet.has(n)) needsYou.splice(i, 1);
-  else c.actions = [replyAction(n), ...c.actions];
+  needsYou.splice(i, 1);
+  if (!askingSet.has(n)) inbox.asks.push({ n: Number(n), title: rowOf.get(Number(n))?.title ?? "", note: String(c.text ?? "").replace(/^Issue \d+ \([^)]*\):\s*/, "").slice(0, 300), since: c.since, actions: [replyAction(n), { label: "Open issue", url: issueUrl(n) }] });
 }
+inbox.asks.sort((a, b) => Date.parse(b.since ?? 0) - Date.parse(a.since ?? 0));
+const collected = (state.collected ?? []).filter((x) => !control.collectAddedAt || Date.parse(x.at) > Date.parse(control.collectAddedAt));
+if (cfg.collect.enabled && collected.length) inbox.ready = { branch: cfg.collect.branch, base: cfg.collect.base, items: collected.map((x) => ({ kind: x.kind, n: Number(x.target), title: x.title ?? "", commit: String(x.commit ?? "").slice(0, 7), at: x.at })),
+  actions: [{ label: `Add to my ${cfg.collect.base} branch`, verb: "collect-add", args: [], primary: true, confirm: `Merges ${collected.length} collected fix${collected.length === 1 ? "" : "es"} from ${cfg.collect.branch} into ${cfg.collect.base} in ${cfg.collect.repoDir}. Nothing is pushed. Your uncommitted files are kept; if a fix touches one of them, nothing changes and you are told which.` }] };
 if (state.skippedByTitle?.length) {
   const list = state.skippedByTitle, nums = list.map((x) => `#${x.n}`);
-  needsYou.push({ severity: "low", owner: "you", text: `${list.length} assigned issue${list.length === 1 ? " is" : "s are"} skipped as pen file work: ${nums.slice(0, 12).join(", ")}${list.length > 12 ? ` and ${list.length - 12} more` : ""}`,
-    status: "The builder does not start these. Do them yourself, or let the builder try one anyway: it does the parts it can and lists the pen file work for you in the PR.", since: state.checkedAt ?? new Date().toISOString(),
+  inbox.pen = { count: list.length, text: `${list.length} assigned issue${list.length === 1 ? " is" : "s are"} skipped as pen file work: ${nums.slice(0, 12).join(", ")}${list.length > 12 ? ` and ${list.length - 12} more` : ""}`,
+    status: "The builder does not start these. Do them yourself, or let it try one anyway: it does the parts it can and lists the pen file work for you.",
     actions: [{ label: "Try one anyway", verb: "build", args: [], input: { title: "Let the builder try a pen issue", label: `Issue number, for example ${list[0].n}`, yes: "Put it first", number: true } },
-      ...list.slice(0, 2).map((x) => ({ label: `Open #${x.n}`, url: issueUrl(x.n) }))] });
+      ...list.slice(0, 2).map((x) => ({ label: `Open #${x.n}`, url: issueUrl(x.n) })) ] };
 }
 
 // What the running job was given (receipt.json, written by tick.mjs) and how many steering notes it has.
@@ -357,6 +374,7 @@ const out = {
     skipped,
   },
   upNext,
+  builderInbox: inbox,
   health: [
     { name: "Builder tick", color: checkedMin == null ? "a" : checkedMin > 30 ? "r" : "g", text: checkedMin == null ? "no tick yet" : `${checkedMin} min ago` },
     { name: "Job starts (24 h)", color: "g", text: `${(state.starts ?? []).filter((t) => Date.now() - Date.parse(t) < 864e5).length} of ${cfg.caps.startsPer24h}` },
