@@ -24,7 +24,7 @@ If the brain stops answering, the page dims and a banner says when the last upda
 
 ## Needs you
 
-The top of Home. It lists only things a person can act on. Each card says who is on it:
+The top of Reviews. It lists only things a person can act on. Each card says who is on it:
 
 - **Needs you**: a person has to decide or fix something.
 - **Fixing itself**: the agents are handling it.
@@ -36,13 +36,13 @@ Each card has buttons. A button can run a command (for example "Review again now
 
 ## Running now
 
-Home and Work › Running list what is running at this moment: every review in progress. A row shows the PR, which provider and model does it, the step it is on, and how long it has run. A progress bar compares the time with the usual time.
+Reviews › Running lists what is running at this moment: every review in progress. A row shows the PR, which provider and model does it, the step it is on, and how long it has run. A progress bar compares the time with the usual time.
 
 A job quiet for 20 minutes or more gets a "may be stuck" warning. The Log link opens what the job has done so far.
 
 ## Accounts and limits
 
-Your configured providers can report their limits. Claude subscription accounts have 5-hour and weekly windows; other providers use the meter you configure, or show unknown room when they have no meter. Home shows the readings the brain sends. Usage › Providers shows the detail.
+Your configured providers can report their limits. Claude subscription accounts have 5-hour and weekly windows; other providers use the meter you configure, or show unknown room when they have no meter. Models › Providers shows the readings the brain sends, with each provider's caps inside its card.
 
 For each Claude account the page shows two bars, one for 5 hours and one for the week, and when each resets. A brain that offers account preferences can also show these buttons:
 
@@ -55,13 +55,13 @@ The **caps** keep an account from being filled up. A mark on the bar shows the c
 
 **Read limits now** reads all accounts again. It takes one to three minutes and works at most once every five minutes. Without a press the limits are read about every 30 minutes. A chart shows each account's weekly use over the last 7 days.
 
-**Who does what** on Usage › Providers lists Reviewer, Quick and Live. Each role can use Auto or a fixed provider/model, and Usage summarizes those choices. A brain that weighs how good each model is at each kind of work also shows **Right now a new job would go to**, a few sample jobs (a light review, a critical review, a screen review and so on) with the provider and model each would get and why, and **Recent decisions**, its last real choices with the time and the PR. Open any line to see every provider it compared, with its score or why it could not take the job. A brain that picks providers by itself shows its picks read only and keeps the account buttons and caps above. The provider list shows configured models, their tiers and available room; Auto previews show representative choices and the reasons for them. Live is a routing choice for brains that run live work, not a button that starts a session.
+**Who does what** on Models › Providers lists Reviewer, Quick and Live. Each role can use Auto or a fixed provider/model, and Models summarizes those choices. A brain that weighs how good each model is at each kind of work also shows **Right now a new job would go to**, a few sample jobs (a light review, a critical review, a screen review and so on) with the provider and model each would get and why, and **Recent decisions**, its last real choices with the time and the PR. Open any line to see every provider it compared, with its score or why it could not take the job. A brain that picks providers by itself shows its picks read only and keeps the account buttons and caps above. The provider list shows configured models, their tiers and available room; Auto previews show representative choices and the reasons for them. Live is a routing choice for brains that run live work, not a button that starts a session.
 
 **Where it went** answers "this account is at 70%: what took it?". For each account and each of its windows (5 hours, week) a bar splits the reading by kind of job (review, PR map and so on, one colour each) and grey for Other: your own sessions and anything not logged. Under the bar the PRs are ranked by how much they used, with their percent and dollars. The parts always add up to the reading. When the logged jobs come to more than the reading, they are scaled down and the window says "estimated". The brain works this out from its run logs at most every 5 minutes, and only while the page is open. A brain that doesn't offer it shows no card.
 
 ### If limits run low
 
-When your brain can answer it, Home shows one line under the limit tiles. Most of the time it says "Limits fine: every job runs normally". When a limit is nearly full it names the jobs that now run differently and why, for example "Review 5 h is at 97%, resets 04:10, so 2 kinds of job changed". It also warns when, at the recent pace, a limit would run out before it resets.
+When your brain can answer it, Models shows one line above the provider cards. Most of the time it says "Limits fine: every job runs normally". When a limit is nearly full it names the jobs that now run differently and why, for example "Review 5 h is at 97%, resets 04:10, so 2 kinds of job changed". It also warns when, at the recent pace, a limit would run out before it resets.
 
 With provider routing, Auto checks the tools and model tier the job needs, then compares suitable providers using capacity and pacing. It prefers the lowest available tier that meets the requirement. Known room comes before unknown room at the same tier. It can step down only to the job's configured floor, and otherwise waits with a reason and a reset time when known. It does not raise a small job's tier just to spend unused allowance.
 
@@ -71,11 +71,11 @@ A provider configured with a meter waits when that reading is stale or unreadabl
 
 ## Health
 
-Small chips on Home, one per check: Docker, the stack, the review base, the watch keeper, CI, the phone door and so on. The brain says which checks exist. A chip is green (fine), amber (look soon) or red (broken). Problems come first. When every check is fine they fold into one line, "All N checks OK", which you can open. A chip that has a link opens it in a new tab.
+Small chips at the top of Reviews, one per check: Docker, the stack, the review base, the watch keeper, CI, the phone door and so on. The brain says which checks exist. A chip is green (fine), amber (look soon) or red (broken). Problems come first. When every check is fine they fold into one line, "All N checks OK", which you can open. A chip that has a link opens it in a new tab.
 
 ## Auto reviews
 
-The Reviewer tab on Agents is for the review watcher. About every five minutes it looks at your repositories. A PR is reviewed when:
+Settings › Reviews holds the review watcher's switches. About every five minutes it looks at your repositories. A PR is reviewed when:
 
 - it is open and not a draft,
 - its author is on your trusted list,
@@ -116,21 +116,21 @@ Below it, one card per group (for example Reviews, Usage and accounts). The brai
 
 A setting you changed gets an amber edge and a **Changed** badge, and **Reset** next to it puts that one back. **Reset all to defaults** lists every change first and asks before it does anything. The brain keeps a copy of your current values, so a reset can be undone by hand.
 
-**Who does what** chooses Auto or a configured provider/model for Reviewer, Quick and Live, and shows why each job goes where (see Usage). Fixed picks show their optional fallback switch; Auto picks show what would be chosen now. Commands, login folders, meter files, model tiers and tools are configured only on the PC, never from the panel. Older brains can keep their own model settings. Other settings control how many jobs run side by side. **Look** switches the page between dark, light and your system's choice; it is kept in this browser only.
+**Who does what** chooses Auto or a configured provider/model for Reviewer, Quick and Live, and shows why each job goes where (see Models). Fixed picks show their optional fallback switch; Auto picks show what would be chosen now. Commands, login folders, meter files, model tiers and tools are configured only on the PC, never from the panel. Older brains can keep their own model settings. Other settings control how many jobs run side by side. **Look** switches the page between dark, light and your system's choice; it is kept in this browser only.
 
 A change is saved at once. The agents read it on their next check, so a running job is not changed halfway.
 
 Under the settings, "Where this runs" shows the address of the panel on this PC and on your phone.
 
-## Pause all, Stop all and Undo
+## Pause reviews, Stop reviews and Undo
 
-The top bar has buttons for every part at once. They work on the parts your brain reports.
+The top bar has one control for reviews.
 
-- **Pause all**: every part that is on finishes what it is doing and starts nothing new. Gentle.
-- **Resume all**: turns back on every part that is paused or stopped.
-- **Stop all**: ends what is running now. When something is running it asks first, because the work in progress is lost and it counts as a failed try. If nothing is running it simply keeps everything off. Docker is never stopped.
+- **Pause reviews**: a running review finishes and nothing new starts. Gentle.
+- **Resume reviews**: turns reviews back on when they are paused or stopped.
+- **Stop reviews**: ends the review that is running now. When something is running it asks first, because the work in progress is lost and it counts as a failed try. If nothing is running it simply keeps reviews off.
 
-After a pause or resume the message at the bottom has an **Undo** button for about ten seconds. Each part also has its own switch on its page. Clicking the state it is already in does nothing.
+After a pause or resume the message at the bottom has an **Undo** button for about ten seconds. The review base and Docker have their own switches under Settings › Upkeep. Clicking the state it is already in does nothing.
 
 ## The GitHub limit pause
 

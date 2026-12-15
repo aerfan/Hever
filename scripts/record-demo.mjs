@@ -30,7 +30,7 @@ async function go(loc) { await loc.scrollIntoViewIfNeeded(); const box = await l
 async function click(loc) { await go(loc); await p.mouse.down(); await wait(90); await p.mouse.up(); }
 const t0 = Date.now();
 // 1. Overview: what needs you, what runs, who opened each PR
-await p.goto(URL + "/#overview"); await p.waitForSelector(".need"); await p.mouse.move(700, 420); await wait(2600);
+await p.goto(URL + "/#reviews"); await p.waitForSelector(".need"); await p.mouse.move(700, 420); await wait(2600);
 // 2. Pause everything, then undo it from the message
 await click(p.locator("#bPauseAll")); await wait(1800);
 await click(p.locator("#toastUndo")); await wait(2000);
@@ -61,11 +61,11 @@ await p.goto(URL + "/#settings"); await p.waitForSelector("#rules .tg"); await w
 await p.screenshot({ path: join(OUT, "settings.png") });
 await p.goto(URL + "/#help"); await p.waitForSelector("#hv-needs-you"); await wait(1200);
 await p.screenshot({ path: join(OUT, "help.png") });
-await p.goto(URL + "/#overview"); await p.waitForSelector(".need"); await wait(800);
+await p.goto(URL + "/#reviews"); await p.waitForSelector(".need"); await wait(800);
 await p.screenshot({ path: join(OUT, "overview.png") });
 await ctx.close();
 const phone = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: "dark", isMobile: true, hasTouch: true });
-const q = await phone.newPage(); await q.goto(URL + "/#overview"); await q.waitForSelector(".need"); await q.waitForTimeout(800);
+const q = await phone.newPage(); await q.goto(URL + "/#reviews"); await q.waitForSelector(".need"); await q.waitForTimeout(800);
 await q.screenshot({ path: join(OUT, "phone.png") });
 await phone.close(); await b.close();
 const f = readdirSync(VID).find((x) => x.endsWith(".webm")); renameSync(join(VID, f), join(OUT, "walkthrough.webm")); rmSync(VID, { recursive: true, force: true });

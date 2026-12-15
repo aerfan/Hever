@@ -139,7 +139,7 @@ controlsUI.topControls();
 assert.match(element("controlNote").html, /Review base.*quota.*&lt;100%&gt;/i);
 assert.match(element("controlNote").html, /reviews.*manually paused/i);
 assert.match(element("controlNote").html, /review.*off/i);
-assert.match(element("controlNote").html, /href="#usage"/);
+assert.match(element("controlNote").html, /href="#models"/);
 assert.doesNotMatch(element("controlNote").html, /builder/i);
 assert.equal(element("bResumeAll").hidden, false);
 answer = { http: false, error: "bad origin" };
@@ -170,7 +170,7 @@ assert.match(page, /V\("limitDecisions"\).html = decisionsBlock/, "Limits shows 
 assert.match(page, /hidesLimits\(\) \? "" : .*step\("route.codex.weekCap"/, "keepLimits includes the Codex cap");
 ui.S = { control: { reviews: { state: "on" }, base: { state: "on" } }, watcher: { prs: [{ n: 7, status: "active" }] } };
 controlsUI.topControls();
-assert.match(element("allState").html, /All running/);
+assert.match(element("allState").html, /Reviews running/);
 assert.doesNotMatch(element("smAgents").html, /Builder/);
 
 const partial = structuredClone(demo.state().providerRouting);
@@ -219,7 +219,7 @@ console.log("provider routing selftest: ok (demo choices, server refusal, condit
 }
 
 {
-  const reviewsPage = page.split('id="p-work"')[1].split("</section>")[0];
+  const reviewsPage = page.split('id="p-reviews"')[1].split("</section>")[0];
   assert.match(reviewsPage, /id="revPr"[\s\S]*id="revUp"[\s\S]*id="revList"/, "Long queues must never push the manual review form off screen");
 }
 

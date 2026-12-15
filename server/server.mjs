@@ -405,7 +405,7 @@ const STATIC = {
   "/icon-192.png": ["icon-192.png", "image/png"], "/icon-512.png": ["icon-512.png", "image/png"], "/icon-maskable-512.png": ["icon-maskable-512.png", "image/png"],
 };
 const MANIFEST = JSON.stringify({
-  name: "Hever", short_name: "Hever", description: "Steer your background AI coding agents", start_url: "/#overview", scope: "/", display: "standalone",
+  name: "Hever", short_name: "Hever", description: "Steer your background AI coding agents", start_url: "/#reviews", scope: "/", display: "standalone",
   background_color: "#16191d", theme_color: "#16191d", // the page's dark colour (index.html theme-color)
   icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }, { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }],
 });
