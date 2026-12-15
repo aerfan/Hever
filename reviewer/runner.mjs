@@ -86,7 +86,7 @@ async function primaryReview() {
     if (cli) {
       const invocation = providerInvocation(config, route, { promptFile, runDir, cwd: job.cwd });
       let output = "";
-      const primary = await step({ name: job.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? prompt : undefined, logFile, minutes: Math.min(job.minutes, invocation.timeoutMs / 60_000), silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
+      const primary = await step({ name: job.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? prompt : undefined, logFile, minutes: job.minutes ?? invocation.timeoutMs / 60_000, silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
       let answer = "";
       if (primary.reason === "ok") {
         try { const file = join(runDir, "primary.md"); if (statSync(file).size <= 400_000) answer = readFileSync(file, "utf8").trim(); } catch {}
@@ -132,7 +132,7 @@ async function secondLook(s, secondLog) {
     const invocation = providerInvocation(config, { kind: "review", size: s.size, provider: s.provider, account: s.provider, model: s.model, builder: "cli" }, { promptFile, runDir: dir, cwd: job.cwd });
     let output = "";
     const from = size();
-    const run = await step({ name: s.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: secondLog, minutes: Math.min(s.minutes, invocation.timeoutMs / 60_000), silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
+    const run = await step({ name: s.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: secondLog, minutes: s.minutes ?? invocation.timeoutMs / 60_000, silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
     let answer = "", reads = null;
     if (run.reason === "ok") {
       try { const f = join(dir, "primary.md"); if (statSync(f).size <= 400_000) answer = readFileSync(f, "utf8").trim(); } catch {}

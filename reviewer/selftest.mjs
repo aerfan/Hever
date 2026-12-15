@@ -484,9 +484,9 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
     const r = runPeer(name.replaceAll(" ", "-"), changes, providerChanges);
     check(`P2 reviewer refuses ${name} without running Claude`, r.done.primary?.reason === "error" && !r.received.model && /runner_error/.test(r.log) && !/pitwall-no-claude-selftest/.test(r.log), r);
   }
-  const timeout = runPeer("timeout", {}, { command: [process.execPath, "-e", "setInterval(()=>{},1000)"], timeoutSeconds: 1 });
-  check("P3 reviewer enforces the local provider timeout", timeout.done.primary?.reason === "timeout", timeout);
-  const treeTimeout = runPeer("tree-timeout", {}, { command: [process.execPath, "-e", 'const child=require("node:child_process").spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"inherit"}); require("node:fs").writeFileSync(process.argv[1]+"/child.pid",String(child.pid)); setInterval(()=>{},1000);', "{runDir}"], timeoutSeconds: 1 });
+  const timeout = runPeer("timeout", { minutes: 1 / 60 }, { command: [process.execPath, "-e", "setInterval(()=>{},1000)"], timeoutSeconds: 600 });
+  check("P3 the time cap set in the app stops the review, even when the provider allows longer", timeout.done.primary?.reason === "timeout", timeout);
+  const treeTimeout = runPeer("tree-timeout", { minutes: 1 / 60 }, { command: [process.execPath, "-e", 'const child=require("node:child_process").spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"inherit"}); require("node:fs").writeFileSync(process.argv[1]+"/child.pid",String(child.pid)); setInterval(()=>{},1000);', "{runDir}"], timeoutSeconds: 600 });
   const treeDead = treeTimeout.childPid > 0 && !pidUp(treeTimeout.childPid);
   check("P3a reviewer timeout kills descendants that hold the output pipes", treeTimeout.done.primary?.reason === "timeout" && treeDead, treeTimeout);
   if (!treeDead && treeTimeout.childPid > 0) killCommandTree(treeTimeout.childPid);
