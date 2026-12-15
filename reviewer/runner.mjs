@@ -7,7 +7,7 @@
 import { recordRun } from "../core/efficiency.mjs";
 import { guidance } from '../core/guidance.mjs';
 import { spawn } from "node:child_process";
-import { appendFileSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, extname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { killCommandTree } from "../builder/common.mjs";
@@ -142,12 +142,12 @@ async function secondLook(s, secondLog) {
     }
     return { run, answer, reads };
   };
-  const promptFile = join(dir, "prompt.md");
+  const promptFile = s.noShell && existsSync(join(dir, "prompt-noshell.md")) ? join(dir, "prompt-noshell.md") : join(dir, "prompt.md");
   rmSync(join(dir, "primary.md"), { force: true });
   let got = await attempt(promptFile);
   if (got.run.reason === "ok" && got.reads === 0) {
     note(secondLog, { type: "runner_retry", step: "second", reason: "answered without reading any file" });
-    const again = join(dir, "prompt-reread.md");
+    const again = join(dir, s.noShell ? "prompt-noshell-reread.md" : "prompt-reread.md");
     writeFileSync(again, readFileSync(promptFile, "utf8") + REREAD);
     rmSync(join(dir, "primary.md"), { force: true });
     enter({ retry: 1 });

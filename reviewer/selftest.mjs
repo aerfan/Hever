@@ -505,8 +505,8 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
     const looker = (id, code) => ({ id, kind: "cli", models: [{ id: id + "-m", tier: 2 }], tools: [], command: [process.execPath, "-e", code], input: "stdin", timeoutSeconds: 5 });
     const chain = (name, seconds, extra = {}) => {
       const runDir = join(root, name); mkdirSync(join(runDir, "second"), { recursive: true });
-      writeFileSync(join(runDir, "prompt.md"), "Review this exact change."); writeFileSync(join(runDir, "second", "prompt.md"), "Second look."); writeFileSync(join(runDir, "settings.json"), "{}");
-      writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: "lead", builder: "cli", kind: "review", size: "light", model: "lead-m", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", second: { provider: seconds[0].id, model: seconds[0].id + "-m", name: seconds[0].id, size: "light", minutes: 1 }, backups: seconds.slice(1).map((x) => ({ provider: x.id, model: x.id + "-m", name: x.id, size: "light", minutes: 1 })), ...extra }));
+      writeFileSync(join(runDir, "prompt.md"), "Review this exact change."); writeFileSync(join(runDir, "second", "prompt.md"), "Second look."); writeFileSync(join(runDir, "second", "prompt-noshell.md"), "Second look, no shell."); writeFileSync(join(runDir, "settings.json"), "{}");
+      writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: "lead", builder: "cli", kind: "review", size: "light", model: "lead-m", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", second: { provider: seconds[0].id, model: seconds[0].id + "-m", name: seconds[0].id, size: "light", minutes: 1, noShell: !!seconds[0].noShell }, backups: seconds.slice(1).map((x) => ({ provider: x.id, model: x.id + "-m", name: x.id, size: "light", minutes: 1, noShell: !!x.noShell })), ...extra }));
       writeFileSync(routeFile, JSON.stringify({ providers: [looker("lead", goodRead), ...seconds] }));
       run(runner, [runDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall") }, 20000);
       const read = (f) => { try { return readFileSync(join(runDir, f), "utf8"); } catch { return ""; } };
@@ -518,6 +518,11 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
     const b = chain("chain-first", [good2, bad]);
     check("P3h a second look that finishes needs no backup", b.done.second?.provider === "good2" && b.done.second.tried?.length === 1, b.done);
     const c = chain("chain-none", [bad, looker("bad2", "process.exit(2)")]);
+    const echo = 'let t="";process.stdin.on("data",(d)=>t+=d).on("end",()=>{console.log(t.includes("no shell")?"1. Got the no-shell prompt.":"1. Got the shell prompt.")})';
+    const mixed = chain("chain-mixed", [looker("shelly", echo), { ...looker("noshelly", echo), noShell: true }]);
+    check("P3j a second look that may use shell gets the shell prompt even when a backup may not", /Got the shell prompt/.test(mixed.md), mixed);
+    const ns = chain("chain-noshell", [{ ...looker("noshelly2", echo), noShell: true }]);
+    check("P3k a second look that may not use shell gets the no-shell prompt", /Got the no-shell prompt/.test(ns.md), ns);
     check("P3i when every second look fails, done says which were tried and none is written", c.done.second?.reason !== "ok" && c.done.second.tried?.length === 2 && !c.md, c.done);
   }
   const preload = join(root, "fake-claude.cjs"), claudeDir = join(root, "claude"); mkdirSync(claudeDir);
