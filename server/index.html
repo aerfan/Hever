@@ -2870,7 +2870,7 @@ function provFoot(p) {
   const line = (lb, v, txt) => `<div class="pu"><span>${lb}</span>${bar(v)}<b>${txt ?? pc(v)}</b></div>`;
   let five = null, week = null, note = "", rows = "";
   if (pid === "claude") { const a = ac.find((x) => x.key === p.id) ?? ac[0]; if (a && !a.usageError) { five = a.fiveHour; week = a.week; note = a.fiveResets && typeof hm === "function" ? "5 h resets " + hm(a.fiveResets) : ""; } }
-  else if (pid === "codex" || pid === "agy") { const x = u[pid]; if (x) { five = x.five; week = x.week; note = x.blocked ? (/credits/.test(x.blocked) ? "out of credits" : "blocked") : x.weekResets ? "week resets " + when(x.weekResets) : ""; } }
+  else if (pid === "codex" || pid === "agy") { const x = u[pid]; if (x) { five = x.five; week = x.week; note = x.pausedUntil ? "paused for quota, back " + when(Date.parse(x.pausedUntil)) : x.blocked ? (/credits/.test(x.blocked) ? "out of credits" : "blocked") : x.weekResets ? "week resets " + when(x.weekResets) : ""; } }
   else if (pid === "or") { const o = u.openrouter; if (o) { const lim = o.requestLimit || 50, cap = o.reviewCap ?? 10; rows = line("Today", (o.requestsToday ?? 0) / lim, `${o.requestsToday ?? 0}/${lim}`) + line("Reviews", (o.reviewsToday ?? 0) / cap, `${o.reviewsToday ?? 0}/${cap}`); note = o.blocked ? "day used up" : o.dayResets ? "resets " + hm(o.dayResets) : "free requests, resets daily"; } }
   if (!rows && (five != null || week != null)) rows = line("5 h", five) + line("Week", week);
   const pace = (String(p.room ?? "").match(/(fast|on|slow) pace|at its goal/) ?? [""])[0];
