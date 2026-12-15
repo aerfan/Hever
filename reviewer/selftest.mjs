@@ -3,7 +3,7 @@
 import { parseAgyUsage } from "./agymeter.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff, wrapLongLines } from "./diffparts.mjs";
-import { existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
@@ -479,6 +479,7 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
   const runPeer = (name, changes = {}, providerChanges = {}) => {
     const runDir = join(root, name); mkdirSync(runDir);
     writeFileSync(join(runDir, "prompt.md"), "Review this exact change.");
+    writeFileSync(join(runDir, "codex-prompt.md"), "Second look.");
     writeFileSync(join(runDir, "settings.json"), "{}");
     writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: peer.id, builder: "cli", kind: "review", size: "light", model: "peer-model", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", ...changes }));
     writeFileSync(routeFile, JSON.stringify({ providers: [{ ...peer, ...providerChanges }] }));
@@ -510,6 +511,16 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
   check("P3c3 a CLI review that read no file fails and is not posted", unread.done.primary?.reason === "error" && parseRun(unread.log).error && /read no file/.test(unread.log), unread);
   const readOne = runPeer("read-review", {}, { command: [process.execPath, "-e", 'console.log(JSON.stringify({type:"item.completed",item:{type:"command_execution",exit_code:0,status:"completed"}}));console.log(JSON.stringify({type:"turn.completed",usage:{}}));console.log(JSON.stringify({type:"result",result:"VERDICT: LOOKS_GOOD\\nFine."}))'] });
   check("P3c4 a CLI review that read a file with a shell command stands", readOne.done.primary?.reason === "ok" && !parseRun(readOne.log).error, readOne);
+  {
+    const fake = join(root, "fake-codex.mjs");
+    writeFileSync(fake, '#!/usr/bin/env node\nimport { writeFileSync } from "node:fs";\nconst a = process.argv.slice(2);\nwriteFileSync(a[a.indexOf("-o") + 1], JSON.stringify(a));\n');
+    chmodSync(fake, 0o755);
+    const codexJob = (fast) => ({ codexFast: fast, codex: { command: fake, model: "astra", effort: "high", minutes: 1 } });
+    const read = (r) => { try { return JSON.parse(readFileSync(join(r.runDir, "codex.md"), "utf8")); } catch { return []; } };
+    const on = runPeer("codex-fast-on", codexJob(true), {}), off = runPeer("codex-fast-off", codexJob(false), {});
+    check("P3c5 with Codex fast mode on, Codex runs ask for the fast speed", read(on).join(" ").includes('service_tier="fast"') && read(on)[0] === "exec", read(on));
+    check("P3c6 with it off, Codex runs at normal speed", read(off).length > 0 && !read(off).join(" ").includes("service_tier"), read(off));
+  }
   {
     const goodRead = 'console.log(JSON.stringify({type:"item.completed",item:{type:"command_execution",exit_code:0,status:"completed"}}));console.log(JSON.stringify({type:"turn.completed",usage:{}}));console.log(JSON.stringify({type:"result",result:"VERDICT: LOOKS_GOOD\\nFine."}))';
     const looker = (id, code) => ({ id, kind: "cli", models: [{ id: id + "-m", tier: 2 }], tools: [], command: [process.execPath, "-e", code], input: "stdin", timeoutSeconds: 5 });

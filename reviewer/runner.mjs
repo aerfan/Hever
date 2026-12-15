@@ -86,7 +86,7 @@ async function primaryReview() {
     if (cli) {
       const invocation = providerInvocation(config, route, { promptFile, runDir, cwd: job.cwd });
       let output = "";
-      const primary = await step({ name: job.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? prompt : undefined, logFile, minutes: job.minutes ?? invocation.timeoutMs / 60_000, silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
+      const primary = await step({ name: job.provider, command: invocation.file, args: fastArgs(job.provider, invocation.args), stdin: invocation.stdin ? prompt : undefined, logFile, minutes: job.minutes ?? invocation.timeoutMs / 60_000, silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
       let answer = "";
       if (primary.reason === "ok") {
         try { const file = join(runDir, "primary.md"); if (statSync(file).size <= 400_000) answer = readFileSync(file, "utf8").trim(); } catch {}
@@ -114,6 +114,7 @@ async function primaryReview() {
     return { code: 127, reason: "error" };
   }
 }
+const fastArgs = (provider, args) => (job.codexFast && provider === "codex" && args[0] === "exec" ? ["exec", "-c", 'service_tier="fast"', ...args.slice(1)] : args);
 const primary = await primaryReview();
 recordRun({repo:job.repo,kind:"review",model:job.model,logFile,ok:primary.code===0,assisted:!!job.assisted});
 result.primary = primary;
@@ -122,7 +123,7 @@ if (!cli) result.claude = primary;
 if (primary.reason === "ok" && job.codex) {
   const c = job.codex;
   const args = ["exec", ...(c.model ? ["-m", c.model] : []), ...(c.effort ? ["-c", `model_reasoning_effort=${c.effort}`] : []), "-s", "read-only", "-C", job.cwd, "--skip-git-repo-check", "-o", join(runDir, "codex.md"), "-"];
-  result.codex = await step({ name: "codex", command: c.command, args, logFile: join(runDir, "codex.log"), minutes: c.minutes, silenceMinutes: job.silenceMinutes, stdin: readFileSync(join(runDir, "codex-prompt.md"), "utf8") });
+  result.codex = await step({ name: "codex", command: c.command, args: fastArgs("codex", args), logFile: join(runDir, "codex.log"), minutes: c.minutes, silenceMinutes: job.silenceMinutes, stdin: readFileSync(join(runDir, "codex-prompt.md"), "utf8") });
   recordRun({ repo: job.repo, kind: "review", model: c.model || "codex", logFile: join(runDir, "codex.log"), ok: result.codex.code === 0, assisted: false });
 }
 async function secondLook(s, secondLog) {
@@ -132,7 +133,7 @@ async function secondLook(s, secondLog) {
     const invocation = providerInvocation(config, { kind: "review", size: s.size, provider: s.provider, account: s.provider, model: s.model, builder: "cli" }, { promptFile, runDir: dir, cwd: job.cwd });
     let output = "";
     const from = size();
-    const run = await step({ name: s.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: secondLog, minutes: s.minutes ?? invocation.timeoutMs / 60_000, silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
+    const run = await step({ name: s.provider, command: invocation.file, args: fastArgs(s.provider, invocation.args), stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: secondLog, minutes: s.minutes ?? invocation.timeoutMs / 60_000, silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
     let answer = "", reads = null;
     if (run.reason === "ok") {
       try { const f = join(dir, "primary.md"); if (statSync(f).size <= 400_000) answer = readFileSync(f, "utf8").trim(); } catch {}
