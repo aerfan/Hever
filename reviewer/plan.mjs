@@ -196,6 +196,7 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, ru
   if (cfg.post !== true) return { posted: false, why: "post is off (dry run): the review is saved to a file only" };
   if (!/^[a-f0-9]{40}$/.test(head)) throw new Error("Missing reviewed commit");
   const current = JSON.parse(ghFn(["pr", "view", String(number), "-R", repo, "--json", "headRefOid,state,isDraft"]));
+  if (current.state === "MERGED" || current.state === "CLOSED") return { posted: false, closed: true, why: current.state === "MERGED" ? "the PR was merged" : "the PR was closed" };
   if (current.state !== "OPEN" || current.isDraft !== false || current.headRefOid !== head)
     return { posted: false, why: "PR moved, closed or became a draft" };
   const endpoint = `repos/${repo}/pulls/${number}/reviews`;

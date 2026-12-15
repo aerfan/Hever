@@ -16,6 +16,7 @@ import { OTHERS_RULE, othersNotes } from "./others.mjs";
 import { MARK as OUR_MARK } from "./plan.mjs";
 import { parseCodexWeek } from "./codexmeter.mjs";
 import { mapPrompt } from "./prmap.mjs";
+import { manualApproval } from "./prstate.mjs";
 import { fakeGh, rmDir, run, tempDir } from "../core/testkit.mjs";
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -743,6 +744,15 @@ let failed = 0;
   check("OT5 the rule says to review first, confirm each point in the diff, and never let others change the verdict", /own full review of the diff first/.test(rule) && /only if you confirm it in the diff/.test(rule) && /not evidence/.test(rule) && /Never quote or name/.test(rule), rule);
   const hdr = runHeader({ repo: "o/r", number: 1, head, lane: "light", mode: "full", diffFile: "/r/d", diffLines: 1, files: [], title: "t", othersRule: rule });
   check("OT6 the review header carries the rule only when there is a file", hdr.includes("/r/input/others.md") && !runHeader({ repo: "o/r", number: 1, head, lane: "light", mode: "full", diffFile: "/r/d", diffLines: 1, files: [], title: "t" }).includes("Other reviewers"), hdr);
+}
+{
+  const head = "c".repeat(40), merged = () => JSON.stringify({ headRefOid: head, state: "MERGED", isDraft: false });
+  const pm = publishReview({ cfg: { post: true }, repo: "o/r", number: 9, head, ghFn: merged });
+  check("MG1 a review that ends after the PR was merged is not posted and not kept for later", !pm.posted && pm.closed === true && !/moved/.test(pm.why), pm);
+  const key = "o/r#9", hist = [{ repo: "o/r", number: 9, at: "2026-12-16T10:00:00Z", approved: true }];
+  check("MG2 an approval the reviewer posted is not counted as yours", manualApproval({ myApprovals: ["2026-12-16T09:59:30Z"] }, hist, key) === null);
+  check("MG3 your own later approval is found", manualApproval({ myApprovals: ["2026-12-16T09:59:30Z", "2026-12-16T12:00:00Z"] }, hist, key) === "2026-12-16T12:00:00.000Z");
+  check("MG4 no approvals means no manual approval", manualApproval({}, hist, key) === null && manualApproval(null, [], key) === null);
 }
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);

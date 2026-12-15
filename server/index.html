@@ -2952,7 +2952,7 @@ function doneGroups(rows) {
     if (!g) { g = { group: true, key: "g" + r.plain, plain: r.plain, agent: "Reviewer", repo: r.repo, iters: [], t: r.t, title: r.title, url: r.url, again: r.again, log: r.log }; by.set(r.plain, g); out.push(g); }
     g.iters.push(r);
   }
-  for (const g of by.values()) { g.iters.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)); g.t = g.iters[0].t; g.latest = g.iters[0]; g.prState = g.iters.find((r) => r.v?.prState)?.v.prState ?? null; g.name = g.iters.find((r) => r.v?.title)?.v.title ?? ""; }
+  for (const g of by.values()) { g.iters.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)); g.t = g.iters[0].t; g.latest = g.iters[0]; g.prState = g.iters.find((r) => r.v?.prState)?.v.prState ?? null; g.youApproved = g.prState?.state === "MERGED" ? g.iters.find((r) => r.v?.youApproved)?.v.youApproved ?? null : null; if (g.prState && g.prState.state !== "OPEN") g.again = null; g.name = g.iters.find((r) => r.v?.title)?.v.title ?? ""; }
   return out.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
 }
 function prStateBadge(st) {
@@ -2982,7 +2982,7 @@ function prDetails(g) {
     return `<div class="dt-r"><div class="dt-k"><i class="ph ph-eye" aria-hidden="true"></i><span class="dt-kt"><span>Review ${n - i}</span><span class="u-lo">${esc(when(r.t))}</span></span></div><div class="dt-v"><span class="dt-m">${models.map(([m, raw], k) => `${k ? '<span class="u-lo">then</span>' : ""}<span class="dt-mm">${plogo(provOf(raw))}<span>${esc(m)}</span></span>`).join("") || '<span class="u-lo">Model not recorded</span>'}</span><span class="dt-x">${meta}</span>${uChip(TONE_CHIP[r.tone] ?? "mute", r.word)}</div></div>`;
   }).join("");
   const st = g.prState, at = st?.state === "MERGED" ? st.mergedAt : st?.state === "CLOSED" ? st.closedAt : null;
-  const state = st?.state ? `${PR_STATE[st.state][1]}${at ? ` ${esc(when(at))}` : ""}` : S.extra?.prStatesAt ? "Unknown" : "Checking";
+  const state = (st?.state ? `${PR_STATE[st.state][1]}${at ? ` ${esc(when(at))}` : ""}` : S.extra?.prStatesAt ? "Unknown" : "Checking") + (g.youApproved && Date.parse(g.youApproved) > Date.parse(g.t) ? `<span class="u-sep">·</span>You approved ${esc(when(g.youApproved))}` : "");
   const pinned = g.repo && isPinned(g.repo, +g.plain.split("#").pop());
   const links = [g.repo ? `<button type="button" class="u-act" data-pin="${esc(g.plain)}" data-title="${esc(g.name ?? "")}">${pinned ? "Unpin" : "Pin"}</button>` : "", g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">Open on GitHub</a>` : "", g.log ? `<button type="button" class="u-act" data-log="${esc(g.log)}">Latest log</button>` : "", g.again ? `<button type="button" class="u-act" data-do="review:${esc(g.again)}">Review again</button>` : ""].filter(Boolean).join("");
   return `<div class="dt"><div class="dt-in">${rows}<div class="dt-f"><b>PR</b><span>${state}</span><span class="dt-links">${links}</span></div></div></div>`;
@@ -2996,7 +2996,8 @@ function doneTable(rows) {
       const l1 = `<span class="u-n">#${num}</span><span class="u-ell">${esc(tidy(g.name || ""))}</span>`;
       const l2 = [st ? `<span class="prs ${st === "OPEN" ? "" : PR_BADGE[st][1]}">${PR_STATE[st][1]}</span>` : '<span>Checking state</span>', g.repo ? esc(String(g.repo).split("/").pop()) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
       const main = `<button type="button" class="ut2-open" data-wexp="${esc(g.key)}" data-wlog="" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} the reviews of PR ${num}">${uTwo(uTile(st === "MERGED" ? "git-merge" : "git-pull-request", null, ""), l1, l2)}<i class="ph ph-caret-down ut2-car" aria-hidden="true"></i></button>`;
-      return { cls: "click" + (open ? " open" : ""), cells: [main, uChip(TONE_CHIP[g.latest.tone] ?? "mute", g.latest.word.split(" · ")[0]), `<span class="u-num2">${g.iters.length}</span>`, `<span class="u-time">${esc(when(g.t))}</span>`], after: open ? prDetails(g) : "" };
+      const mineLast = g.youApproved && Date.parse(g.youApproved) > Date.parse(g.t);
+      return { cls: "click" + (open ? " open" : ""), cells: [main, mineLast ? `<span title="${esc("You approved it " + when(g.youApproved) + ", after the last review")}">${uChip("ok", "You approved")}</span>` : uChip(TONE_CHIP[g.latest.tone] ?? "mute", g.latest.word.split(" · ")[0]), `<span class="u-num2">${g.iters.length}</span>`, `<span class="u-time">${esc(when(mineLast ? g.youApproved : g.t))}</span>`], after: open ? prDetails(g) : "" };
     }
     const bad = r.status === "failed", btone = bad ? "bad" : /^(PR opened|Fixed|Merged|Folded|Success)$/i.test(r.word) ? "ok" : "mute";
     const l1 = `<span class="u-ell">${r.plain ? esc(r.plain.replace(/^(\w)/, (c) => c.toUpperCase())) : r.title}</span>`, l2 = [esc(r.agent), r.v ? "" : esc(String(r.meta ?? "").split(" · ")[0])].filter(Boolean).join('<span class="u-sep">·</span>');
