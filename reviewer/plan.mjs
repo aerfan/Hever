@@ -14,7 +14,7 @@ export function eligibility(pr, st, cfg, nowMs = Date.now(), { picked = false } 
   if (!cfg.trustedAuthors.includes(author)) return { ok: false, why: `author ${author || "unknown"} is not in trustedAuthors` };
   if ((cfg.skipLabels ?? []).some((l) => labels.includes(String(l).toLowerCase()))) return { ok: false, why: "has a skip label" };
   if (st?.lastHead === pr.headRefOid && !picked) return { ok: false, why: "this head was already reviewed" };
-  if (st?.skipHead === pr.headRefOid) return { ok: false, why: "skipped from the panel until the next push" };
+  if (st?.skipHead === pr.headRefOid && !picked) return { ok: false, why: "skipped from the panel until the next push" };
   const r = st?.retry;
   if (r?.head === pr.headRefOid && !picked) {
     if (r.n >= MAX_RETRIES) return { ok: false, why: `${r.n} runs failed on this head; waits for a new push` };

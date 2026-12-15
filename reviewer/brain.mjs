@@ -210,10 +210,11 @@ if (verb && verb !== "--json") {
         (!targets.has(target) || !cfg.repos.includes(target.split("#")[0]) || !/@[0-9a-f]{40}$/.test(target)))
       say(false, "Choose a current PR row with its repository and commit.");
     const key = stop ? "stopPr" : "reviewFirst";
-    saveControl({ ...control, [key]: [...new Set([target, ...(control[key] ?? [])])] });
+    const same = (x) => String(x).split("@")[0] === String(target).split("@")[0] || x === Number(String(target).split("#")[1]?.split("@")[0]);
+    saveControl({ ...control, [key]: [...new Set([target, ...(control[key] ?? [])])], ...(stop ? {} : { stopPr: (control.stopPr ?? []).filter((x) => !same(x)) }) });
     const live = stop ? (state.jobs ?? []).find((j) => `${j.repo}#${j.number}@${j.head}` === target && j.pid && pidUp(j.pid)) : null;
     if (live) { killTree(live.pid); appendLog(cfg, `panel: stopped the running review of ${live.repo}#${live.number}`); say(true, `${live.repo}#${live.number}: review stopped. It runs again on the next push.`); }
-    say(true, `${String(target).split("@")[0]}: ${stop ? "skipped for this commit" : "requested first on the next tick"}.`);
+    say(true, `${String(target).split("@")[0]}: ${stop ? "skipped for this commit" : wakeTick() ? "starts now, ahead of the other waiting PRs" : "requested first on the next tick"}.`);
   }
   if (verb === "order") {
     if (arg !== "review") say(false, `this brain orders reviews only, not "${String(arg ?? "").slice(0, 20)}"`);

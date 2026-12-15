@@ -248,6 +248,7 @@ for (const repo of cfg.repos) {
     if (matches(stops, repo, pr.number, pr.headRefOid) && !PLAN) { (state.prs[key] ??= {}).skipHead = pr.headRefOid; report.push({ key, why: "skipped from the panel until the next push" }); continue; }
     const e = eligibility(pr, state.prs[key] ?? st, cfg, Date.now(), { picked: matches(first, repo, pr.number, pr.headRefOid) }); // Do next beats a retry wait
     report.push({ key, head: pr.headRefOid, title: oneLine(pr.title), ok: e.ok, why: e.why });
+    if (e.ok && !PLAN && state.prs[key]?.skipHead === pr.headRefOid) delete state.prs[key].skipHead;
     if (e.ok) candidates.push({ repo, pr, st });
   }
 }

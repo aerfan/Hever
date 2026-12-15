@@ -58,6 +58,7 @@ const C = cfg();
 check("13 a draft is skipped", !eligibility(pr({ isDraft: true }), undefined, C).ok);
 check("14 an author outside trustedAuthors is skipped", !eligibility(pr({ author: { login: "mallory" } }), undefined, C).ok && /trustedAuthors/.test(eligibility(pr({ author: { login: "mallory" } }), undefined, C).why));
 check("15 trusted author match ignores case", eligibility(pr(), undefined, C).ok);
+check("15q a PR skipped from the panel runs again when you queue it", !eligibility(pr(), { skipHead: pr().headRefOid }, C).ok && eligibility(pr(), { skipHead: pr().headRefOid }, C, Date.now(), { picked: true }).ok);
 {
   const CC = { ...C, cooldown: { enabled: true, minutes: 10 } }, t0 = Date.parse("2026-12-15T10:00:00Z"), st = { seen: { head: "bbb222", at: "2026-12-15T10:00:00Z" } };
   check("15c a PR pushed 4 minutes ago waits for its cool-down", !eligibility(pr(), st, CC, t0 + 4 * 60_000).ok && /cooling down/.test(eligibility(pr(), st, CC, t0 + 4 * 60_000).why));
@@ -334,7 +335,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const BRAIN = join(here, "brain.mjs"), TICK = join(here, "tick.mjs");
   const gh = fakeGh(root);
   const env = gh.env({ PITWALL_DATA: join(root, "pitwall") });
-  const brain = (...args) => run(BRAIN, ["--config", cfgFile, ...args], env);
+  const brain = (...args) => run(BRAIN, ["--config", cfgFile, ...args], { ...env, PITWALL_NO_WAKE: "1" });
   const brainJson = () => { const r = brain("--json"); try { return JSON.parse(r.out); } catch { return { failed: r }; } };
   const readCtl = () => { try { return JSON.parse(readFileSync(join(data, "control.json"), "utf8")); } catch { return {}; } };
   const writeCtl = (c) => writeFileSync(join(data, "control.json"), JSON.stringify(c));
