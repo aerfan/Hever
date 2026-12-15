@@ -11,7 +11,7 @@ import { killCommandTree } from "../builder/common.mjs";
 import { orderDecision } from "./plan.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { OTHERS_RULE, othersNotes } from "./others.mjs";
@@ -115,6 +115,9 @@ check("28b invalid second look meter fails closed without blocking the primary",
   const ls = (o = {}) => laneSecond({ cfg: fcfg({ secondFirst: { critical: "agy" }, ...(o.cfg ?? {}) }), lane: o.lane ?? "critical", primary: o.primary ?? "claude", options: opts(o) });
   check("29g3c a provider picked for a lane gives that lane's second look with its lane model, ahead of Codex", ls()?.provider === "agy" && ls()?.model === "g-high" && /second look on this lane/.test(ls()?.why));
   check("29g3d other lanes keep the usual order, and a full lane pick hands back to it", ls({ lane: "light" }) === null && ls({ agyStatus: { five: 0.98, week: 0 } }) === null && ls({ cfg: { secondFirst: {} } }) === null);
+  const sb = (o = {}) => secondBackups({ cfg: fcfg({ strongBackup: "agy", ...(o.cfg ?? {}) }), lane: "light", primary: o.primary ?? "claude", options: opts(o), skip: o.skip ?? [] });
+  check("29g3e a Claude or Codex review's backup second look tries the strong backup first", sb()[0]?.provider === "agy" && sb({ primary: "codex" }).every((b) => b.provider !== "codex") && sb({ primary: "codex" })[0]?.provider === "agy");
+  check("29g3f the strong backup gives no second look to other reviews, and waits for room", sb({ primary: "nvidia" }).every((b) => b.provider !== "agy") && sb({ agyStatus: { five: 0.98, week: 0 } }).every((b) => b.provider !== "agy"));
   check("29g3b a Claude review whose Codex look has no room gets one from another provider, never from Codex past its cap", fallbackSecond({ cfg: fcfg(), lane: "light", primary: "claude", options: opts({}), skip: ["codex"] }).provider === "agy");
   check("29g4 a second look under a Codex fallback names who wrote it", composeReview({ head: "abcdef1", mode: "full", lane: "light", model: "m", body: "VERDICT: LOOKS_GOOD", second: "1. X", secondBy: "Antigravity" }).includes("### Second look (Antigravity)"));
   check("29h screens never fall back to a provider that cannot open design files", !fd({ lane: "screens" }).use);

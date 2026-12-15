@@ -101,6 +101,15 @@ export function laneSecond({ cfg, lane, primary, primaryModel = null, options = 
   return r.use ? { ...r, why: `${r.name} gives the second look on this lane` } : null;
 }
 
+export function secondBackups({ cfg, lane, primary, primaryModel = null, options = [], nowMs = Date.now(), skip = [], max = 2 }) {
+  const special = cfg.fallback?.strongBackup || "", strong = STRONG.includes(primary), out = [];
+  const taken = () => [...skip, ...(special && !strong ? [special] : []), ...out.map((b) => b.provider)];
+  const add = (opts) => { const r = fallbackSecond({ cfg, lane, primary, primaryModel, options: opts, nowMs, skip: taken() }); if (r.use) out.push({ provider: r.provider, model: r.model, name: r.name }); return r.use; };
+  if (special && strong) add(options.filter((o) => o.id === special));
+  while (out.length < max && add(options));
+  return out;
+}
+
 export const fallbackIds = (fb) => [...new Set((Array.isArray(fb?.providers) && fb.providers.length ? fb.providers : [fb?.provider ?? "codex"]).map(String))];
 
 export function codexDecision({ lane, cfg, weekUsedPct, primaryBuilder = "claude" }) {
