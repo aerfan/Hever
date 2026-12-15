@@ -44,8 +44,9 @@ export const DEFAULTS = {
   },
   caps: { minutes: { words: 10, light: 20, screens: 30, critical: 45 }, silenceMinutes: 15, quietDeadMinutes: 10, startsPer24h: 40, weekPct: 100 },
   codex: { enabled: false, command: "codex", model: "", effort: "high", models: {}, efforts: {}, weekCap: 60, lanes: ["light", "screens"], words: false, alwaysLanes: ["critical"], minutes: 20 },
-  fallback: { enabled: false, provider: "codex", models: {}, weekCap: 90, fivePct: 95, claudeFivePct: 95, strongCritical: true, approve: false, second: true, noShell: ["agy", "opencode", "nvidia", "zai"] },
-  prmap: { enabled: false, model: "", keyEnv: "OPENROUTER_API_KEY", weekCapUsd: 1, maxDiffChars: 60000 },
+  fallback: { enabled: false, provider: "codex", models: {}, weekCap: 90, fivePct: 95, claudeFivePct: 95, strongCritical: true, secondModels: {}, approve: false, second: true, noShell: ["agy", "opencode", "nvidia", "zai"] },
+  cooldown: { enabled: true, minutes: 10 },
+  prmap: { enabled: false, via: "openrouter", command: "opencode", model: "", keyEnv: "OPENROUTER_API_KEY", weekCapUsd: 1, maxDiffChars: 60000 },
 };
 
 const isObj = (x) => x != null && typeof x === "object" && !Array.isArray(x);

@@ -9,7 +9,7 @@
 //   node reviewer/prmap.mjs run <diffFile> <outFile> <spendFile> <model> <keyEnv> <maxChars>     (started by tick.mjs)
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
@@ -53,10 +53,28 @@ async function work([diffFile, outFile, spendFile, model, keyEnv, maxChars]) {
   if (text.length > 40) { writeFileSync(`${outFile}.tmp`, `<!-- PR map by a cheap model: orientation only, check everything -->\n${text}\n`); renameSync(`${outFile}.tmp`, outFile); }
 }
 
+async function workOpencode([diffFile, outFile, model, command, maxChars]) {
+  const raw = readFileSync(diffFile, "utf8"), max = Number(maxChars) || 60000;
+  const promptFile = join(process.cwd(), "map-prompt.md");
+  writeFileSync(promptFile, mapPrompt(raw.slice(0, max), raw.length > max));
+  const wrapper = join(dirname(fileURLToPath(import.meta.url)), "opencode-run.mjs");
+  const r = spawnSync(process.execPath, [wrapper, command, "run", "--agent", "plan", "--archived", "-m", model, "-f", promptFile, "Write the map that the attached file asks for. Answer with the map only."], { encoding: "utf8", timeout: 300_000, maxBuffer: 4_000_000, windowsHide: true });
+  const text = String(r.stdout ?? "").trim();
+  if (text.length > 40) { writeFileSync(`${outFile}.tmp`, `<!-- PR map by a cheap model: orientation only, check everything -->\n${text}\n`); renameSync(`${outFile}.tmp`, outFile); }
+  else throw new Error(`no map came back${r.error ? `: ${r.error.message}` : ""}`);
+}
+
 // Called by tick.mjs: starts the worker detached, in an empty folder, with a minimal environment. Never waits.
 export function startMap({ runDir, inputDir, diffFile, spendFile, prmap }) {
   const work = join(runDir, "map-work");
   mkdirSync(work, { recursive: true });
+  if (prmap.via === "opencode") {
+    const env = { PATH: process.env.PATH ?? "" };
+    for (const k of ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "SystemRoot"]) if (process.env[k]) env[k] = process.env[k];
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "run-opencode", diffFile, join(inputDir, "map.md"), prmap.model, prmap.command || "opencode", String(prmap.maxDiffChars)], { cwd: work, env, detached: true, stdio: "ignore", windowsHide: true });
+    child.unref();
+    return child.pid;
+  }
   const env = { PATH: process.env.PATH ?? "", [prmap.keyEnv]: process.env[prmap.keyEnv] ?? "" };
   if (process.platform === "win32") env.SystemRoot = process.env.SystemRoot ?? "";
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "run", diffFile, join(inputDir, "map.md"), spendFile, prmap.model, prmap.keyEnv, String(prmap.maxDiffChars)], { cwd: work, env, detached: true, stdio: "ignore", windowsHide: true });
@@ -64,6 +82,10 @@ export function startMap({ runDir, inputDir, diffFile, spendFile, prmap }) {
   return child.pid;
 }
 
+if (process.argv[2] === "run-opencode" && /prmap\.mjs$/.test(process.argv[1] ?? "")) {
+  try { await workOpencode(process.argv.slice(3)); } catch (e) { try { writeFileSync(join(dirname(process.argv[4]), "map-failed.txt"), String(e?.message ?? e).slice(0, 300)); } catch {} }
+  process.exit(0);
+}
 if (process.argv[2] === "run" && /prmap\.mjs$/.test(process.argv[1] ?? "")) {
   try { await work(process.argv.slice(3)); } catch (e) { try { writeFileSync(join(dirname(process.argv[4]), "map-failed.txt"), String(e?.message ?? e).slice(0, 300)); } catch {} }
   process.exit(0);

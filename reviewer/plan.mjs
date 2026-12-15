@@ -20,6 +20,10 @@ export function eligibility(pr, st, cfg, nowMs = Date.now(), { picked = false } 
     if (r.n >= MAX_RETRIES) return { ok: false, why: `${r.n} runs failed on this head; waits for a new push` };
     if (Date.parse(r.until) > nowMs) return { ok: false, why: `retry back-off until ${r.until}` };
   }
+  if (cfg.cooldown?.enabled && !picked && st?.seen?.head === pr.headRefOid) {
+    const left = Date.parse(st.seen.at) + Math.max(0, Number(cfg.cooldown.minutes) || 0) * 60_000 - nowMs;
+    if (left > 0) return { ok: false, why: `cooling down after a push: starts in ${Math.ceil(left / 60_000)} min if no new push comes` };
+  }
   return { ok: true, why: st?.lastHead === pr.headRefOid ? "asked to review again" : st?.lastHead ? "new push since the last review" : "not reviewed yet" };
 }
 
@@ -59,14 +63,16 @@ export function orderDecision({ cfg, lane, claudeFull, claudeWeekPct, claudeFive
 
 export const STRONG = ["claude", "codex"];
 
-export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), exclude = [], forSecond = false }) {
+export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), exclude = [], forSecond = false, primary = null, primaryModel = null }) {
   const fb = cfg.fallback ?? {}, reasons = [];
   for (const { id, provider, status, pausedUntil } of options) {
+    const sm = forSecond && fb.secondModels?.[id] && fb.secondModels[id] !== "same" ? fb.secondModels[id] : null;
     if (exclude.includes(id)) continue;
+    if (forSecond && id === primary && !(sm && sm !== primaryModel)) continue;
     const name = provider?.label ?? id;
     const skip = (why) => { reasons.push(why); };
     if (!provider || provider.kind !== "cli") { skip(`the fallback provider "${id}" is not in the route config`); continue; }
-    const own = fb.models?.[id], model = (own && typeof own === "object" ? own[lane] : null) || (id === "codex" ? cfg.codex?.models?.[lane] || cfg.codex?.model : null) || provider.models?.find((x) => !x.kinds || x.kinds.includes("review"))?.id;
+    const own = fb.models?.[id], model = sm || (own && typeof own === "object" ? own[lane] : null) || (id === "codex" ? cfg.codex?.models?.[lane] || cfg.codex?.model : null) || provider.models?.find((x) => !x.kinds || x.kinds.includes("review"))?.id;
     const m = provider.models?.find((x) => x.id === model);
     if (!m || (m.kinds && !m.kinds.includes("review"))) { skip(`${name} has no review model for the ${lane} lane`); continue; }
     if (lane === "screens" && !forSecond && !(provider.tools ?? []).includes("pen")) { skip(`${name} cannot open design files`); continue; }
@@ -82,8 +88,8 @@ export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), excl
   return { pick: null, reasons };
 }
 
-export function fallbackSecond({ cfg, lane, primary, options = [], nowMs = Date.now(), skip = [] }) {
-  const { pick, reasons } = pickFallback({ cfg, lane, options, nowMs, exclude: [primary, ...skip], forSecond: true });
+export function fallbackSecond({ cfg, lane, primary, primaryModel = null, options = [], nowMs = Date.now(), skip = [] }) {
+  const { pick, reasons } = pickFallback({ cfg, lane, options, nowMs, exclude: skip, forSecond: true, primary, primaryModel });
   if (!pick) return { use: false, why: `no other fallback has room for a second look${reasons.length ? ` (${reasons.join("; ")})` : ""}` };
   return { use: true, provider: pick.provider.id, model: pick.model, name: pick.name, why: `${pick.name} gives the second look` };
 }
@@ -106,6 +112,7 @@ export function mapDecision({ cfg, spentUsd, hasKey }) {
   const m = cfg.prmap ?? {};
   if (!m.enabled) return { use: false, why: "PR map is off" };
   if (!m.model) return { use: false, why: "prmap.model is not set" };
+  if (m.via === "opencode") return { use: true, why: `${m.model} through opencode, free` };
   if (!hasKey) return { use: false, why: `no key in $${m.keyEnv}` };
   if (spentUsd >= m.weekCapUsd) return { use: false, why: `spent $${spentUsd.toFixed(2)} this week, at the $${m.weekCapUsd} cap` };
   return { use: true, why: `$${spentUsd.toFixed(2)} of $${m.weekCapUsd} spent this week` };

@@ -225,9 +225,10 @@ for (const repo of cfg.repos) {
   for (const pr of prs) {
     const key = prKey(repo, pr.number);
     const st = state.prs[key];
+    if (!PLAN && st?.seen?.head !== pr.headRefOid) (state.prs[key] ??= {}).seen = { head: pr.headRefOid, at: now() };
     if (state.jobs.some((j) => j.repo === repo && j.number === pr.number)) { report.push({ key, why: "a review is running" }); continue; }
     if (matches(stops, repo, pr.number, pr.headRefOid) && !PLAN) { (state.prs[key] ??= {}).skipHead = pr.headRefOid; report.push({ key, why: "skipped from the panel until the next push" }); continue; }
-    const e = eligibility(pr, st, cfg, Date.now(), { picked: matches(first, repo, pr.number, pr.headRefOid) }); // Do next beats a retry wait
+    const e = eligibility(pr, state.prs[key] ?? st, cfg, Date.now(), { picked: matches(first, repo, pr.number, pr.headRefOid) }); // Do next beats a retry wait
     report.push({ key, head: pr.headRefOid, title: oneLine(pr.title), ok: e.ok, why: e.why });
     if (e.ok) candidates.push({ repo, pr, st });
   }
@@ -321,10 +322,10 @@ async function prepare({ repo, pr, st }) {
   }
   const mp = mapDecision({ cfg, spentUsd: spentThisWeek(P.spend), hasKey: Boolean(cfg.prmap.keyEnv && process.env[cfg.prmap.keyEnv]) });
   const primaryId = route?.provider ?? "claude", skipBase = primaryId === "claude" ? ["codex"] : [];
-  const second = cx.use ? { use: false, why: "Codex gives the second look" } : fallbackSecond({ cfg, lane: t.lane, primary: primaryId, options: secondOrder(fallbackOptions()), skip: skipBase });
+  const second = cx.use ? { use: false, why: "Codex gives the second look" } : fallbackSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: skipBase });
   const backups = [];
   for (let i = 0; i < 2; i++) {
-    const r = fallbackSecond({ cfg, lane: t.lane, primary: primaryId, options: secondOrder(fallbackOptions()), skip: [...skipBase, ...(second.use ? [second.provider] : []), ...backups.map((b) => b.provider)] });
+    const r = fallbackSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: [...skipBase, ...(second.use ? [second.provider] : []), ...backups.map((b) => b.provider)] });
     if (!r.use) break;
     backups.push({ provider: r.provider, model: r.model, name: r.name });
   }

@@ -58,6 +58,14 @@ const C = cfg();
 check("13 a draft is skipped", !eligibility(pr({ isDraft: true }), undefined, C).ok);
 check("14 an author outside trustedAuthors is skipped", !eligibility(pr({ author: { login: "mallory" } }), undefined, C).ok && /trustedAuthors/.test(eligibility(pr({ author: { login: "mallory" } }), undefined, C).why));
 check("15 trusted author match ignores case", eligibility(pr(), undefined, C).ok);
+{
+  const CC = { ...C, cooldown: { enabled: true, minutes: 10 } }, t0 = Date.parse("2026-12-15T10:00:00Z"), st = { seen: { head: "bbb222", at: "2026-12-15T10:00:00Z" } };
+  check("15c a PR pushed 4 minutes ago waits for its cool-down", !eligibility(pr(), st, CC, t0 + 4 * 60_000).ok && /cooling down/.test(eligibility(pr(), st, CC, t0 + 4 * 60_000).why));
+  check("15d a PR quiet for 10 minutes is reviewed", eligibility(pr(), st, CC, t0 + 10 * 60_000).ok);
+  check("15e Do next skips the cool-down", eligibility(pr(), st, CC, t0 + 60_000, { picked: true }).ok);
+  check("15f with the cool-down off, a fresh push is reviewed at once", eligibility(pr(), st, { ...CC, cooldown: { enabled: false, minutes: 10 } }, t0 + 60_000).ok);
+  check("15g a new head is not held by the old head's time", eligibility(pr({ headRefOid: "ccc333" }), st, CC, t0 + 60_000).ok);
+}
 { const done = { lastHead: pr().headRefOid };
   check("15a an already reviewed head waits unless it is asked for again", !eligibility(pr(), done, C).ok && eligibility(pr(), done, C, Date.now(), { picked: true }).ok && /again/.test(eligibility(pr(), done, C, Date.now(), { picked: true }).why)); }
 check("16 the same head twice is not reviewed again", !eligibility(pr(), { lastHead: "bbb222" }, C).ok);
@@ -255,7 +263,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const data = join(root, "data");
   mkdirSync(data, { recursive: true });
   const cfgFile = join(root, "reviewer.config.json");
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: true }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: true }));
   const gh = fakeGh(root);
   const TICK = join(dirname(fileURLToPath(import.meta.url)), "tick.mjs");
   const env = gh.env({ PITWALL_DATA: join(root, "pitwall") });
@@ -266,7 +274,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   let t = run(TICK, ["--config", cfgFile], env);
   check("52 a limit on the diff read pauses the tick; it is not a skip", t.code === 0 && limitOf()?.who === "reviewer" && gh.calls().filter((x) => x.startsWith("pr diff")).length === 1, { t, calls: gh.calls() });
   const stateAfter = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
-  check("53 nothing was marked skipped or failed for that PR, and no job started", !stateAfter.prs?.["o/r#3"] && stateAfter.jobs.length === 0, stateAfter);
+  check("53 nothing was marked skipped or failed for that PR, and no job started", !["lastHead", "skipHead", "retry", "lastReview"].some((k) => stateAfter.prs?.["o/r#3"]?.[k]) && stateAfter.jobs.length === 0, stateAfter);
   gh.clearCalls();
   t = run(TICK, ["--config", cfgFile], env);
   check("54 while paused the next tick makes no GitHub call", t.code === 0 && gh.calls().length === 0, gh.calls());
@@ -279,7 +287,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   check("queued skip persists on this commit", JSON.parse(readFileSync(join(data,"state.json"))).prs["o/r#3"]?.skipHead === head,skip);
   writeFileSync(join(data,"control.json"),"{}");
   const brain = join(dirname(TICK), "brain.mjs");
-  const multi = {repos:["o/r","o/other"],trustedAuthors:["alice"],dataDir:data,post:true};
+  const multi = {repos:["o/r","o/other"],trustedAuthors:["alice"],cooldown:{enabled:false},dataDir:data,post:true};
   writeFileSync(cfgFile,JSON.stringify(multi));
   const command = value => run(brain,["--config",cfgFile,"review-stop",value],env);
   check("numeric stops are refused across repositories", command("3").code === 1);
@@ -314,7 +322,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const data = join(root, "data");
   mkdirSync(data, { recursive: true });
   const cfgFile = join(root, "reviewer.config.json");
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false, maxParallel: 2 }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false, maxParallel: 2 }));
   const here = dirname(fileURLToPath(import.meta.url));
   const BRAIN = join(here, "brain.mjs"), TICK = join(here, "tick.mjs");
   const gh = fakeGh(root);
@@ -363,7 +371,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   {
     const wdata = join(root, "wake-data"), wcfg = join(root, "wake.json");
     mkdirSync(wdata, { recursive: true });
-    writeFileSync(wcfg, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: wdata, post: false, maxParallel: 2 }));
+    writeFileSync(wcfg, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: wdata, post: false, maxParallel: 2 }));
     const set = (n, extra = {}) => run(BRAIN, ["--config", wcfg, "set", "rule.reviewer.maxParallel", String(n)], { ...env, ...extra });
     let w = set(1);
     check("B6w lowering the parallel limit starts no tick", w.code === 0 && !/start now/.test(w.out) && !existsSync(join(wdata, "tick.lock")), w);
@@ -423,7 +431,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const data = join(root, "data");
   mkdirSync(data, { recursive: true });
   const cfgFile = join(root, "reviewer.config.json");
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false, maxParallel: 2 }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false, maxParallel: 2 }));
   const BRAIN = join(dirname(fileURLToPath(import.meta.url)), "brain.mjs");
   const env = { ...process.env, PITWALL_DATA: join(root, "pitwall") };
   const brainJson = () => { const r = run(BRAIN, ["--config", cfgFile, "--json"], env); try { return JSON.parse(r.out); } catch { return { failed: r }; } };
@@ -545,7 +553,7 @@ cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,
   check("P3f a Claude capability without local review tool bindings is refused", noMcpDone.primary?.reason === "error", noMcpDone);
   const gh = fakeGh(root), data = join(root, "review-data"), cfgFile = join(root, "reviewer.json"); mkdirSync(data);
   const ready = runPeer("ready");
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false }));
   writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [{ repo: "o/r", number: 8, head: "abc1234", lane: "light", mode: "full", provider: "test-cli", builder: "cli", model: "peer-model", runDir: ready.runDir, startedAt: new Date().toISOString(), minutes: 1 }] }));
   gh.setReply({ reply: { "pr list": [] } });
   const tick = run(join(dirname(runner), "tick.mjs"), ["--config", cfgFile], gh.env({ PITWALL_DATA: join(root, "pitwall") }));
@@ -554,7 +562,7 @@ cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,
   const tickView = run(join(dirname(runner), "brain.mjs"), ["--json", "--config", cfgFile], gh.env({ PITWALL_DATA: join(root, "pitwall") }));
   const saved = JSON.parse(tickView.out).extra.verdicts[0];
   check("P4b a saved verdict is not a posted GitHub event", saved?.posted === false && saved.event === "SAVED" && saved.verdict === "CONCERNS", saved);
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false, router: true, claudeCommand: "pitwall-no-claude-selftest" }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false, router: true, claudeCommand: "pitwall-no-claude-selftest" }));
   writeFileSync(routeFile, JSON.stringify({ providers: [peer], roles: { reviewer: { provider: "test-cli", model: "peer-model" } } }));
   const pipelinePr = { number: 9, title: "Small change", author: { login: "alice" }, isDraft: false, headRefOid: "abc2345", updatedAt: "2026-01-01T00:00:00Z", labels: [] };
   gh.setReply({ reply: { "pr list": [pipelinePr], "pr view": { files: [{ path: "a.js", additions: 1, deletions: 1 }] }, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
@@ -628,6 +636,14 @@ let failed = 0;
   check("O7 a big or risky PR goes to Codex when Claude is full", critOk?.use && critOk.route.provider === "codex", critOk);
   const critOff = orderDecision({ cfg: { ...cb, fallback: { ...cb.fallback, strongCritical: false } }, lane: "critical", claudeFull: true, claudeWeekPct: 95, options: full });
   check("O8 with the setting off, a big or risky PR can go to a free model", critOff?.use && critOff.route.provider === "nvidia", critOff);
+  const nv = { ...base, fallback: { ...base.fallback, providers: ["claude", "codex", "nvidia", "zai"], secondModels: { nvidia: "glm" } } };
+  const nvOpts = opts.map((o) => o.id === "nvidia" ? { ...o, provider: { ...o.provider, models: [...(o.provider.models ?? []), { id: "glm", tier: 2 }] } } : o);
+  const nvSecond = fallbackSecond({ cfg: nv, lane: "light", primary: "nvidia", primaryModel: "review-model", options: nvOpts, skip: ["codex"] });
+  check("O10 NVIDIA can give the second look on its own review with its second-look model", nvSecond.use && nvSecond.provider === "nvidia" && nvSecond.model === "glm", nvSecond);
+  const nvSame = fallbackSecond({ cfg: { ...nv, fallback: { ...nv.fallback, secondModels: { nvidia: "same" } } }, lane: "light", primary: "nvidia", options: nvOpts, skip: ["codex"] });
+  check("O11 with the same model set, NVIDIA does not second-look its own review", nvSame.provider !== "nvidia", nvSame);
+  const nvOther = fallbackSecond({ cfg: nv, lane: "light", primary: "codex", options: nvOpts });
+  check("O12 NVIDIA's second look on another reviewer's review uses its second-look model", nvOther.provider === "nvidia" && nvOther.model === "glm", nvOther);
   check("O9 a second look on a big or risky PR can still come from a free model", fallbackSecond({ cfg: cb, lane: "critical", primary: "claude", options: opts, skip: ["codex"] }).provider === "nvidia");
 }
 {
@@ -642,7 +658,7 @@ let failed = 0;
   const root = tempDir("reviewer-stages"), data = join(root, "data");
   mkdirSync(data, { recursive: true });
   const cfgFile = join(root, "reviewer.config.json");
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false }));
   const BRAIN = join(dirname(fileURLToPath(import.meta.url)), "brain.mjs");
   const at = (ms) => new Date(Date.now() - ms).toISOString();
   const mk = (n, files) => { const d = join(root, "run" + n); mkdirSync(d, { recursive: true }); for (const [f, v] of Object.entries(files)) writeFileSync(join(d, f), typeof v === "string" ? v : JSON.stringify(v)); return d; };
