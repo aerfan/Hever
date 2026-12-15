@@ -107,7 +107,7 @@ async function primaryReview() {
       name: "claude", command: job.claudeCommand, logFile, minutes: job.minutes, silenceMinutes: job.silenceMinutes, env,
       stdin: prompt,
       args: ["-p", "--model", job.model, ...(/^(low|medium|high|xhigh|max)$/.test(job.effort ?? "") ? ["--effort", job.effort] : []), "--output-format", "stream-json", "--verbose", "--settings", join(runDir, "settings.json"),
-        ...mcpArgs, "--no-session-persistence", ...(job.addDir ? ["--add-dir", job.addDir] : []), "--allowedTools", ["Read", "Grep", "Glob", ...reviewTools].join(",")],
+        ...mcpArgs, "--no-session-persistence", ...(job.addDir ? ["--add-dir", job.addDir] : []), "--tools", ["Read", "Grep", "Glob", ...reviewTools.filter((t) => /^[A-Z][A-Za-z]+$/.test(t))].join(","), "--allowedTools", ["Read", "Grep", "Glob", ...reviewTools].join(",")],
     });
   } catch (e) {
     note(logFile, { type: "runner_error", step: job.provider || "primary", message: String(e.message) });
