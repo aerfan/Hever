@@ -34,7 +34,7 @@ const DATA = process.env.PITWALL_DATA || (DEMO ? join(tmpdir(), "pitwall-demo") 
 if (!DEMO) try { mkdirSync(DATA, { recursive: true }); } catch {} // first run: the folder does not exist yet
 const readConfig = () => { try { return JSON.parse(readFileSync(join(DATA, "config.json"), "utf8")); } catch { return {}; } };
 const CFG = readConfig();
-import { summary as efficiency, setMode } from "../core/efficiency.mjs";
+import { summary as efficiency, setMode, resetTools } from "../core/efficiency.mjs";
 let demoMode="assist", efficiencyCache;
 function efficiencyState() {
   if (DEMO) return {mode:demoMode,runs:12,assisted:6,metered:12,priced:12,tokens:120500,cache:80300,cost:1.24,at:Date.now(),
@@ -494,8 +494,9 @@ const server = http.createServer(async (req, res) => {
       for await (const chunk of req) { raw+=chunk; if(raw.length>100) return send(res,413,{error:"Too large"}); }
       let body;
       try { body=JSON.parse(raw); } catch {}
-      if (!setMode(body,DATA,DEMO)) return send(res,400,{error:"Choose Assist, Observe or Off"});
-      if (DEMO) demoMode=body.mode;
+      if (body?.resetTools === true && Object.keys(body).length === 1) resetTools(DATA,DEMO);
+      else if (!setMode(body,DATA,DEMO)) return send(res,400,{error:"Choose Assist, Observe or Off"});
+      if (DEMO && body.mode) demoMode=body.mode;
       efficiencyCache=null;
       return send(res,200,efficiencyState());
     }

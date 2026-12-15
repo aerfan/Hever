@@ -38,6 +38,12 @@ export function mode(dir=home()) {
     return modes.includes(value) ? value : "off";
   } catch (e) { return e.code === "ENOENT" ? "assist" : "off"; }
 }
+const toolsResetFile = dir => join(dir, "efficiency-tools-reset.json");
+export function toolsSince(dir=home()) { try { const n = Number(JSON.parse(readFileSync(toolsResetFile(dir),"utf8"))); return Number.isFinite(n) && n > 0 ? n : null; } catch { return null; } }
+export function resetTools(dir=home(),demo=false,at=Date.now()) {
+  if (!demo) { mkdirSync(dir,{recursive:true}); atomic(toolsResetFile(dir),at); }
+  return true;
+}
 export function setMode(body,dir=home(),demo=false) {
   if (!body || Object.keys(body).length !== 1 || !modes.includes(body.mode)) return false;
   if (!demo) { mkdirSync(dir,{recursive:true}); atomic(settings(dir),body.mode); }
@@ -185,6 +191,7 @@ export function hint(repo,kind,dir=home()) {
 export function summary(dir=home()) {
   let rows=[];
   try { rows=history(dir); } catch {}
+  const cutTools=toolsSince(dir), toolRows=rs=>cutTools?rs.filter(r=>r.at>=cutTools):rs;
   const now=Date.now(), all=rows, within=(a,b)=>all.filter(r=>r.at>=now-a*86400000&&(b===0||r.at<now-b*86400000));
   const since=all.length?Math.min(...all.map(r=>r.at)):null;
   rows=within(30,0);
@@ -198,14 +205,14 @@ export function summary(dir=home()) {
   const money=rs=>rs.reduce((n,r)=>n+(Number.isFinite(r.cost)?r.cost:0),0);
   const view=rs=>({runs:rs.length,completed:rs.filter(r=>r.complete).length,assisted:rs.filter(r=>r.assisted).length,
     metered:rs.filter(r=>Number.isFinite(r.tokens)).length,tokens:sum(rs,"tokens"),cache:sum(rs,"cache"),
-    priced:rs.filter(r=>Number.isFinite(r.cost)).length,cost:money(rs),calls:sum(rs,"total"),errors:sum(rs,"errors"),loops:sum(rs,"repeats"),
+    priced:rs.filter(r=>Number.isFinite(r.cost)).length,cost:money(rs),calls:sum(rs,"total"),errors:sum(rs,"errors"),loops:sum(toolRows(rs),"repeats"),toolsSince:cutTools,
     byModel:[...new Set(rs.map(r=>clean(r.model)))].map(model=>{
       const ms=rs.filter(r=>clean(r.model)===model);
       return {model,runs:ms.length,completed:ms.filter(r=>r.complete).length,tokens:sum(ms,"tokens"),
         metered:ms.filter(r=>Number.isFinite(r.tokens)).length,cost:money(ms),priced:ms.filter(r=>Number.isFinite(r.cost)).length,estimated:ms.filter(r=>r.estimated).length,price:PRICES[model]?.source??null,free:ms.some(r=>r.free)||isFree(model)};
     }).sort((a,b)=>b.tokens-a.tokens||b.runs-a.runs),
-    toolRuns:rs.filter(r=>r.tools&&typeof r.tools==="object").length,
-    tools:Object.entries(rs.reduce((acc,r)=>{for(const [k,v] of Object.entries(r.tools??{})){if(!Array.isArray(v))continue;const a=acc[toolName(k)]??=[0,0];a[0]+=count(v[0]);a[1]+=count(v[1]);}return acc;},{}))
+    toolRuns:toolRows(rs).filter(r=>r.tools&&typeof r.tools==="object").length,
+    tools:Object.entries(toolRows(rs).reduce((acc,r)=>{for(const [k,v] of Object.entries(r.tools??{})){if(!Array.isArray(v))continue;const a=acc[toolName(k)]??=[0,0];a[0]+=count(v[0]);a[1]+=count(v[1]);}return acc;},{}))
       .map(([tool,[calls,failed]])=>({tool,calls,failed})).sort((a,b)=>b.failed-a.failed||b.calls-a.calls)});
   const split=rs=>({all:view(rs),review:view(rs.filter(r=>r.kind==="review")),build:view(rs.filter(r=>r.kind!=="review"))});
   const periods=Object.fromEntries([7,15,30].map(d=>[d,{...split(within(d,0)),previous:split(within(2*d,d))}]));
@@ -219,7 +226,7 @@ export function summary(dir=home()) {
         tokens:sum(rs,"tokens"),metered:rs.filter(r=>Number.isFinite(r.tokens)).length};
     }),
     groups:[...groups.values()].map(rs=>({repo:rs[0].repo,kind:rs[0].kind,runs:rs.length,
-      completed:rs.filter(r=>r.complete).length,calls:sum(rs,"total"),errors:sum(rs,"errors"),loops:sum(rs,"repeats"),
+      completed:rs.filter(r=>r.complete).length,calls:sum(rs,"total"),errors:sum(rs,"errors"),loops:sum(toolRows(rs),"repeats"),
       models:[...new Set(rs.map(r=>clean(r.model)))],...learn(rs)})),
     views:split(rows),periods,since};
 }

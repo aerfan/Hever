@@ -4617,20 +4617,20 @@ function renderEfficiency() {
   const goneRuns=gone.reduce((a,m)=>a+m.runs,0), goneNote=gone.length?`<div class="effgone">${num(goneRuns)} run${goneRuns===1?"":"s"} on ${gone.length} model${gone.length===1?"":"s"} no longer mapped are hidden from this list but still counted in the totals above: ${esc(gone.map(m=>short(m.model)).join(", "))}.</div>`:"";
   const tools=(v.tools??[]).filter(t=>t.calls>0), failing=tools.filter(t=>t.failed>0).slice(0,8), worst=Math.max(0.0001,...failing.map(t=>t.failed/t.calls));
   const toolTip=v.toolRuns<v.runs?` ${info(`Tool details come from ${v.toolRuns} of ${v.runs} runs. Runs from before this was tracked, and runs whose logs are gone, are left out.`)}`:"";
-  const toolSec=`<div class="effsec"><h3>Tools that fail most</h3><span>${v.toolRuns?`${num(tools.reduce((a,t)=>a+t.calls,0))} calls in ${num(v.toolRuns)} runs`:"not tracked yet"}${toolTip}</span></div>`+
+  const toolSec=`<div class="effsec"><h3>Tools that fail most</h3><span>${v.toolRuns?`${num(tools.reduce((a,t)=>a+t.calls,0))} calls in ${num(v.toolRuns)} runs`:v.toolsSince?"no runs yet":"not tracked yet"}${v.toolsSince?` · counted since ${esc(when(v.toolsSince))}`:""}${toolTip}</span><span class="sp"></span><button class="small ghost" data-effreset title="Start counting tool failures and failure loops from now">Reset counts</button></div>`+
     (failing.length?`<table class="efft efftools"><thead><tr><th>Tool</th><th class="n">Failed</th><th class="n hide-s">Calls</th><th class="n">Failure rate</th></tr></thead><tbody>${failing.map(t=>`<tr><td><span class="mname mono">${esc(t.tool)}</span></td><td class="n">${num(t.failed)}</td><td class="n hide-s">${num(t.calls)}</td><td class="n"><span class="rate">${pct(t.failed,t.calls)}<span class="capbar"><i style="width:${Math.max(2,Math.round(t.failed/t.calls/worst*100))}%;background:${t.failed/t.calls>=0.25?"var(--bad)":"var(--warn)"}"></i></span></span></td></tr>`).join("")}</tbody></table>`
-    :`<div class="dim small">${v.toolRuns?"No tool failed in this period.":"Runs from now on record which tools fail."}</div>`);
+    :`<div class="dim small">${v.toolRuns?"No tool failed in this period.":v.toolsSince?"No runs since the counts were reset.":"Runs from now on record which tools fail."}</div>`);
   const note=`<div class="effnote">${v.loops?`<span style="color:var(--bad)">${num(v.loops)} failure loop${v.loops===1?"":"s"}</span>`:"No failure loops"} ${info(LOOP_TIP)} · Cost is an estimate at API prices.</div>`;
   V("effBody").html=`<div class="chhead">${head}${cmp}</div>${stats}${share}${table}${goneNote}${toolSec}${note}`;
 }
-async function loadEfficiency(mode) {
+async function loadEfficiency(mode, send) {
   if(effBusy) return;
   effBusy=true;
   const select=$("effMode"), button=$("effRefresh");
   select.disabled=button.disabled=true;
   const ac=new AbortController(), timer=setTimeout(()=>ac.abort(),10000);
   try {
-    const response=await fetch("/api/efficiency",{signal:ac.signal,...(mode?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode})}:{})});
+    const response=await fetch("/api/efficiency",{signal:ac.signal,...(mode||send?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(send??{mode})}:{})});
     if(!response.ok) throw Error();
     const d=await response.json();
     if(!Array.isArray(d.groups)) throw Error();
@@ -4647,7 +4647,7 @@ async function loadEfficiency(mode) {
 }
 $("effMode").onchange=e=>loadEfficiency(e.target.value);
 $("effRefresh").onclick=()=>loadEfficiency();
-document.addEventListener("click",ev=>{const b=ev.target.closest("[data-effview]"); if(b){effSel=b.dataset.effview; renderEfficiency(); return;} const rg=ev.target.closest("[data-effrange]"); if(rg){effDays=Number(rg.dataset.effrange); renderEfficiency(); return;} const m=$("effMenu"); if(m?.open && !ev.target.closest("#effMenu")) m.open=false;});
+document.addEventListener("click",ev=>{if(ev.target.closest("[data-effreset]")){if(confirm("Start counting tool failures and failure loops from now? Earlier runs stay in the other totals."))loadEfficiency(undefined,{resetTools:true});return;} const b=ev.target.closest("[data-effview]"); if(b){effSel=b.dataset.effview; renderEfficiency(); return;} const rg=ev.target.closest("[data-effrange]"); if(rg){effDays=Number(rg.dataset.effrange); renderEfficiency(); return;} const m=$("effMenu"); if(m?.open && !ev.target.closest("#effMenu")) m.open=false;});
 renderEfficiency();
 {
   const tip=document.createElement("div"); tip.id="tip"; tip.setAttribute("role","tooltip"); document.body.append(tip);
