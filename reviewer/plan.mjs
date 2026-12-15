@@ -102,10 +102,10 @@ export function laneSecond({ cfg, lane, primary, primaryModel = null, options = 
 }
 
 export function secondBackups({ cfg, lane, primary, primaryModel = null, options = [], nowMs = Date.now(), skip = [], max = 2 }) {
-  const special = cfg.fallback?.strongBackup || "", strong = STRONG.includes(primary), out = [];
-  const taken = () => [...skip, ...(special && !strong ? [special] : []), ...out.map((b) => b.provider)];
+  const special = cfg.fallback?.strongBackup || "", out = [];
+  const taken = () => [...skip, ...out.map((b) => b.provider)];
   const add = (opts) => { const r = fallbackSecond({ cfg, lane, primary, primaryModel, options: opts, nowMs, skip: taken() }); if (r.use) out.push({ provider: r.provider, model: r.model, name: r.name }); return r.use; };
-  if (special && strong) add(options.filter((o) => o.id === special));
+  if (special) add(options.filter((o) => o.id === special));
   while (out.length < max && add(options));
   return out;
 }
