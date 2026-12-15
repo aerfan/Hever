@@ -13,9 +13,21 @@ It is a **dry run until you say otherwise**. A finished review is written to a f
 3. `node reviewer/tick.mjs --plan` reads GitHub, prints which PRs it would review (lane, model, whether the optional second look and PR map take part) and why it skips the others. It starts nothing and writes nothing.
 4. `node reviewer/tick.mjs` starts the reviews. Read `<dataDir>/runs/<run>/review.md`. The selected provider receives the prompt and any context its configured tools read; the tick does not post the review yet.
 5. When you like what it writes, set `"post": true`. It then posts a plain comment. It never approves and never requests changes.
-6. Schedule it every 5 minutes, the same way as the builder (see [builder/README.md](../builder/README.md), step 5), with `node reviewer/tick.mjs`.
+6. Schedule `node reviewer/tick.mjs` every 5 minutes.
 
-To show it on the panel, set `"brain": ["node", "/path/to/pitwall/reviewer/brain.mjs"]` in Hever's `config.json`. The panel runs one brain at a time: use this one, or the builder's, or a small wrapper of your own that merges the two JSON outputs.
+   Windows:
+
+   ```powershell
+   schtasks /Create /TN "Pitwall reviewer" /SC MINUTE /MO 5 /TR "node C:\path\to\pitwall\reviewer\tick.mjs"
+   ```
+
+   macOS or Linux (cron):
+
+   ```
+   */5 * * * * cd /path/to/pitwall && node reviewer/tick.mjs >> /tmp/pitwall-reviewer.out 2>&1
+   ```
+
+To show it on the panel, set `"brain": ["node", "/path/to/pitwall/reviewer/brain.mjs"]` in Hever's `config.json`. The panel runs one brain at a time.
 
 ## Safety
 
@@ -79,15 +91,15 @@ Old `accounts`, `first` and string `models` continue to work. Role choices from 
 
 A used-up GitHub rate limit pauses the whole tick: the shared pause (`core/ghlimit.mjs`) is recorded, one line is logged, state is saved and the tick exits. This holds for the PR list, the file list and the diff reads too, so a limit is never turned into a skipped PR. A finished review that cannot be posted because of the limit waits and is posted once the limit refills.
 
-## Running the builder and the reviewer together
+## The combined brain
 
-The panel runs one brain at a time. To see both parts, point it at the combined brain, `brains/both.mjs`. It starts `builder/brain.mjs` and `reviewer/brain.mjs`, merges their state (control switches, health chips, "Needs you" cards, limits, settings, history and activity), and sends each button to the part that owns it: `build` and `note` go to the builder, `review` and `review-stop` to the reviewer, `pause`, `resume` and `stop` with `builder` or `reviews` to that part and with `all` to both, and `set rule.builder.*` / `set rule.reviewer.*` to the matching part. If one part fails to answer, the other still shows, with a card saying which one broke.
+`brains/both.mjs` is kept so an older `config.json` that points at it keeps working. It now runs only `reviewer/brain.mjs` and ignores an old `--builder-config` flag:
 
 ```json
-{ "brain": ["node", "/path/to/brains/both.mjs", "--builder-config", "/path/to/builder.config.json", "--reviewer-config", "/path/to/reviewer.config.json"] }
+{ "brain": ["node", "/path/to/brains/both.mjs", "--reviewer-config", "/path/to/reviewer.config.json"] }
 ```
 
-Both config flags are optional (without them each part uses its own `BUILDER_CONFIG` / `REVIEWER_CONFIG` or default file). Each part still needs its own scheduled tick. `node brains/selftest.mjs` checks the routing and the merge.
+Without the flag the reviewer uses `REVIEWER_CONFIG` or its default file. `node brains/selftest.mjs` checks the routing.
 
 ## Files
 

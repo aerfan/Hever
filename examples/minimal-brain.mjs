@@ -21,7 +21,7 @@ const args = process.argv.slice(2);
 const guided = /^[\w.-]+\/[\w.-]+$/.test(args[0]) && args.length >= 2;
 const REPO = guided ? args.shift() : process.env.BRAIN_REPO;
 const FILE = guided ? args.shift() : process.env.BRAIN_STATE || join(homedir(), ".minimal-brain.json");
-const PARTS = ["reviews", "builder"]; // "reviews" = watching PRs, "builder" = watching CI runs
+const PARTS = ["reviews"];
 const load = () => { try { return JSON.parse(readFileSync(FILE, "utf8")); } catch { return {}; } };
 const save = (s) => writeFileSync(FILE, JSON.stringify(s, null, 1));
 const now = () => new Date().toISOString();
@@ -44,7 +44,7 @@ if (verb && verb !== "--json") {
   }
   if (verb === "meter") { s.cache = null; log("meter"); save(s); say(true, "Will ask GitHub again on the next read."); }
   if (verb === "review") { log(`review ${a}`); save(s); say(true, `Noted PR ${a}. This brain only watches; it does not review.`); }
-  say(false, `${verb} is not supported by this brain`); // build, fix and set are allowed by the panel, but optional
+  say(false, `${verb} is not supported by this brain`);
 }
 
 // ---- state -------------------------------------------------------------------------------------
@@ -60,7 +60,7 @@ if (!s.cache || Date.now() - Date.parse(s.cache.at) > 60_000) {
     s.cache = {
       at: now(),
       prs: watching("reviews") || !s.cache ? gh(["pr", "list", "-R", REPO, "--limit", "30", "--json", "number,title,url,reviewDecision,isDraft,statusCheckRollup,createdAt"]) : s.cache.prs,
-      runs: watching("builder") || !s.cache ? gh(["run", "list", "-R", REPO, "--limit", "100", "--json", "databaseId,displayTitle,conclusion,status,createdAt,updatedAt,event,url"]) : s.cache.runs,
+      runs: watching("reviews") || !s.cache ? gh(["run", "list", "-R", REPO, "--limit", "100", "--json", "databaseId,displayTitle,conclusion,status,createdAt,updatedAt,event,url"]) : s.cache.runs,
     };
     // The gh calls are slow. A pause or resume may have been written while they ran, so read the file again
     // and keep its control and notes: only the cache is ours to write.
@@ -91,10 +91,6 @@ const out = {
   control: s.control,
   reviews: { state: s.control.reviews.state, headline: `${prs.length} open PRs · ${active.length} with CI running`, checkedMin: s.cache ? ageMin(s.cache.at) : null, held: 0 },
   monitoring: REPO, watcher: { prs: active.map((p) => ({ n: p.number, repo: REPO, title: p.title, status: "active", step: `CI running (${checks(p).busy} of ${checks(p).total} checks)`, elapsed: ageMin(p.createdAt) })) },
-  builder: { state: s.control.builder.state, eligible: 0, checkedMin: s.cache ? ageMin(s.cache.at) : null },
-  builderDetail: {
-    openPrs: prs.filter((p) => p.reviewDecision === "APPROVED").map((p) => ({ n: p.number, title: p.title, decision: "APPROVED", wait: checks(p).busy ? "CI running" : "someone to merge it" })),
-  },
   ci: { blocked: false },
   health: [
     { name: "GitHub", color: error ? "r" : "g", text: error ? "not reachable" : "ok" },
@@ -104,11 +100,9 @@ const out = {
   needsYou,
   extra: {
     verdicts: [],
-    // CI runs fill the "Builder jobs per day" chart and the Recent jobs table.
-    builds: runs.filter((r) => r.status === "completed").map((r) => ({ t: r.updatedAt, kind: "ci", target: r.databaseId, label: `run ${r.databaseId}`, url: r.url, outcome: r.conclusion === "success" ? "ok" : ["failure", "timed_out"].includes(r.conclusion) ? "failed" : r.conclusion, note: r.displayTitle, minutes: Math.max(0, Math.round((Date.parse(r.updatedAt) - Date.parse(r.createdAt)) / 60_000)) })),
     activity: [
       ...s.mine,
-      ...runs.map((r) => ({ t: r.updatedAt, src: "builder", text: `${r.event} run "${r.displayTitle}": ${r.conclusion || r.status}` })),
+      ...runs.map((r) => ({ t: r.updatedAt, src: "autopilot", text: `${r.event} run "${r.displayTitle}": ${r.conclusion || r.status}` })),
       ...prs.map((p) => ({ t: p.createdAt, src: "reviews", text: `PR ${p.number} opened: ${p.title}` })),
     ].filter((r) => Date.parse(r.t) > Date.now() - 2 * 864e5).sort((x, y) => Date.parse(y.t) - Date.parse(x.t)),
   },

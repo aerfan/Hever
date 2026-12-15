@@ -7,7 +7,7 @@ The shared router picks a provider and model for a job, using its required tools
 - `route.mjs` chooses a provider and model, or explains why the job must wait.
 - `provider-settings.mjs` validates the role choices saved from the panel.
 
-Any brain can use these modules. Set `"router": true` in the starter builder or reviewer to use them.
+Any brain can use these modules. Set `"router": true` in the starter reviewer to use them.
 
 ## Configure providers locally
 
@@ -25,7 +25,7 @@ Each entry in `providers` has:
 | `configDir`, `tokenEnv` | For Claude: the login folder, and optionally the name of an environment variable holding `CLAUDE_CODE_OAUTH_TOKEN`. Never put the token itself in this file. |
 | `command`, `input`, `timeoutSeconds` | For a CLI: an argument array, `"stdin"` or `"file"` input, and a run timeout. See [CLI execution](#cli-execution). |
 | `checkedBy` | Optional. A provider ID, or a list of them, that must check this provider's work before it is pushed. See [Checked providers](#checked-providers). |
-| `jobCost` | Optional, used by the [provider engine](#provider-engine-optional). The share (0 to 1) of this provider's tightest window that one small job of a kind uses, for example `{ "build": 0.03, "fix": 0.01 }`. |
+| `jobCost` | Optional, used by the [provider engine](#provider-engine-optional). The share (0 to 1) of this provider's tightest window that one small job of a kind uses, for example `{ "review": 0.02, "quick": 0.005 }`. |
 
 A model may also carry `capability`, how well it does each kind of work from 0 to 10, for example `{ "words": 8, "light": 9, "critical": 9 }`. It is used only when `engine` is set.
 
@@ -36,15 +36,15 @@ Tiers describe the capability you need, not a fixed ranking of companies. Set th
 Every role defaults to Auto:
 
 ```json
-"roles": { "builder": "auto", "reviewer": "auto", "quick": "auto", "live": "auto" }
+"roles": { "reviewer": "auto", "quick": "auto", "live": "auto" }
 ```
 
 You can instead fix a role to a locally configured pair:
 
 ```json
 "roles": {
-  "builder": { "provider": "codex", "model": "gpt-6.1-sol", "fallbackToAuto": false },
-  "reviewer": "auto", "quick": "auto", "live": "auto"
+  "reviewer": { "provider": "codex", "model": "gpt-6.1-sol", "fallbackToAuto": false },
+  "quick": "auto", "live": "auto"
 }
 ```
 
@@ -54,9 +54,9 @@ The panel selects from locally defined pairs. It cannot add providers, models, t
 
 ## Short tasks and local decisions
 
-The Quick preview uses synthetic check counts. Approval, merge readiness and folding a branch are local decisions, not model roles. The starter keeps its existing controls for those actions. A separately opted-in held-change job uses the Builder role, never Quick.
+The Quick preview uses synthetic check counts. Approval, merge readiness and folding a branch are local decisions, not model roles.
 
-A provider with `"legworkOnly": true` is for bounded legwork only. Its tools must be empty, and it cannot perform or require a pre-push check. Even a fixed role cannot give it a build or a PR review.
+A provider with `"legworkOnly": true` is for bounded legwork only. Its tools must be empty, and it cannot perform or require a pre-push check. Even a fixed role cannot give it a PR review.
 
 A trusted brain may preflight one task:
 
@@ -75,14 +75,13 @@ The brain, not the model, must establish that the source is public or synthetic.
 
 ```json
 "requirements": {
-  "build": { "light": { "tier": 3, "floor": 3, "needs": [] }, "critical": { "tier": 4, "floor": 4, "needs": [] } },
-  "review": { "screens": { "tier": 4, "floor": 4, "needs": ["pen"] } },
+  "review": { "words": { "tier": 2, "floor": 2, "needs": [] }, "screens": { "tier": 4, "floor": 4, "needs": ["pen"] }, "critical": { "tier": 4, "floor": 4, "needs": [] } },
   "quick": { "*": { "tier": 1, "floor": 1, "needs": [] } },
   "live": { "*": { "tier": 4, "floor": 4, "needs": [] } }
 }
 ```
 
-These examples include the default floors for light builds, critical builds, screen reviews, quick tasks and live work. Build, fix and finish share the default tier policy. Add tool requirements for your own workflow; declaring a tool on a provider means you have made it available to that runner.
+These examples include the default floors for text-only, screen and critical reviews, quick tasks and live work. Other review sizes use the default tier policy. Add tool requirements for your own workflow; declaring a tool on a provider means you have made it available to that runner.
 
 Auto first excludes models that do not accept the job kind, providers missing required tools, and providers with no usable capacity. It chooses the lowest available tier meeting the desired tier, then prefers known room, suitable pacing and remaining capacity. Configuration order breaks ties. An unmetered provider has **unknown** room and ranks after a metered provider at the same tier.
 
@@ -101,7 +100,7 @@ Without `engine` in the route config, Auto works exactly as above. With it, Auto
 | `minCapability` | `0` | A model whose `capability` for the job's category is below this is skipped. A model with a `capability` map but no entry for the category counts as 0; a model with no map counts as `minCapability` (at least 1). |
 | `paceWeight` | as above | Multiplies the capability by the provider's weekly pace: a provider that would leave room unused gets more work, one spending fast gets less, one at its goal none. |
 | `sizeRoom` | as above | A job needs `jobCost[kind] x sizeRoom[scale]` of room left. No `jobCost`: no extra room is needed. |
-| `jobScale` | build large; fix, finish, check and review medium; others small | A job's scale by kind. Text-only (`words`) jobs are always small. A job may set `scale` itself. |
+| `jobScale` | review medium; others small | A job's scale by kind. Text-only (`words`) jobs are always small. A job may set `scale` itself. |
 | `heavyTakesTop` | `true` | Heavy work (critical, or large) takes each provider's top model: highest tier, then highest capability. |
 | `defaultCategory` | `"light"` | The category of a job with no lane. |
 
@@ -109,13 +108,7 @@ The job's category is its lane (`words`, `light`, `screens`, `design`, `critical
 
 ## Checked providers
 
-A provider with `checkedBy` (for example a CLI whose work you want a Claude account to review) is chosen only when one of the named providers has room for the check after it. Its route carries `checkBy` with the checker's provider and model (its strongest model that fits). The starter builder then:
-
-1. runs the checked provider with git told, through that job's own environment, to refuse every push (any remote, any URL; fetch still works) and a prompt line that says to commit only and end with outcome `committed`;
-2. queues a check job for the checker, which starts before any new work, reads the diff and the first run's notes, fixes what it finds, and is the only one that pushes and opens the PR (`builder/prompts/check.md`);
-3. records the original build, fix or finish as done when the check ends, with `checked` naming who did the first pass.
-
-The push refusal guards against mistakes. It is not a sandbox: a program that clears its own environment, or a remote with its own `pushurl`, can still push. Add a pre-push hook that refuses when `PITWALL_NO_PUSH=1` if you need more.
+A provider with `checkedBy` (for example a CLI whose work you want a Claude account to look over) is chosen only when one of the named providers has room for the check after it. Its route carries `checkBy` with the checker's provider and model (its strongest model that fits). A brain that routes such a provider runs that check itself; the starter reviewer does not configure one.
 
 The `rung` field remains for existing brain displays: a normal choice, pacing advice, a step down or a wait. Providers compete in the same selection; there is no separate draft-only provider rung.
 
@@ -137,7 +130,7 @@ A local file meter contains one reading:
 
 Usage values are fractions from 0 to 1, reset times are epoch milliseconds, and `at` is required. Your meter writes this file; Hever does not invent an allowance for a provider. Custom brains can also supply `usage.providers[providerId]`. A stale, failed or unreadable configured meter makes that provider unavailable. It is not silently treated as unmetered. Explicit `meter: "unknown"` allows routing with unknown room.
 
-A routed builder with explicit providers remembers an actual quota rejection until one minute past the reported reset, even if the cached meter says there is room. The other providers remain eligible. A fixed pick still waits unless fallback is enabled, and a queued check waits for its named checker. A legacy pause without an account holds all Claude accounts, not the CLI peers. Manual pauses, GitHub limits and router-off behavior stay separate.
+A legacy pause without an account holds all Claude accounts, not the CLI peers. Manual pauses, GitHub limits and router-off behavior stay separate.
 
 `caps` sets percentage limits (`fiveHour`, `week`, optional `byModel`), and `reserve` can preserve room on an account for your own sessions. `staleMinutes` limits reading age. Weekly pacing spreads remaining allowance toward a target at reset and can prefer a provider whose allowance would expire unused. It does not change the job's required tier or tools.
 
@@ -147,7 +140,7 @@ A routed builder with explicit providers remembers an actual quota rejection unt
 
 Only whole arguments are substituted: `{model}`, `{promptFile}`, `{cwd}`, `{runDir}`, `{outFile}` (the review answer file, `<runDir>/primary.md`), `{prompt}` (the prompt text itself, for a tool that takes it only as an argument), `{kind}`, `{size}` and `{provider}`. `--model={model}` stays literal. The runner resolves the provider from local config again, uses no shell, and enforces `timeoutSeconds` (default 5400, range 1–36000) plus the job's own cap. On Windows use a native executable or `node` with a CLI script; `.cmd` and `.bat` shims are refused, including when found through PATH.
 
-The provider must implement the job's result contract and have the tools, credentials and folder access the job needs. Prompts describe unavailable tools without assuming every provider shares another provider's tools or skills. Declaring `tools` describes access you have configured; it does not install or enable tools or grant credentials. The builder's existing `allowedTools` and `claudeArgs` configure Claude execution.
+The provider must implement the job's result contract and have the tools, credentials and folder access the job needs. Prompts describe unavailable tools without assuming every provider shares another provider's tools or skills. Declaring `tools` describes access you have configured; it does not install or enable tools or grant credentials.
 
 For a Claude peer doing tool-dependent reviews, set local `reviewAllowedTools` to the actual allowed tool names and optionally `reviewMcpConfig` to a local MCP config path. The reviewer otherwise retains its read-only defaults. For example, a provider advertising `pen` needs the matching Pencil tool names in `reviewAllowedTools`; the router and runner refuse a screen review without this binding. These fields cannot be set from the panel and are omitted from its state.
 
@@ -161,7 +154,7 @@ node core/route.mjs <kind> [size] [--json] [--config file] [--running N]
 
 ```js
 import { routeNow } from "../core/route.mjs";
-const selected = await routeNow({ kind: "build", size: "light" });
+const selected = await routeNow({ kind: "review", size: "light" });
 if (selected.hold) {
   // Show selected.why and wait; do not start a runner.
 } else {
@@ -176,9 +169,9 @@ if (selected.hold) {
 
 Old `accounts`, string `models`, `first`, `ceiling`, `floor` and `noStepDown` remain readable. A Claude-only configuration with no new provider or role choices keeps its existing routing outcomes; you do not need to migrate just to update Hever. Its legacy no-reading behavior also remains: use the configured model and first account with rung 0. This exception is distinct from the unavailable configured-meter rule for peer routing.
 
-An enabled `otherBuilder` is adapted to a tier 3 CLI provider, retaining its kind and size allow-lists. Its executable settings stay local. The old `when` field is deprecated: `always` migrates to a fixed Builder pick with Auto fallback when no role override exists; `claudeLow` joins ordinary Auto selection. Move it to `providers` to declare its models, tiers and tools directly, and use model `kinds` plus job `requirements` for eligibility. `draftTool` is deprecated; peer routing has no draft-only rung 4.
+An old `otherBuilder` entry is ignored: declare that runner in `providers` with its models, tiers and tools, and use model `kinds` plus job `requirements` for eligibility. A `builder` entry in `roles` is ignored too.
 
-The starter builder and reviewer still support their own model settings with `router: false`. With routing enabled, they pass the chosen provider to the runner and retain their normal logs and results. A provider choice does not change the builder's merge rules or the reviewer's posting policy.
+The starter reviewer still supports its own model settings with `router: false`. With routing enabled, it passes the chosen provider to the runner and retains its normal logs and results. A provider choice does not change the reviewer's posting policy.
 
 ## Check
 

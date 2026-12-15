@@ -22,7 +22,7 @@ Thanks for taking a look. Hever is a small, one-maintainer project, so the proce
 ```sh
 node server/server.mjs --demo        # panel with made-up data on http://127.0.0.1:47810
 node scripts/contrast.mjs            # colour contrast, both themes
-node reviewer/selftest.mjs && node builder/selftest.mjs && node brains/selftest.mjs
+node reviewer/selftest.mjs && node brains/selftest.mjs
 ```
 
 The server and page use no packages: Node 20.11+ is enough. The desktop app in `app/` needs Rust and the Tauri 2 prerequisites; see [app/README.md](app/README.md).
@@ -32,7 +32,7 @@ The server and page use no packages: Node 20.11+ is enough. The desktop app in `
 - Plain JavaScript modules (`.mjs`), no build step, no new dependencies without a reason in the PR.
 - Interface text is short, plain English and says what happens next. Every state has text, not colour alone.
 - Check the panel in both themes (Dark and Light) at a desktop width and at 390 px before you open the PR.
-- Never commit personal settings or runtime data (`config.json`, `builder.config.json`, `*/data/`); they are git-ignored.
+- Never commit personal settings or runtime data (`config.json`, `reviewer.config.json`, `*/data/`); they are git-ignored.
 
 ## License
 

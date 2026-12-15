@@ -18,8 +18,8 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
   const activity = runInNewContext(`${cut("function collapseRepeats(rows)", "let setView")}\nactivity`, ctx);
   const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();
   const long = "a long line " + "x".repeat(240);
-  const x = { activity: [{ t: ago(0.1), src: "reviews", text: "recent line" }, { t: ago(0.2), src: "builder", text: long.slice(0, 200) }] };
-  const older = [{ t: ago(0.2), src: "builder", text: long }, { t: ago(4), src: "builder", text: "older line" }];
+  const x = { activity: [{ t: ago(0.1), src: "reviews", text: "recent line" }, { t: ago(0.2), src: "autopilot", text: long.slice(0, 200) }] };
+  const older = [{ t: ago(0.2), src: "autopilot", text: long }, { t: ago(4), src: "autopilot", text: "older line" }];
   const draw = (days, rows, f = "all") => { ctx.actDays = days; ctx.olderRows = rows; ctx.filter = f; activity(x); return { act: el("act").html, more: el("actMore").html }; };
   const count = (h, re) => (h.match(re) ?? []).length;
   let r = draw(7, []);
@@ -33,13 +33,13 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
   assert.equal(count(r.act, /a long line/g), 1, "a line the brain cut at 200 characters is shown once");
   assert.ok(r.act.indexOf("recent line") < r.act.indexOf("older line"), "newest first");
   assert.match(r.more, /Showing the last 7 days\./);
-  r = draw(7, [{ t: ago(1), src: "builder", text: "builder only" }]);
+  r = draw(7, [{ t: ago(1), src: "autopilot", text: "autopilot only" }]);
   assert.match(r.act, /recent line/, "older rows from one source never hide the live rows of another");
-  assert.match(r.act, /builder only/);
+  assert.match(r.act, /autopilot only/);
   assert.match(r.more, /No older lines were found/);
-  r = draw(7, [{ t: ago(1), src: "builder", text: "builder only" }], "reviews");
+  r = draw(7, [{ t: ago(1), src: "autopilot", text: "autopilot only" }], "reviews");
   assert.match(r.act, /recent line/, "the Reviews filter still shows the live reviews in the 7-day view");
-  assert.ok(!/builder only/.test(r.act));
+  assert.ok(!/autopilot only/.test(r.act));
   r = draw(2, older);
   assert.match(r.act, /recent line/, "the 2-day view uses the live rows");
   assert.ok(!/older line/.test(r.act));
@@ -50,63 +50,32 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
 
 {
   const box = { innerHTML: "" };
-  const ctx = { $: (id) => (id === "setup" ? box : el(id)), S: { extra: { port: 47800 } }, esc, when: (t) => String(t), location: { hostname: "127.0.0.1", port: "47800" } };
-  const show = runInNewContext(`${cut("let SU = null", 'document.addEventListener("input"')}\n(s) => { SU = s; setupPage(); }`, ctx);
-  const draw = (over) => {
-    show({ tools: { list: [], ok: true, login: "octo" }, project: { state: "ok", values: { repo: "octo/hello", assignee: "octo", label: "pitwall", checkout: "/w/hello" }, problems: [], saved: true, file: "/d/builder.config.json", suggest: "/h/pitwall-work" },
-      dry: { state: "ok", ok: true, at: "2026-12-12T10:00:00Z", report: [], wouldStart: null }, brainOn: false, on: false, platform: "darwin", models: ["sonnet"], ...over });
-    return box.innerHTML;
-  };
-  const launchd = { kind: "launchd", label: "com.pitwall.builder", plist: "/h/Library/LaunchAgents/com.pitwall.builder.plist", stop: "launchctl bootout gui/501/com.pitwall.builder", exists: true, cron: false, line: "x" };
-  let h = draw({ schedule: { kind: "cron", exists: false, line: "*/5 * * * * node tick.mjs # pitwall-builder /d" } });
-  assert.ok(!h.includes("undefined"), "the old server's cron shape still draws");
-  assert.match(h, /Adds this line to your crontab/);
-  assert.match(h, /data-su="enable"/);
-  h = draw({ schedule: launchd, brain: "both", brainOn: true, on: true });
+  const ctx = { $: (id) => (id === "setup" ? box : el(id)), S: {}, esc, location: { hostname: "127.0.0.1" } };
+  const show = runInNewContext(`${cut("function setupPage() {", '$("dlgClose")')}\n(setup) => { S = { setup }; setupPage(); setupPill(); return $("setup").innerHTML; }`, ctx);
+  let h = show({ reason: "none" });
   assert.ok(!h.includes("undefined"));
-  assert.match(h, /The launchd agent <b>com\.pitwall\.builder<\/b> runs it every 5 minutes/);
-  assert.match(h, /combined one \(brains\/both\.mjs\)/);
-  assert.match(h, /launchctl bootout gui\/501\/com\.pitwall\.builder/);
-  assert.ok(!/data-su="enable"/.test(h), "no Turn it on while launchd runs it");
-  assert.ok(!/data-su="disable"/.test(h), "no Turn it off for an agent Hever did not make");
-  assert.ok(!/crontab/.test(h));
-  h = draw({ schedule: { ...launchd, cron: true }, brain: "both", brainOn: true, on: true });
-  assert.match(h, /Hever's own cron line also runs the builder/);
-  assert.match(h, /data-su="disable" data-ask="cron"/);
-  h = draw({ schedule: { kind: "cron", exists: false, cron: false, line: "x" }, brain: "bothOther" });
-  assert.match(h, /with another builder config, so Turn it on changes nothing/);
-  assert.ok(!/Remove the old schedule/.test(h));
-  assert.ok(!/data-su="enable"/.test(h), "no Turn it on that would only be refused");
-  assert.equal((h.match(/data-su="check"/g) ?? []).length, 2, "Check again in step 4 too");
-  h = draw({ schedule: { ...launchd, loaded: false, exists: false, stop: null, start: "launchctl bootstrap gui/501 /h/Library/LaunchAgents/com.pitwall.builder.plist" }, brain: "both", brainOn: true, on: false });
-  assert.ok(!h.includes("undefined"));
-  assert.match(h, /is not loaded now\. Hever did not make that agent, so it adds no cron line beside it/);
-  assert.match(h, /To start it, run this in a terminal/);
-  assert.match(h, /data-copy="launchctl bootstrap gui\/501 /);
-  assert.ok(!/data-su="enable"/.test(h), "no Turn it on while a stopped agent owns the schedule");
-  assert.ok(!/bootout/.test(h));
-  h = draw({ schedule: { kind: "cron", exists: false, cron: false, line: "x" }, brain: "both", brainOn: true });
-  assert.ok(!/Remove the old schedule/.test(h), "nothing to remove for a both.mjs brain without a schedule");
-  h = draw({ schedule: { kind: "cron", exists: false, cron: false, line: "x" }, brain: "builder", brainOn: true });
-  assert.match(h, /Remove the old schedule/);
-  h = draw({ schedule: { kind: "schtasks", name: "Pitwall builder", exists: true, status: "Ready" }, brain: "builder", brainOn: true, on: true, platform: "win32" });
-  assert.ok(!h.includes("undefined"));
-  assert.match(h, /Creates the Windows task <b>Pitwall builder<\/b>/);
-  assert.match(h, /data-su="disable"/);
+  assert.match(h, /No brain is set/);
+  assert.match(h, /reviewer\/brain\.mjs/);
+  assert.ok(!/did not start/.test(h));
+  assert.equal(el("setupPill").textContent, "No brain is set");
+  h = show({ reason: "fails", detail: "exit 1 <boom>" });
+  assert.match(h, /The agents' controller did not start/);
+  assert.match(h, /exit 1 &lt;boom&gt;/, "the brain's error is shown escaped");
+  assert.equal(el("setupPill").textContent, "The brain did not start");
 }
 
 const base = mkdtempSync(join(tmpdir(), "pitwall-panel-"));
 let server = null;
 try {
   const DATA = join(base, "data"), logs = join(base, "logs"), brainFile = join(base, "brain.mjs"), brainCalls = join(base, "brain-calls.txt");
-  for (const d of ["autopilot", "watcher", "builder", "runs", "reviews"]) mkdirSync(join(logs, d), { recursive: true });
+  for (const d of ["autopilot/handoffs", "watcher"]) mkdirSync(join(logs, d), { recursive: true });
   mkdirSync(DATA, { recursive: true });
-  writeFileSync(join(logs, "builder", "builder.log"), "2026-12-12T10:00:00Z build 7 started\n");
+  writeFileSync(join(logs, "autopilot", "handoffs", "pack-1.md"), "2026-12-12T10:00:00Z handoff 7 written\n");
   writeFileSync(brainCalls, "");
   const day = 864e5, at = (n) => new Date(Date.now() - n * day).toISOString();
   const state = { control: {}, settings: {}, extra: {
     activity: [{ t: at(0.1), src: "reviews", text: "recent" }],
-    activityAll: [...Array.from({ length: 5000 }, (_, i) => ({ t: at(25), src: "builder", text: `filler ${i}` })), { t: at(5), src: "builder", text: "five days" }, { t: at(1), src: "reviews", text: "one day" }, { t: at(20), src: "builder", text: "twenty days" }, { t: "not a time", src: "x", text: "bad" }, "junk", null],
+    activityAll: [...Array.from({ length: 5000 }, (_, i) => ({ t: at(25), src: "autopilot", text: `filler ${i}` })), { t: at(5), src: "autopilot", text: "five days" }, { t: at(1), src: "reviews", text: "one day" }, { t: at(20), src: "autopilot", text: "twenty days" }, { t: "not a time", src: "x", text: "bad" }, "junk", null],
   } };
   writeFileSync(brainFile, [
     `import { appendFileSync } from "node:fs";`,
@@ -117,7 +86,7 @@ try {
     `else { console.log(a[0] + " is not supported by this brain"); process.exitCode = 1; }`,
   ].join("\n"));
   writeFileSync(join(DATA, "config.json"), JSON.stringify({ brain: [process.execPath, brainFile], port: 47861,
-    paths: { autopilot: join(logs, "autopilot"), watcher: join(logs, "watcher"), builder: join(logs, "builder"), buildRuns: join(logs, "runs"), reviewRuns: join(logs, "reviews") } }));
+    paths: { autopilot: join(logs, "autopilot"), watcher: join(logs, "watcher") } }));
   server = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url)), "--port", "47861"], { env: { ...process.env, PITWALL_DATA: DATA, PITWALL_DEMO: "" }, stdio: "ignore" });
   let port = null;
   for (let i = 0; i < 100 && !port; i++) {
@@ -138,10 +107,10 @@ try {
   assert.equal(l.code, 200);
   assert.equal(l.body.name, "watcher from the brain", "a missing watcher.log asks the brain");
   assert.deepEqual(l.body.lines, ["one", "two"]);
-  l = await get("/api/log?kind=builder&id=x");
+  l = await get("/api/log?kind=handoff&id=pack-1.md");
   assert.equal(l.code, 200);
-  assert.equal(l.body.name, "builder.log", "a log file that exists is read from disk");
-  assert.match(l.body.lines[0], /build 7 started/);
+  assert.equal(l.body.name, "pack-1.md", "a log file that exists is read from disk");
+  assert.match(l.body.lines[0], /handoff 7 written/);
   l = await get("/api/log?kind=events&id=x");
   assert.equal(l.code, 404);
   assert.equal(l.body.error, "No log yet.");
@@ -151,7 +120,7 @@ try {
   }
   const asked = readFileSync(brainCalls, "utf8").split("\n").filter((x) => x.startsWith("log "));
   assert.deepEqual(asked, ["log watcher x", "log events x"], "the brain is asked only for a missing log with a safe kind and id");
-  console.log("panel selftest: ok (activity fallback, activityAll, missing logs ask the brain)");
+  console.log("panel selftest: ok (activity fallback, no-brain page, activityAll, missing logs ask the brain)");
 } finally {
   if (server) { server.kill("SIGTERM"); await new Promise((r) => { server.once("exit", r); setTimeout(r, 3000); }); }
   rmSync(base, { recursive: true, force: true });

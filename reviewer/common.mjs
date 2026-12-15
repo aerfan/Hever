@@ -1,10 +1,9 @@
 // Shared helpers for the starter reviewer: config, data folder, state, small gh and file helpers.
-// The low-level ones come from the builder so there is one copy of each.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { gh, ghJson, killTree, pidUp, readJson, slash, tailText, writeJsonAtomic } from "../builder/common.mjs";
+import { gh, ghJson, killTree, pidUp, readJson, slash, tailText, writeJsonAtomic } from "../core/util.mjs";
 
 export { gh, ghJson, killTree, pidUp, readJson, slash, tailText, writeJsonAtomic };
 export const HERE = dirname(fileURLToPath(import.meta.url));

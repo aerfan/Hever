@@ -1,4 +1,3 @@
-import {portfolio,reviewFile} from "./projects.mjs";
 // Hever server. Plain node, no npm. 127.0.0.1 only (plus an optional Tailscale door).
 // A "brain" command is the one source of truth: this server reads `<brain> --json` and runs whitelisted
 // `<brain> <verb> ...` calls (contract: docs/state-schema.md). It never writes the brain's own files.
@@ -11,18 +10,16 @@ import { join, basename, dirname, isAbsolute } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
 import { startDoor } from "./door.mjs";
-import { projectFollowUp } from "./follow-up.mjs";
-import { parseBuildLine, FAILED, NOT_RESULT } from "./buildlog.mjs";
+import { reviewFile } from "./projects.mjs";
 import { loadRouteConfig } from "../core/config.mjs";
 import { validateRoleSetting } from "../core/provider-settings.mjs";
 
 const DEMO = process.argv.includes("--demo") || process.env.PITWALL_DEMO === "1";
 const wakeTimers = {};
-function wakeAfterSet(key) {
+function wakeAfterSet() {
   if (DEMO || process.platform !== "darwin") return;
-  const part = /(^|\.)builder\./.test(key) ? "builder" : "reviewer";
-  clearTimeout(wakeTimers[part]);
-  wakeTimers[part] = setTimeout(() => execFile("launchctl", ["kickstart", `gui/${process.getuid()}/com.pitwall.${part}`], () => {}), 10_000);
+  clearTimeout(wakeTimers.reviewer);
+  wakeTimers.reviewer = setTimeout(() => execFile("launchctl", ["kickstart", `gui/${process.getuid()}/com.pitwall.reviewer`], () => {}), 10_000);
 }
 // The demo never touches disk: these stand-ins make every write below a no-op.
 const writeFileSync = DEMO ? () => {} : writeFileSyncReal;
@@ -43,7 +40,6 @@ function efficiencyState() {
     efficiencyCache={time:Date.now(),value:efficiency(DATA)};
   return efficiencyCache.value;
 }
-const extraProjects=portfolio(DATA);
 const C = join(homedir(), ".claude");
 const P = CFG.paths ?? {};
 // Log folders come from config.json "paths". Without them these point at an empty folder in DATA, so the log
@@ -54,8 +50,6 @@ const LEGACY = !CFG.brain && existsSync(join(OWN_AP, "ap.mjs"));
 const NONE = join(DATA, "no-logs");
 const AP = P.autopilot ?? (LEGACY ? OWN_AP : join(NONE, "autopilot"));
 const WATCHER = P.watcher ?? (LEGACY ? join(C, "pr-autoreview") : join(NONE, "watcher"));
-const BUILDER = P.builder ?? (LEGACY ? join(C, "issue-builder") : join(NONE, "builder"));
-const RUNS = P.buildRuns ?? (LEGACY ? join(homedir(), "work", "autobuild-runs") : join(NONE, "build-runs"));
 const REVIEW_RUNS = P.reviewRuns ?? (LEGACY ? join(homedir(), "work", "autoreview-runs") : join(NONE, "review-runs"));
 // Review run folders look like <repo>-<number>; group 1 is the repo name, group 2 the PR number.
 const REVIEW_RUN_RE = (() => { try { return new RegExp(P.reviewRunPattern || "^(.+)-([0-9]+)$"); } catch { return /^(.+)-([0-9]+)$/; } })();
@@ -67,8 +61,6 @@ const node = process.execPath;
 const argPort = (() => { const i = process.argv.indexOf("--port"); return i > 0 ? Number(process.argv[i + 1]) || null : null; })();
 const BASE_PORT = argPort ?? (DEMO ? 47810 : CFG.port ?? 47800);
 // The brain: a command that prints the state JSON with --json and accepts the whitelisted verbs.
-// No "brain" in config.json: the author's own ap.mjs when it exists, else none, and the page shows Setup.
-// Setup can switch the brain while the server runs (setBrain).
 let BRAIN = null, BRAIN_DEFAULT = true;
 function setBrain(b) {
   const own = join(AP, "ap.mjs");
@@ -88,7 +80,6 @@ const UI = {
 };
 UI.links = { pr: null, issue: null, defaultRepo: "", ...(CFG.ui?.links ?? {}) };
 const demo = DEMO ? await import("./demo.mjs") : null;
-const setup = DEMO ? null : (await import("./setup.mjs")).makeSetup({ DATA, CODE, readConfig, onBrain: (b) => { setBrain(b); refresh().catch(() => {}); } });
 if (DEMO) Object.assign(UI, demo.UI, CFG.ui ?? {});
 const KEEPER_TASK = DEMO ? null : CFG.keeperTask ?? null; // Windows scheduled task whose health shows as a chip
 const fill = (tpl, v) => tpl ? tpl.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? "").replace(/[^\w.\/-]/g, "")) : null;
@@ -115,7 +106,7 @@ const sub = new Set();
 
 function runAp(args, timeout = 90_000) {
   return new Promise((resolve) => {
-    if (!BRAIN) return resolve({ ok: false, noBrain: true, output: "No brain is set. Open Setup on this PC." });
+    if (!BRAIN) return resolve({ ok: false, noBrain: true, output: "No brain is set. Add a brain to config.json." });
     // A plain execFile timeout ends only the brain's own process and leaves what it started alive, so the timer
     // kills the whole tree: taskkill /T on Windows, the process group elsewhere (the child is its own group leader).
     // The promise settles once, even if a grandchild keeps the output pipe open after the kill.
@@ -125,7 +116,6 @@ function runAp(args, timeout = 90_000) {
     const slow = () => ({ ok: false, cantStart: false, timedOut: true, output: `the brain took longer than ${Math.round(timeout / 1000)} s and was stopped` });
     const child = execFile(BRAIN[0], [...BRAIN.slice(1), ...args], { encoding: "utf8", windowsHide: true, detached: !WIN, env: { ...process.env, AP_FROM: "panel" }, maxBuffer: 20_000_000 }, (err, stdout, stderr) => {
       // Killed by our own timer (taskkill exits the child with code 1): that is a slow brain, never "it can't start".
-      // Mistaking it for one sent a busy PC's panel to Setup (2026-12-09).
       if (timedOut) return finish(slow());
       finish({ ok: !err, cantStart: err?.code === "ENOENT" || (err && !err.killed && typeof err.code === "number"), output: String(stdout || "").trim() || String(stderr || "").trim() || (err ? String(err.message) : "") });
     });
@@ -163,7 +153,6 @@ function keeper() {
   });
 }
 
-// Activity: autopilot events (alerts, actions, settings, meter), the watcher log and the builder log, newest first.
 // days: how far back; the live payload carries 2 days, the Show older button asks /api/activity for more.
 function activity(days = 2, max = 250) {
   const rows = [], big = days > 2 ? 10 : 1, since = Date.now() - days * 864e5;
@@ -174,10 +163,6 @@ function activity(days = 2, max = 250) {
     const m = /^(\S+Z) (.*)$/.exec(l);
     if (!m || /^base: fresh|^triage for/.test(m[2])) continue;
     rows.push({ t: m[1], src: "reviews", text: m[2].slice(0, 260) });
-  }
-  for (const l of tailLines(join(BUILDER, "builder.log"), 200 * big * 4, 400_000 * big)) {
-    const m = /^(\S+Z) (.*)$/.exec(l);
-    if (m) rows.push({ t: m[1], src: "builder", text: m[2].slice(0, 260) });
   }
   return rows.filter((r) => Date.parse(r.t) >= since).sort((a, b) => Date.parse(b.t) - Date.parse(a.t)).slice(0, max);
 }
@@ -205,21 +190,11 @@ function allVerdicts() {
   verdictCache = { at: Date.now(), v: reviewHistory(out, receipts, (repo,n)=>fill(UI.links.pr,{repo,n})) };
   return verdictCache.v;
 }
-function builds() {
-  const out = [];
-  for (const l of tailLines(join(BUILDER, "builder.log"), 3000, 2_000_000)) {
-    const r = parseBuildLine(l);
-    if (r) out.push(r);
-  }
-  return out.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
-}
-function stats(vs, bs) {
+function stats(vs) {
   const days = [];
   for (let i = 13; i >= 0; i--) days.push(localDay(Date.now() - i * 864e5));
-  const row = Object.fromEntries(days.map((d) => [d, { approve: 0, changes: 0, comment: 0, ok: 0, failed: 0 }]));
+  const row = Object.fromEntries(days.map((d) => [d, { approve: 0, changes: 0, comment: 0 }]));
   for (const v of vs) { if (v.posted === false || v.event === "SAVED") continue; const r = row[localDay(Date.parse(v.t))]; if (r) r[v.event === "APPROVE" ? "approve" : v.event === "REQUEST_CHANGES" ? "changes" : "comment"]++; }
-  // failed, error, timeout and timed (timed out) count as failed; held, stopped, retry (and skipped, cancelled) are not results and are left out; the rest counts as ok.
-  for (const b of bs) { const r = row[localDay(Date.parse(b.t))]; if (r && !NOT_RESULT.has(b.outcome)) r[FAILED.has(b.outcome) ? "failed" : "ok"]++; }
   return days.map((d) => ({ day: d, ...row[d] }));
 }
 let lastHist = (() => { const l = tailLines(HIST, 1)[0]; try { return JSON.parse(l).at; } catch { return null; } })();
@@ -254,7 +229,6 @@ async function build() {
   if (DEMO) ap = demo.state();
   else {
     r = await runAp(["--json"], 120_000); try { ap = JSON.parse(r.output); } catch { /* keep the last good one */ }
-    // Setup replaces the panel only when there is no brain, or one that has never given data fails to start.
     // A slow or failing brain that worked before keeps the last good panel with the "data is old" mark.
     brainFail = ap ? null : r.noBrain ? "none" : !cache.data && (r.cantStart || r.ok) ? "fails" : null;
     if (brainFail === "fails") brainFail = { reason: "fails", detail: r.output.slice(0, 400) };
@@ -263,17 +237,12 @@ async function build() {
   if (ap) {
     const k = DEMO ? null : await keeper();
     if (!DEMO) recordUsage(ap);
-    const own = ap.extra ?? {}; // a brain may send its own verdicts, builds, stats, activity and usage history
+    const own = ap.extra ?? {};
     ownActivityAll = Array.isArray(own.activityAll) ? own.activityAll.filter((r) => r && typeof r === "object" && Number.isFinite(Date.parse(r.t))).map((r) => ({ t: String(r.t), src: String(r.src ?? "").slice(0, 40), text: String(r.text ?? "").slice(0, 1000) })).sort((a, b) => Date.parse(b.t) - Date.parse(a.t)).slice(0, 5000) : null;
-    const vs = own.verdicts ?? allVerdicts(), bs = own.builds ?? builds();
-    const extra = { verdicts: vs.slice(0, 500), prStatesAt: own.prStatesAt ?? null, builds: bs.slice(0, 40), stats: own.stats ?? stats(vs, bs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? activity(), keeper: own.keeper ?? k,
+    const vs = own.verdicts ?? allVerdicts();
+    const extra = { verdicts: vs.slice(0, 500), prStatesAt: own.prStatesAt ?? null, stats: own.stats ?? stats(vs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? activity(), keeper: own.keeper ?? k,
       at: new Date().toISOString(), port: PORT };
-    if(!DEMO){
-      ap.projects=extraProjects.view();
-      const more=ap.projects.flatMap(x=>x.prs??[]);
-      if(more.length)ap.prs=[...(ap.prs??[]),...more.filter(x=>!ap.prs?.some(p=>p.url===x.url))];
-    }
-    cache = { at: Date.now(), data: { ...ap, prFollowUp: projectFollowUp(ap), needsYou: DEMO ? ap.needsYou : stampNeeds(ap.needsYou), extra }, error: null };
+    cache = { at: Date.now(), data: { ...ap, needsYou: DEMO ? ap.needsYou : stampNeeds(ap.needsYou), extra }, error: null };
   }
   else cache = { ...cache, error: `the brain's --json gave no data: ${r.output.slice(0, 200)}` };
   push();
@@ -295,48 +264,25 @@ async function loop() { for (;;) { await refresh().catch(() => {}); await new Pr
 const POLL_MS = 10_000; // how often the brain's --json is read (docs/state-schema.md says the same)
 
 // ---- actions ------------------------------------------------------------------------------------
-const SET_KEYS = new Set(["review.slots", "review.model", "review.criticalModel", "builder.model", "builder.mergeModel",
+const SET_KEYS = new Set(["review.slots", "review.model", "review.criticalModel",
   "route.primary.mode", "route.primary.weekCap", "route.primary.fiveCap", "route.review.mode", "route.review.weekCap", "route.review.fiveCap", "route.codex.weekCap",
   ...(Array.isArray(CFG.setKeys) ? CFG.setKeys.map(String).filter((k) => /^[\w.-]{1,48}$/.test(k)) : [])]); // a custom brain can allow more keys
 function argsFor(verb, args) {
   const a = (Array.isArray(args) ? args : []).map(String);
   if (verb === "pr-states") return a.length === 0 ? a : null;
-  if (["pause", "resume"].includes(verb)) return a.length === 1 && ["reviews", "builder", "base", "docker", "all"].includes(a[0]) ? a : null;
-  if (verb === "stop") return a.length === 1 && ["reviews", "builder", "base", "all"].includes(a[0]) ? a : null;
+  if (["pause", "resume"].includes(verb)) return a.length === 1 && ["reviews", "base", "docker", "all"].includes(a[0]) ? a : null;
+  if (verb === "stop") return a.length === 1 && ["reviews", "base", "all"].includes(a[0]) ? a : null;
   if (["review", "review-stop"].includes(verb) && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}@[a-f0-9]{40}$/.test(a[0])) return a;
   if (verb === "review" && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}$/.test(a[0])) return a;
-  if (["review", "review-stop", "build"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
-  // Held merges (2.12): the Merge and track and Hold buttons of a held-merge card take one PR number. The brain acts only
-  // on the commit the card was raised for, and its tick re-checks approval, green checks and open threads first.
-  if (["hold-merge", "hold-keep"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
-  // Next in line (2026-12-07): okay takes Needs review off an issue, hide/unhide edit the builder's skip list,
-  // tell saves an instruction for an issue's next build, close closes it with a one-line comment. The brain
-  // re-checks each issue on GitHub and refuses what does not fit (closed, not assigned, a bot report).
-  // Up next order (2026-12-07): reorder or drop the queued builds or reviews; the brain refuses numbers not queued.
-  if (verb === "order") return a.length === 2 && ["build", "review"].includes(a[0]) && /^(none|\d{1,6}(,\d{1,6}){0,49})$/.test(a[1]) ? a : null;
-  if (["okay", "hide", "unhide", "approve", "untell"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
-  if (verb === "reply" || verb === "tell") {
-    if (a.length !== 2 || !/^\d{1,6}$/.test(a[0])) return null;
-    const t = a[1].split("").map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? " " : c)).join("").replace(/\s+/g, " ").trim();
-    return t && t.length <= 1500 && !t.startsWith("-") ? [a[0], t] : null;
-  }
-  if (verb === "close") {
-    if (a.length !== 2 || !/^\d{1,6}$/.test(a[0])) return null;
-    const t = a[1].split("").map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? " " : c)).join("").replace(/\s+/g, " ").trim();
-    return t && t.length <= 500 && !t.startsWith("-") ? [a[0], t] : null; // a leading "-" would read as an option
-  }
+  if (["review", "review-stop"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
+  if (verb === "order") return a.length === 2 && a[0] === "review" && /^(none|\d{1,6}(,\d{1,6}){0,49})$/.test(a[1]) ? a : null;
   // PC guard and restart (2026-12-08): proc-stop and proc-ignore take one "<pid>-<startMs>" id from a runaway card (the brain checks it
   // against its own list and the start time before it kills anything); restart takes one word.
   if (verb === "proc-stop" || verb === "proc-ignore") return a.length === 1 && /^\d{1,9}-\d{10,14}$/.test(a[0]) ? a : null;
   if (verb === "restart") return a.length === 1 && ["idle", "2h", "tomorrow", "snooze", "now", "later", "cancel"].includes(a[0]) ? a : null;
   if (verb === "handoff") return a.length === 2 && /^[a-z][a-z0-9-]{0,19}$/.test(a[0]) && /^[a-f0-9]{12}$/.test(a[1]) ? a : null; // a target name the brain defines (any agent; "copy" copies) and a card key only: the brain derives the card, the pack and every path
   if (verb === "fix") return a.length === 1 && a[0] === "docker" ? a : null; // ap.mjs refuses while one runs
-  if (verb === "note") { // one free-text argument: control characters become spaces, 1 to 500 characters
-    if (a.length !== 1) return null;
-    const t = a[0].split("").map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? " " : c)).join("").trim();
-    return t && t.length <= 500 && !t.startsWith("-") ? [t] : null; // a leading "-" would read as an option
-  }
-  if (verb === "defaults" || verb === "collect-add") return a.length === 0 ? a : null; // every rule.* setting back to its default (the brain keeps a copy first)
+  if (verb === "defaults") return a.length === 0 ? a : null;
   if (verb === "meter") return a.length === 0 ? a : null; // ap.mjs refuses a second read within 5 minutes
   // Issue sync (2026-12-07): sync starts the check of your open issues now (the brain refuses a second one while it
   // runs); sync-apply does one proposed comment, after the Okay step in the page.
@@ -351,16 +297,13 @@ function argsFor(verb, args) {
   // brain says (2026-12-10, CI trigger "Run a command"; the brain refuses it too).
   if (verb === "set" && a.length === 2 && /^route\.roles(?:\.|$)/.test(a[0])) {
     try {
-      const builder = DEMO ? null : join(DATA, "builder.config.json");
-      const managed = !DEMO && Array.isArray(BRAIN) && BRAIN.includes(builder);
-      const file = managed ? JSON.parse(readFileSync(builder, "utf8")).setupRoute : undefined;
-      validateRoleSetting(DEMO ? demo.routeConfig() : loadRouteConfig(file), a[0], a[1]);
+      validateRoleSetting(DEMO ? demo.routeConfig() : loadRouteConfig(), a[0], a[1]);
       return a;
     }
     catch { return null; }
   }
   // Provider definitions and executable/path fields are local-only, even if a custom brain lists them in setKeys.
-  if (verb === "set" && a.length === 2 && /(^|\.)(providers?|roles|otherBuilder|command|argv|args|executable|shell|cwd|configDir|paths?|meters?|tools|models|timeoutMs|timeoutSeconds|stdin|input|reviewMcpConfig|reviewAllowedTools|engine|capability|checkedBy|jobCost)(\.|$)/i.test(a[0])) return null;
+  if (verb === "set" && a.length === 2 && /(^|\.)(providers?|roles|command|argv|args|executable|shell|cwd|configDir|paths?|meters?|tools|models|timeoutMs|timeoutSeconds|stdin|input|reviewMcpConfig|reviewAllowedTools|engine|capability|checkedBy|jobCost)(\.|$)/i.test(a[0])) return null;
   if (verb === "set" && a.length === 2 && /^rule\./.test(a[0]) && (/command$/i.test(a[0].split(".").at(-1)) || cache.data?.rules?.catalog?.find?.((r) => r?.key === a[0].slice(5))?.readOnly)) return null;
   if (verb === "set") return a.length === 2 && (SET_KEYS.has(a[0]) ? /^[\w.][\w.\/:-]{0,79}$/.test(a[1]) : /^rule\.[\w.]{1,60}$/.test(a[0]) && /^(?!-)[^\x00-\x1f"<>`]{0,400}$/.test(a[1])) ? a : null; // up to 80 safe characters, so vendor/model:free passes; never a leading "-"
   return null;
@@ -374,12 +317,10 @@ function logFile(kind, id) {
   return f && existsSync(f) ? f : null;
 }
 function logPath(kind, id) {
-  if (kind === "builder") return join(BUILDER, "builder.log");
   if (kind === "watcher") return join(WATCHER, "watcher.log");
   if (kind === "events") return join(AP, "events.jsonl");
   if (kind === "handoff" && /^[\w-]{1,40}(\.[a-z][a-z0-9-]{0,19})?\.(md|log)$/.test(id)) return join(AP, "handoffs", id);
   if (kind === "fix" && /^[\w.-]+\.log$/.test(id) && !id.includes("..")) return join(AP, "fixes", id);
-  if (kind === "run" && /^[\w.-]+$/.test(id) && !id.includes("..")) return join(RUNS, id, "run.log");
   if (kind === "review" && /^\d{1,6}$/.test(id)) {
     const dir = join(WATCHER, "runs");
     const files = readdirSync(dir).filter((f) => new RegExp(`-[\\w.-]{1,40}-${id}\\.log$`).test(f)).sort();
@@ -388,7 +329,6 @@ function logPath(kind, id) {
   return null;
 }
 
-// Review and build logs are Claude's stream-json: turn each event into one plain line.
 function readableLog(lines) {
   const out = [];
   for (const l of lines) {
@@ -548,25 +488,9 @@ const server = http.createServer(async (req, res) => {
         try { const j = JSON.parse(r.output); return send(res, 200, { name: String(j.name ?? kind), lines: (j.lines ?? []).map(String).slice(-400) }); } catch {}
       }
       if (!f) return send(res, 404, { error: "No log yet." });
-      const raw = tailLines(f, kind === "run" || kind === "review" || kind === "handoff" ? 600 : 200, 3_000_000); // a hand-off pack is read from the top: keep all of it
-      const lines = (kind === "run" || kind === "review" ? readableLog(raw).slice(-250) : raw).map((l) => (l.length > 700 ? l.slice(0, 700) + " ..." : l));
+      const raw = tailLines(f, kind === "review" || kind === "handoff" ? 600 : 200, 3_000_000);
+      const lines = (kind === "review" ? readableLog(raw).slice(-250) : raw).map((l) => (l.length > 700 ? l.slice(0, 700) + " ..." : l));
       return send(res, 200, { name: basename(f), lines });
-    }
-    // Setup: only on this PC (never through the phone door), never in the demo.
-    if (url.pathname === "/api/setup") {
-      if (DEMO || !setup) return send(res, 404, { error: "no setup in the demo" });
-      if (viaTailnet(req) || viaServe(req) || !/^(::ffff:)?127.0.0.1$/.test(String(req.socket.remoteAddress ?? ""))) return send(res, 403, { error: "Setup works only on this PC. Open the panel at 127.0.0.1 there." });
-      if (req.method === "GET") return send(res, 200, await setup.status(url.searchParams.get("fresh") === "1"));
-      if (req.method !== "POST") return send(res, 405, { error: "GET or POST" });
-      if (!originOk(req)) return send(res, 403, { error: "bad origin" });
-      if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return send(res, 415, { error: "json only" });
-      let raw = ""; for await (const ch of req) { raw += ch; if (raw.length > 4000) return send(res, 413, { error: "too big" }); }
-      let body; try { body = JSON.parse(raw); } catch { return send(res, 400, { error: "bad json" }); }
-      if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "bad body" });
-      const pick = {}; for (const k of ["repo", "assignee", "label", "checkout", "model", "branchPrefix", "trustedAuthors"]) if (typeof body[k] === "string") pick[k] = body[k].slice(0, 300);
-      const r = await setup.handle(String(body.step ?? ""), pick);
-      if(r.body?.ok && String(body.step).endsWith("Project"))void extraProjects.refresh();
-      return send(res, r.code, r.body);
     }
     if (req.method === "POST" && url.pathname === "/api/do") {
       if (!originOk(req)) return send(res, 403, { error: "bad origin" });
@@ -583,7 +507,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ...r, state: payload() });
       }
       fresh.catch(() => {});
-      if (r.ok && body.verb === "set") wakeAfterSet(String(args[0] ?? ""));
+      if (r.ok && body.verb === "set") wakeAfterSet();
       return send(res, 200, r);
     }
     send(res, 404, { error: "not found" });
@@ -646,7 +570,6 @@ function listen(port) {
   });
 }
 listen(BASE_PORT);
-if(!DEMO){void extraProjects.refresh();setInterval(extraProjects.refresh,180000).unref()}
 
 // Phone door: same handler on the Tailscale address (door.mjs): port 80 (http://<name>), else 47800, back to 80 when it frees.
 // The state goes into the payload, and into door.json so ap.mjs --json can raise a needsYou entry.

@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
-import { killCommandTree } from "../builder/common.mjs";
+import { killCommandTree } from "../core/util.mjs";
 import { orderDecision } from "./plan.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";

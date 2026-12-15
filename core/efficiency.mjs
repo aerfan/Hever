@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync,
 
 const home = () => process.env.PITWALL_DATA || join(homedir(), ".claude", "control-panel");
 const modes = ["assist", "observe", "off"];
-const kinds = ["review", "build", "fix", "sync", "check", "merge", "follow-up", "held", "finish"];
+const kinds = ["review"];
 const optional = ["NotebookEdit", "WebSearch", "WebFetch", "Monitor", "TodoWrite"];
 const checks = ["pnpm test", "npm test", "yarn test", "python -m pytest", "pytest", "cargo test", "go test ./...", "pnpm typecheck", "npm run typecheck", "pnpm lint", "npm run lint", "node --test"];
 const hash = s => createHash("sha256").update(s).digest("hex").slice(0,24);
@@ -214,7 +214,7 @@ export function summary(dir=home()) {
     toolRuns:toolRows(rs).filter(r=>r.tools&&typeof r.tools==="object").length,
     tools:Object.entries(toolRows(rs).reduce((acc,r)=>{for(const [k,v] of Object.entries(r.tools??{})){if(!Array.isArray(v))continue;const a=acc[toolName(k)]??=[0,0];a[0]+=count(v[0]);a[1]+=count(v[1]);}return acc;},{}))
       .map(([tool,[calls,failed]])=>({tool,calls,failed})).sort((a,b)=>b.failed-a.failed||b.calls-a.calls)});
-  const split=rs=>({all:view(rs),review:view(rs.filter(r=>r.kind==="review")),build:view(rs.filter(r=>r.kind!=="review"))});
+  const split=rs=>({all:view(rs)});
   const periods=Object.fromEntries([7,15,30].map(d=>[d,{...split(within(d,0)),previous:split(within(2*d,d))}]));
 
   return {mode:mode(dir),runs:rows.length,at:rows[0]?.at,assisted:rows.filter(r=>r.assisted).length,

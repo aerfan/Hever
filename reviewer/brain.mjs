@@ -14,7 +14,7 @@
 import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { readCache } from "../core/meter.mjs";
+import { readCache, readUsage } from "../core/meter.mjs";
 import { loadRouteConfig } from '../core/config.mjs';
 import { routingState } from '../core/route.mjs';
 import { setRoleSetting, resetRoleSettings } from '../core/provider-settings.mjs';
@@ -100,8 +100,6 @@ const CATALOG = [
   { key: "reviewer.fallback.strongCritical", section: "Reviewer fallback", label: "Big or risky PRs wait for Claude or Codex", help: "On: a PR in the critical lane (it touches a risky path or changes many lines) is reviewed only by Claude or Codex. When both are full or busy it waits, and free models never review it first. Second looks still come from any provider.", type: "bool", default: true },
   { key: "reviewer.fallback.claudeFivePct", section: "Claude limits", label: "Fall back when Claude 5 h reaches", help: "The fallback also starts when Claude's 5 hour limit is this full, so reviews don't fail at the limit.", type: "num", default: 95, min: 50, max: 100, unit: "%" },
   ...(modelsOf("agy").length ? [{ key: "reviewer.fallback.agyFivePct", path: "fallback.caps.agy.fivePct", section: "Antigravity limits", label: "Antigravity 5 h cap", help: "Antigravity takes no fallback review once its 5 hour limit is this full.", type: "num", default: 95, min: 1, max: 100, unit: "%" }] : []),
-  { key: "reviewer.claudeBuildFive", routeCap: "fiveHour", section: "Claude limits", label: "Claude 5 h cap for builds", help: "The builder starts no new job on Claude once its 5 hour limit is this full.", type: "num", default: 90, min: 1, max: 100, unit: "%" },
-  { key: "reviewer.claudeBuildWeek", routeCap: "week", section: "Claude limits", label: "Claude weekly cap for builds", help: "The builder starts no new job on Claude once its week is this full.", type: "num", default: 95, min: 1, max: 100, unit: "%" },
   ...(modelsOf("codex").length ? [
     { key: "reviewer.fallback.codexWeekCap", path: "fallback.caps.codex.weekCap", section: "Codex limits", label: "Codex weekly cap for fallback reviews", help: "Codex takes no fallback review once its week is this full.", type: "num", default: 90, min: 1, max: 100, unit: "%" },
     { key: "reviewer.fallback.codexFivePct", path: "fallback.caps.codex.fivePct", section: "Codex limits", label: "Codex 5 h cap for fallback reviews", help: "Codex takes no fallback review once its 5 hour limit is this full.", type: "num", default: 95, min: 1, max: 100, unit: "%" },
@@ -125,14 +123,6 @@ function setRule(key, raw) {
   else if (r.order) { const ids = String(raw ?? "").split(",").filter(Boolean); if (!ids.length || new Set(ids).size !== ids.length || !ids.every((x) => r.items.includes(x))) say(false, `${k} is a list of ${r.items.join(", ")}, each once`); v = ids; }
   else if (r.type === "choice") { v = String(raw ?? ""); if (!r.choices.includes(v)) say(false, `${k} is one of ${r.choices.join(", ")}`); if (r.list) v = v ? v.split(",") : []; }
   else { v = Number(raw); if (!Number.isFinite(v) || v < r.min || v > r.max) say(false, `${k} is a number from ${r.min} to ${r.max}`); }
-  if (r.routeCap) {
-    const file = join(dataDir(), "route-caps.json"), caps = readJson(file, {});
-    caps[r.routeCap] = v;
-    mkdirSync(dataDir(), { recursive: true });
-    writeJsonAtomic(file, caps);
-    appendLog(cfg, `panel: set ${k} ${v}`);
-    say(true, `${r.label}: ${v}%.`);
-  }
   const saved = readJson(P.settings, {});
   let o = saved;
   const parts = (r.path ?? k.replace(/^reviewer\./, "")).split(".");
@@ -152,7 +142,6 @@ function resetRules() {
   const saved = readJson(P.settings, {});
   const gone = [];
   for (const r of CATALOG) {
-    if (r.routeCap) { const file = join(dataDir(), "route-caps.json"), caps = readJson(file, {}); if (r.routeCap in caps) { delete caps[r.routeCap]; writeJsonAtomic(file, caps); gone.push(r.label); } continue; }
     const parts = (r.path ?? r.key.replace(/^reviewer./, "")).split(".");
     const holder = parts.slice(0, -1).reduce((o, p) => (o && typeof o[p] === "object" ? o[p] : null), saved);
     if (holder && parts.at(-1) in holder) { delete holder[parts.at(-1)]; gone.push(r.label); }
@@ -236,6 +225,7 @@ if (verb && verb !== "--json") {
   }
   if (verb === "meter") {
     const parts = [];
+    try { const u = await readUsage({ force: true }); const bad = Object.values(u?.accounts ?? {}).filter((a) => a.error).length; if (Object.keys(u?.accounts ?? {}).length) parts.push(bad ? `Claude limits read, ${bad} account could not be read.` : "Claude limits read."); } catch {}
     if (cfg.codex?.enabled || fallbackIds(cfg.fallback).includes("codex")) {
       const r = probeCodex({ command: cfg.codex.command || "codex", model: cfg.codex.models?.light || cfg.codex.model });
       const s = readCodexStatus();
@@ -290,7 +280,7 @@ if (unposted) needsYou.push({ severity: "low", owner: "you", text: `${unposted} 
 
 const meterAccounts = () => {
   const u = readCache();
-  if (!cfg.router || !u?.accounts) return undefined;
+  if (!u?.accounts) return undefined;
   const list = Object.entries(u.accounts).map(([key, a]) => ({
     key, dir: a.configDir, role: "reviewer", doingNow: running.filter((j) => j.account === key).map((j) => `${j.repo}#${j.number}`),
     fiveHour: a.error ? null : a.fiveHour ?? null, week: a.error ? null : a.week ?? null, fiveResets: a.fiveResets ?? null, weekResets: a.weekResets ?? null,
@@ -346,15 +336,14 @@ const upNextReview = [...picks.map(pickRow), ...queued.filter((r) => !picks.incl
 const headline = [running.length ? `Reviewing ${running.length} PR${running.length === 1 ? "" : "s"}` : "", ended.length ? `${ended.length} ${ended.every((j) => j.ok) ? endStep({ ok: true }) : ended.some((j) => j.ok) ? "ended, recorded on the next tick" : endStep({ ok: false })}` : "", queued.length ? `${queued.length} waiting${running.length || ended.length ? "" : " to start"}` : ""].filter(Boolean).join(" · ") || "Nothing to review";
 const posted = history.filter((h) => h.posted === true);
 const saved = history.filter((h) => h.posted !== true);
-const routeCaps = (() => { try { return loadRouteConfig().caps ?? {}; } catch { return {}; } })();
-const values = Object.fromEntries(CATALOG.map((r) => { if (r.routeCap) return [r.key, routeCaps[r.routeCap]]; const v = (r.path ?? r.key.replace(/^reviewer\./, "")).split(".").reduce((o, p) => o?.[p], cfg); return [r.key, Array.isArray(v) ? v.join(",") : v]; }).filter(([, v]) => v !== undefined));
+const values = Object.fromEntries(CATALOG.map((r) => { const v = (r.path ?? r.key.replace(/^reviewer\./, "")).split(".").reduce((o, p) => o?.[p], cfg); return [r.key, Array.isArray(v) ? v.join(",") : v]; }).filter(([, v]) => v !== undefined));
 
 const { codexStatus, agyStatus } = writeMeters();
 const pauseOf = (id) => (Date.parse(state.providerPauses?.[id]) > Date.now() ? state.providerPauses[id] : null);
 const dailyStatus = DAILY.map((id) => { const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10), day = history.filter((h) => (h.provider === id || h.second === id || h.tried?.includes(id)) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
   return { id, name: NAMES[id], day, dayCap: cap, order: fallbackIds(cfg.fallback).indexOf(id) + 1, pausedUntil: Date.parse(state.providerPauses?.[id]) > Date.now() ? state.providerPauses[id] : null, models: modelsOf(id) }; });
 const out = {
-  ...(codexStatus || agyStatus || dailyStatus.length ? { usage: { ...(codexStatus ? { codex: { ...codexStatus, pausedUntil: pauseOf("codex") } } : {}), ...(agyStatus ? { agy: { ...agyStatus, pausedUntil: pauseOf("agy") } } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
+  ...(codexStatus || agyStatus || dailyStatus.length || accounts ? { usage: { ...(accounts ? { at: readCache()?.at ?? null } : {}), ...(codexStatus ? { codex: { ...codexStatus, pausedUntil: pauseOf("codex") } } : {}), ...(agyStatus ? { agy: { ...agyStatus, pausedUntil: pauseOf("agy") } } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
   ...(cfg.router ? { providerRouting: routingState({ usage: { ...readCache(), providerPauses: state.providerPauses } }) } : {}),
   control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {

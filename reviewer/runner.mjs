@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, extname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { killCommandTree } from "../builder/common.mjs";
+import { killCommandTree } from "../core/util.mjs";
 import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { providerInvocation, providersFor } from "../core/providers.mjs";
 import { parseRun, readsIn, REREAD } from "./plan.mjs";

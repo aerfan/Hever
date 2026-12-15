@@ -32,21 +32,8 @@
       "timeoutSeconds": 5400
     }
   ],
-  "roles": { "builder": "auto", "reviewer": "auto", "quick": "auto", "live": "auto" },
+  "roles": { "reviewer": "auto", "quick": "auto", "live": "auto" },
   "requirements": {
-    "build": {
-      "light": { "tier": 3, "floor": 3, "needs": ["read", "edit", "shell"] },
-      "critical": { "tier": 4, "floor": 4, "needs": ["read", "edit", "shell"] },
-      "*": { "tier": 3, "floor": 3, "needs": ["read", "edit", "shell"] }
-    },
-    "fix": {
-      "critical": { "tier": 4, "floor": 4, "needs": ["read", "edit", "shell"] },
-      "*": { "tier": 3, "floor": 3, "needs": ["read", "edit", "shell"] }
-    },
-    "finish": {
-      "critical": { "tier": 4, "floor": 4, "needs": ["read", "edit", "shell"] },
-      "*": { "tier": 3, "floor": 3, "needs": ["read", "edit", "shell"] }
-    },
     "review": {
       "words": { "tier": 2, "floor": 2, "needs": [] },
       "screens": { "tier": 4, "floor": 4, "needs": ["pen"] },

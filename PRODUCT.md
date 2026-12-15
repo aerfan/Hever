@@ -6,7 +6,7 @@ register: product
 
 ## Product purpose
 
-A tray app and web panel that supervises one developer's AI coding agents: a PR review watcher, an issue builder, and an autopilot that heals both. It answers one question first: does anything need me right now? Then: what is running, how close each account is to its limit, and what happened.
+A tray app and web panel that supervises one developer's AI review agents: a PR review watcher, and an autopilot that heals it. It answers one question first: does anything need me right now? Then: what is running, how close each account is to its limit, and what happened.
 
 ## Users
 

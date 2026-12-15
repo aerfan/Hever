@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { providersFor } from './providers.mjs';
-import { killCommandTree } from '../builder/common.mjs';
+import { killCommandTree } from './util.mjs';
 
 function ask(p, model, prompt, cwd) {
   const env = {};

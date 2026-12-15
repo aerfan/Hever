@@ -1,7 +1,3 @@
-// One shared GitHub-limit pause for the builder and the reviewer. When GitHub says a rate limit is used up,
-// both stop calling GitHub until the reset time, log it once, and the panel shows one card, instead of a
-// "check failed" line every tick. Asking GitHub for the reset time (gh api rate_limit) costs no limit.
-// Standalone: imports nothing from the rest of Hever except the data folder.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -25,7 +21,6 @@ export function pickReset(resources, nowMs = Date.now()) {
   return { bucket, until: new Date(reset ? reset + 30_000 : nowMs + HIDDEN_WAIT_MS).toISOString() };
 }
 
-// Record a limit error, for `who` ("builder" or "reviewer").
 export function noteLimit(e, who, file = limitFile(), resources = null) {
   if (!resources) try { resources = JSON.parse(execFileSync("gh", ["api", "rate_limit"], { encoding: "utf8", timeout: 30_000, windowsHide: true })).resources; } catch {}
   const prev = readLimit(file);

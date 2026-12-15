@@ -56,7 +56,6 @@ One OpenRouter key, model `typesafe/jev-1.14`, from a busy Windows PC:
 | - | - | - |
 | Review lane (how deep a review goes) | Path rules in code | Not a fit. Money, migrations and login are decided by file path on purpose; a model may never lower a lane. |
 | Is a failed job worth retrying | The job writes a typed `retry` field itself; a regex is the backstop | No win (below). |
-| Which group a skipped issue goes in | The job's own `next`, a saved note, then a regex | No win (below). |
 | Grouping repeated alerts | Numbers and paths stripped into a signature | Not a fit. ~950 failure events fold into 39 groups; exact and free. |
 | Kind of a review comment | Read by the fix job as part of its work | Not a separate decision today. |
 | Daily issue check | A model reads docs and code, then rewrites issues | Not a fit: it has to read code and write text. |
@@ -71,21 +70,12 @@ One OpenRouter key, model `typesafe/jev-1.14`, from a busy Windows PC:
 
 Jev caught one machine stall the regex missed, but the job's own `retry` field had already caught it.
 
-### Trial: skipped issue group
-
-14 real notes (from 9 issues), three groups: waiting on someone, owner decides, nothing left to code.
-
-- Today's way: **12 of 14** right. Only 2 of the 14 ever reached the regex; the rest had a label from the job.
-- Jev: **13 of 14**, and 13 of 14 again with the options in reverse order. Two answers flipped with the order.
-- Read with care: the sample is small, the labels and Jev's option wording were written by the same person
-  looking at the same rows, so 13 of 14 is an in-sample number.
-
 ## Why nothing is wired
 
-1. **The decisions are already mostly made by the job.** Since the jobs write typed `retry` and `next` fields,
+1. **The decisions are already mostly made by the job.** Since the jobs write a typed `retry` field,
    the free-text rules are backstops that fire a few times a month.
 2. **A regex is free and instant.** Against a regex a decision model can only win on accuracy, and one more right
-   answer in 14 does not pay for a network call, a timeout path and a new setting.
+   answer in 25 does not pay for a network call, a timeout path and a new setting.
 3. **Speed and cost can only win where today's way is a model call per item.** Hever has no such small decision;
    its model calls read code or write text.
 

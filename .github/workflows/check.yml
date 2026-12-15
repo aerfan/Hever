@@ -38,24 +38,16 @@ jobs:
         run: node core/providers.selftest.mjs
       - name: Provider settings and brain refusals
         run: node core/provider-settings.selftest.mjs
-      - name: Check review-base health, PR readiness, and follow-up
-        run: node --test core/base-health.selftest.mjs core/build-work-selection.selftest.mjs core/pr-readiness.selftest.mjs server/follow-up.selftest.mjs
+      - name: Check review-base health
+        run: node --test core/base-health.selftest.mjs
       - name: Provider dashboard and server refusals
         run: node server/provider-routing.selftest.mjs
       - name: Reviewer selftest
         run: node reviewer/selftest.mjs
-      - name: CI trigger selftest (every method, command refused from the panel)
-        run: node core/citrigger.selftest.mjs
-      - name: Verified PR delivery selftests
-        run: node --test builder/draft-delivery.selftest.mjs builder/review-delivery.selftest.mjs builder/review-delivery-queue.selftest.mjs
-      - name: Builder selftest
-        run: node builder/selftest.mjs
-      - name: Guided setup and schedule checks
-        run: node server/setup.selftest.mjs
       - name: Combined brain selftest
         run: node brains/selftest.mjs
-      - name: Builder log parser selftest
-        run: node server/buildlog.selftest.mjs
+      - name: Panel selftest (activity, no-brain page, logs)
+        run: node server/panel.selftest.mjs
       - name: Usage breakdown demo selftest
         run: node server/usage.selftest.mjs
       - name: If limits run low demo selftest (a normal and a degraded case)
