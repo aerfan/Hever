@@ -290,7 +290,7 @@ function checkoutSlot(repo) {
   return null;
 }
 function secondOrder(options) {
-  const recent = (id) => (state.history ?? []).filter((h) => h.second === id || h.tried?.includes(id)).slice(0, 3);
+  const since = Date.now() - 3 * 3600_000, recent = (id) => (state.history ?? []).filter((h) => Date.parse(h.at) > since && (h.second === id || h.tried?.includes(id))).slice(0, 3);
   const flaky = (id) => recent(id).filter((h) => h.second !== id || h.secondOk === false).length >= 2;
   return [...options.filter((o) => !flaky(o.id)), ...options.filter((o) => flaky(o.id))];
 }
