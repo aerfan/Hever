@@ -30,22 +30,6 @@
       "command": ["node", "/path/to/codex/bin/codex.js", "-a", "never", "exec", "--model", "{model}", "--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", "--add-dir", "{runDir}", "-"],
       "input": "stdin",
       "timeoutSeconds": 5400
-    },
-    {
-      "id": "openrouter",
-      "label": "OpenRouter",
-      "legworkOnly": true,
-      "kind": "cli",
-      "models": [
-        { "id": "google/flash", "kinds": ["quick"], "tier": 1 },
-        { "id": "moonshotai/kimi", "kinds": ["quick"], "tier": 2 },
-        { "id": "qwen/qwen-max", "kinds": ["quick"], "tier": 2 }
-      ],
-      "meter": "unknown",
-      "tools": [],
-      "command": ["node", "/path/to/openrouter-agent.mjs", "--model", "{model}", "--prompt", "{promptFile}", "--run-dir", "{runDir}"],
-      "input": "file",
-      "timeoutSeconds": 5400
     }
   ],
   "roles": { "builder": "auto", "reviewer": "auto", "quick": "auto", "live": "auto" },

@@ -143,7 +143,7 @@ export function withPrice(r, model, dir=home()) {
   return p ? { ...rest, cost: (split.input * p.input + split.cached * (p.cached ?? p.input) + split.output * p.output) / 1e6, estimated: true } : rest;
 }
 
-export const isFree = (m) => /^nvidia\/|:free$|^zai\//.test(String(m ?? ""));
+export const isFree = (m) => /^nvidia\//.test(String(m ?? ""));
 export function recorded(dir=home()) { try { return new Set(readdirSync(join(dir,"efficiency-runs")).map((f)=>f.slice(14,38))); } catch { return new Set(); } }
 export const runKey = (logFile) => hash(logFile);
 export function recordRun({repo,kind,model,logFile,ok=true,assisted=false,dir=home()}) {

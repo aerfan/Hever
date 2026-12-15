@@ -9,7 +9,6 @@
 import { hint, recordRun, recorded, runKey } from "../core/efficiency.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff } from "./diffparts.mjs";
-import { FREE_REQUESTS_PER_DAY, logFile, readLog } from "./openroutermeter.mjs";
 import { observeClaude, providerReset, quotaPauseUntil } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -24,10 +23,10 @@ import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
 import { readAgyStatus } from "./agymeter.mjs";
-import { spentThisWeek, startMap } from "./prmap.mjs";
+import { startMap } from "./prmap.mjs";
 import { routeNow } from "../core/route.mjs";
 import { readUsage } from "../core/meter.mjs";
-import { dataDir, loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
+import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { missingToolsPrompt, providersFor } from "../core/providers.mjs";
 import { activeLimit, clearLimit, hhmm, isLimitError, noteLimit } from "../core/ghlimit.mjs";
 import { keepRecent, prStates } from "./prstate.mjs";
@@ -262,8 +261,7 @@ const fallbackSeen = new Map();
 function dayStatus(id) {
   const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10);
   const n = (state.history ?? []).filter((h) => (h.provider === id || h.second === id || h.tried?.includes(id)) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
-  const meter = id === "opencode" ? readLog(logFile(dataDir()), Date.now()) : { requests: 0, limitedUntil: null };
-  return { five: null, week: null, day: n, dayCap: cap, blocked: n >= cap ? `daily cap of ${cap} reviews reached` : meter.limitedUntil || meter.requests >= FREE_REQUESTS_PER_DAY ? "free daily requests used" : null };
+  return { five: null, week: null, day: n, dayCap: cap, blocked: n >= cap ? `daily cap of ${cap} reviews reached` : null };
 }
 function backfillEfficiency(limit = 60) {
   const have = recorded(), since = Date.now() - 30 * 864e5;
@@ -303,7 +301,7 @@ function fallbackOptions() {
     const provider = providers.find((x) => x.id === id) ?? null;
     if (!fallbackSeen.has(id)) {
       const exe = (provider?.command ?? []).find((a) => !/(^|[\\/])(node|quiet-run\.mjs|opencode-run\.mjs)(\.exe)?$/.test(a)) ?? "", bin = String(exe).split(/[\\/]/).pop().replace(/\.exe$/, "");
-      fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: exe }) : id === "opencode" || provider?.daily === true ? dayStatus(id) : null);
+      fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: exe }) : provider?.daily === true ? dayStatus(id) : null);
     }
     return { id, provider, status: fallbackSeen.get(id), pausedUntil: state.providerPauses?.[id] };
   });
@@ -342,7 +340,7 @@ async function prepare({ repo, pr, st }) {
     cx.use = false;
     cx.why = "Codex is waiting for its quota reset";
   }
-  const mp = mapDecision({ cfg, spentUsd: spentThisWeek(P.spend), hasKey: Boolean(cfg.prmap.keyEnv && process.env[cfg.prmap.keyEnv]) });
+  const mp = mapDecision({ cfg });
   const primaryId = route?.provider ?? "claude";
   const pref = laneSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()) });
   if (pref && cx.use) { cx.use = false; cx.why = pref.why; }
@@ -422,7 +420,7 @@ function startJob(p) {
   }
   writeJsonAtomic(`${runDir}/job.json`, job);
   writeJsonAtomic(`${runDir}/receipt.json`, { at: now(), pr: key, head: pr.headRefOid, lane: tri.lane, advisor: job.advisor, reasons: tri.reasons, mode: p.mode, since: p.since, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, fixedChars: prompt.fixedChars, fixedSha1: createHash("sha1").update(fixed.trimEnd()).digest("hex").slice(0, 12), headerChars: header.length, diffChars: p.diff.length, codex: p.codex.why, second: p.second?.why ?? null, map: p.map.why });
-  if (p.map.use) { try { startMap({ runDir, inputDir, diffFile: `${inputDir}/diff.patch`, spendFile: P.spend, prmap: cfg.prmap }); } catch (e) { log(`${key}: could not start the PR map: ${oneLine(e.message)}`); } }
+  if (p.map.use) { try { startMap({ runDir, inputDir, diffFile: `${inputDir}/diff.patch`, prmap: cfg.prmap }); } catch (e) { log(`${key}: could not start the PR map: ${oneLine(e.message)}`); } }
   const env = { ...process.env };
   if (env.PITWALL_ROUTE_CONFIG) env.PITWALL_ROUTE_CONFIG = resolve(env.PITWALL_ROUTE_CONFIG);
   if (ownClaudeDir(p.route?.configDir)) env.CLAUDE_CONFIG_DIR = p.route.configDir;

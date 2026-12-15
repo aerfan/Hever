@@ -7,7 +7,7 @@ const reading = (week, fiveHour = .1, fiveResets = now + H, weekResets = now + 2
 const config = { ...DEFAULTS, providers: [
   { id: 'main', label: 'Claude primary', kind: 'claude', models: [{ id: 'opus', tier: 4 }, { id: 'sonnet', tier: 3 }, { id: 'haiku', tier: 1 }], tools: ['pen', 'browser'], meter: 'claude' },
   { id: 'codex', label: 'Codex', kind: 'cli', models: [{ id: 'gpt-6.1-sol', tier: 4 }, { id: 'gpt-6-sol', tier: 3 }], tools: ['browser'], meter: 'unknown', command: ['codex', 'exec', '-m', '{model}', '-'] },
-  { id: 'router', label: 'OpenRouter', kind: 'cli', models: [{ id: 'flash', tier: 1 }, { id: 'qwen-max', tier: 2 }], tools: [], meter: 'unknown', command: ['opencode', 'run', '-m', '{model}'] },
+  { id: 'router', label: 'Cheap CLI', kind: 'cli', models: [{ id: 'flash', tier: 1 }, { id: 'qwen-max', tier: 2 }], tools: [], meter: 'unknown', command: ['example-llm', '--model', '{model}'] },
 ] };
 const run = (job, readings, extra = {}, history = []) => route(job, { config: { ...config, ...extra }, usage: { at: new Date(now).toISOString(), providers: readings }, now, history });
 const critical = { kind: 'build', size: 'critical' };
@@ -34,7 +34,7 @@ for (const kind of ['merge', 'fold', 'approved', 'can-merge']) {
 r = run({ kind: 'held' }, { main: reading(.4), codex: reading(.1), router: reading(.1) });
 assert.equal(r.role, 'builder'); assert.notEqual(r.model, 'flash');
 const { quickPrompt, providerInvocation } = await import('./providers.mjs');
-const cheap = { ...config.providers[2], id: 'openrouter' };
+const cheap = { ...config.providers[2], id: 'legwork', legworkOnly: true };
 const chores = { providers: [cheap] };
 const task = { kind: 'quick', task: 'summarize-counts', source: 'public', counts: { passed: 4, failed: 2, pending: 1 } };
 for (const source of ['synthetic', 'public']) {

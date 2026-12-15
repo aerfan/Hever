@@ -131,15 +131,11 @@ export function codexDecision({ lane, cfg, weekUsedPct, primaryBuilder = "claude
   return { use: true, why: `Codex week at ${Math.round(weekUsedPct)}%, under the ${cap}% cap` };
 }
 
-// The PR map from a cheap model: off by default, needs a key and a model, and stops at the weekly dollar cap.
-export function mapDecision({ cfg, spentUsd, hasKey }) {
+export function mapDecision({ cfg }) {
   const m = cfg.prmap ?? {};
   if (!m.enabled) return { use: false, why: "PR map is off" };
   if (!m.model) return { use: false, why: "prmap.model is not set" };
-  if (m.via === "opencode") return { use: true, why: `${m.model} through opencode, free` };
-  if (!hasKey) return { use: false, why: `no key in $${m.keyEnv}` };
-  if (spentUsd >= m.weekCapUsd) return { use: false, why: `spent $${spentUsd.toFixed(2)} this week, at the $${m.weekCapUsd} cap` };
-  return { use: true, why: `$${spentUsd.toFixed(2)} of $${m.weekCapUsd} spent this week` };
+  return { use: true, why: `${m.model} through opencode, free` };
 }
 
 // The model for a lane without the router: the config's table. With the router the caller asks core/route.mjs instead.

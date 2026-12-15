@@ -21,7 +21,6 @@ import { setRoleSetting, resetRoleSettings } from '../core/provider-settings.mjs
 import { activeLimit, limitCard } from "../core/ghlimit.mjs";
 import { probeCodex, readCodexStatus } from "./codexmeter.mjs";
 import { readAgyCached } from "./agymeter.mjs";
-import { readOpenRouterCached } from "./openroutermeter.mjs";
 import { fallbackIds } from "./plan.mjs";
 import { providersFor } from "../core/providers.mjs";
 import { dataDir } from "../core/config.mjs";
@@ -41,13 +40,12 @@ const LANES = ["words", "light", "screens", "critical"];
 const LANE_TEXT = { words: "docs-only PRs", light: "small code PRs", screens: "PRs that change screens", critical: "big or risky PRs" };
 const CLAUDE_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"];
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
-const NAMES = { claude: "Claude", codex: "Codex", agy: "Antigravity", opencode: "OpenRouter (free)", nvidia: "NVIDIA (free)", zai: "Z.ai (free)" };
-const DAILY = routeProviders.filter((p) => p.kind === "cli" && p.daily === true && p.id !== "opencode" && NAMES[p.id]).map((p) => p.id);
+const NAMES = { claude: "Claude", codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA (free)" };
+const DAILY = routeProviders.filter((p) => p.kind === "cli" && p.daily === true && NAMES[p.id]).map((p) => p.id);
 const fallbackItems = ["claude", ...routeProviders.filter((p) => p.kind === "cli" && modelsOf(p.id).length && NAMES[p.id]).map((p) => p.id)];
 const fallbackChoices = fallbackItems.length > 1 ? [fallbackIds(cfg.fallback).join(",")] : [];
 const nameList = (v) => String(v).split(",").map((id) => NAMES[id] ?? id).join(", then ");
 const agyCommand = (routeProviders.find((p) => p.id === "agy")?.command ?? []).find((a) => /(^|[\\/])agy(\.exe)?$/.test(a)) ?? "agy";
-const opencodeCommand = (routeProviders.find((p) => p.id === "opencode")?.command ?? []).find((a) => /(^|[\\/])opencode$/.test(a)) ?? "opencode";
 const state = readJson(P.state, {});
 const say = (ok, text) => { console.log(text); process.exit(ok ? 0 : 1); };
 const saveControl = (c) => { mkdirSync(cfg.dataDir, { recursive: true }); writeJsonAtomic(P.control, c); };
@@ -88,8 +86,6 @@ const CATALOG = [
   ...LANES.map((l) => ({ key: `reviewer.fallback.secondFirst.${l}`, path: `fallback.secondFirst.${l}`, section: "Reviewer second look", label: `Second look on ${LANE_TEXT[l]}`, help: `Who gives the second look on ${LANE_TEXT[l]}. A provider picked here goes first, ahead of Codex, with its model for this lane, while it has room; when it has none, the usual order takes over.`, type: "choice", dropdown: true, choices: withCurrent(["", ...fallbackItems.filter((id) => id !== "claude")], cfg.fallback?.secondFirst?.[l]), choiceLabels: { "": "Codex, then the review order", ...Object.fromEntries(fallbackItems.map((id) => [id, NAMES[id] ?? id])) }, default: "" })),
   ...fallbackItems.map((id) => ({ key: `reviewer.fallback.${id}AtOnce`, path: `fallback.caps.${id}.atOnce`, section: "Reviewer fallback", label: `${(NAMES[id] ?? id).replace(/ \(free\)$/, "")} reviews at once`, help: `How many PRs ${NAMES[id] ?? id} reviews at the same time. More is faster but uses its limits sooner. Reviews at once for the whole reviewer still caps the total.`, type: "num", default: 1, min: 1, max: 6, unit: "reviews" })),
   ...(modelsOf("agy").length ? ["words", "light", "critical"].map((l) => ({ key: `reviewer.fallback.agyModel.${l}`, path: `fallback.models.agy.${l}`, section: "Reviewer fallback", label: `Antigravity for ${LANE_TEXT[l]}`, help: `The Antigravity model when it reviews ${LANE_TEXT[l]}. Screens PRs never go to it.`, type: "choice", dropdown: true, choices: withCurrent(["", ...modelsOf("agy")], cfg.fallback?.models?.agy?.[l]), choiceLabels: { "": "First listed model" }, default: "" })) : []),
-  ...(modelsOf("opencode").length ? ["words", "light", "critical"].map((l) => ({ key: `reviewer.fallback.opencodeModel.${l}`, path: `fallback.models.opencode.${l}`, section: "Reviewer fallback", label: `OpenRouter for ${LANE_TEXT[l]}`, help: `The free OpenRouter model when it reviews ${LANE_TEXT[l]}. Screens PRs never go to it.`, type: "choice", dropdown: true, choices: withCurrent(modelsOf("opencode"), cfg.fallback?.models?.opencode?.[l]), choiceLabels: Object.fromEntries(modelsOf("opencode").map((m) => [m, m.replace(/^openrouter\//, "").replace(/:free$/, "")])), default: modelsOf("opencode")[0] })) : []),
-  ...(modelsOf("opencode").length ? [{ key: "reviewer.fallback.opencodeDayCap", path: "fallback.caps.opencode.dayReviews", section: "OpenRouter limits (PR map)", label: "OpenRouter fallback reviews per day", help: "The free OpenRouter models take no more fallback reviews than this in 24 hours. The free plan allows about 50 requests a day.", type: "num", default: 10, min: 1, max: 200, unit: "reviews" }] : []),
   ...DAILY.flatMap((id) => [
     ...["words", "light", "critical"].map((l) => ({ key: `reviewer.fallback.${id}Model.${l}`, path: `fallback.models.${id}.${l}`, section: "Reviewer fallback", label: `${NAMES[id].replace(/ \(free\)$/, "")} for ${LANE_TEXT[l]}`, help: `The ${NAMES[id]} model when it reviews ${LANE_TEXT[l]}. Screens PRs never go to it.`, type: "choice", dropdown: true, choices: withCurrent(modelsOf(id), cfg.fallback?.models?.[id]?.[l]), choiceLabels: Object.fromEntries(modelsOf(id).map((m) => [m, m.replace(/^[^/]+\//, "")])), default: modelsOf(id)[0] })),
     { key: `reviewer.fallback.${id}SecondModel`, path: `fallback.secondModels.${id}`, section: "Reviewer fallback", label: `${NAMES[id].replace(/ \(free\)$/, "")} for second looks`, help: `The ${NAMES[id]} model when it gives a second look. A model other than its review model can also give the second look on a review that ${NAMES[id]} wrote itself.`, type: "choice", dropdown: true, choices: withCurrent(["same", ...modelsOf(id)], cfg.fallback?.secondModels?.[id]), choiceLabels: { same: "Same as its review model", ...Object.fromEntries(modelsOf(id).map((m) => [m, m.replace(/^[^/]+\//, "")])) }, default: "same" },
@@ -110,11 +106,9 @@ const CATALOG = [
     { key: "reviewer.fallback.codexWeekCap", path: "fallback.caps.codex.weekCap", section: "Codex limits", label: "Codex weekly cap for fallback reviews", help: "Codex takes no fallback review once its week is this full.", type: "num", default: 90, min: 1, max: 100, unit: "%" },
     { key: "reviewer.fallback.codexFivePct", path: "fallback.caps.codex.fivePct", section: "Codex limits", label: "Codex 5 h cap for fallback reviews", help: "Codex takes no fallback review once its 5 hour limit is this full.", type: "num", default: 95, min: 1, max: 100, unit: "%" },
   ] : []),
-  { key: "reviewer.prmap.via", section: "Reviewer PR map", label: "PR map comes from", help: "NVIDIA through opencode: free, uses the NVIDIA login already set up. OpenRouter: needs a key in the environment and counts toward the weekly cap.", type: "choice", choices: ["opencode", "openrouter"], choiceLabels: { opencode: "NVIDIA through opencode", openrouter: "OpenRouter (needs a key)" }, default: "openrouter" },
   { key: "reviewer.prmap.model", section: "Reviewer PR map", label: "PR map model", help: "The model that writes the map. With NVIDIA, pick a fast one: the map is only a short guide to the diff.", type: "choice", dropdown: true, choices: withCurrent([...new Set([...modelsOf("nvidia"), "nvidia/nvidia/nemotron-3-ultra-550b-a55b"])], cfg.prmap?.model), choiceLabels: Object.fromEntries([...new Set([...modelsOf("nvidia"), "nvidia/nvidia/nemotron-3-ultra-550b-a55b"])].map((m) => [m, m.replace(/^[^/]+\//, "")])), default: "nvidia/nvidia/nemotron-3-ultra-550b-a55b" },
-  { key: "reviewer.prmap.weekCapUsd", section: "OpenRouter limits (PR map)", label: "PR map weekly cap", help: "No new map once this much was spent in the last 7 days.", type: "num", default: 1, min: 0, max: 100, unit: "USD" },
 ];
-const SECTION_ORDER = ["Reviewer", "Reviewer lanes", "Reviewer models", "Reviewer second look", "Reviewer fallback", "Reviewer caps", "Claude limits", "Codex limits", "Antigravity limits", "OpenRouter limits (PR map)", "Reviewer PR map"];
+const SECTION_ORDER = ["Reviewer", "Reviewer lanes", "Reviewer models", "Reviewer second look", "Reviewer fallback", "Reviewer caps", "Claude limits", "Codex limits", "Antigravity limits", "Reviewer PR map"];
 CATALOG.sort((a, b) => (SECTION_ORDER.indexOf(a.section) + 1 || 99) - (SECTION_ORDER.indexOf(b.section) + 1 || 99));
 
 function wakeTick() {
@@ -247,7 +241,6 @@ if (verb && verb !== "--json") {
       parts.push(r.ok ? "Codex read." : `Codex could not be read: ${String(r.why).slice(0, 160)}${s?.at ? `; last reading ${s.at}` : ""}.`);
     }
     if (modelsOf("agy").length) parts.push(readAgyCached({ command: agyCommand, file: join(cfg.dataDir, "agy-usage.json"), force: true }) ? "Antigravity read." : "Antigravity could not be read.");
-    if (modelsOf("opencode").length) parts.push(readOpenRouterCached({ command: opencodeCommand, dataDir: dataDir(), file: join(cfg.dataDir, "openrouter-usage.json"), force: true }) ? "OpenRouter read." : "OpenRouter could not be read.");
     writeMeters();
     say(true, parts.join(" ") || "No other provider to read.");
   }
@@ -356,12 +349,11 @@ const routeCaps = (() => { try { return loadRouteConfig().caps ?? {}; } catch { 
 const values = Object.fromEntries(CATALOG.map((r) => { if (r.routeCap) return [r.key, routeCaps[r.routeCap]]; const v = (r.path ?? r.key.replace(/^reviewer\./, "")).split(".").reduce((o, p) => o?.[p], cfg); return [r.key, Array.isArray(v) ? v.join(",") : v]; }).filter(([, v]) => v !== undefined));
 
 const { codexStatus, agyStatus } = writeMeters();
-const orStatus = modelsOf("opencode").length ? (() => { const st = readOpenRouterCached({ command: opencodeCommand, dataDir: dataDir(), file: join(cfg.dataDir, "openrouter-usage.json") }); if (!st) return null; const since = Date.now() - 864e5; return { ...st, reviewsToday: history.filter((h) => h.provider === "opencode" && Date.parse(h.at) > since).length, reviewCap: Number(cfg.fallback?.caps?.opencode?.dayReviews ?? 10), order: fallbackIds(cfg.fallback).indexOf("opencode") + 1 }; })() : null;
 const pauseOf = (id) => (Date.parse(state.providerPauses?.[id]) > Date.now() ? state.providerPauses[id] : null);
 const dailyStatus = DAILY.map((id) => { const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10), day = history.filter((h) => (h.provider === id || h.second === id || h.tried?.includes(id)) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
   return { id, name: NAMES[id], day, dayCap: cap, order: fallbackIds(cfg.fallback).indexOf(id) + 1, pausedUntil: Date.parse(state.providerPauses?.[id]) > Date.now() ? state.providerPauses[id] : null, models: modelsOf(id) }; });
 const out = {
-  ...(codexStatus || agyStatus || orStatus || dailyStatus.length ? { usage: { ...(codexStatus ? { codex: { ...codexStatus, pausedUntil: pauseOf("codex") } } : {}), ...(agyStatus ? { agy: { ...agyStatus, pausedUntil: pauseOf("agy") } } : {}), ...(orStatus ? { openrouter: orStatus } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
+  ...(codexStatus || agyStatus || dailyStatus.length ? { usage: { ...(codexStatus ? { codex: { ...codexStatus, pausedUntil: pauseOf("codex") } } : {}), ...(agyStatus ? { agy: { ...agyStatus, pausedUntil: pauseOf("agy") } } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
   ...(cfg.router ? { providerRouting: routingState({ usage: { ...readCache(), providerPauses: state.providerPauses } }) } : {}),
   control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {

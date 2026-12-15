@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- Remove the OpenRouter and Z.ai providers from the reviewer, the router and the panel. The PR map now runs only through opencode on a free NVIDIA model, so its API key and weekly dollar cap are gone.
+
 - Accounts and limits now shows AI efficiency. Choose Assist, Observe only or Off. Local checks can inform future jobs without removing tools or skipping verification.
 
 - Support per-stage provider routing and independent model fallback for additional projects. Preserve every issue comment and reject incomplete pages.

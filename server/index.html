@@ -1136,16 +1136,14 @@ dialog::backdrop{background:oklch(0 0 0 / .55)}
 .nfok .nfyes,:root:not([data-theme=light]) .nfok .nfyes{background:var(--accent);border-color:transparent;color:var(--on-accent)}
 .nfok .nfno,:root:not([data-theme=light]) .nfok .nfno{background:transparent;border-color:var(--line)}
 
-:root{--c-claude:#d97757;--c-codex:#4d8ef7;--c-agy:#a48bd6;--c-or:#94a3b8;--c-nv:#76b900;--c-zai:#3e7bfa}
-:root[data-theme=light]{--c-claude:#c15f3c;--c-codex:#2563eb;--c-agy:#7b5eb5;--c-or:#64748b;--c-nv:#4d7c0f;--c-zai:#1d4ed8}
-@media (prefers-color-scheme:light){:root[data-theme=auto]{--c-claude:#c15f3c;--c-codex:#2563eb;--c-agy:#7b5eb5;--c-or:#64748b;--c-nv:#4d7c0f;--c-zai:#1d4ed8}}
+:root{--c-claude:#d97757;--c-codex:#4d8ef7;--c-agy:#a48bd6;--c-nv:#76b900}
+:root[data-theme=light]{--c-claude:#c15f3c;--c-codex:#2563eb;--c-agy:#7b5eb5;--c-nv:#4d7c0f}
+@media (prefers-color-scheme:light){:root[data-theme=auto]{--c-claude:#c15f3c;--c-codex:#2563eb;--c-agy:#7b5eb5;--c-nv:#4d7c0f}}
 .plogo{display:inline-block;width:16px;height:16px;flex:none;vertical-align:-3px;background:center/contain no-repeat}
 .plogo[data-p=claude]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/claude-color.svg")}
 .plogo[data-p=codex]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/codex-color.svg")}
 .plogo[data-p=agy]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/antigravity-color.svg")}
 .plogo[data-p=nv],.plogo[data-p=nvidia]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/nvidia-color.svg")}
-.plogo[data-p=zai],.plogo[data-p=zhipu]{background-image:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/zhipu-color.svg")}
-.plogo[data-p=or]{background:var(--c-or);-webkit-mask:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/openrouter.svg") center/contain no-repeat;mask:url("https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/openrouter.svg") center/contain no-repeat}
 .acct>.row .plogo{width:20px;height:20px;margin-right:2px}
 .ptitle{display:inline-flex;align-items:center;gap:7px}
 .plegend span{display:inline-flex;align-items:center;gap:6px}
@@ -1586,7 +1584,7 @@ summary.btn.primary,:root:not([data-theme=light]) summary.btn.primary{background
       <div class="wtab" data-utab="insights">
       <div class="whead"><span class="seg" role="radiogroup" aria-label="Date range" id="urange"></span></div>
       <div class="tiles" id="utiles"></div>
-      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span><span class="note" style="display:inline-flex;align-items:center;gap:6px">dotted lines: daily providers <span class="effi" tabindex="0" role="img" aria-label="Daily providers" data-tip="OpenRouter, NVIDIA and Z.ai have no weekly limit. Their dotted lines show how much of today's limit is used: OpenRouter's free requests, and the daily review caps you set for NVIDIA and Z.ai. They drop back to 0 each day."><i class="ph ph-info" aria-hidden="true"></i></span></span><span class="sp"></span><span class="seg" role="radiogroup" aria-label="Usage range" id="uhrange"></span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
+      <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span><span class="note" style="display:inline-flex;align-items:center;gap:6px">dotted lines: daily providers <span class="effi" tabindex="0" role="img" aria-label="Daily providers" data-tip="NVIDIA has no weekly limit. Its dotted line shows how much of the daily review cap you set for it is used today. It drops back to 0 each day."><i class="ph ph-info" aria-hidden="true"></i></span></span><span class="sp"></span><span class="seg" role="radiogroup" aria-label="Usage range" id="uhrange"></span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
       <div class="grid2">
         <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note" data-urn="posted">posted</span></div><div class="chhead" id="chRevSum"></div><div class="legend" id="chRevLeg"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes requested</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div></div>
         <div class="card"><div class="sh"><h2>Builder jobs per day</h2></div><div class="chhead" id="chBuildSum"></div><div class="legend" id="chBuildLeg"><span><i style="background:var(--ok)"></i>finished</span><span><i style="background:var(--bad)"></i>failed</span></div><div id="chBuild"></div></div>
@@ -1988,7 +1986,7 @@ function lines(hist, caps = {}) {
   const first = hist.length ? Date.parse(hist[0].at) : Date.now(), now = Date.now(), days = UHR ?? (now - first < 2 * 864e5 ? 1 : 7), from = now - days * 864e5, x = (t) => L + ((t - from) / (now - from)) * iw, y = (v) => T + ih - Math.max(0, Math.min(1, v)) * ih;
   let s = `<svg class="chart" data-ch="use" viewBox="0 0 ${W} ${H}" role="img" aria-label="Week used per account, last ${days === 1 ? "24 hours" : days + " days"}"><defs>`;
   const fromA = (r, review) => (r.a ? (review ? r.a.review : r.a[Object.keys(r.a).find((k) => k !== "review")])?.w : undefined);
-  const series = [["primary", (r) => r.primary?.week ?? fromA(r, false), "--c-claude", "Claude primary", "Primary", "claude"], ["review", (r) => r.review?.week ?? fromA(r, true), "--c-claude", "Claude review", "Review", "claude", "5 4"], ["codex", (r) => r.codex, "--c-codex", "Codex", "Codex", "codex"], ["agy", (r) => r.agy, "--c-agy", "Antigravity", "Antigravity", "agy"], ["or", (r) => r.or, "--c-or", "OpenRouter, share of today's free requests", "OpenRouter day", "or", "2 4"], ["nvidia", (r) => r.daily?.nvidia, "--c-nv", "NVIDIA, share of its daily review cap", "NVIDIA day", "nv", "2 4"], ["zai", (r) => r.daily?.zai, "--c-zai", "Z.ai, share of its daily review cap", "Z.ai day", "zai", "2 4"]]
+  const series = [["primary", (r) => r.primary?.week ?? fromA(r, false), "--c-claude", "Claude primary", "Primary", "claude"], ["review", (r) => r.review?.week ?? fromA(r, true), "--c-claude", "Claude review", "Review", "claude", "5 4"], ["codex", (r) => r.codex, "--c-codex", "Codex", "Codex", "codex"], ["agy", (r) => r.agy, "--c-agy", "Antigravity", "Antigravity", "agy"], ["nvidia", (r) => r.daily?.nvidia, "--c-nv", "NVIDIA, share of its daily review cap", "NVIDIA day", "nv", "2 4"]]
     .map(([name, get, col, label, short, p, dash]) => ({ name, col, label, short, p, dash, pts: hist.map((r) => [Date.parse(r.at), get(r)]).filter(([t, v]) => v != null && t >= from) })).filter((q) => q.pts.length);
   series.forEach((q, i) => { s += `<linearGradient id="chg${i}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${css(q.col)}" stop-opacity="${q.dash ? 0 : .16}"/><stop offset="1" stop-color="${css(q.col)}" stop-opacity="0"/></linearGradient>`; });
   s += "</defs>";
@@ -2464,12 +2462,6 @@ function builder(x) {
   V("dockState").html = statePill(S.control?.docker?.state) + ` <span class="dim small">Docker is ${esc(S.docker ?? "?")}</span>`; V("dockCtl").html = ctl("docker", false);
   $("baseState").closest(".card").hidden = !S.control?.base; $("dockState").closest(".card").hidden = !S.control?.docker; // parts this brain doesn't have
 }
-// OpenRouter (2026-12-03).
-// The brain sends routing.prefs.openrouter (the settings) and openrouter (models to pick, this week's runs). A brain
-// without them gets the old read-only card.
-const OR_LABELS = { tag: "provider", intro: "Available for eligible tasks.", short: "Roles and models come from local settings.",
-  on: ["Use OpenRouter", "Allow jobs on this provider."], chores: ["Short tasks", "Summaries, lists and sorting."], drafts: ["Longer tasks", "Tasks that need a larger model."],
-  cheapModel: ["Chores model", "Tried first; the others follow if it fails."], midModel: ["Drafts model", "Tried first; the others follow if it fails."] };
 function dailyCard(x, lbar) {
   const logo = x.id === "nvidia" ? "nv" : x.id, full = x.day >= x.dayCap, paused = !!x.pausedUntil, off = !x.order;
   const names = (x.models ?? []).map(mpName).join(", ");
@@ -2477,33 +2469,6 @@ function dailyCard(x, lbar) {
       <div class="small dim">Free key · ${esc(names)}</div>
       ${lbar("Today", x.dayCap ? Math.min(1, x.day / x.dayCap) : 0, 100, "rolling")}
       <div class="small dim" style="margin-top:6px">${esc(String(x.day))} of ${esc(String(x.dayCap))} fallback reviews in 24 hours</div></div>`;
-}
-function orFreeCard(x, lbar) {
-  const out = x.blocked === "not_signed_in", full = x.blocked === "free_daily_requests_used";
-  return `<div class="card acct"><div class="row">${plogo("or")}<h2>OpenRouter</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">${x.order ? "fallback " + x.order : "fallback"}</span><span class="sp"></span>${dot(out ? "r" : full ? "a" : "g")}<span class="small dim">${out ? "not signed in" : full ? "free limit used" : "signed in"}</span>${refreshBtn()}</div>
-      <div class="small dim">Free models · ${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
-      ${lbar("Today", x.day, 100, x.dayResets)}
-      <div class="small dim" style="margin-top:6px">${esc(String(x.requestsToday ?? 0))} of ${esc(String(x.requestLimit ?? 50))} free requests · ${esc(String(x.reviewsToday ?? 0))} of ${esc(String(x.reviewCap ?? 10))} fallback reviews today</div>
-      ${out ? '<div class="small" style="color:var(--bad);margin-top:6px">Run <code>opencode auth login openrouter</code> to sign in.</div>' : ""}</div>`;
-}
-function orCard(u, p, v) {
-  const L = { ...OR_LABELS, ...(v?.labels ?? {}) }, lab = (k) => [esc(L[k]?.[0] ?? OR_LABELS[k][0]), esc(L[k]?.[1] ?? OR_LABELS[k][1])];
-  const head = `<div class="row">${plogo("or")}<h2>OpenRouter</h2>${qh("accounts-and-limits", "limits")}<span class="pill ${p?.on === "off" ? "warn" : "mute"}">${p?.on === "off" ? "off" : esc(L.tag)}</span></div>`;
-  const left = `<div style="font:600 26px Inter,system-ui,sans-serif;margin-top:6px;font-variant-numeric:tabular-nums">$${u.openrouter?.remainingUsd?.toFixed(2) ?? "?"} <span class="small dim" style="font-weight:400">credit left</span></div>`;
-  if (hidesLimits()) return `<div class="card acct">${head}${left}</div>`;
-  if (!p || !v) return `<div class="card acct">${head}<div class="small dim">${esc(L.short)}</div>${left}</div>`;
-  const tog = (k, label, sub) => `<div class="set"><div><span>${label}</span><div class="sub">${sub}</div></div><div class="seg sw" role="radiogroup" aria-label="${label}">${["on", "off"].map((o) => `<button class="${p[k] === o ? "sel " + (o === "on" ? "on" : "stopped") : ""}" role="radio" aria-checked="${p[k] === o}" data-set2="route.openrouter.${k}:${o}">${o === "on" ? "On" : "Off"}</button>`).join("")}</div></div>`;
-  const sel = (k, opts, label, sub) => `<div class="set"><div><label for="or-${k}">${label}</label><div class="sub">${sub}</div></div><select id="or-${k}" data-set="route.openrouter.${k}">${["auto", ...opts].map((o) => `<option value="${esc(o)}" ${p[k] === o ? "selected" : ""}>${o === "auto" ? "Auto (list order)" : esc(o)}</option>`).join("")}</select></div>`;
-  const cap = p.weekCapUsd ?? 5, w = v.week ?? {};
-  const capStep = `<div class="step"><span class="small dim" style="width:86px">Weekly cap</span><button data-set2="route.openrouter.weekCapUsd:${Math.max(0, cap - 1)}" ${cap <= 0 ? "disabled" : ""} aria-label="Lower the weekly cap by 1 dollar">−</button><b>$${cap}</b><button data-set2="route.openrouter.weekCapUsd:${Math.min(50, cap + 1)}" ${cap >= 50 ? "disabled" : ""} aria-label="Raise the weekly cap by 1 dollar">+</button></div>`;
-  return `<div class="card acct">${head}<div class="small dim">${esc(L.intro)}</div>${left}
-    <div class="small dim">Last 7 days: ${plural(w.runs ?? 0, "run")}, $${(w.usd ?? 0).toFixed(2)} (${lab("chores")[0].toLowerCase()} ${w.chores?.runs ?? 0}, ${lab("drafts")[0].toLowerCase()} ${w.drafts?.runs ?? 0})${v.lastRun ? ` · last ${when(v.lastRun.at)} on ${esc(v.lastRun.model)}` : " · no runs this week"}</div>
-    <div style="margin-top:8px">${capStep}</div>
-    ${tog("on", ...lab("on"))}
-    ${tog("chores", ...lab("chores"))}
-    ${tog("drafts", ...lab("drafts"))}
-    ${sel("cheapModel", v.models?.cheap ?? [], ...lab("cheapModel"))}
-    ${sel("midModel", v.models?.mid ?? [], ...lab("midModel"))}</div>`;
 }
 function accounts(x) {
   const u = S.usage, rt = S.routing ?? {}, pf = rt.prefs ?? {};
@@ -2535,7 +2500,6 @@ function accounts(x) {
       <div class="small dim">Gemini models · ${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
       ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cap, x.weekResets)}
       </div>`; })())
-    + (u?.openrouter?.free ? orFreeCard(u.openrouter, lbar) : orCard(u, pf.openrouter, S.openrouter))
     + (u?.daily ?? []).map((x) => dailyCard(x, lbar)).join("") : "")
     : `<div class="empty">No usage yet</div>`;
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
@@ -2676,8 +2640,8 @@ const SET_PAGES = [
   ["General", [["appearance", "Appearance", "palette", null], ["setup", "Advanced", "sliders-horizontal", null]]],
 ];
 const SET_ALL = SET_PAGES.flatMap(([, it]) => it);
-const SEC_TITLE = { "Reviewer": "Posting", "Reviewer lanes": "PR sizes", "Reviewer caps": "Volume and time", "Reviewer models": "Models by PR type", "Reviewer second look": "Second look", "Reviewer fallback": "When Claude is full", "Claude limits": "Claude", "Codex limits": "Codex", "Antigravity limits": "Antigravity", "OpenRouter limits (PR map)": "OpenRouter", "Reviewer PR map": "PR map" };
-const SEC_DESC = { "Reviewer": "What reviews do on GitHub.", "Reviewer lanes": "How PRs are sorted by size.", "Reviewer caps": "How much the reviewer runs, and for how long.", "Reviewer models": "Which model reviews each kind of PR.", "Reviewer second look": "Codex checks Claude's review.", "Reviewer fallback": "Who reviews when Claude has no room.", "Claude limits": "New work on Claude stops at these caps.", "Codex limits": "Second looks and fallback reviews stop at these caps.", "Antigravity limits": "Fallback reviews stop at these caps.", "OpenRouter limits (PR map)": "Spending on the PR map.", "Reviewer PR map": "A cheap model maps each diff first." };
+const SEC_TITLE = { "Reviewer": "Posting", "Reviewer lanes": "PR sizes", "Reviewer caps": "Volume and time", "Reviewer models": "Models by PR type", "Reviewer second look": "Second look", "Reviewer fallback": "When Claude is full", "Claude limits": "Claude", "Codex limits": "Codex", "Antigravity limits": "Antigravity", "Reviewer PR map": "PR map" };
+const SEC_DESC = { "Reviewer": "What reviews do on GitHub.", "Reviewer lanes": "How PRs are sorted by size.", "Reviewer caps": "How much the reviewer runs, and for how long.", "Reviewer models": "Which model reviews each kind of PR.", "Reviewer second look": "Codex checks Claude's review.", "Reviewer fallback": "Who reviews when Claude has no room.", "Claude limits": "New work on Claude stops at these caps.", "Codex limits": "Second looks and fallback reviews stop at these caps.", "Antigravity limits": "Fallback reviews stop at these caps.", "Reviewer PR map": "A cheap model maps each diff first." };
 const SEC_USE = { "reviewer.caps.weekPct": ["c", "week"], "reviewer.claudeBuildWeek": ["c", "week"], "reviewer.claudeBuildFive": ["c", "five"], "reviewer.fallback.claudeFivePct": ["c", "five"], "reviewer.codex.weekCap": ["x", "week"], "reviewer.fallback.codexWeekCap": ["x", "week"], "reviewer.fallback.codexFivePct": ["x", "five"], "reviewer.fallback.agyWeekCap": ["a", "week"], "reviewer.fallback.agyFivePct": ["a", "five"] };
 const setSub = () => { const sec = route().sec; return SET_ALL.some(([id]) => id === sec) ? sec : SET_ALL[0][0]; };
 const secName = (r) => r.section ?? r.group;
@@ -2849,7 +2813,7 @@ function decisionsBlock(dec, compact) {
   return (now.length ? `<div class="pdecs"><div class="pdh">Examples for new jobs</div>${now.map((d) => decisionRow(d, false)).join("")}</div>` : "")
     + (recent.length ? `<details class="more pdrecent"${compact ? "" : " open"}><summary>Recent decisions (${recent.length})</summary>${recent.map((d) => decisionRow(d, true)).join("")}</details>` : "");
 }
-const MODEL_RULES = { claude: "reviewer.claudeModel.", codex: "reviewer.codex.laneModel.", agy: "reviewer.fallback.agyModel.", or: "reviewer.fallback.opencodeModel." };
+const MODEL_RULES = { claude: "reviewer.claudeModel.", codex: "reviewer.codex.laneModel.", agy: "reviewer.fallback.agyModel." };
 const famOf = (id) => String(typeof mpName === "function" ? mpName(id) : id).replace(/^claude-/, "").toLowerCase().split(/[ -]/)[0];
 const pidOf = (p) => typeof provOf === "function" ? provOf(p.label ?? p.id) : "";
 function provModels(p) {
@@ -2859,7 +2823,7 @@ function provModels(p) {
   for (const id of used) {
     const hit = list.find((m) => m.id === id) ?? (pid === "claude" ? list.find((m) => famOf(m.id) === famOf(id)) : null);
     if (hit) { hit.use = "Used for reviews"; if (pid === "claude" && hit.id !== id && /\d/.test(id) && !/\d/.test(hit.id)) hit.id = id; }
-    else list.push({ id, tier: /fable|astra|xhigh|ultra/i.test(id) ? 4 : /haiku|ember/i.test(id) ? 1 : 3, use: "Used for reviews" });
+    else list.push({ id, tier: /fable|astra|xhigh|ultra/i.test(id) ? 4 : /haiku/i.test(id) ? 1 : 3, use: "Used for reviews" });
   }
   const R = { haiku: 1, sonnet: 2, opus: 3, fable: 4 };
   return pid === "claude" ? list.sort((a, b) => (R[famOf(a.id)] ?? 9) - (R[famOf(b.id)] ?? 9)) : list;
@@ -2871,7 +2835,6 @@ function provFoot(p) {
   let five = null, week = null, note = "", rows = "";
   if (pid === "claude") { const a = ac.find((x) => x.key === p.id) ?? ac[0]; if (a && !a.usageError) { five = a.fiveHour; week = a.week; note = a.fiveResets && typeof hm === "function" ? "5 h resets " + hm(a.fiveResets) : ""; } }
   else if (pid === "codex" || pid === "agy") { const x = u[pid]; if (x) { five = x.five; week = x.week; note = x.pausedUntil ? "paused for quota, back " + when(Date.parse(x.pausedUntil)) : x.blocked ? (/credits/.test(x.blocked) ? "out of credits" : "blocked") : x.weekResets ? "week resets " + when(x.weekResets) : ""; } }
-  else if (pid === "or") { const o = u.openrouter; if (o) { const lim = o.requestLimit || 50, cap = o.reviewCap ?? 10; rows = line("Today", (o.requestsToday ?? 0) / lim, `${o.requestsToday ?? 0}/${lim}`) + line("Reviews", (o.reviewsToday ?? 0) / cap, `${o.reviewsToday ?? 0}/${cap}`); note = o.blocked ? "day used up" : o.dayResets ? "resets " + hm(o.dayResets) : "free requests, resets daily"; } }
   if (!rows && (five != null || week != null)) rows = line("5 h", five) + line("Week", week);
   const pace = (String(p.room ?? "").match(/(fast|on|slow) pace|at its goal/) ?? [""])[0];
   if (!rows) return `<div class="provroom">${line("5 h", 0, "?")}${line("Week", 0, "?")}<div class="pnote">${esc(p.room ?? "No usage reading yet")}</div></div>`;
@@ -2992,8 +2955,8 @@ const FEATURES = [
   ["approve", "reviewer.approve", "Approve", "seal-check", "Approves PRs that look good.", []],
   ["changes", "reviewer.requestChanges", "Request changes", "warning-octagon", "Blocks PRs with problems.", []],
   ["second", "reviewer.codex.enabled", "Codex second looks", "eyes", "Every review gets a second look. Codex gives it while it has room.", ["reviewer.codex.effort", "reviewer.codex.weekCap"]],
-  ["fallback", "reviewer.fallback.enabled", "Fallback", "arrows-left-right", "Other AIs review when Claude is full.", ["reviewer.fallback.order", "reviewer.fallback.approve", "reviewer.fallback.claudeFivePct", "reviewer.fallback.codexWeekCap", "reviewer.fallback.codexFivePct", "reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct", "reviewer.fallback.opencodeDayCap"]],
-  ["prmap", "reviewer.prmap.enabled", "PR map", "tree-structure", "A cheap model maps the PR first.", ["reviewer.prmap.weekCapUsd"]],
+  ["fallback", "reviewer.fallback.enabled", "Fallback", "arrows-left-right", "Other AIs review when Claude is full.", ["reviewer.fallback.order", "reviewer.fallback.approve", "reviewer.fallback.claudeFivePct", "reviewer.fallback.codexWeekCap", "reviewer.fallback.codexFivePct", "reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct"]],
+  ["prmap", "reviewer.prmap.enabled", "PR map", "tree-structure", "A cheap model maps the PR first.", []],
 ];
 const LANES = [["words", "Docs only"], ["light", "Small code"], ["screens", "Screens"], ["critical", "Big or risky"]];
 const ruleByKey = (k) => (S.rules?.catalog ?? []).find((r) => r.key === k);
@@ -3014,14 +2977,12 @@ const MP_ROWS = [
   ["claude", "Claude", "Writes the review", (l) => "reviewer.claudeModel." + l, (l) => "reviewer.claudeEffort." + l],
   ["codex", "Codex", "Second look", (l) => "reviewer.codex.laneModel." + l, (l) => "reviewer.codex.laneEffort." + l],
   ["agy", "Antigravity", "When Claude is full", (l) => "reviewer.fallback.agyModel." + l, "suffix"],
-  ["or", "OpenRouter", "When Claude is full", (l) => "reviewer.fallback.opencodeModel." + l, null],
   ["nv", "NVIDIA", "When Claude is full", (l) => "reviewer.fallback.nvidiaModel." + l, null],
-  ["zai", "Z.ai", "When Claude is full", (l) => "reviewer.fallback.zaiModel." + l, null],
 ];
 const MP_LANE_SUB = { words: "docs and text", light: "small code changes", screens: "design files", critical: "big or risky" };
 const MP_LEVELS = ["low", "medium", "high", "xhigh", "max"];
 const MP_LEVEL_NOTE = { low: "Quick pass, uses the least", medium: "Balanced", high: "Thinks harder, a little slower", xhigh: "Deep, uses more", max: "Deepest and slowest" };
-const MP_HINT = { Haiku: "Quick text checks", Sonnet: "Balanced, good for docs", Opus: "Strong code reasoning", Fable: "Strongest, slowest", Sol: "Fast, cheaper", Terra: "Good at screens", Astra: "Strongest", Hydrogen: "Gemini's reviewer model", "Nemotron 3.5 Super": "Best free reviewer in tests", "Nemotron 3 Ultra": "Large, but misread a PR in tests", "Muse Ember": "Small and fast", "Kimi K3.1 Pro": "Strongest free model", "GLM 5.3 Flash": "Free and fast", "MiniMax M3.1 Flash": "Free spare", "GLM 4.7 Flash": "Free, often busy", "GLM 4.5 Flash": "Free and quick" };
+const MP_HINT = { Haiku: "Quick text checks", Sonnet: "Balanced, good for docs", Opus: "Strong code reasoning", Fable: "Strongest, slowest", Sol: "Fast, cheaper", Terra: "Good at screens", Astra: "Strongest", Hydrogen: "Gemini's reviewer model", "Nemotron 3.5 Super": "Best free reviewer in tests", "Nemotron 3 Ultra": "Large, but misread a PR in tests", "Kimi K3.1 Pro": "Strongest free model", "GLM 5.3 Flash": "Free and fast", "MiniMax M3.1 Flash": "Free spare" };
 function mpName(id) {
   if (id === "" || id == null) return "Default";
   if (MP_IDS) return String(id);
@@ -3156,8 +3117,8 @@ function drawerSync() {
 $("dscrim").onclick = () => { location.hash = "#agents/" + agentTab(); };
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("drawer").hidden) location.hash = "#agents/" + agentTab(); });
 let URANGE = 14;
-const USAGE_SECS = [["Claude limits", "Claude caps", "Reviews and builds stop at these."], ["Codex limits", "Codex caps", ""], ["Antigravity limits", "Antigravity caps", ""], ["OpenRouter limits (PR map)", "OpenRouter caps", ""], ["NVIDIA limits", "NVIDIA caps", ""], ["Z.ai limits", "Z.ai caps", ""]];
-const FB_NAME = { claude: "Claude", codex: "Codex", agy: "Antigravity", opencode: "OpenRouter (free)", nvidia: "NVIDIA (free)", zai: "Z.ai (free)" };
+const USAGE_SECS = [["Claude limits", "Claude caps", "Reviews and builds stop at these."], ["Codex limits", "Codex caps", ""], ["Antigravity limits", "Antigravity caps", ""], ["NVIDIA limits", "NVIDIA caps", ""]];
+const FB_NAME = { claude: "Claude", codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA (free)" };
 function usagePage(x) {
   V("urange").html = [[7, "7 days"], [14, "14 days"]].map(([d, l]) => `<button class="${URANGE === d ? "sel" : ""}" role="radio" aria-checked="${URANGE === d}" data-urange="${d}">${l}</button>`).join("");
   const st = (x.stats ?? []).slice(-URANGE), sm = (k) => st.reduce((a, d) => a + num(d, k), 0);
@@ -3179,7 +3140,7 @@ function usagePage(x) {
   const role = (pos, k) => (pos < 0 ? "Not used" : pos === 0 ? (k === "claude" ? "Reviews first while it has room." : "Reviews first while it has room, ahead of Claude.") : !on ? "Not used while fallback is off." : secOn && k !== "claude" ? "Next with room: reviews, or gives the second look." : "Reviews when the ones above are full.") + (k === "codex" && cxOn ? " Always gives Claude's second look." : "");
   V("forder").html = (on ? "" : '<div class="msub" style="margin-bottom:8px">Fallback is off. <a href="#agents/reviewer/fallback">Turn on</a></div>') + claudeRow + all.map((k) => {
     const used = cur.includes(k), pos = cur.indexOf(k), nm = FB_NAME[k] ?? k, tog = used ? cur.filter((c) => c !== k) : [...cur, k], canTog = okList(tog);
-    return `<div class="forow${used ? "" : " off"}" ${used ? `draggable="true" data-fo="${esc(k)}"` : ""}><span class="fgrip" aria-hidden="true">${used ? '<i class="ph ph-dots-six-vertical"></i>' : ""}</span><span class="fon">${used ? pos + 1 : "–"}</span>${plogo({ claude: "claude", codex: "codex", agy: "agy", opencode: "or", nvidia: "nv", zai: "zai" }[k] ?? "")}<div class="fot"><b>${esc(nm)}</b><span>${esc(role(pos, k))}</span></div><span class="sp"></span>${used ? `<button class="small ghost" data-fomv="${esc(k)}:-1" aria-label="Move ${esc(nm)} up"${pos === 0 ? " disabled" : ""}><i class="ph ph-arrow-up" aria-hidden="true"></i></button><button class="small ghost" data-fomv="${esc(k)}:1" aria-label="Move ${esc(nm)} down"${pos === cur.length - 1 ? " disabled" : ""}><i class="ph ph-arrow-down" aria-hidden="true"></i></button>` : '<span class="fsp"></span><span class="fsp"></span>'}<button class="tsw" role="switch" aria-checked="${used}" aria-label="Use ${esc(nm)}" data-fotog="${esc(k)}"${canTog ? "" : ' disabled title="Keep at least one"'}><span class="knob"></span></button></div>`;
+    return `<div class="forow${used ? "" : " off"}" ${used ? `draggable="true" data-fo="${esc(k)}"` : ""}><span class="fgrip" aria-hidden="true">${used ? '<i class="ph ph-dots-six-vertical"></i>' : ""}</span><span class="fon">${used ? pos + 1 : "–"}</span>${plogo({ claude: "claude", codex: "codex", agy: "agy", nvidia: "nv" }[k] ?? "")}<div class="fot"><b>${esc(nm)}</b><span>${esc(role(pos, k))}</span></div><span class="sp"></span>${used ? `<button class="small ghost" data-fomv="${esc(k)}:-1" aria-label="Move ${esc(nm)} up"${pos === 0 ? " disabled" : ""}><i class="ph ph-arrow-up" aria-hidden="true"></i></button><button class="small ghost" data-fomv="${esc(k)}:1" aria-label="Move ${esc(nm)} down"${pos === cur.length - 1 ? " disabled" : ""}><i class="ph ph-arrow-down" aria-hidden="true"></i></button>` : '<span class="fsp"></span><span class="fsp"></span>'}<button class="tsw" role="switch" aria-checked="${used}" aria-label="Use ${esc(nm)}" data-fotog="${esc(k)}"${canTog ? "" : ' disabled title="Keep at least one"'}><span class="knob"></span></button></div>`;
   }).join("") + `<div class="fosave"${dirty ? "" : " hidden"}><span class="small dim">Order changed: ${esc(cur.map((k) => FB_NAME[k] ?? k).join(", then "))}</span><span class="sp"></span><button class="small" data-fosave="0">Cancel</button><button class="small primary" data-fosave="1">Save order</button></div>`;
 }
 let FOP = null, FO_DRAG = null;
@@ -3316,10 +3277,8 @@ function homeLimits() {
     : row("claude", ac.length > 1 ? "Claude " + a.key : "Claude", a.role === "builder" ? "main" : a.role ?? "", a.fiveHour, a.week, capV(a.role === "builder" ? "reviewer.claudeBuildWeek" : "reviewer.caps.weekPct", null), [a.fiveResets ? "5 h resets " + hm(a.fiveResets) : "", a.weekResets ? "week resets " + when(a.weekResets) : ""].filter(Boolean).join(" · ")));
   if (u.codex) row("codex", "Codex", "second look", u.codex.five, u.codex.week, capV("reviewer.codex.weekCap", null), u.codex.weekResets ? "week resets " + when(u.codex.weekResets) : "", /credits_depleted/.test(u.codex.blocked ?? "") ? "out of credits" : "");
   if (u.agy) row("agy", "Antigravity", "fallback", u.agy.five, u.agy.week, capV("reviewer.fallback.agyWeekCap", null), u.agy.weekResets ? "week resets " + when(u.agy.weekResets) : "", u.agy.blocked ? "blocked" : "");
-  const o = u.openrouter;
-  if (o?.free) rows.push(`<a class="lr" href="#usage"><span class="lt">${plogo("or")}<b>OpenRouter</b><span class="dim small">free fallback</span><span class="sp"></span><span class="pc">${o.blocked ? '<span class="pill warn">day used up</span>' : `<b>${esc(o.requestsToday ?? 0)}</b> of ${esc(o.requestLimit ?? 50)} requests`}</span></span><span class="lb">${bar(Math.min(1, (o.requestsToday ?? 0) / (o.requestLimit || 50)), "--c-or")}</span><span class="lm">${esc(o.reviewsToday ?? 0)} of ${esc(o.reviewCap ?? 10)} reviews today${o.dayResets ? " · resets " + hm(o.dayResets) : ""}</span></a>`);
   V("meters").html = rows.join("") || '<div class="empty">No reading yet</div>';
-  const ord = rv["reviewer.fallback.order"], NM = { claude: "Claude", codex: "Codex", agy: "Antigravity", opencode: "OpenRouter", openrouter: "OpenRouter", nvidia: "NVIDIA", zai: "Z.ai" };
+  const ord = rv["reviewer.fallback.order"], NM = { claude: "Claude", codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA" };
   const list = (Array.isArray(ord) ? ord : typeof ord === "string" ? ord.split(/[,\s]+/) : []).filter(Boolean).map((k) => NM[k] ?? k);
   const on = rv["reviewer.fallback.enabled"] !== false && list.length, wk = capV("reviewer.caps.weekPct", null);
   $("limFoot").hidden = !on;
@@ -3379,7 +3338,7 @@ const PR_BADGE = { OPEN: ["git-pull-request", "ok"], MERGED: ["git-merge", "info
 function prDetails(g) {
   const n = g.iters.length;
   const rows = g.iters.map((r, i) => {
-    const v = r.v ?? {}, sec = v.secondModel ? mpName(v.secondModel) : v.second ? (v.secondName ?? ({ codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA", zai: "Z.ai", opencode: "OpenRouter" })[v.second] ?? v.second) : "";
+    const v = r.v ?? {}, sec = v.secondModel ? mpName(v.secondModel) : v.second ? (v.secondName ?? ({ codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA" })[v.second] ?? v.second) : "";
     const models = [v.model ? [mpName(v.model), v.model + " " + (v.provider ?? "")] : null, sec ? [sec + (v.secondOk === false ? " (did not finish)" : ""), (v.secondModel ?? "") + " " + (v.second ?? "")] : null].filter(Boolean);
     const sha = v.head ? `<a class="mono" href="${esc(r.url + "/commits/" + v.head)}" target="_blank" rel="noopener">${esc(String(v.head).slice(0, 7))}</a>` : "";
     const meta = [sha, v.minutes != null ? esc(v.minutes + " min") : "", v.posted ? "Posted" : v.held === "carry" ? "Carried into the next review" : v.held === "second" ? "Kept, waits for a second look" : "Saved only"].filter(Boolean).join('<span class="u-sep">·</span>');
@@ -3480,8 +3439,8 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.wf; if (k) { WF[k] = ev.target.value; ev.target.blur(); workDone(S.extra ?? {}); } });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelectorAll("details.wmore[open],details.qmenu[open]").forEach((d) => { d.open = false; }); });
-const PLOGO = { claude: "claude", codex: "openai", agy: "googlegemini", or: "openrouter", nv: "nvidia", zai: "zhipu", nvidia: "nvidia" };
-const provOf = (t) => { t = String(t ?? "").toLowerCase(); return /claude|anthropic|sonnet|opus|haiku|fable/.test(t) ? "claude" : /codex|openai|gpt/.test(t) ? "codex" : /antigravity|gemini|agy|hydrogen/.test(t) ? "agy" : /openrouter|opencode|nemotron|muse/.test(t) ? "or" : /^nvidia|kimi|minimax/.test(t) ? "nv" : /^zai|glm|zhipu|z\.ai/.test(t) ? "zai" : ""; };
+const PLOGO = { claude: "claude", codex: "openai", agy: "googlegemini", nv: "nvidia", nvidia: "nvidia" };
+const provOf = (t) => { t = String(t ?? "").toLowerCase(); return /claude|anthropic|sonnet|opus|haiku|fable/.test(t) ? "claude" : /codex|openai|gpt/.test(t) ? "codex" : /antigravity|gemini|agy|hydrogen/.test(t) ? "agy" : /^nvidia|nemotron|kimi|minimax|glm/.test(t) ? "nv" : ""; };
 const plogo = (id) => PLOGO[id] ? `<span class="plogo" data-p="${id}" aria-hidden="true"></span>` : "";
 // The tab title carries how many things need you: "(2) Hever".
 function setTitle() {

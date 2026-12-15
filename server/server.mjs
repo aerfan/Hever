@@ -227,8 +227,7 @@ function recordUsage(ap) {
   const at = ap?.usage?.at;
   if (!at || at === lastHist) return;
   const acc = Object.fromEntries((ap.accounts ?? []).map((a) => [a.key, a.usageError ? null : { week: a.week, five: a.fiveHour }]));
-  const row = { at, primary: acc.primary ?? acc[Object.keys(acc).find((k) => k !== "review")] ?? null, review: acc.review ?? null, codex: ap.usage.codex?.week ?? null, agy: ap.usage.agy?.week ?? null, orLeft: ap.usage.openrouter?.remainingUsd ?? null,
-    or: ap.usage.openrouter?.free && Number.isFinite(ap.usage.openrouter.day) ? ap.usage.openrouter.day : null,
+  const row = { at, primary: acc.primary ?? acc[Object.keys(acc).find((k) => k !== "review")] ?? null, review: acc.review ?? null, codex: ap.usage.codex?.week ?? null, agy: ap.usage.agy?.week ?? null,
     daily: Object.fromEntries((ap.usage.daily ?? []).filter((x) => x?.id && x.dayCap > 0).map((x) => [x.id, Math.min(1, x.day / x.dayCap)])) };
   try {
     appendFileSync(HIST, JSON.stringify(row) + "\n"); lastHist = at;
@@ -298,7 +297,6 @@ const POLL_MS = 10_000; // how often the brain's --json is read (docs/state-sche
 // ---- actions ------------------------------------------------------------------------------------
 const SET_KEYS = new Set(["review.slots", "review.model", "review.criticalModel", "builder.model", "builder.mergeModel",
   "route.primary.mode", "route.primary.weekCap", "route.primary.fiveCap", "route.review.mode", "route.review.weekCap", "route.review.fiveCap", "route.codex.weekCap",
-  "route.openrouter.on", "route.openrouter.chores", "route.openrouter.drafts", "route.openrouter.weekCapUsd", "route.openrouter.cheapModel", "route.openrouter.midModel",
   ...(Array.isArray(CFG.setKeys) ? CFG.setKeys.map(String).filter((k) => /^[\w.-]{1,48}$/.test(k)) : [])]); // a custom brain can allow more keys
 function argsFor(verb, args) {
   const a = (Array.isArray(args) ? args : []).map(String);

@@ -57,7 +57,7 @@ export function providersFor(config) {
     if (meter === 'claude' && p.kind !== 'claude') throw new Error(`provider config: Claude meter requires a Claude account`);
     const out = { ...p, models: normalized, tools: p.tools ?? [], meter, label: p.label || p.id, account: p.id, configDir: p.configDir ?? '', tokenEnv: p.tokenEnv ?? '' };
     if (p.legworkOnly !== undefined && typeof p.legworkOnly !== 'boolean') throw new Error('legworkOnly must be a boolean');
-    if (p.legworkOnly || /^openrouter$/i.test(p.id)) {
+    if (p.legworkOnly) {
       if (p.kind !== 'cli' || out.tools.length || p.checkedBy) throw new Error('legwork providers must be tool-free CLIs without a checker');
       out.legworkOnly = true;
     }

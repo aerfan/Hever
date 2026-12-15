@@ -1,6 +1,6 @@
 # core: provider routing and usage
 
-The shared router picks a provider and model for a job, using its required tools, model tier and available capacity. Claude accounts and capable local CLIs such as Codex compete per job. The example OpenRouter entry is restricted to [short, non-sensitive tasks](#short-tasks-and-local-decisions).
+The shared router picks a provider and model for a job, using its required tools, model tier and available capacity. Claude accounts and capable local CLIs such as Codex compete per job. A provider marked legwork only is restricted to [short, non-sensitive tasks](#short-tasks-and-local-decisions).
 
 - `providers.mjs` reads local provider definitions and prepares safe runner arguments.
 - `meter.mjs` reads Claude subscription usage; other providers can use a local meter file or report unknown room.
@@ -56,7 +56,7 @@ The panel selects from locally defined pairs. It cannot add providers, models, t
 
 The Quick preview uses synthetic check counts. Approval, merge readiness and folding a branch are local decisions, not model roles. The starter keeps its existing controls for those actions. A separately opted-in held-change job uses the Builder role, never Quick.
 
-The example OpenRouter entry is for bounded legwork only. A CLI named `openrouter` has this restriction automatically; set `"legworkOnly": true` on aliases and similar services. Its tools must be empty, and it cannot perform or require a pre-push check. Even a fixed role cannot give it a build or a PR review.
+A provider with `"legworkOnly": true` is for bounded legwork only. Its tools must be empty, and it cannot perform or require a pre-push check. Even a fixed role cannot give it a build or a PR review.
 
 A trusted brain may preflight one task:
 

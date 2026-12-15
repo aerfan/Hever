@@ -1,5 +1,3 @@
-// node reviewer/selftest.mjs: checks of the reviewer's decisions on fixtures. Calls no GitHub, Claude, Codex or OpenRouter.
-// Exits 1 on any failure.
 import { parseAgyUsage } from "./agymeter.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff, wrapLongLines } from "./diffparts.mjs";
@@ -17,7 +15,7 @@ import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { OTHERS_RULE, othersNotes } from "./others.mjs";
 import { MARK as OUR_MARK } from "./plan.mjs";
 import { parseCodexWeek } from "./codexmeter.mjs";
-import { mapPrompt, spentThisWeek } from "./prmap.mjs";
+import { mapPrompt } from "./prmap.mjs";
 import { fakeGh, rmDir, run, tempDir } from "../core/testkit.mjs";
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -140,13 +138,10 @@ check("33 a week that already reset counts as empty", parseCodexWeek(rl(88, 1000
 check("34 no rate limit line gives null", parseCodexWeek('{"type":"x"}\n') === null);
 
 // ---- PR map ----
-const mp = (o, spent, key = true) => mapDecision({ cfg: cfg({ prmap: { enabled: true, model: "a/b", weekCapUsd: 1, keyEnv: "K", ...o } }), spentUsd: spent, hasKey: key });
-check("35 PR map is off by default", !mapDecision({ cfg: C, spentUsd: 0, hasKey: true }).use);
-check("36 PR map runs under the dollar cap, stops at it, needs a key and a model", mp({}, 0.5).use && !mp({}, 1).use && !mp({}, 0, false).use && !mp({ model: "" }, 0).use);
+const mp = (o) => mapDecision({ cfg: cfg({ prmap: { enabled: true, model: "nvidia/x", ...o } }) });
+check("35 PR map is off by default", !mapDecision({ cfg: C }).use);
+check("36 PR map runs through opencode when on with a model, and not without a model", mp({}).use && /opencode/.test(mp({}).why) && !mp({ model: "" }).use && !mp({ enabled: false }).use);
 const dir = mkdtempSync(join(tmpdir(), "reviewer-test-"));
-const spend = join(dir, "spend.jsonl");
-writeFileSync(spend, [{ at: new Date().toISOString(), usd: 0.2 }, { at: new Date().toISOString(), usd: 0.3 }, { at: new Date(Date.now() - 9 * 864e5).toISOString(), usd: 5 }].map((x) => JSON.stringify(x)).join("\n"));
-check("37 weekly spend adds the last 7 days only", Math.abs(spentThisWeek(spend) - 0.5) < 1e-9, spentThisWeek(spend));
 check("38 the map prompt carries only the diff, in a fence", /```diff\n.*\n```$/s.test(mapPrompt("x", false)) && !/PATH|token|key/i.test(mapPrompt("x", false).split("```diff")[0]));
 
 // ---- prompt order, for the cache ----
@@ -659,7 +654,7 @@ let failed = 0;
   check("O7 a big or risky PR goes to Codex when Claude is full", critOk?.use && critOk.route.provider === "codex", critOk);
   const critOff = orderDecision({ cfg: { ...cb, fallback: { ...cb.fallback, strongCritical: false } }, lane: "critical", claudeFull: true, claudeWeekPct: 95, options: full });
   check("O8 with the setting off, a big or risky PR can go to a free model", critOff?.use && critOff.route.provider === "nvidia", critOff);
-  const nv = { ...base, fallback: { ...base.fallback, providers: ["claude", "codex", "nvidia", "zai"], secondModels: { nvidia: "glm" } } };
+  const nv = { ...base, fallback: { ...base.fallback, providers: ["claude", "codex", "nvidia"], secondModels: { nvidia: "glm" } } };
   const nvOpts = opts.map((o) => o.id === "nvidia" ? { ...o, provider: { ...o.provider, models: [...(o.provider.models ?? []), { id: "glm", tier: 2 }] } } : o);
   const nvSecond = fallbackSecond({ cfg: nv, lane: "light", primary: "nvidia", primaryModel: "review-model", options: nvOpts, skip: ["codex"] });
   check("O10 NVIDIA can give the second look on its own review with its second-look model", nvSecond.use && nvSecond.provider === "nvidia" && nvSecond.model === "glm", nvSecond);
@@ -692,7 +687,7 @@ let failed = 0;
     23: mk(23, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "done", firstAt: at(300_000), firstEnd: at(10_000), firstOk: false } }),
     24: mk(24, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(100_000), firstOk: true, secondAt: at(100_000), retry: 1 }, "second.log": "x" }),
     25: mk(25, { "run.log": "", "job.json": {} }),
-    26: mk(26, { "run.log": "", "job.json": { second, backups: [{ provider: "zai", model: "zai/glm", minutes: 20 }] }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(200_000), firstOk: true, secondAt: at(30_000), secondProvider: "zai", secondModel: "zai/glm", secondName: "Z.ai", secondLog: "second-2.log" }, "second-2.log": "x" }),
+    26: mk(26, { "run.log": "", "job.json": { second, backups: [{ provider: "agy", model: "gemini-x", minutes: 20 }] }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(200_000), firstOk: true, secondAt: at(30_000), secondProvider: "agy", secondModel: "gemini-x", secondName: "Antigravity", secondLog: "second-2.log" }, "second-2.log": "x" }),
   };
   const job = (n, up) => ({ repo: "o/r", number: n, title: "pr " + n, head: "h" + n, lane: "critical", model: "sonnet", runDir: dirs[n], pid: up ? process.pid : 999999, startedAt: at(600_000), minutes: 45, secondName: n === 22 ? null : "NVIDIA", log: join(dirs[n], "run.log") });
   writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [job(21, true), job(22, true), job(23, true), job(24, true), job(25, true), job(26, true)] }));
@@ -706,7 +701,7 @@ let failed = 0;
   check("B8d a second look asked to read again shows it is retrying", pair(24) === "done,running" && st(24)[1].retry === true && /read the files again/.test((s.watcher?.prs ?? []).find((p) => p.n === 24)?.step), st(24));
   check("B8f the step of a running second look counts its reads", (s.watcher?.prs ?? []).find((p) => p.n === 21)?.step === "2 files read", s.watcher?.prs);
   check("B8e a review with no second look says so", pair(25) === "running,none", st(25));
-  check("B8g after a backup takes over, the card shows the backup's model and its own start time", pair(26) === "done,running" && st(26)[1].model === "zai/glm" && Date.now() - Date.parse(st(26)[1].startedAt) < 60_000, st(26));
+  check("B8g after a backup takes over, the card shows the backup's model and its own start time", pair(26) === "done,running" && st(26)[1].model === "gemini-x" && Date.now() - Date.parse(st(26)[1].startedAt) < 60_000, st(26));
   rmDir(root);
 }
 {
