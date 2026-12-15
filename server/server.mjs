@@ -17,6 +17,13 @@ import { loadRouteConfig } from "../core/config.mjs";
 import { validateRoleSetting } from "../core/provider-settings.mjs";
 
 const DEMO = process.argv.includes("--demo") || process.env.PITWALL_DEMO === "1";
+const wakeTimers = {};
+function wakeAfterSet(key) {
+  if (DEMO || process.platform !== "darwin") return;
+  const part = /(^|\.)builder\./.test(key) ? "builder" : "reviewer";
+  clearTimeout(wakeTimers[part]);
+  wakeTimers[part] = setTimeout(() => execFile("launchctl", ["kickstart", `gui/${process.getuid()}/com.pitwall.${part}`], () => {}), 10_000);
+}
 // The demo never touches disk: these stand-ins make every write below a no-op.
 const writeFileSync = DEMO ? () => {} : writeFileSyncReal;
 const appendFileSync = DEMO ? () => {} : appendFileSyncReal;
@@ -577,6 +584,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ...r, state: payload() });
       }
       fresh.catch(() => {});
+      if (r.ok && body.verb === "set") wakeAfterSet(String(args[0] ?? ""));
       return send(res, 200, r);
     }
     send(res, 404, { error: "not found" });

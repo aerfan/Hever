@@ -110,6 +110,14 @@ export function secondBackups({ cfg, lane, primary, primaryModel = null, options
   return out;
 }
 
+export const heldAction = (held, head) => (!held ? null : held.head === head ? (held.reason === "no second look" ? "second" : null) : "carry");
+
+export const EARLIER_RULE = (file, head) => [
+  `An earlier review of commit ${String(head).slice(0, 7)} was finished but not posted, because the PR moved. Its points are in ${file}.`,
+  "Do your own review of the current diff first. Then check each earlier point against the current code and keep it only when you confirm it still holds; drop what newer commits fixed.",
+  "The earlier review is not evidence on its own, and its verdict never decides yours. Do not mention the earlier review or that it exists.",
+].join(" ");
+
 export const fallbackIds = (fb) => [...new Set((Array.isArray(fb?.providers) && fb.providers.length ? fb.providers : [fb?.provider ?? "codex"]).map(String))];
 
 export function codexDecision({ lane, cfg, weekUsedPct, primaryBuilder = "claude" }) {

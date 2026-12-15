@@ -11,7 +11,7 @@ import { killCommandTree } from "../builder/common.mjs";
 import { orderDecision } from "./plan.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { OTHERS_RULE, othersNotes } from "./others.mjs";
@@ -118,6 +118,10 @@ check("28b invalid second look meter fails closed without blocking the primary",
   const sb = (o = {}) => secondBackups({ cfg: fcfg({ strongBackup: "agy", ...(o.cfg ?? {}) }), lane: "light", primary: o.primary ?? "claude", options: opts(o), skip: o.skip ?? [] });
   check("29g3e every review's backup second look tries the picked backup first", sb()[0]?.provider === "agy" && sb({ primary: "codex" }).every((b) => b.provider !== "codex") && sb({ primary: "codex" })[0]?.provider === "agy" && sb({ primary: "nvidia" })[0]?.provider === "agy");
   check("29g3f the picked backup waits for room and never backs up its own review", sb({ agyStatus: { five: 0.98, week: 0 } }).every((b) => b.provider !== "agy") && sb({ primary: "agy" }).every((b) => b.provider !== "agy"));
+  const hd = { head: "a".repeat(40), reason: "no second look" };
+  check("HL1 a review kept for its second look on the same commit runs only the second look again", heldAction(hd, "a".repeat(40)) === "second" && heldAction(null, "a".repeat(40)) === null);
+  check("HL2 a kept review the PR moved past is carried into the next review, and a moved one on its own commit waits", heldAction(hd, "b".repeat(40)) === "carry" && heldAction({ ...hd, reason: "moved" }, "b".repeat(40)) === "carry" && heldAction({ ...hd, reason: "moved" }, "a".repeat(40)) === null);
+  check("HL3 the carried notes are checked, never trusted, and never named", /keep it only when you confirm it still holds/.test(EARLIER_RULE("/x/earlier.md", "c".repeat(40))) && /Do not mention the earlier review/.test(EARLIER_RULE("/x/earlier.md", "c".repeat(40))) && /ccccccc/.test(EARLIER_RULE("/x/earlier.md", "c".repeat(40))));
   check("29g3b a Claude review whose Codex look has no room gets one from another provider, never from Codex past its cap", fallbackSecond({ cfg: fcfg(), lane: "light", primary: "claude", options: opts({}), skip: ["codex"] }).provider === "agy");
   check("29g4 a second look under a Codex fallback names who wrote it", composeReview({ head: "abcdef1", mode: "full", lane: "light", model: "m", body: "VERDICT: LOOKS_GOOD", second: "1. X", secondBy: "Antigravity" }).includes("### Second look (Antigravity)"));
   check("29h screens never fall back to a provider that cannot open design files", !fd({ lane: "screens" }).use);
@@ -271,7 +275,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const data = join(root, "data");
   mkdirSync(data, { recursive: true });
   const cfgFile = join(root, "reviewer.config.json");
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: true }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, bothLooks: false, dataDir: data, post: true }));
   const gh = fakeGh(root);
   const TICK = join(dirname(fileURLToPath(import.meta.url)), "tick.mjs");
   const env = gh.env({ PITWALL_DATA: join(root, "pitwall") });
@@ -295,7 +299,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   check("queued skip persists on this commit", JSON.parse(readFileSync(join(data,"state.json"))).prs["o/r#3"]?.skipHead === head,skip);
   writeFileSync(join(data,"control.json"),"{}");
   const brain = join(dirname(TICK), "brain.mjs");
-  const multi = {repos:["o/r","o/other"],trustedAuthors:["alice"],cooldown:{enabled:false},dataDir:data,post:true};
+  const multi = {repos:["o/r","o/other"],trustedAuthors:["alice"],cooldown:{enabled:false},bothLooks:false,dataDir:data,post:true};
   writeFileSync(cfgFile,JSON.stringify(multi));
   const command = value => run(brain,["--config",cfgFile,"review-stop",value],env);
   check("numeric stops are refused across repositories", command("3").code === 1);

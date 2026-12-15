@@ -19,7 +19,7 @@ import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { OTHERS_RULE, readOthers } from "./others.mjs";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
@@ -134,6 +134,18 @@ function finish(j, done) {
     const text = composeReview({ head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second, secondBy, run });
     const file = join(j.runDir, "review.md");
     writeFileSync(file, text);
+    const looked = done.codex?.reason === "ok" || done.second?.reason === "ok";
+    const hold = (reason) => {
+      const tried = [...new Set([...(st.held?.head === j.head ? st.held.tried ?? [] : []), ...(done.second?.tried ?? []).map((x) => x.provider).filter(Boolean), ...(j.codex && done.codex?.reason !== "ok" ? ["codex"] : [])])];
+      st.held = { head: j.head, reason, at: now(), runDir: j.runDir, verdict: first, body, second, secondBy: looked ? secondBy : null, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", fallback: Boolean(j.fallback), lane: j.lane, mode: j.mode, tried };
+      delete st.retry;
+      state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: null, secondOk: looked, tried, posted: false, held: reason === "moved" ? "carry" : "second", file, minutes }, ...state.history]);
+    };
+    if (cfg.bothLooks !== false && cfg.post === true && !looked) {
+      hold("no second look");
+      log(`review ${key}: no second look finished, so the first review is not posted alone; it is kept and only the second look runs again`);
+      return;
+    }
     let pub;
     const secondMissing = Boolean(j.second || backups || j.codex) && done.second?.reason !== "ok" && done.codex?.reason !== "ok";
     try { pub = publishReview({ cfg: j.fallback && (!cfg.fallback.approve || secondMissing) ? { ...cfg, approve: false } : cfg, repo: j.repo, number: j.number, head: j.head, file, ghFn: gh, verdict, run }); }
@@ -141,7 +153,13 @@ function finish(j, done) {
       if (isLimitError(e)) { noteLimit(e, "reviewer"); log(`review ${key} is finished but GitHub's limit is used up: posting waits until it refills`); return "defer"; }
       return failed(j, st, "post failed", oneLine(e.message), ms);
     }
+    if (!pub.posted && /moved/.test(pub.why ?? "")) {
+      hold("moved");
+      log(`review ${key} ended: ${verdict} after ${took(ms)}, not posted because the PR moved; it is carried into the next review of the newest commit`);
+      return;
+    }
     st.lastHead = j.head;
+    delete st.held;
     st.lastReview = { at: now(), verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", file, posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), second: Boolean(second), minutes };
     delete st.retry;
     for (const k of Object.keys(state.alerts)) if (k.startsWith(`${key}-`)) delete state.alerts[k];
@@ -266,7 +284,7 @@ function backfillEfficiency(limit = 60) {
 }
 
 function atOnce(id) { return Math.max(1, Math.floor(Number(cfg.fallback?.caps?.[id]?.atOnce ?? 1)) || 1); }
-function hasRoom(id) { return state.jobs.filter((j) => (j.provider ?? "claude") === id).length < atOnce(id); }
+function hasRoom(id) { return state.jobs.filter((j) => !j.secondOnly && (j.provider ?? "claude") === id).length < atOnce(id); }
 function checkoutSlot(repo) {
   const base = cfg.checkouts[repo], used = new Set(state.jobs.filter((j) => j.repo === repo && j.checkout).map((j) => j.checkoutDir ?? base));
   for (let i = 0; i < Math.max(1, cfg.maxParallel); i++) { const dir = i ? `${base}-${i + 1}` : base; if (!used.has(dir)) return dir; }
@@ -311,10 +329,13 @@ async function prepare({ repo, pr, st }) {
   if (useDiff.length > MAX_DIFF_CHARS) useDiff = `${useDiff.slice(0, MAX_DIFF_CHARS)}\n\n[the diff was cut here at ${MAX_DIFF_CHARS} characters]\n`;
   const busy = new Set(state.jobs.map((j) => j.provider ?? "claude").filter((id) => !hasRoom(id)));
   const fb = !cfg.router ? orderDecision({ cfg, lane: t.lane, claudeFull: claudeFull || busy.has("claude"), claudeWeekPct: busy.has("claude") ? 100 : weekUsed, claudeFivePct: busy.has("claude") ? 100 : fiveUsed, options: fallbackOptions().filter((o) => !busy.has(o.id)) }) : null;
-  const route = fb ? (fb.use ? fb.route : { hold: true, why: fb.why, waitUntil: null }) : cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
-  const model = route?.model || modelFor(cfg, t.lane);
+  const held = state.prs[prKey(repo, pr.number)]?.held ?? null, act = heldAction(held, pr.headRefOid);
+  let route = fb ? (fb.use ? fb.route : { hold: true, why: fb.why, waitUntil: null }) : cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
+  if (act === "second") route = held.provider ? { kind: "review", size: t.lane, provider: held.provider, account: held.provider, builder: held.builder, model: held.model, fallback: held.fallback } : null;
+  const model = act === "second" ? held.model : route?.model || modelFor(cfg, t.lane);
   const week = cfg.codex.enabled ? readCodexWeek() : null;
   const cx = codexDecision({ lane: t.lane, cfg, weekUsedPct: week?.weekUsedPct ?? null, primaryBuilder: route?.builder ?? "claude" });
+  if (act === "second" && cx.use && held.tried?.includes("codex")) { cx.use = false; cx.why = "Codex already failed this second look"; }
   // An explicitly configured second look keeps its own spend policy.
   if (route?.advisor?.provider === "codex" && cfg.codex.enabled) delete route.advisor;
   if (cx.use && Date.parse(state.providerPauses?.codex) > Date.now()) {
@@ -325,10 +346,14 @@ async function prepare({ repo, pr, st }) {
   const primaryId = route?.provider ?? "claude";
   const pref = laneSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()) });
   if (pref && cx.use) { cx.use = false; cx.why = pref.why; }
-  const skipBase = [...(primaryId === "claude" && !pref ? ["codex"] : [])];
+  const skipBase = [...(primaryId === "claude" && !pref ? ["codex"] : []), ...(act === "second" ? held.tried ?? [] : [])];
   const second = pref ?? (cx.use ? { use: false, why: "Codex gives the second look" } : fallbackSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: skipBase }));
   const backups = secondBackups({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: [...skipBase, ...(second.use ? [second.provider] : [])] });
-  return { repo, pr, st, files, mode, since, tri: { ...t, riskyFiles: risky }, diff: useDiff, route, model, codex: cx, second, backups, map: mp };
+  if (act === "second" && !cx.use && !second.use && !backups.length) {
+    if (!PLAN && held.tried?.length) held.tried = [];
+    return { skip: "the first review is kept and waits for a second look with room" };
+  }
+  return { repo, pr, st, files, mode, since, tri: { ...t, riskyFiles: risky }, diff: useDiff, route, model, codex: cx, second, backups, map: act === "second" ? { use: false, why: "second look only" } : mp, secondOnly: act === "second" ? held : null, earlier: act === "carry" ? held : null };
 }
 
 let me = null;
@@ -366,6 +391,11 @@ function startJob(p) {
   writeFileSync(`${runDir}/settings.json`, JSON.stringify({ disableAllHooks: true })); // headless runs never run your hooks
   const hdrArgs = { repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), checkoutDir: co || null, mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files };
   if (othersFile) hdrArgs.othersRule = OTHERS_RULE(othersFile);
+  if (p.earlier) {
+    const e = p.earlier, f = `${inputDir}/earlier.md`;
+    writeFileSync(f, [`Earlier review of ${String(e.head).slice(0, 7)} (${e.model}), not posted because the PR moved:`, "", `VERDICT: ${e.verdict}`, "", e.body, ...(e.second ? ["", `Second look (${e.secondBy}):`, "", e.second] : []), ""].join("\n"));
+    hdrArgs.earlierRule = EARLIER_RULE(f, e.head);
+  }
   const baseHeader = runHeader(hdrArgs);
   let header = baseHeader;
   const fixed = readFixed("review.md");
@@ -386,6 +416,10 @@ function startJob(p) {
   }
   const secMin = cfg.caps.minutes[tri.lane] ?? cfg.codex.minutes ?? 20;
   const job = { configFile: cfg.configFile, codexFast: codexFastOn(), repo, assisted: !!tip, advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, effort: p.route ? undefined : cfg.efforts?.[tri.lane] || cfg.effort, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.models?.[tri.lane] || cfg.codex.model, effort: cfg.codex.efforts?.[tri.lane] || cfg.codex.effort, minutes: secMin } : null, second: p.second?.use ? { provider: p.second.provider, model: p.second.model, name: p.second.name, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(p.second.provider) } : null, backups: (p.backups ?? []).map((b) => ({ ...b, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(b.provider) })) };
+  if (p.secondOnly) {
+    job.secondOnly = true;
+    writeFileSync(`${runDir}/run.log`, `${JSON.stringify({ type: "result", is_error: false, result: `VERDICT: ${p.secondOnly.verdict}\n\n${p.secondOnly.body}` })}\n`);
+  }
   writeJsonAtomic(`${runDir}/job.json`, job);
   writeJsonAtomic(`${runDir}/receipt.json`, { at: now(), pr: key, head: pr.headRefOid, lane: tri.lane, advisor: job.advisor, reasons: tri.reasons, mode: p.mode, since: p.since, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, fixedChars: prompt.fixedChars, fixedSha1: createHash("sha1").update(fixed.trimEnd()).digest("hex").slice(0, 12), headerChars: header.length, diffChars: p.diff.length, codex: p.codex.why, second: p.second?.why ?? null, map: p.map.why });
   if (p.map.use) { try { startMap({ runDir, inputDir, diffFile: `${inputDir}/diff.patch`, spendFile: P.spend, prmap: cfg.prmap }); } catch (e) { log(`${key}: could not start the PR map: ${oneLine(e.message)}`); } }
@@ -395,8 +429,9 @@ function startJob(p) {
   if (p.route?.tokenEnv && process.env[p.route.tokenEnv]) env.CLAUDE_CODE_OAUTH_TOKEN = process.env[p.route.tokenEnv];
   const child = spawn(process.execPath, [join(HERE, "runner.mjs"), runDir], { detached: true, stdio: "ignore", windowsHide: true, env });
   child.unref();
-  state.jobs.push({ repo, number: pr.number, title: pr.title, head: pr.headRefOid, fallback: Boolean(p.route?.fallback), lane: tri.lane, mode: p.mode, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), second: job.second?.provider ?? null, secondName: p.second?.use ? p.second.name : null, backups: (p.backups ?? []).length, secondMinutes: secMin, checkout: Boolean(co), checkoutDir: co || null, log: `${runDir}/run.log` });
+  state.jobs.push({ repo, number: pr.number, title: pr.title, head: pr.headRefOid, fallback: Boolean(p.route?.fallback), lane: tri.lane, mode: p.mode, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), second: job.second?.provider ?? null, secondName: p.second?.use ? p.second.name : null, backups: (p.backups ?? []).length, secondMinutes: secMin, checkout: Boolean(co), checkoutDir: co || null, log: `${runDir}/run.log`, ...(p.secondOnly ? { secondOnly: true } : {}) });
   state.starts.push(now());
+  if (p.secondOnly) log(`${key}: the first review is kept; only the second look runs again`);
   log(`started review ${key} (${p.mode}, ${tri.lane} lane: ${tri.reasons.join("; ")}) with ${p.model}${p.route?.account ? ` on ${p.route.account}` : ""}; Codex: ${p.codex.why}${p.second?.use ? `; second look: ${p.second.name}` : ""}${p.backups?.length ? `, then ${p.backups.map((b) => b.name).join(", then ")} if it does not finish` : ""}; map: ${p.map.why} -> ${runDir}`);
 }
 
@@ -422,7 +457,7 @@ else for (const c of candidates) {
   const row = report.find((r) => r.key === prKey(c.repo, c.pr.number));
   if (!p.skip && slot !== undefined) p.slot = slot;
   const by = p.route?.provider ?? "claude";
-  if (!p.skip && !p.route?.hold && !hasRoom(by)) { row.wait = `waits: ${by === "claude" ? "Claude" : by} is already reviewing ${atOnce(by) > 1 ? `${atOnce(by)} PRs` : "another PR"}`; continue; }
+  if (!p.skip && !p.secondOnly && !p.route?.hold && !hasRoom(by)) { row.wait = `waits: ${by === "claude" ? "Claude" : by} is already reviewing ${atOnce(by) > 1 ? `${atOnce(by)} PRs` : "another PR"}`; continue; }
   if (p.skip) {
     row.why = p.skip;
     if (p.markReviewed && !PLAN) (state.prs[prKey(c.repo, c.pr.number)] ??= {}).lastHead = c.pr.headRefOid;

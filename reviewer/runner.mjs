@@ -115,8 +115,8 @@ async function primaryReview() {
   }
 }
 const fastArgs = (provider, args) => (job.codexFast && provider === "codex" && args[0] === "exec" ? ["exec", "-c", 'service_tier="fast"', ...args.slice(1)] : args);
-const primary = await primaryReview();
-recordRun({repo:job.repo,kind:"review",model:job.model,logFile,ok:primary.code===0,assisted:!!job.assisted});
+const primary = job.secondOnly ? { code: 0, reason: "ok" } : await primaryReview();
+if (!job.secondOnly) recordRun({repo:job.repo,kind:"review",model:job.model,logFile,ok:primary.code===0,assisted:!!job.assisted});
 result.primary = primary;
 enter({ firstEnd: new Date().toISOString(), firstOk: primary.reason === "ok", ...(primary.reason === "ok" && (job.codex || job.second) ? { stage: "second", secondAt: new Date().toISOString() } : { stage: "done" }) });
 if (!cli) result.claude = primary;

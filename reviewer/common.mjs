@@ -44,6 +44,7 @@ export const DEFAULTS = {
   },
   caps: { minutes: { words: 10, light: 20, screens: 30, critical: 45 }, silenceMinutes: 15, quietDeadMinutes: 10, startsPer24h: 40, weekPct: 100 },
   codex: { enabled: false, fast: false, fastUntil: "2026-12-31", command: "codex", model: "", effort: "high", models: {}, efforts: {}, weekCap: 60, lanes: ["light", "screens"], words: false, alwaysLanes: ["critical"], minutes: 20 },
+  bothLooks: true,
   fallback: { enabled: false, provider: "codex", models: {}, weekCap: 90, fivePct: 95, claudeFivePct: 95, strongCritical: true, secondModels: {}, secondFirst: {}, strongBackup: "", approve: false, second: true, noShell: ["agy", "opencode", "nvidia", "zai"] },
   cooldown: { enabled: true, minutes: 10 },
   others: { enabled: true },
