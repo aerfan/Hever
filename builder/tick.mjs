@@ -723,6 +723,7 @@ if (COLLECT) {
       try { g(["merge", "--no-edit", "--quiet", "FETCH_HEAD"]); } catch (e) { try { g(["merge", "--abort"]); } catch {} rebuildCollect(g, COLLECT); }
     } else g(["checkout", "--quiet", "-B", COLLECT.branch, "FETCH_HEAD"]);
     collectStart = g(["rev-parse", "HEAD"]);
+    for (const k of Object.keys(state.alerts)) if (k.startsWith("collect-could not prepare ")) delete state.alerts[k];
   } catch (e) {
     state.waiting = `could not prepare ${COLLECT.branch}: ${oneLine(String(e.message).split("\n")[0])}`;
     alert(`collect-${String(state.waiting).slice(0, 40)}`, `The builder could not prepare ${COLLECT.branch} in ${cfg.checkout}: ${oneLine(String(e.message).split("\n")[0]).slice(0, 200)}`);

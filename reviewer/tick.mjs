@@ -143,6 +143,7 @@ function finish(j, done) {
     st.lastHead = j.head;
     st.lastReview = { at: now(), verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", file, posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), second: Boolean(second), minutes };
     delete st.retry;
+    for (const k of Object.keys(state.alerts)) if (k.startsWith(`${key}-`)) delete state.alerts[k];
     const ran = readJson(join(j.runDir, "job.json"), null), codexOk = done.codex?.reason === "ok", secOk = done.second?.reason === "ok";
     const gaveBy = codexOk ? { provider: "codex", name: "Codex", model: ran?.codex?.model ?? null, ok: true } : done.second?.provider ? { provider: done.second.provider, name: sname, model: done.second.model ?? null, ok: secOk } : j.codex ? { provider: "codex", name: "Codex", model: ran?.codex?.model ?? null, ok: false } : j.second ? { provider: j.second, name: sname, model: ran?.second?.model ?? null, ok: secOk } : { provider: null, name: null, model: null, ok: null };
     state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: gaveBy.provider, secondName: gaveBy.name, secondModel: gaveBy.model, secondOk: gaveBy.ok, tried: (done.second?.tried ?? []).map((x) => x.provider), posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), file, minutes }, ...state.history]);

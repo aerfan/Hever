@@ -4195,7 +4195,7 @@ document.addEventListener("click", async (ev) => {
   // A card button may carry its own question (a hand-off to a model that may change files, for one): ask it first.
   if (t.dataset.confirm && !(await ask({ title: `${t.textContent.trim()}?`, yes: "Go ahead", no: "Not now", body: t.dataset.confirm }))) return;
   if (verb === "handoff") return act(verb, part.split(",")); // target, card key
-  act(verb, [part]);
+  act(verb, part ? [part] : []);
 });
 document.addEventListener("keydown", ev => {
   const el = ev.target;
