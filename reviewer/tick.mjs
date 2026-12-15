@@ -19,7 +19,7 @@ import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { OTHERS_RULE, readOthers } from "./others.mjs";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
@@ -322,8 +322,11 @@ async function prepare({ repo, pr, st }) {
     cx.why = "Codex is waiting for its quota reset";
   }
   const mp = mapDecision({ cfg, spentUsd: spentThisWeek(P.spend), hasKey: Boolean(cfg.prmap.keyEnv && process.env[cfg.prmap.keyEnv]) });
-  const primaryId = route?.provider ?? "claude", skipBase = primaryId === "claude" ? ["codex"] : [];
-  const second = cx.use ? { use: false, why: "Codex gives the second look" } : fallbackSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: skipBase });
+  const primaryId = route?.provider ?? "claude";
+  const pref = laneSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()) });
+  if (pref && cx.use) { cx.use = false; cx.why = pref.why; }
+  const skipBase = primaryId === "claude" && !pref ? ["codex"] : [];
+  const second = pref ?? (cx.use ? { use: false, why: "Codex gives the second look" } : fallbackSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: skipBase }));
   const backups = [];
   for (let i = 0; i < 2; i++) {
     const r = fallbackSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: [...skipBase, ...(second.use ? [second.provider] : []), ...backups.map((b) => b.provider)] });

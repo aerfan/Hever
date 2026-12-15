@@ -11,7 +11,7 @@ import { killCommandTree } from "../builder/common.mjs";
 import { orderDecision } from "./plan.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { OTHERS_RULE, othersNotes } from "./others.mjs";
@@ -112,6 +112,9 @@ check("28b invalid second look meter fails closed without blocking the primary",
   check("29g1 a Codex fallback review gets its second look from the next provider with room", fs2().use && fs2().provider === "agy" && fs2().model === "g-med" && /Antigravity/.test(fs2().name));
   check("29g2 the second look never uses the primary and waits for room", !fs2({ agyStatus: { five: 0.98, week: 0 } }).use && fs2({ primary: "agy" }).provider === "codex");
   check("29g3 every review gets a second look: docs and screens PRs too, and an old off switch is ignored", fs2({ cfg: { second: false } }).use && fs2({ lane: "words" }).use && fs2({ lane: "screens" }).use);
+  const ls = (o = {}) => laneSecond({ cfg: fcfg({ secondFirst: { critical: "agy" }, ...(o.cfg ?? {}) }), lane: o.lane ?? "critical", primary: o.primary ?? "claude", options: opts(o) });
+  check("29g3c a provider picked for a lane gives that lane's second look with its lane model, ahead of Codex", ls()?.provider === "agy" && ls()?.model === "g-high" && /second look on this lane/.test(ls()?.why));
+  check("29g3d other lanes keep the usual order, and a full lane pick hands back to it", ls({ lane: "light" }) === null && ls({ agyStatus: { five: 0.98, week: 0 } }) === null && ls({ cfg: { secondFirst: {} } }) === null);
   check("29g3b a Claude review whose Codex look has no room gets one from another provider, never from Codex past its cap", fallbackSecond({ cfg: fcfg(), lane: "light", primary: "claude", options: opts({}), skip: ["codex"] }).provider === "agy");
   check("29g4 a second look under a Codex fallback names who wrote it", composeReview({ head: "abcdef1", mode: "full", lane: "light", model: "m", body: "VERDICT: LOOKS_GOOD", second: "1. X", secondBy: "Antigravity" }).includes("### Second look (Antigravity)"));
   check("29h screens never fall back to a provider that cannot open design files", !fd({ lane: "screens" }).use);

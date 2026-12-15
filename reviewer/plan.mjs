@@ -94,6 +94,13 @@ export function fallbackSecond({ cfg, lane, primary, primaryModel = null, option
   return { use: true, provider: pick.provider.id, model: pick.model, name: pick.name, why: `${pick.name} gives the second look` };
 }
 
+export function laneSecond({ cfg, lane, primary, primaryModel = null, options = [], nowMs = Date.now() }) {
+  const id = cfg.fallback?.secondFirst?.[lane];
+  if (!id) return null;
+  const r = fallbackSecond({ cfg, lane, primary, primaryModel, options: options.filter((o) => o.id === id), nowMs });
+  return r.use ? { ...r, why: `${r.name} gives the second look on this lane` } : null;
+}
+
 export const fallbackIds = (fb) => [...new Set((Array.isArray(fb?.providers) && fb.providers.length ? fb.providers : [fb?.provider ?? "codex"]).map(String))];
 
 export function codexDecision({ lane, cfg, weekUsedPct, primaryBuilder = "claude" }) {
