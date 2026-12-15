@@ -14,6 +14,8 @@ import { quotaPauseUntil } from "../core/auto.mjs";
 import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
+import { OTHERS_RULE, othersNotes } from "./others.mjs";
+import { MARK as OUR_MARK } from "./plan.mjs";
 import { parseCodexWeek } from "./codexmeter.mjs";
 import { mapPrompt, spentThisWeek } from "./prmap.mjs";
 import { fakeGh, rmDir, run, tempDir } from "../core/testkit.mjs";
@@ -702,6 +704,28 @@ let failed = 0;
   const bad = prStates({ history: hist, file: join(root, "b.json"), ghFn: () => { throw new Error("HTTP 502"); }, now: t0 });
   check("S5 a failed read keeps going and says why", bad.error === "HTTP 502" && bad.fetched, bad);
   rmDir(root);
+}
+{
+  const head = "h".repeat(40);
+  const t = othersNotes({
+    me: "Me",
+    head,
+    reviews: [{ user: { login: "bob" }, state: "CHANGES_REQUESTED", body: "Real blocker in a.md:10", commit_id: head, submitted_at: "2026-12-15T01:00:00Z" },
+      { user: { login: "me" }, state: "COMMENTED", body: "my own note", commit_id: head, submitted_at: "2026-12-15T02:00:00Z" },
+      { user: { login: "bot" }, state: "COMMENTED", body: `posted by us ${OUR_MARK}`, commit_id: head, submitted_at: "2026-12-15T02:00:00Z" },
+      { user: { login: "carol" }, state: "APPROVED", body: "", commit_id: head }],
+    inline: [{ user: { login: "dan" }, path: "b.md", line: 4, body: "old point ``` with fence", commit_id: "o".repeat(40), created_at: "2026-12-15T00:30:00Z" }],
+    talk: [{ user: { login: "erin" }, body: "please check the totals", created_at: "2026-12-15T03:00:00Z" }],
+  });
+  check("OT1 other reviewers' points keep others, drop our own reviews and empty approvals", /Review by bob: CHANGES_REQUESTED/.test(t) && /Comment by erin/.test(t) && !/my own note/.test(t) && !/posted by us/.test(t) && !/carol/.test(t), t);
+  check("OT2 a point on an older commit says so, and a fence inside a comment cannot break out", /b\.md:4 \(on an older commit\)/.test(t) && !/old point ```/.test(t), t);
+  check("OT3 with no other points there is no file", othersNotes({ me: "me", head, reviews: [], inline: [], talk: [] }) === "");
+  const big = othersNotes({ me: "me", head, maxChars: 500, talk: Array.from({ length: 10 }, (_, i) => ({ user: { login: "x" }, body: "y".repeat(200), created_at: `2026-12-15T0${i}:00:00Z` })) });
+  check("OT4 the file stays under its size and says how many older items were left out", big.length < 1200 && /older items were left out/.test(big), big.length);
+  const rule = OTHERS_RULE("/r/input/others.md");
+  check("OT5 the rule says to review first, confirm each point in the diff, and never let others change the verdict", /own full review of the diff first/.test(rule) && /only if you confirm it in the diff/.test(rule) && /not evidence/.test(rule) && /Never quote or name/.test(rule), rule);
+  const hdr = runHeader({ repo: "o/r", number: 1, head, lane: "light", mode: "full", diffFile: "/r/d", diffLines: 1, files: [], title: "t", othersRule: rule });
+  check("OT6 the review header carries the rule only when there is a file", hdr.includes("/r/input/others.md") && !runHeader({ repo: "o/r", number: 1, head, lane: "light", mode: "full", diffFile: "/r/d", diffLines: 1, files: [], title: "t" }).includes("Other reviewers"), hdr);
 }
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);

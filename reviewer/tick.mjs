@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "nod
 import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { OTHERS_RULE, readOthers } from "./others.mjs";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
 import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
@@ -332,6 +333,7 @@ async function prepare({ repo, pr, st }) {
   return { repo, pr, st, files, mode, since, tri: { ...t, riskyFiles: risky }, diff: useDiff, route, model, codex: cx, second, backups, map: mp };
 }
 
+let me = null;
 function startJob(p) {
   const { repo, pr, tri } = p;
   const key = prKey(repo, pr.number);
@@ -354,8 +356,17 @@ function startJob(p) {
   let commits = "";
   try { commits = gh(["api", `repos/${repo}/pulls/${pr.number}/commits?per_page=100`, "--jq", '.[] | .sha[0:12] + " " + (.commit.message | split("\\n")[0])']).trim(); } catch {}
   if (commits) writeFileSync(`${inputDir}/commits.txt`, `${commits}\n`);
+  let othersFile = null;
+  if (cfg.others?.enabled) {
+    try {
+      me ??= gh(["api", "user", "--jq", ".login"]).trim();
+      const notes = readOthers({ ghJson, repo, number: pr.number, head: pr.headRefOid, me });
+      if (notes) { othersFile = `${inputDir}/others.md`; writeFileSync(othersFile, `${notes}\n`); }
+    } catch (e) { log(`${key}: could not read the other reviewers' points: ${oneLine(e.message)}`); }
+  }
   writeFileSync(`${runDir}/settings.json`, JSON.stringify({ disableAllHooks: true })); // headless runs never run your hooks
   const hdrArgs = { repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), checkoutDir: co || null, mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files };
+  if (othersFile) hdrArgs.othersRule = OTHERS_RULE(othersFile);
   const baseHeader = runHeader(hdrArgs);
   let header = baseHeader;
   const fixed = readFixed("review.md");
