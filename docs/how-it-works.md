@@ -124,7 +124,7 @@ Under the settings, "Where this runs" shows the address of the panel on this PC 
 
 ## Pause reviews, Stop reviews and Undo
 
-The top bar has one control for reviews.
+The review card at the bottom of the sidebar has one control for reviews. On a phone it sits at the top right of the header.
 
 - **Pause reviews**: a running review finishes and nothing new starts. Gentle.
 - **Resume reviews**: turns reviews back on when they are paused or stopped.
