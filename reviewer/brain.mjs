@@ -59,6 +59,7 @@ const MAX_PICKS = 50;
 
 // ---- the settings the panel can change (Settings page, "rules") ------------------------------------------------------
 const CATALOG = [
+  { key: "reviewer.manualOnly", section: "Reviewer", label: "Review only PRs I queue", help: "On: automatic reviews stop, and only the PRs you add with Queue a PR are reviewed.", type: "bool", default: DEFAULTS.manualOnly },
   { key: "reviewer.post", section: "Reviewer", label: "Post reviews to GitHub", help: "Off: each review is saved to a file and nothing is posted. On: it is posted as a comment.", type: "bool", default: false },
   { key: "reviewer.codex.fast", section: "Reviewer", label: "Codex fast mode", help: "On: every Codex run, first reviews and second looks, asks for the fast speed (about twice as fast). It turns itself off after 31 December 2026, when the free fast mode ends.", type: "bool", default: false },
   { key: "reviewer.cooldown.enabled", section: "Reviewer", label: "Wait for a quiet PR", help: "On: a review starts only after the PR has had no new push for the cool-down time, so a review is not thrown away when the author pushes again. Do next skips the wait.", type: "bool", default: true },
@@ -139,6 +140,7 @@ function setRule(key, raw) {
   writeJsonAtomic(P.settings, saved);
   appendLog(cfg, `panel: set ${k} ${v}`);
   if (k === "reviewer.maxParallel" && v > cfg.maxParallel && wakeTick()) say(true, `${r.label}: ${v}. Waiting reviews start now.`);
+  if (k === "reviewer.manualOnly") { const woke = v !== cfg.manualOnly && wakeTick(); say(true, v ? `Manual mode on: only PRs you queue are reviewed.${woke ? " Up next updates now." : ""}` : `Manual mode off: automatic reviews are back.${woke ? " Waiting reviews start now." : ""}`); }
   say(true, k === "reviewer.requestChanges" ? (v ? `Reviews that find ${cfg.requestChangesOn === "concerns" ? "blockers or concerns" : "blockers"} will be posted as change requests.` : "Reviews that find problems are posted as plain comments.") : k === "reviewer.approve" ? (v ? "Reviews that look good will be posted as approvals." : "Every review is posted as a plain comment.") : k === "reviewer.post" ? (v ? "Reviews will be posted to GitHub as comments." : "Dry run: reviews are saved to files, nothing is posted.") : `${r.label}: ${v}`);
 }
 
@@ -340,7 +342,9 @@ const pickRow = (n) => {
   return { n, repo: repoOfKey(seen.key), title: seen.title ?? "", why: retry ? "Picked: it skips its retry wait and starts on the next tick." : `Won't start: ${seen.why ?? "not eligible"}.`, stuck: !retry };
 };
 const upNextReview = [...picks.map(pickRow), ...queued.filter((r) => !picks.includes(numOfKey(r.key))).map((r) => ({ n: numOfKey(r.key), repo: repoOfKey(r.key), title: r.title ?? "", why: r.wait ?? "Starts on the next tick.", stuck: false }))].slice(0, Math.max(8, picks.length));
-const headline = [running.length ? `Reviewing ${running.length} PR${running.length === 1 ? "" : "s"}` : "", ended.length ? `${ended.length} ${ended.every((j) => j.ok) ? endStep({ ok: true }) : ended.some((j) => j.ok) ? "ended, recorded on the next tick" : endStep({ ok: false })}` : "", queued.length ? `${queued.length} waiting${running.length || ended.length ? "" : " to start"}` : ""].filter(Boolean).join(" · ") || "Nothing to review";
+const manualHeld = cfg.manualOnly ? queued.filter((r) => /^manual mode/.test(r.wait ?? "")) : [], waitingQ = queued.filter((r) => !manualHeld.includes(r));
+const headline = [running.length ? `Reviewing ${running.length} PR${running.length === 1 ? "" : "s"}` : "", ended.length ? `${ended.length} ${ended.every((j) => j.ok) ? endStep({ ok: true }) : ended.some((j) => j.ok) ? "ended, recorded on the next tick" : endStep({ ok: false })}` : "", waitingQ.length ? `${waitingQ.length} waiting${running.length || ended.length ? "" : " to start"}` : ""].filter(Boolean).join(" · ") || (cfg.manualOnly ? "Waiting for PRs you queue" : "Nothing to review");
+const manualHead = cfg.manualOnly ? `Manual mode${headline === "Waiting for PRs you queue" ? ": waiting for PRs you queue" : ` · ${headline}`}` : headline;
 const posted = history.filter((h) => h.posted === true);
 const saved = history.filter((h) => h.posted !== true);
 const values = Object.fromEntries(CATALOG.map((r) => { const v = (r.path ?? r.key.replace(/^reviewer\./, "")).split(".").reduce((o, p) => o?.[p], cfg); return [r.key, Array.isArray(v) ? v.join(",") : v]; }).filter(([, v]) => v !== undefined));
@@ -352,15 +356,15 @@ const dailyStatus = DAILY.map((id) => { const since = Date.now() - 864e5, cap = 
 const out = {
   ...(codexStatus || agyStatus || dailyStatus.length || accounts ? { usage: { ...(accounts ? { at: readCache()?.at ?? null } : {}), ...(codexStatus ? { codex: { ...codexStatus, pausedUntil: pauseOf("codex") } } : {}), ...(agyStatus ? { agy: { ...agyStatus, pausedUntil: pauseOf("agy") } } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
   ...(cfg.router ? { providerRouting: routingState({ usage: { ...readCache(), providerPauses: state.providerPauses } }) } : {}),
-  control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
+  control: { reviews: { state: ctl, since: control.since ?? null, ...(cfg.manualOnly ? { manual: true } : {}) }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {
     router: !!cfg.router,
-    headline: ctl !== "on" ? `Reviewer ${ctl}` : headline,
+    headline: ctl !== "on" ? `Reviewer ${ctl}` : manualHead,
     checkedMin, held: 0,
     saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, event: "SAVED", saved: true, posted: false })),
   },
-  watcher: { prs: running.map((j) => [j, stagesOf(j)]).map(([j, stages]) => ({ n: j.number, repo: j.repo, target: `${j.repo}#${j.number}@${j.head}`, title: j.title, status: "active", stages, step: liveStep(j, stages), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
-  upNext: { review: queued.slice(0, 8).map((r) => ({ repo: r.key.split("#")[0], target: r.head ? `${r.key}@${r.head}` : null, n: Number(String(r.key).split("#")[1]), title: r.title ?? "", why: r.wait ?? "Starts on the next tick.", stuck: false })) },
+  watcher: { prs: running.map((j) => [j, stagesOf(j)]).map(([j, stages]) => ({ n: j.number, repo: j.repo, target: `${j.repo}#${j.number}@${j.head}`, title: j.title, author: j.author ?? null, status: "active", stages, step: liveStep(j, stages), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
+  upNext: { review: [...waitingQ, ...manualHeld].slice(0, 8).map((r) => ({ repo: r.key.split("#")[0], target: r.head ? `${r.key}@${r.head}` : null, n: Number(String(r.key).split("#")[1]), title: r.title ?? "", author: r.author ?? null, why: r.wait ?? "Starts on the next tick.", stuck: false })) },
   health: [
     { name: "Reviewer tick", color: checkedMin == null ? "a" : checkedMin > 30 ? "r" : "g", text: checkedMin == null ? "no tick yet" : `${checkedMin} min ago` },
     { name: "Posting", color: cfg.post ? "g" : "a", text: cfg.post ? "on: comments are posted" : "dry run: nothing is posted" },
@@ -371,7 +375,7 @@ const out = {
   rules: { reset: true, catalog: CATALOG, values },
   settings: {},
   extra: {
-    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, title: h.title ?? null, head: h.head ?? /-([0-9a-f]{7})(?:-\d+)?[\\/][^\\/]*$/.exec(h.file ?? "")?.[1] ?? null, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED", lane: h.lane ?? null, model: h.model ?? null, provider: h.provider ?? null, second: h.second ?? null, secondName: h.secondName ?? null, secondModel: h.secondModel ?? null, secondOk: h.secondOk ?? null, held: h.held ?? null, minutes: h.minutes ?? null, prState: prStatesNow[`${h.repo}#${h.number}`] ?? null, youApproved: manualApproval(prStatesNow[`${h.repo}#${h.number}`], history, `${h.repo}#${h.number}`) })),
+    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, title: h.title ?? null, author: h.author ?? null, head: h.head ?? /-([0-9a-f]{7})(?:-\d+)?[\\/][^\\/]*$/.exec(h.file ?? "")?.[1] ?? null, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED", lane: h.lane ?? null, model: h.model ?? null, provider: h.provider ?? null, second: h.second ?? null, secondName: h.secondName ?? null, secondModel: h.secondModel ?? null, secondOk: h.secondOk ?? null, held: h.held ?? null, minutes: h.minutes ?? null, prState: prStatesNow[`${h.repo}#${h.number}`] ?? null, youApproved: manualApproval(prStatesNow[`${h.repo}#${h.number}`], history, `${h.repo}#${h.number}`) })),
     prStatesAt: prStatesFile?.at ?? null,
     quality: (() => { try { return reviewQuality({ history, prStates: prStatesNow }); } catch { return null; } })(),
     activity,

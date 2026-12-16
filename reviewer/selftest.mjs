@@ -525,6 +525,90 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
 }
 
 {
+  const root = tempDir("reviewer-manual");
+  const data = join(root, "data");
+  mkdirSync(data, { recursive: true });
+  const cfgFile = join(root, "reviewer.config.json");
+  const base = { repos: ["o/r"], trustedAuthors: ["alice", "bob"], cooldown: { enabled: false }, others: { enabled: false }, dataDir: data, post: false, maxParallel: 2, claudeCommand: "pitwall-no-claude-selftest" };
+  const here = dirname(fileURLToPath(import.meta.url));
+  const TICK = join(here, "tick.mjs"), BRAIN = join(here, "brain.mjs");
+  const gh = fakeGh(root);
+  const env = gh.env({ PITWALL_DATA: join(root, "pitwall"), PITWALL_NO_WAKE: "1" });
+  const readCtl = () => { try { return JSON.parse(readFileSync(join(data, "control.json"), "utf8")); } catch { return {}; } };
+  const writeCtl = (c) => writeFileSync(join(data, "control.json"), JSON.stringify(c));
+  const readState = () => { try { return JSON.parse(readFileSync(join(data, "state.json"), "utf8")); } catch { return {}; } };
+  const setCfg = (o) => writeFileSync(cfgFile, JSON.stringify({ ...base, ...o }));
+  const listed = [21, 22, 23].map((number, i) => ({ number, title: `pr ${number}`, author: { login: number === 22 ? "bob" : "alice" }, isDraft: false, headRefOid: `abc${number}def`, updatedAt: `2026-01-0${i + 1}T00:00:00Z`, labels: [], url: "u" }));
+  gh.setReply({ reply: { "pr list": listed, "pr view": { files: [{ path: "a.js", additions: 3, deletions: 1 }] }, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
+  const planOf = () => { const t = run(TICK, ["--config", cfgFile, "--plan"], env); try { return { t, ...JSON.parse(t.out.slice(t.out.search(/^\{/m))) }; } catch { return { t }; } };
+  const MW = "manual mode: add it with Queue a PR to review it";
+  setCfg({ manualOnly: true });
+  writeCtl({ reviewFirst: [22] });
+  let p = planOf();
+  const rowOf = (n) => (p.report ?? []).find((r) => r.key === `o/r#${n}`);
+  check("M1 manual mode starts only the queued PR", p.t.code === 0 && JSON.stringify((p.wouldStart ?? []).map((r) => r.key)) === '["o/r#22"]', p);
+  check("M2 manual mode tells why the other PRs wait", rowOf(21)?.wait === MW && rowOf(23)?.wait === MW && rowOf(21)?.ok === true && !rowOf(22)?.wait, p.report);
+  writeCtl({});
+  p = planOf();
+  check("M3 manual mode with nothing queued starts nothing", p.t.code === 0 && (p.wouldStart ?? []).length === 0 && rowOf(21)?.wait === MW, p);
+  setCfg({});
+  p = planOf();
+  check("M4 manual mode off reviews as before", p.t.code === 0 && JSON.stringify((p.wouldStart ?? []).map((r) => r.key)) === '["o/r#21"]' && !(p.report ?? []).some((r) => r.wait === MW), p);
+  writeCtl({ reviewFirst: [23] });
+  p = planOf();
+  check("M5 manual mode off still puts a queued PR first", p.t.code === 0 && (p.wouldStart ?? [])[0]?.key === "o/r#23", p);
+  setCfg({ manualOnly: true });
+  writeCtl({ state: "paused", reviewFirst: [22] });
+  let t = run(TICK, ["--config", cfgFile], env);
+  check("M6 pause still blocks a queued PR in manual mode, and the pick is kept", t.code === 0 && (readState().jobs ?? []).length === 0 && JSON.stringify(readCtl().reviewFirst) === "[22]" && readState().waiting === "paused from the panel", { t, st: readState(), ctl: readCtl() });
+  writeCtl({ reviewFirst: [22] });
+  t = run(TICK, ["--config", cfgFile], env);
+  const st = readState(), job = (st.jobs ?? [])[0];
+  check("M7 the queued PR starts, carries its author, and leaves the queue", t.code === 0 && (st.jobs ?? []).length === 1 && job?.number === 22 && job?.author === "bob" && job?.queued === true && JSON.stringify(readCtl().reviewFirst) === "[]", { t, st, ctl: readCtl() });
+  check("M8 the report rows carry the author", (st.lastReport ?? []).find((r) => r.key === "o/r#21")?.author === "alice", st.lastReport);
+  for (let i = 0; i < 100 && job?.runDir && !existsSync(join(job.runDir, "done.json")); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  const runDir = join(root, "finished");
+  mkdirSync(runDir, { recursive: true });
+  writeFileSync(join(runDir, "run.log"), JSON.stringify({ type: "result", is_error: false, result: "VERDICT: LOOKS_GOOD\nFine." }) + "\n");
+  writeFileSync(join(runDir, "done.json"), JSON.stringify({ primary: { code: 0, reason: "ok" } }));
+  writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [{ repo: "o/r", number: 22, title: "pr 22", author: "bob", head: "abc22def", lane: "light", mode: "full", model: "sonnet", runDir, pid: 999999, startedAt: new Date(Date.now() - 60_000).toISOString(), minutes: 20, log: join(runDir, "run.log") }] }));
+  writeCtl({ state: "paused" });
+  t = run(TICK, ["--config", cfgFile], env);
+  const hist = readState().history ?? [];
+  check("M9 a finished review keeps its author in history", t.code === 0 && hist[0]?.number === 22 && hist[0]?.author === "bob", { t, hist });
+  writeFileSync(join(data, "state.json"), JSON.stringify({ ...readState(), lastReport: [{ key: "o/r#21", head: "abc21def", title: "pr 21", author: "alice", ok: true, why: "not reviewed yet", wait: MW }, { key: "o/r#23", head: "abc23def", title: "pr 23", author: "alice", ok: true, why: "not reviewed yet" }] }));
+  writeCtl({});
+  const b = run(BRAIN, ["--config", cfgFile, "--json"], env);
+  let s = {}; try { s = JSON.parse(b.out); } catch {}
+  check("M10 the brain lists the setting and reports manual mode", b.code === 0 && s.rules?.catalog?.some((r) => r.key === "reviewer.manualOnly" && r.type === "bool" && r.default === false) && s.rules?.values?.["reviewer.manualOnly"] === true && s.control?.reviews?.manual === true && /^Manual mode/.test(s.reviews?.headline ?? ""), { b, control: s.control, head: s.reviews?.headline });
+  check("M11 the brain sends the author in Up next and Done, and queued PRs come first", JSON.stringify((s.upNext?.review ?? []).map((u) => [u.n, u.author])) === '[[23,"alice"],[21,"alice"]]' && s.extra?.verdicts?.[0]?.author === "bob", { up: s.upNext, v: s.extra?.verdicts?.[0] });
+  setCfg({});
+  const b2 = run(BRAIN, ["--config", cfgFile, "--json"], env);
+  let s2 = {}; try { s2 = JSON.parse(b2.out); } catch {}
+  check("M12 with manual mode off the brain sends no manual flag", b2.code === 0 && s2.control?.reviews?.manual === undefined && !/^Manual mode/.test(s2.reviews?.headline ?? ""), s2.control);
+  const sm = run(BRAIN, ["--config", cfgFile, "set", "rule.reviewer.manualOnly", "true"], env);
+  check("M15 the panel turns manual mode on and it is saved", sm.code === 0 && /Manual mode on/.test(sm.out) && JSON.parse(readFileSync(join(data, "settings.json"), "utf8")).manualOnly === true, sm);
+  const smBad = run(BRAIN, ["--config", cfgFile, "set", "rule.reviewer.manualOnly", "maybe"], env);
+  check("M16 manual mode accepts only On or Off", smBad.code !== 0, smBad);
+  rmSync(join(data, "settings.json"), { force: true });
+  setCfg({ manualOnly: true });
+  writeCtl({});
+  const heldOf = (head, extra = {}) => ({ head, reason: "no second look", at: new Date().toISOString(), runDir: root, verdict: "CONCERNS", body: "x", second: null, model: "sonnet", provider: null, builder: "claude", lane: "light", mode: "full", tried: [], ...extra });
+  writeFileSync(join(data, "state.json"), JSON.stringify({ prs: { "o/r#22": { held: heldOf("abc22def", { queued: true }) }, "o/r#21": { held: heldOf("abc21def") }, "o/r#23": { retry: { head: "abc23def", n: 1, until: new Date(Date.now() - 60_000).toISOString(), reason: "x", queued: true } } } }));
+  p = planOf();
+  check("M13 a queued PR's kept review and retry still run in manual mode; an unqueued kept review waits", p.t.code === 0 && rowOf(22) && rowOf(22).wait !== MW && rowOf(23) && rowOf(23).wait !== MW && rowOf(21)?.wait === MW, p.report);
+  const failDir = join(root, "failed-run");
+  mkdirSync(failDir, { recursive: true });
+  writeFileSync(join(failDir, "run.log"), "");
+  writeFileSync(join(failDir, "done.json"), JSON.stringify({ primary: { code: 1, reason: "error" } }));
+  writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [{ repo: "o/r", number: 22, title: "pr 22", author: "bob", head: "abc22def", lane: "light", mode: "full", model: "sonnet", runDir: failDir, pid: 999999, startedAt: new Date(Date.now() - 60_000).toISOString(), minutes: 20, log: join(failDir, "run.log"), queued: true }] }));
+  writeCtl({ state: "paused" });
+  t = run(TICK, ["--config", cfgFile], env);
+  check("M14 a failed review of a queued PR keeps the mark on its retry", t.code === 0 && readState().prs?.["o/r#22"]?.retry?.queued === true, { t, prs: readState().prs });
+  rmDir(root);
+}
+
+{
   const root = tempDir("reviewer-brain-ended");
   const data = join(root, "data");
   mkdirSync(data, { recursive: true });

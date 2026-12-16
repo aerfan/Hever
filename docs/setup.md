@@ -198,6 +198,7 @@ Open **http://127.0.0.1:47800**. Use `127.0.0.1`: the server turns away `localho
 
 - If reviews are paused, press **Resume**.
 - To review one PR now, go to **Reviews**, use **Queue a PR**, and press **Queue review**. It goes first on the next tick.
+- To review only the PRs you pick, turn on **Review only PRs I queue** in **Settings › Reviews**. Automatic reviews stop, a PR added with **Queue a PR** still starts at once, and Up next says why the others wait. Pause and Stop still stop everything.
 - On macOS, **Resume** wakes the reviewer within a second, and a settings change wakes it after about 10 seconds. A queued PR starts on the next tick, within 5 minutes.
 
 To run a tick by hand:

@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- New setting, **Review only PRs I queue** (off by default, at the top of Settings › Reviews). Automatic reviews stop and only the PRs you add with **Queue a PR** are reviewed; the others show why they wait in Up next. Pause and Stop still win. Review cards and Done now show who opened each PR, as `@username`.
+
 - Stale reviews no longer stand. A new push dismisses the reviewer's older approvals and change requests right away (**Withdraw old reviews on a new push**, on by default), every new review dismisses the older ones it replaces and opens with `Replaces the review of <commit>`, and a new setting, **Request changes for**, makes only blockers request changes by default, so a review with concerns is a comment.
 
 - New optional setting, **Check names against the code** (off by default). The reviewer reads a local read-only copy of a code repository, refreshed at most every 10 minutes, and lists names that differ from the PR under **Code differs**, as information that never changes the verdict. Claude and read-only Codex use it; Antigravity and NVIDIA skip it. See docs/setup.md.

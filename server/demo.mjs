@@ -37,7 +37,7 @@ for (let d = 29; d >= 0; d--) {
     const event = r < 0.55 ? "APPROVE" : r < 0.85 ? "REQUEST_CHANGES" : "COMMENT";
     const repo = rnd() < 0.85 ? "storefront" : "docs";
     if (t > T0) continue;
-    verdicts.push({ repo, n, event, t: iso(t) });
+    verdicts.push({ repo, n, event, t: iso(t), author: ["alice", "bob", "carol", "sifat-amin"][n % 4] });
     history.push({ t: iso(t - 24 * MIN), src: "reviews", text: `PR ${n}: review started (${pick(["light", "standard", "critical"])} lane, ${pick(["opus", "sonnet"])})` });
     history.push({ t: iso(t), src: "reviews", text: `PR ${n}: posted ${event === "APPROVE" ? "an approval" : event === "REQUEST_CHANGES" ? "changes asked" : "a comment"}` });
   }
@@ -68,10 +68,10 @@ const W = { rules: { "review.finishPopup": false },
   settings: { "review.slots": 2, "review.model": "opus", "review.criticalModel": "fable" },
   prefs: { primary: { mode: "auto", weekCap: 100, fiveCap: 100 }, review: { mode: "auto", weekCap: 100, fiveCap: 100 }, codex: { weekCap: 60 } },
   reviews: [
-    { n: 1203, repo: "storefront", title: "Checkout: keep the cart when the session expires", lane: "standard", start: T0 - 14 * MIN, step: "reading the changed files against the spec" },
-    { n: 1207, repo: "storefront", title: "Auth: refresh tokens before they expire", lane: "critical", start: T0 - 6 * MIN, step: "second opinion from another model" },
+    { n: 1203, repo: "storefront", author: "alice", title: "Checkout: keep the cart when the session expires", lane: "standard", start: T0 - 14 * MIN, step: "reading the changed files against the spec" },
+    { n: 1207, repo: "storefront", author: "bob", title: "Auth: refresh tokens before they expire", lane: "critical", start: T0 - 6 * MIN, step: "second opinion from another model" },
   ],
-  waiting: [{ n: 1211, repo: "docs", title: "Explain the new refund states" }, { n: 1215, repo: "storefront", title: "Cart: show saved-for-later items" }, { n: 1219, repo: "storefront", title: "Search: keep the filters in the address bar" }],
+  waiting: [{ n: 1211, repo: "docs", author: "carol", title: "Explain the new refund states" }, { n: 1215, repo: "storefront", author: "sifat-amin", title: "Cart: show saved-for-later items" }, { n: 1219, repo: "storefront", author: "alice", title: "Search: keep the filters in the address bar" }],
   reviewFirst: [1219, 1211],
   sync: syncInit(),
   needs: [
@@ -110,8 +110,8 @@ const AUTHORS = { me: "you", pr: { 1203: "alice", 1207: "bob", 1211: "carol" }, 
 export function state() {
   const now = Date.now(), last = usageHistory.at(-1);
   const prs = [
-    ...W.reviews.map((r) => { const elapsed = Math.round((now - r.start) / MIN); return { kind: "review", n: r.n, repo: r.repo, title: r.title, status: "active", lane: r.lane, model: r.lane === "critical" ? W.settings["review.criticalModel"] : W.settings["review.model"], account: "review", elapsed, typical: r.lane === "critical" ? 35 : 25, by: hhmm(r.start + (r.lane === "critical" ? 35 : 25) * MIN), over: elapsed > 30, step: r.step }; }),
-    ...W.waiting.map((r) => ({ kind: "review", n: r.n, repo: r.repo, title: r.title, status: "waiting", lane: "light" })),
+    ...W.reviews.map((r) => { const elapsed = Math.round((now - r.start) / MIN); return { kind: "review", n: r.n, repo: r.repo, author: r.author, title: r.title, status: "active", lane: r.lane, model: r.lane === "critical" ? W.settings["review.criticalModel"] : W.settings["review.model"], account: "review", elapsed, typical: r.lane === "critical" ? 35 : 25, by: hhmm(r.start + (r.lane === "critical" ? 35 : 25) * MIN), over: elapsed > 30, step: r.step }; }),
+    ...W.waiting.map((r) => ({ kind: "review", n: r.n, repo: r.repo, author: r.author, title: r.title, status: "waiting", lane: "light" })),
   ];
   const acc = (key, email, role, week, five, doing) => ({ key, dir: `~/.claude-${key}`, email, role, doingNow: doing, login: "ok", loginExpires: "2027-06-30", fiveHour: five, week, fiveResets: ENDS.five, weekResets: ENDS[key], readAt: iso(W.usageAt) });
   const st = (p) => ({ state: W.control[p], since: iso(T0 - 3 * H) });
@@ -121,7 +121,7 @@ export function state() {
     // Up next: what you put first, in your order, with what happens to each (the brain's upNext).
     upNext: {
       // A PR from another repository carries its repo; a pick that cannot start as things are carries status "stuck".
-      review: W.reviewFirst.map((n) => { const w = W.waiting.find((r) => r.n === n); return { n, repo: w?.repo, title: w?.title ?? "", why: W.reviews.some((r) => r.n === n) ? "Reviewing now." : w?.repo === "docs" ? "Won't start as things are: the docs repository has no review checkout set up." : "Waits for a free review slot; it goes first.", stuck: false, status: w?.repo === "docs" ? "stuck" : "queued" }; }),
+      review: W.reviewFirst.map((n) => { const w = W.waiting.find((r) => r.n === n); return { n, repo: w?.repo, author: w?.author ?? null, title: w?.title ?? "", why: W.reviews.some((r) => r.n === n) ? "Reviewing now." : w?.repo === "docs" ? "Won't start as things are: the docs repository has no review checkout set up." : "Waits for a free review slot; it goes first.", stuck: false, status: w?.repo === "docs" ? "stuck" : "queued" }; }),
     },
     reviews: { state: W.control.reviews, headline: `Reviewing ${W.reviews.length} PRs side by side · ${W.waiting.length} waiting`, checkedMin: 1, held: 0 },
     watcher: { state: W.control.reviews, prs },
