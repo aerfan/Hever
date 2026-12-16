@@ -1900,7 +1900,7 @@ function controlNotes(s) {
 function topControls() {
   const c = S?.control?.reviews, st = c?.state, has = !!c, quota = metered(c), run = runningNow("reviews");
   const tone = quota ? "a" : st === "on" ? "g" : st === "stopped" ? "r" : "a";
-  const word = quota ? "Reviews paused (quota)" : st === "on" ? (run.length ? "Reviews running · " + run.length : "Reviews on") : "Reviews " + (st ?? "unknown");
+  const word = quota ? "Reviews paused (quota)" : st === "on" ? (c?.manual ? (run.length ? "Manual · " + run.length + " running" : "Manual: queued PRs only") : run.length ? "Reviews running · " + run.length : "Reviews on") : "Reviews " + (st ?? "unknown");
   V("allState").html = has ? `<span class="dot ${tone}" aria-hidden="true"></span><span class="t" title="${esc(run.length ? "Running now: " + run.join(", ") : word)}">${esc(word)}</span>` : "";
   const notes = controlNotes(S);
   $("controlNote").hidden = !notes.length;
@@ -2172,7 +2172,7 @@ function runUpNext(list, kind) {
   const cols = [{ label: "#", w: "24px", align: "right" }, { label: "Pull request" }, ...(shared ? [] : [{ label: "Waiting because", w: "minmax(0,.7fr)" }])];
   const rows = list.slice(0, 5).map((u, i) => {
     const num = u.n;
-    const l2 = [u.repo ? esc(String(u.repo).split("/").pop()) : "", u.lane ? esc(u.lane[0].toUpperCase() + u.lane.slice(1)) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
+    const l2 = [u.repo ? esc(String(u.repo).split("/").pop()) : "", u.author ? "@" + esc(u.author) : "", u.lane ? esc(u.lane[0].toUpperCase() + u.lane.slice(1)) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
     return { cells: [`<span class="u-lo">${i + 1}</span>`, `<span class="u-two"><span class="u-two-t"><span class="u-two-1"><span class="u-n">#${esc(num ?? "")}</span><span class="u-ell">${esc(tidy(u.title ?? ""))}</span></span>${l2 ? `<span class="u-two-2">${l2}</span>` : ""}</span></span>`, ...(shared ? [] : [`<span class="u-lo u-ell">${esc(why(u))}</span>`])] };
   });
   const more = list.length > 5 ? `<a class="ut2-more" href="#reviews/upnext">View all ${list.length}<i class="ph ph-caret-right" aria-hidden="true"></i></a>` : "";
@@ -2231,7 +2231,7 @@ function reviewCard(p, opts = {}) {
   const live = stages.find((x) => x.state === "running");
   const a = Date.parse(stages[0].startedAt ?? ""), totalSec = Number.isFinite(a) ? (Date.now() - a) / 1000 : null;
   const num = p.repo?.includes("/") ? lk("https://github.com/" + p.repo + "/pull/" + p.n, "#" + esc(p.n), "u-num") : prL(p.n, p.repo);
-  const sub = [p.repo?.includes("/") ? esc(p.repo.split("/").pop()) : "", p.lane ? esc(p.lane[0].toUpperCase() + p.lane.slice(1)) : "", live ? "" : "Finishing"].filter(Boolean).join('<span class="u-sep">·</span>');
+  const sub = [p.repo?.includes("/") ? esc(p.repo.split("/").pop()) : "", p.author ? "@" + esc(p.author) : "", p.lane ? esc(p.lane[0].toUpperCase() + p.lane.slice(1)) : "", live ? "" : "Finishing"].filter(Boolean).join('<span class="u-sep">·</span>');
   const logFile = p.progress?.logFile ? `review:${p.progress.logFile}` : `review:${+p.n}`;
   const acts = uAct("Log", `data-log="${esc(logFile)}" data-who="${esc((p.repo ?? "") + " #" + p.n)}"`) + (S.monitoring ? "" : uAct("Stop", `data-do="review-stop:${esc(p.target ?? +p.n)}" data-confirm="Stop the review of PR ${+p.n} now?" aria-label="Stop the review of PR ${+p.n}"`, "danger"));
   const second = stages.find((x) => x.key === "second");
@@ -2257,7 +2257,7 @@ function reviewRow(p) {
   const rs = S.settings ?? {}, model = p.model ?? (/critical|design/.test(p.lane ?? "") ? rs["review.criticalModel"] : rs["review.model"]), w = runBy(model, p.account);
   const act = p.status === "active";
   if (act) return reviewCard(p);
-  return `<div class="item"><span class="pill ${act ? "ok" : "mute"}">${act ? (S.monitoring ? "CI running" : "reviewing") : esc(p.status)}</span><div><div class="title2" title="${esc(p.title ?? "")}">${prL(p.n, p.repo)} ${esc(p.title ?? "")}</div><div class="sub">${esc(p.step ?? "")}${p.lane ? " · " + esc(p.lane) + " size" : ""} · <b class="who">${esc(w || "?")}</b> · <button type="button" class="lnk" data-log="review:${+p.n}" data-who="${esc(w)}">log</button></div>${act ? workMeter(p.progress, Number.isFinite(p.elapsed) ? p.elapsed*60 : null, Number.isFinite(p.typical) ? p.typical*60 : null) : ""}</div><div class="meta"><span class="stamp">${p.elapsed != null ? p.elapsed + " min" : ""}${p.by ? " · done by ~" + esc(p.by) : ""}</span>${doNextBtn("review", p)}<button class="small ${act ? "stop ghost" : ""}" data-do="review-stop:${esc(p.target ?? +p.n)}" aria-label="${act ? "Stop the review of" : "Skip"} PR ${+p.n}" title="${act ? "Stop this review now. A new push reviews it again." : "Skip this PR until its next push"}">${act ? "Stop" : "Skip"}</button></div></div>`;
+  return `<div class="item"><span class="pill ${act ? "ok" : "mute"}">${act ? (S.monitoring ? "CI running" : "reviewing") : esc(p.status)}</span><div><div class="title2" title="${esc(p.title ?? "")}">${prL(p.n, p.repo)}${authorTag(p.author)} ${esc(p.title ?? "")}</div><div class="sub">${esc(p.step ?? "")}${p.lane ? " · " + esc(p.lane) + " size" : ""} · <b class="who">${esc(w || "?")}</b> · <button type="button" class="lnk" data-log="review:${+p.n}" data-who="${esc(w)}">log</button></div>${act ? workMeter(p.progress, Number.isFinite(p.elapsed) ? p.elapsed*60 : null, Number.isFinite(p.typical) ? p.typical*60 : null) : ""}</div><div class="meta"><span class="stamp">${p.elapsed != null ? p.elapsed + " min" : ""}${p.by ? " · done by ~" + esc(p.by) : ""}</span>${doNextBtn("review", p)}<button class="small ${act ? "stop ghost" : ""}" data-do="review-stop:${esc(p.target ?? +p.n)}" aria-label="${act ? "Stop the review of" : "Skip"} PR ${+p.n}" title="${act ? "Stop this review now. A new push reviews it again." : "Skip this PR until its next push"}">${act ? "Stop" : "Skip"}</button></div></div>`;
 }
 function reviews(x) {
   reviewSelector();
@@ -2628,6 +2628,7 @@ function mCardDeps(r, depth = 0) {
   return mCard(r) + deps.map((d) => mCardDeps(d, depth + 1)).join("");
 }
 const RULE_PLACES = [
+  ["rulesSet", "Manual mode", "Review only the PRs you queue.", (r) => r.key === "reviewer.manualOnly"],
   ["rulesSet", "Posting", "What reviews do on GitHub.", (r) => ["reviewer.post", "reviewer.approve", "reviewer.requestChanges", "reviewer.requestChangesOn", "reviewer.withdrawOnPush"].includes(r.key)],
   ["rulesSet", "PR sizes", "How PRs are sorted by size.", (r) => secName(r) === "Reviewer lanes"],
   ["rulesSet", "Volume and time", "How much the reviewer runs, and for how long.", (r) => ["reviewer.maxParallel", "reviewer.caps.quietDeadMinutes"].includes(r.key) || secName(r) === "Reviewer caps"],
@@ -3134,7 +3135,7 @@ function doneGroups(rows) {
     if (!g) { g = { group: true, key: "g" + r.plain, plain: r.plain, agent: "Reviewer", repo: r.repo, iters: [], t: r.t, title: r.title, url: r.url, again: r.again, log: r.log }; by.set(r.plain, g); out.push(g); }
     g.iters.push(r);
   }
-  for (const g of by.values()) { g.iters.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)); g.t = g.iters[0].t; g.latest = g.iters[0]; g.prState = g.iters.find((r) => r.v?.prState)?.v.prState ?? null; g.youApproved = g.prState?.state === "MERGED" ? g.iters.find((r) => r.v?.youApproved)?.v.youApproved ?? null : null; if (g.prState && g.prState.state !== "OPEN") g.again = null; g.name = g.iters.find((r) => r.v?.title)?.v.title ?? ""; }
+  for (const g of by.values()) { g.iters.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)); g.t = g.iters[0].t; g.latest = g.iters[0]; g.prState = g.iters.find((r) => r.v?.prState)?.v.prState ?? null; g.youApproved = g.prState?.state === "MERGED" ? g.iters.find((r) => r.v?.youApproved)?.v.youApproved ?? null : null; if (g.prState && g.prState.state !== "OPEN") g.again = null; g.name = g.iters.find((r) => r.v?.title)?.v.title ?? ""; g.author = g.iters.find((r) => r.v?.author)?.v.author ?? null; }
   return out.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
 }
 function prStateBadge(st) {
@@ -3176,7 +3177,7 @@ function doneTable(rows) {
     if (r.group) {
       const g = r, st = g.prState?.state, num = esc(g.plain.split("#").pop());
       const l1 = `<span class="u-n">#${num}</span><span class="u-ell">${esc(tidy(g.name || ""))}</span>`;
-      const l2 = [st ? `<span class="prs ${st === "OPEN" ? "" : PR_BADGE[st][1]}">${PR_STATE[st][1]}</span>` : '<span>Checking state</span>', g.repo ? esc(String(g.repo).split("/").pop()) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
+      const l2 = [st ? `<span class="prs ${st === "OPEN" ? "" : PR_BADGE[st][1]}">${PR_STATE[st][1]}</span>` : '<span>Checking state</span>', g.repo ? esc(String(g.repo).split("/").pop()) : "", g.author ? "@" + esc(g.author) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
       const main = `<button type="button" class="ut2-open" data-wexp="${esc(g.key)}" data-wlog="" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} the reviews of PR ${num}">${uTwo(uTile(st === "MERGED" ? "git-merge" : "git-pull-request", null, ""), l1, l2)}<i class="ph ph-caret-down ut2-car" aria-hidden="true"></i></button>`;
       const mineLast = g.youApproved && Date.parse(g.youApproved) > Date.parse(g.t);
       return { cls: "click" + (open ? " open" : ""), cells: [main, mineLast ? `<span title="${esc("You approved it " + when(g.youApproved) + ", after the last review")}">${uChip("ok", "You approved")}</span>` : uChip(TONE_CHIP[g.latest.tone] ?? "mute", g.latest.word.split(" · ")[0]), `<span class="u-num2">${g.iters.length}</span>`, `<span class="u-time">${esc(when(mineLast ? g.youApproved : g.t))}</span>`], after: open ? prDetails(g) : "" };
@@ -3441,6 +3442,8 @@ function act(verb, args) {
 const unList = (kind) => (S?.upNext?.[kind] ?? []);
 const isStuck = (u) => !!u.stuck || u.status === "stuck";
 const repoTag = (repo) => (repoOf(repo) !== repoOf(null) ? ` <span class="dim small">${esc(repoOf(repo))}</span>` : "");
+const authorTag = (a) => (a ? ` <span class="dim small">@${esc(a)}</span>` : "");
+const manualNote = () => (S?.control?.reviews?.manual && S.control.reviews.state === "on" ? '<div class="dim small" style="margin-bottom:8px">Manual mode: only PRs you queue are reviewed.</div>' : "");
 function doNextBtn(kind, p) {
   if (!S?.upNext) return ""; // a brain without Up next has no order to put it in
   const n = +p.n;
@@ -3457,17 +3460,17 @@ function upNext(kind) {
   const L = unList(kind), last = L.length - 1;
   if(kind==="review" && S.reviewCatalog){
     const waiting = L.filter(p=>p.status!=="active" && !S.watcher?.prs?.some(r=>r.status==="active" && r.target===p.target));
-    put(box,waiting.length?waiting.map(reviewRow).join(""):'<div class="skempty">Nothing queued</div>');
+    put(box,manualNote()+(waiting.length?waiting.map(reviewRow).join(""):'<div class="skempty">Nothing queued</div>'));
     return;
   }
   if (kind === "review" && L.some(u => u.target)) {
-    put(box, L.map(u => `<div class="skrow"><div class="skmain">${prL(u.n,u.repo)} ${esc(u.repo)} · ${esc(u.title)}</div>
+    put(box, manualNote() + L.map(u => `<div class="skrow"><div class="skmain"><div class="t">${prL(u.n,u.repo)} ${esc(u.repo)}${authorTag(u.author)} · ${esc(u.title)}</div>${u.why ? `<div class="skline">${esc(u.why)}</div>` : ""}</div>
       <div class="skact"><button data-do="review:${esc(u.target)}">Do next</button><button data-do="review-stop:${esc(u.target)}">Skip</button></div></div>`).join(""));
     return;
   }
-  put(box, L.length ? L.map((u, i) => `<div class="skrow unrow" draggable="true" data-drag="${kind}:${u.n}"><span class="ungrip" aria-hidden="true" title="Drag to move">⠿</span><span class="qn">${i + 1}</span><div class="skmain"><div class="t" title="${esc(u.title ?? "")}">${prL(u.n, u.repo) + repoTag(u.repo)}${u.title ? " · " + esc(u.title) : ""}</div><div class="skline"${isStuck(u) ? ' style="color:var(--warn)"' : ""}>${esc(u.why ?? "")}</div></div>`
+  put(box, manualNote() + (L.length ? L.map((u, i) => `<div class="skrow unrow" draggable="true" data-drag="${kind}:${u.n}"><span class="ungrip" aria-hidden="true" title="Drag to move">⠿</span><span class="qn">${i + 1}</span><div class="skmain"><div class="t" title="${esc(u.title ?? "")}">${prL(u.n, u.repo) + repoTag(u.repo) + authorTag(u.author)}${u.title ? " · " + esc(u.title) : ""}</div><div class="skline"${isStuck(u) ? ' style="color:var(--warn)"' : ""}>${esc(u.why ?? "")}</div></div>`
     + `<div class="skact">${unPos(kind, u.n, i, L.length)}<button class="small" data-un="up:${kind}:${u.n}" aria-label="Move ${u.n} up"${i === 0 ? " disabled" : ""}>↑</button><button class="small" data-un="down:${kind}:${u.n}" aria-label="Move ${u.n} down"${i === last ? " disabled" : ""}>↓</button><button class="small ghost" data-un="x:${kind}:${u.n}" aria-label="Remove ${u.n} from Up next" title="Remove from Up next">✕</button></div></div>`).join("")
-    : `<div class="skempty">Nothing queued</div>`);
+    : `<div class="skempty">Nothing queued</div>`));
 }
 function unSet(kind, nums) { // optimistic: the page shows the new order at once; the brain's answer follows
   const key = "reviewFirst", by = new Map(unList(kind).map((u) => [u.n, u]));

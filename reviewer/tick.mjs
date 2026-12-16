@@ -137,9 +137,9 @@ function finish(j, done) {
     const looked = done.codex?.reason === "ok" || done.second?.reason === "ok";
     const hold = (reason) => {
       const tried = [...new Set([...(st.held?.head === j.head ? st.held.tried ?? [] : []), ...(done.second?.tried ?? []).map((x) => x.provider).filter(Boolean), ...(j.codex && done.codex?.reason !== "ok" ? ["codex"] : [])])];
-      st.held = { head: j.head, reason, at: now(), runDir: j.runDir, verdict: first, body, second, secondBy: looked ? secondBy : null, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", fallback: Boolean(j.fallback), lane: j.lane, mode: j.mode, tried, ...(j.previous ? { previous: j.previous } : {}) };
+      st.held = { head: j.head, reason, at: now(), runDir: j.runDir, verdict: first, body, second, secondBy: looked ? secondBy : null, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", fallback: Boolean(j.fallback), lane: j.lane, mode: j.mode, tried, ...(j.previous ? { previous: j.previous } : {}), ...(j.queued ? { queued: true } : {}) };
       delete st.retry;
-      state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: null, secondOk: looked, tried, posted: false, held: reason === "moved" ? "carry" : "second", file, minutes }, ...state.history]);
+      state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, author: j.author ?? null, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: null, secondOk: looked, tried, posted: false, held: reason === "moved" ? "carry" : "second", file, minutes }, ...state.history]);
     };
     if (cfg.bothLooks !== false && cfg.post === true && !looked) {
       hold("no second look");
@@ -165,7 +165,7 @@ function finish(j, done) {
     for (const k of Object.keys(state.alerts)) if (k.startsWith(`${key}-`)) delete state.alerts[k];
     const ran = readJson(join(j.runDir, "job.json"), null), codexOk = done.codex?.reason === "ok", secOk = done.second?.reason === "ok";
     const gaveBy = codexOk ? { provider: "codex", name: "Codex", model: ran?.codex?.model ?? null, ok: true } : done.second?.provider ? { provider: done.second.provider, name: sname, model: done.second.model ?? null, ok: secOk } : j.codex ? { provider: "codex", name: "Codex", model: ran?.codex?.model ?? null, ok: false } : j.second ? { provider: j.second, name: sname, model: ran?.second?.model ?? null, ok: secOk } : { provider: null, name: null, model: null, ok: null };
-    state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: gaveBy.provider, secondName: gaveBy.name, secondModel: gaveBy.model, secondOk: gaveBy.ok, tried: (done.second?.tried ?? []).map((x) => x.provider), posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), file, minutes }, ...state.history]);
+    state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, author: j.author ?? null, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: gaveBy.provider, secondName: gaveBy.name, secondModel: gaveBy.model, secondOk: gaveBy.ok, tried: (done.second?.tried ?? []).map((x) => x.provider), posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), file, minutes }, ...state.history]);
     if (j.fallback && verdict === "LOOKS_GOOD" && cfg.approve && pub.posted) log(pub.approved ? `${key}: approved by a fallback review${codexOk || secOk ? ` with ${secondBy}'s finished second look` : ", with no second look (no provider had room)"}` : !cfg.fallback.approve ? `${key}: posted as a comment, not approved: fallback reviews cannot approve (Settings: Fallback reviews can approve)` : secondMissing ? `${key}: posted as a comment, not approved: a fallback review approves only when a second look finishes, and none did` : `${key}: posted as a comment, not approved`);
     log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.approved ? " [approved]" : pub.requested ? " [changes requested]" : pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${took(ms)}`);
     return;
@@ -184,7 +184,7 @@ function failed(j, st, why, extra, ms) {
   const key = prKey(j.repo, j.number);
   if (why === "stopped") { st.skipHead = j.head; log(`review ${key} ended: stopped after ${took(ms)}`); return; }
   const n = (st.retry?.head === j.head ? st.retry.n : 0) + 1;
-  st.retry = { head: j.head, n, until: new Date(Date.now() + backoffMin(n) * 60_000).toISOString(), reason: why };
+  st.retry = { head: j.head, n, until: new Date(Date.now() + backoffMin(n) * 60_000).toISOString(), reason: why, ...(j.queued ? { queued: true } : {}) };
   log(`review ${key} ended: failed (${why}${extra ? `: ${extra}` : ""}) after ${took(ms)}, retry ${n} of ${MAX_RETRIES} in ${backoffMin(n)} min`);
   if (n >= MAX_RETRIES) alert(`${key}-${String(j.head).slice(0, 7)}`, `The review of ${key} failed ${n} times on its latest push (${why}). It waits for a new push.`);
 }
@@ -265,12 +265,13 @@ for (const repo of cfg.repos) {
     if (state.jobs.some((j) => j.repo === repo && j.number === pr.number)) { report.push({ key, why: "a review is running" }); continue; }
     if (matches(stops, repo, pr.number, pr.headRefOid) && !PLAN) { (state.prs[key] ??= {}).skipHead = pr.headRefOid; report.push({ key, why: "skipped from the panel until the next push" }); continue; }
     const e = eligibility(pr, state.prs[key] ?? st, cfg, Date.now(), { picked: matches(first, repo, pr.number, pr.headRefOid) }); // Do next beats a retry wait
-    report.push({ key, head: pr.headRefOid, title: oneLine(pr.title), ok: e.ok, why: e.why });
+    report.push({ key, head: pr.headRefOid, title: oneLine(pr.title), author: pr.author?.login ?? null, ok: e.ok, why: e.why });
     if (e.ok && !PLAN && state.prs[key]?.skipHead === pr.headRefOid) delete state.prs[key].skipHead;
     if (e.ok) candidates.push({ repo, pr, st });
   }
 }
 const picked = c => matches(first, c.repo, c.pr.number, c.pr.headRefOid);
+const queuedHead = (repo, pr) => { const s = state.prs[prKey(repo, pr.number)]; return matches(first, repo, pr.number, pr.headRefOid) || [s?.held, s?.retry].some((x) => x?.queued && x.head === pr.headRefOid); };
 candidates.sort((a, b) => (picked(b) ? 1 : 0) - (picked(a) ? 1 : 0) || Date.parse(a.pr.updatedAt) - Date.parse(b.pr.updatedAt));
 
 // ---- 3. prepare and start ---------------------------------------------------------------------------------------------
@@ -462,7 +463,7 @@ function startJob(p) {
   if (p.route?.tokenEnv && process.env[p.route.tokenEnv]) env.CLAUDE_CODE_OAUTH_TOKEN = process.env[p.route.tokenEnv];
   const child = spawn(process.execPath, [join(HERE, "runner.mjs"), runDir], { detached: true, stdio: "ignore", windowsHide: true, env });
   child.unref();
-  state.jobs.push({ repo, number: pr.number, title: pr.title, head: pr.headRefOid, fallback: Boolean(p.route?.fallback), lane: tri.lane, mode: p.mode, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), second: job.second?.provider ?? null, secondName: p.second?.use ? p.second.name : null, backups: (p.backups ?? []).length, secondMinutes: secMin, checkout: Boolean(co), checkoutDir: co || null, log: `${runDir}/run.log`, ...(previous ? { previous } : {}), ...(p.secondOnly ? { secondOnly: true } : {}) });
+  state.jobs.push({ repo, number: pr.number, title: pr.title, author: pr.author?.login ?? null, head: pr.headRefOid, fallback: Boolean(p.route?.fallback), lane: tri.lane, mode: p.mode, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), second: job.second?.provider ?? null, secondName: p.second?.use ? p.second.name : null, backups: (p.backups ?? []).length, secondMinutes: secMin, checkout: Boolean(co), checkoutDir: co || null, log: `${runDir}/run.log`, ...(previous ? { previous } : {}), ...(p.secondOnly ? { secondOnly: true } : {}), ...(queuedHead(repo, pr) ? { queued: true } : {}) });
   state.starts.push(now());
   if (p.secondOnly) log(`${key}: the first review is kept; only the second look runs again`);
   log(`started review ${key} (${p.mode}, ${tri.lane} lane: ${tri.reasons.join("; ")}) with ${p.model}${p.route?.account ? ` on ${p.route.account}` : ""}; Codex: ${p.codex.why}${p.second?.use ? `; second look: ${p.second.name}` : ""}${p.backups?.length ? `, then ${p.backups.map((b) => b.name).join(", then ")} if it does not finish` : ""}; map: ${p.map.why}${code ? `; code check at ${code.sha}` : ""} -> ${runDir}`);
@@ -470,16 +471,18 @@ function startJob(p) {
 
 state.starts = state.starts.filter((t) => Date.now() - Date.parse(t) < DAY_MS);
 const paused = (control.state ?? "on") !== "on";
+const MANUAL_WAIT = "manual mode: add it with Queue a PR to review it";
 state.waiting = null;
 let slots = cfg.maxParallel - state.jobs.length;
 const weekCap = Number(cfg.caps.weekPct ?? 100);
-const claudeAccounts = (weekCap < 100 || cfg.fallback.enabled) && !paused && candidates.length ? Object.values((await readUsage().catch(() => null))?.accounts ?? {}) : [];
+const claudeAccounts = (weekCap < 100 || cfg.fallback.enabled) && !paused && candidates.some((c) => !cfg.manualOnly || queuedHead(c.repo, c.pr)) ? Object.values((await readUsage().catch(() => null))?.accounts ?? {}) : [];
 const weekUsed = weekCap < 100 ? Math.max(-1, ...claudeAccounts.map((a) => (typeof a.week === "number" ? a.week * 100 : -1))) : -1;
 const fiveUsed = cfg.fallback.enabled ? Math.max(-1, ...claudeAccounts.map((a) => (typeof a.fiveHour === "number" ? a.fiveHour * 100 : -1))) : -1;
 const claudeFull = weekUsed >= weekCap || (cfg.fallback.enabled && fiveUsed >= Number(cfg.fallback.claudeFivePct ?? 95));
 const plans = [];
 if (paused && !PLAN) state.waiting = control.state === "stopped" ? "stopped from the panel" : "paused from the panel";
 else for (const c of candidates) {
+  if (cfg.manualOnly && !queuedHead(c.repo, c.pr)) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = MANUAL_WAIT; continue; }
   if (slots <= 0) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "waits for a free slot"; continue; }
   if (weekUsed >= weekCap && !cfg.fallback.enabled && fallbackIds(cfg.fallback).indexOf("claude") <= 0) { state.waiting = `Claude week at ${Math.round(weekUsed)}%, the reviewer cap is ${weekCap}%: waits`; break; }
   if (state.starts.length >= cfg.caps.startsPer24h) { state.waiting = `${cfg.caps.startsPer24h} reviews started in 24 hours: waits`; break; }

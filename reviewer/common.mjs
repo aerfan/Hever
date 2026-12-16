@@ -26,6 +26,7 @@ export const DEFAULTS = {
   requestChanges: false,
   requestChangesOn: "blockers",
   withdrawOnPush: true,
+  manualOnly: false,
   post: false, // false = dry run: the review is written to a file in the run folder and nothing is posted
   maxParallel: 2,
   effort: "",
@@ -82,6 +83,7 @@ export function loadConfig(file) {
   c.requestChanges = c.requestChanges === true;
   c.requestChangesOn = c.requestChangesOn === "concerns" ? "concerns" : "blockers";
   c.withdrawOnPush = c.withdrawOnPush !== false;
+  c.manualOnly = c.manualOnly === true;
   c.codex = { ...c.codex, words: c.codex?.words === true };
   c.fallback = { ...c.fallback, enabled: c.fallback?.enabled === true, approve: c.fallback?.approve === true };
   c.code = { enabled: c.code?.enabled === true, path: home(base.code?.path, dir), branch: typeof base.code?.branch === "string" ? base.code.branch.trim() : "" };
