@@ -15,6 +15,8 @@ Monitor pull requests and prioritize AI reviews from a local dashboard. The desk
 2. Open Hever and point it at a brain, for example the [minimal brain](examples/minimal-brain.mjs) for a read-only view. GitHub access requires your own credentials.
 3. For automated reviews, set up the [starter reviewer](reviewer/README.md) and try `node reviewer/tick.mjs --plan` before you schedule it. AI usage counts toward your account limits.
 
+**Set up the reviewer: see [docs/setup.md](docs/setup.md).** One script installs the panel and the reviewer as services and creates the config files you need.
+
 The dashboard reads state and sends a limited set of commands to a local controller, called a [brain](#write-your-own-brain). You can bring your own automation. The demo below uses sample data.
 
 <p align="center"><img src="docs/demo.gif" alt="Walkthrough of the panel in demo mode: Overview with needs-you cards, Pause all and its Undo, stopping one running review, the Reviewer page, Settings with a switch, a number and Reset all, and the How it works page" width="900"></p>
@@ -55,6 +57,8 @@ node server/server.mjs --demo
 
 Open **http://127.0.0.1:47810**. It must be `127.0.0.1`: the server turns away `localhost` on purpose (see Security model).
 
+To run the real reviewer on your own repos, follow [docs/setup.md](docs/setup.md).
+
 Demo mode serves a made-up but realistic state: needs-you cards, running reviews, 14 days of history, accounts, activity and logs. The buttons change only that state, in memory. The demo writes no files, starts no phone access and doesn't touch any real panel running on 47800. `PITWALL_DEMO=1` does the same as `--demo`, and `--port 5000` picks another port.
 
 ## Write your own brain
@@ -81,6 +85,8 @@ Then point the panel at it in `config.json` (next section) and start `node serve
 
 ## Use it with your own repo
 
+The quickest way is [docs/setup.md](docs/setup.md): `scripts/install-service.sh` (macOS, Linux) or `scripts/install-task.ps1` (Windows) installs both services and creates the config files. The steps below do the same by hand.
+
 The panel only shows state; the work is done by a **brain**. [`reviewer/`](reviewer/README.md) is a starter brain you can run on your own repository: it reviews your open PRs on a schedule with token-saving defaults. It sorts each PR into a lane and picks a model for it, reviews only what changed since the last review, lightens huge PRs, and can add a Codex second look under one weekly cap. It uses `gh` and a provider you sign in to, with a `brain.mjs` that feeds the panel. It is a dry run until you set `"post": true`.
 
 1. Follow [reviewer/README.md](reviewer/README.md): copy the example config, set your repos and `trustedAuthors`, and try `node reviewer/tick.mjs --plan`.
@@ -89,7 +95,7 @@ The panel only shows state; the work is done by a **brain**. [`reviewer/`](revie
 
 With no brain set, the panel opens on a short page that says so.
 
-To keep the panel server itself running: on Windows run `scripts/install-task.ps1`, on macOS and Linux run `scripts/install-service.sh` (a launchd agent or a systemd user service; `--remove` takes it away).
+To keep the panel and the reviewer running: on Windows run `scripts/install-task.ps1`, on macOS and Linux run `scripts/install-service.sh` (launchd agents or systemd user units; `--remove` takes them away, `--panel-only` installs only the panel, `--dry-run` shows what it would do).
 
 Read the reviewer's [Safety section](reviewer/README.md#safety) before you set `"post": true`: a diff is text that tries to steer a model, so by default it only reviews PRs from the people you list in `trustedAuthors`.
 
@@ -101,7 +107,7 @@ Read the reviewer's [Safety section](reviewer/README.md#safety) before you set `
 
 | Key | What it does |
 | --- | --- |
-| `brain` | The brain command as an array, e.g. `["node", "C:/tools/my-brain.mjs"]`. Without it the panel uses the author's `~/.claude/autopilot/ap.mjs` if that file exists, and shows a short no-brain page otherwise. |
+| `brain` | The brain command as an array, e.g. `["node", "/path/to/pitwall/reviewer/brain.mjs", "--config", "/path/to/reviewer.config.json"]`. Without it the panel shows a short no-brain page. (An older setup with `~/.claude/autopilot/ap.mjs` is still picked up when no brain is set.) |
 | `port` | First port to try (default 47800). The next free one is used if it's taken. |
 | `ui.title` | The name in the menu, window and tab. |
 | `ui.tzOffsetHours`, `ui.tzLabel`, `ui.tzName` | The fixed time zone used for every time on the page, e.g. `6`, `"BD"`, `"Bangladesh time"`. Default UTC. |
@@ -170,13 +176,13 @@ The Windows installer is per-user (no admin). The app finds a running server thr
 | `docs/state-schema.md` | The brain contract. |
 | `docs/how-it-works.md` | What each part does and what each button does. Also shown in the panel. |
 | `app/` | The Tauri 2 desktop shell. |
-| `scripts/` | Keep-alive installers (`install-task.ps1` for Windows, `install-service.sh` for macOS and Linux), the icon makers and the demo recorder (`record-demo.mjs`, uses playwright-core and ffmpeg). |
+| `scripts/` | The installers for the panel and the reviewer (`install-task.ps1` for Windows, `install-service.sh` for macOS and Linux; see [docs/setup.md](docs/setup.md)), the icon makers and the demo recorder (`record-demo.mjs`, uses playwright-core and ffmpeg). |
 | `server/static/` | The home-screen manifest icons. |
 | `.github/workflows/` | `check.yml` on every push, `release.yml` builds the desktop installers on a tag. |
 
-## The author's own setup
+## Credit
 
-Hever runs my own automation every day: a PR review watcher and an autopilot supervisor (`ap.mjs`). Those aren't in this repo as they are; `reviewer/` is a generic starter built on the same practices. My `config.json` sets my own title, Bangladesh time and my repository links. The server defaults (`brain`, `paths`) still point at that setup, so anyone else sets `brain`.
+Hever is a fork of [Pitwall](https://github.com/suv0/pitwall). This fork keeps only the PR reviewer and its panel.
 
 ## Contributing
 

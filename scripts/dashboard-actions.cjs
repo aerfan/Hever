@@ -85,10 +85,12 @@ async function check(browser, width) {
     assert.deepEqual(posts.slice(count), [{ verb, args: [arg] }]);
   }
   const count = posts.length;
+  state.issueSync = { items: [{ repo: "docs", issue: 24, comment: "Ready" }] };
   await page.evaluate(() => {
     S.issueSync = { items: [{ repo: "docs", issue: 24, comment: "Ready" }] };
   });
   await dispatch("sync", "apply:docs:24");
+  state.issueSync.items[0].comment = "Changed";
   await page.evaluate(() => { S.issueSync.items[0].comment = "Changed"; });
   await choose(true); await idle();
   assert.equal(posts.length, count);
