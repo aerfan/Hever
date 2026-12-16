@@ -591,6 +591,7 @@ cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,
   const started = JSON.parse(readFileSync(join(data, "state.json"), "utf8")), pipelineJob = started.jobs[0];
   let pipelineDone = {};
   if (pipelineJob) for (let i = 0; i < 300; i++) { try { pipelineDone = JSON.parse(readFileSync(join(pipelineJob.runDir, "done.json"), "utf8")); break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
+  if (pipelineJob?.pid) for (let i = 0; i < 300 && pidUp(pipelineJob.pid); i++) await new Promise((r) => setTimeout(r, 100));
   gh.setReply({ reply: { "pr list": [] } });
   run(join(dirname(runner), "tick.mjs"), ["--config", cfgFile], pipelineEnv);
   const pipelineFinished = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
