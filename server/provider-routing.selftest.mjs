@@ -167,7 +167,7 @@ assert.equal(messages.at(-1)[1], "bad");
 assert.equal(ui.S.control.base.state, "on", "stale acknowledgements do not overwrite live state");
 assert.equal(controlsUI.pending(), 0);
 assert.match(page, /V\("limitDecisions"\).html = decisionsBlock/, "Limits shows decisions from the latest state");
-assert.match(page, /hidesLimits\(\) \? "" : .*step\("route.codex.weekCap"/, "keepLimits includes the Codex cap");
+assert.match(page, /hidesLimits\(\) \|\| ruleByKey\("reviewer.codex.weekCap"\) \? null : \(\{ \.\.\.capRoute\("route.codex.weekCap"/, "keepLimits includes the Codex cap");
 ui.S = { control: { reviews: { state: "on" }, base: { state: "on" } }, watcher: { prs: [{ n: 7, status: "active" }] } };
 controlsUI.topControls();
 assert.match(element("allState").html, /Reviews running/);
