@@ -460,6 +460,13 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   let s = brainJson();
   const rowOf = (n) => (s.watcher?.prs ?? []).find((p) => p.n === n);
   check("B2 a PR with a run in state.jobs is never counted as waiting, whether its process is up or gone", JSON.stringify((s.upNext?.review ?? []).map((u) => u.n)) === "[6,7,9]" && /Reviewing 1 PR/.test(s.reviews?.headline) && /1 finished, recorded on the next tick/.test(s.reviews?.headline) && /3 waiting/.test(s.reviews?.headline), { up: s.upNext, head: s.reviews?.headline });
+  {
+    const keep = readFileSync(join(data, "state.json"), "utf8");
+    writeFileSync(join(data, "state.json"), JSON.stringify({ checkedAt: startB, jobs: [], lastReport: Array.from({ length: 12 }, (_, k) => ({ key: `o/r#${100 + k}`, title: `pr ${100 + k}`, ok: true, why: "not reviewed yet" })), history: [] }));
+    const many = brainJson();
+    check("B2b Up next lists every waiting PR, not only the first 8, and the headline counts them all", (many.upNext?.review ?? []).length === 12 && /12 waiting/.test(many.reviews?.headline ?? ""), { n: many.upNext?.review?.length, h: many.reviews?.headline });
+    writeFileSync(join(data, "state.json"), keep);
+  }
   let r = brain("order", "review", "9,6");
   const before = JSON.stringify(readCtl());
   const refusals = [["review", "9,4"], ["review", "5"], ["review", "8"], ["review", "99"], ["review", Array.from({ length: 51 }, (_, i) => i + 1).join(",")], ["review", "6;rm -rf x"], ["review", "-6"], ["review", ""], ["review", "6,,7"], ["review", "6", "7"], ["build", "6"], ["reviews", "6"]].map((a) => ({ a, r: brain("order", ...a) }));
