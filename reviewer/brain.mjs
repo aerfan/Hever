@@ -364,7 +364,7 @@ const out = {
     saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, event: "SAVED", saved: true, posted: false })),
   },
   watcher: { prs: running.map((j) => [j, stagesOf(j)]).map(([j, stages]) => ({ n: j.number, repo: j.repo, target: `${j.repo}#${j.number}@${j.head}`, title: j.title, author: j.author ?? null, status: "active", stages, step: liveStep(j, stages), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
-  upNext: { review: [...waitingQ, ...manualHeld].slice(0, 8).map((r) => ({ repo: r.key.split("#")[0], target: r.head ? `${r.key}@${r.head}` : null, n: Number(String(r.key).split("#")[1]), title: r.title ?? "", author: r.author ?? null, why: r.wait ?? "Starts on the next tick.", stuck: false })) },
+  upNext: { review: [...waitingQ, ...manualHeld].slice(0, 200).map((r) => ({ repo: r.key.split("#")[0], target: r.head ? `${r.key}@${r.head}` : null, n: Number(String(r.key).split("#")[1]), title: r.title ?? "", author: r.author ?? null, why: r.wait ?? "Starts on the next tick.", stuck: false })) },
   health: [
     { name: "Reviewer tick", color: checkedMin == null ? "a" : checkedMin > 30 ? "r" : "g", text: checkedMin == null ? "no tick yet" : `${checkedMin} min ago` },
     { name: "Posting", color: cfg.post ? "g" : "a", text: cfg.post ? "on: comments are posted" : "dry run: nothing is posted" },
