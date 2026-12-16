@@ -9,7 +9,7 @@ import { killCommandTree } from "../core/util.mjs";
 import { orderDecision } from "./plan.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, withdrawStale, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { OTHERS_RULE, othersNotes } from "./others.mjs";
@@ -209,16 +209,17 @@ r = publishReview({ cfg: { ...dflt, post: true, approve: true }, repo: "o/r", nu
 check("48d own PR: the approval falls back to a comment", r.posted && !r.approved && calls.some((a) => a.includes("event=COMMENT")), calls);
 check("48e approve is off by default", dflt.approve === false);
 check("48f request changes is off by default", dflt.requestChanges === false);
-for (const v of ["CONCERNS", "BLOCKERS"]) {
+check("48f2 request changes covers blockers only by default", dflt.requestChangesOn === "blockers" && dflt.withdrawOnPush === true);
+for (const [v, on, asks] of [["BLOCKERS", "blockers", true], ["CONCERNS", "blockers", false], ["BLOCKERS", "concerns", true], ["CONCERNS", "concerns", true]]) {
   calls.length = 0;
-  r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approveGh(), verdict: v });
-  check(`48g request changes on: ${v} posts a change request`, r.posted && r.requested && calls.some((a) => a.includes("event=REQUEST_CHANGES")) && !calls.some((a) => a.includes("event=COMMENT")), calls);
+  r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true, requestChangesOn: on }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approveGh(), verdict: v });
+  check(`48g request changes for ${on}: ${v} posts ${asks ? "a change request" : "a comment"}`, r.posted && Boolean(r.requested) === asks && calls.some((a) => a.includes(asks ? "event=REQUEST_CHANGES" : "event=COMMENT")) && !calls.some((a) => a.includes(asks ? "event=COMMENT" : "event=REQUEST_CHANGES")), calls);
 }
 calls.length = 0;
 r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approveGh(), verdict: "LOOKS_GOOD" });
 check("48h request changes on: LOOKS_GOOD stays a comment", r.posted && !r.requested && calls.some((a) => a.includes("event=COMMENT")) && !calls.some((a) => a.includes("event=REQUEST_CHANGES")), calls);
 calls.length = 0;
-r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approveGh(true), verdict: "CONCERNS" });
+r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approveGh(true), verdict: "BLOCKERS" });
 check("48i own PR: the change request falls back to a comment", r.posted && !r.requested && calls.some((a) => a.includes("event=COMMENT")) && /own pull request/.test(r.why), calls);
 const staleGh = (args) => {
   if (args.includes("--slurp")) return JSON.stringify([[{ id: 9, user: { login: "owner" }, commit_id: "0".repeat(40), state: "CHANGES_REQUESTED", body: "x " + MARK }]]);
@@ -226,10 +227,20 @@ const staleGh = (args) => {
 };
 calls.length = 0;
 r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: staleGh, verdict: "LOOKS_GOOD" });
-check("48j a clean review dismisses our older change request", r.posted && calls.some((a) => a.includes("repos/o/r/pulls/7/reviews/9/dismissals")), calls);
+check("48j a clean review dismisses our older change request", r.posted && calls.some((a) => a.includes("repos/o/r/pulls/7/reviews/9/dismissals") && a.includes(`message=Replaced by the review of ${head.slice(0, 7)}.`)), calls);
 calls.length = 0;
-r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: staleGh, verdict: "CONCERNS" });
-check("48k a review with problems keeps the older change request", r.posted && !calls.some((a) => a.some((x) => /dismissals/.test(x))), calls);
+r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: staleGh, verdict: "CONCERNS" });
+check("48k a CONCERNS comment dismisses our older change request", r.posted && !r.requested && calls.some((a) => a.includes("event=COMMENT")) && calls.some((a) => a.includes("repos/o/r/pulls/7/reviews/9/dismissals")) && /withdrew 1 earlier review/.test(r.why), { r, calls });
+calls.length = 0;
+r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: staleGh, verdict: "BLOCKERS" });
+check("48k2 a BLOCKERS change request dismisses our older change request", r.posted && r.requested && calls.findIndex((a) => a.includes("event=REQUEST_CHANGES")) < calls.findIndex((a) => a.includes("repos/o/r/pulls/7/reviews/9/dismissals")) && calls.some((a) => a.includes("repos/o/r/pulls/7/reviews/9/dismissals")), { r, calls });
+const mixedGh = (args) => {
+  if (args.includes("--slurp")) return JSON.stringify([[{ id: 31, user: { login: "owner" }, commit_id: head, state: "CHANGES_REQUESTED", body: "same head " + runMark("run-x") + " " + MARK }, { id: 32, user: { login: "owner" }, commit_id: "2".repeat(40), state: "COMMENTED", body: "c " + MARK }, { id: 33, user: { login: "owner" }, commit_id: "2".repeat(40), state: "DISMISSED", body: "d " + MARK }, { id: 34, user: { login: "owner" }, commit_id: "2".repeat(40), state: "CHANGES_REQUESTED", body: "not ours" }, { id: 35, user: { login: "someone" }, commit_id: "2".repeat(40), state: "CHANGES_REQUESTED", body: "x " + MARK }]]);
+  return approveGh()(args);
+};
+calls.length = 0;
+r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: mixedGh, verdict: "LOOKS_GOOD", run: "run-y" });
+check("48k3 only our own older approvals and change requests are dismissed: not this commit, comments, dismissed ones, unmarked ones or a person's", r.posted && !calls.some((a) => a.some((x) => /dismissals/.test(x))), calls);
 const sameHeadGh = (run) => (args) => {
   if (args.includes("--slurp")) return JSON.stringify([[{ id: 11, user: { login: "owner" }, commit_id: head, state: "COMMENTED", body: "Looks good " + (run ? runMark(run) + " " : "") + MARK }]]);
   return approveGh()(args);
@@ -244,14 +255,14 @@ const approvedGh = (args) => {
   if (args.includes("--slurp")) return JSON.stringify([[{ id: 21, user: { login: "owner" }, commit_id: "1".repeat(40), state: "APPROVED", body: "ok " + MARK }, { id: 22, user: { login: "someone" }, commit_id: "1".repeat(40), state: "APPROVED", body: "human ok" }]]);
   return approveGh()(args);
 };
-for (const [label, extra] of [["as a comment", {}], ["as a change request", { requestChanges: true }]]) {
+for (const [label, extra] of [["as a comment", {}], ["as a change request", { requestChanges: true, requestChangesOn: "concerns" }]]) {
   calls.length = 0;
   r = publishReview({ cfg: { ...dflt, post: true, ...extra }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approvedGh, verdict: "CONCERNS", run: "run-c" });
   check(`48n new problems posted ${label} withdraw our earlier approval, never a person's`, r.posted && calls.some((a) => a.includes("repos/o/r/pulls/7/reviews/21/dismissals")) && !calls.some((a) => a.some((x) => /reviews\/22\/dismissals/.test(x))) && /withdrew 1/.test(r.why), { r, calls });
 }
 calls.length = 0;
 r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approvedGh, verdict: "LOOKS_GOOD", run: "run-d" });
-check("48o a clean new review leaves the earlier approval alone", r.posted && !calls.some((a) => a.some((x) => /dismissals/.test(x))), calls);
+check("48o a clean new review replaces our approval of an older commit, never a person's", r.posted && calls.some((a) => a.includes("repos/o/r/pulls/7/reviews/21/dismissals")) && !calls.some((a) => a.some((x) => /reviews\/22\/dismissals/.test(x))), calls);
 const own422 = (args) => {
   if (args.includes("--slurp")) return "[]";
   if (args.includes("event=REQUEST_CHANGES")) { const e = new Error("Command failed: gh api repos/o/r/pulls/7/reviews -f event=REQUEST_CHANGES"); e.stderr = "gh: Unprocessable Entity (HTTP 422)"; throw e; }
@@ -267,6 +278,82 @@ check("49 config: a string 'true' is not true, bad repo names are dropped, login
 const rv = composeReview({ head: "abcdef1234", mode: "delta", lane: "light", model: "sonnet", body: "Body", second: "Extra" });
 check("50 the saved review names the head, mode, lane, a second-look section and the marker", /abcdef1/.test(rv) && /changes since the last review/.test(rv) && /## Second look/.test(rv) && rv.trim().endsWith(MARK), rv);
 check("51 an over-long review is cut under GitHub's limit and keeps the marker", composeReview({ head: "a", mode: "full", lane: "light", model: "m", body: "x".repeat(70000) }).length < 65000);
+{
+  const rp = composeReview({ head: "abcdef1234", mode: "delta", lane: "light", model: "m", body: "1. A point", replaces: "1234567890" });
+  check("51a a review that replaces an earlier one says so on its first body line when the model left it out", rp.split("\n")[2] === "Replaces the review of 1234567." && rp.includes("1. A point"), rp);
+  const rk = composeReview({ head: "abcdef1234", mode: "delta", lane: "light", model: "m", body: "Replaces the review of 1234567: 2 fixed, 1 still open.\n\n1. A point", replaces: "1234567890" });
+  check("51b the model's own Replaces line is kept and not doubled", rk.split("\n")[2] === "Replaces the review of 1234567: 2 fixed, 1 still open." && rk.match(/Replaces the review of/g).length === 1, rk);
+  const sv = splitVerdict("Replaces the review of 1234567: 1 fixed, 2 still open.\nVERDICT: BLOCKERS\n\n1. Bad");
+  const svc = composeReview({ head: "abcdef1234", mode: "delta", lane: "light", model: "m", body: sv.body, replaces: "1234567890" });
+  check("51b2 a Replaces line written above the VERDICT line keeps the verdict and lands once at the top of the body", sv.verdict === "BLOCKERS" && sv.body.startsWith("Replaces the review of 1234567: 1 fixed, 2 still open.\n\n1. Bad") && svc.match(/Replaces the review of/g).length === 1, { sv, svc });
+  check("51b3 the usual VERDICT-first answer is split as before", JSON.stringify(splitVerdict("VERDICT: CONCERNS\nReplaces the review of 1234567: 0 fixed, 1 still open.\n\n1. X")) === JSON.stringify({ verdict: "CONCERNS", body: "Replaces the review of 1234567: 0 fixed, 1 still open.\n\n1. X" }) && splitVerdict("no verdict here").verdict === "UNKNOWN");
+  check("51c no Replaces line without an earlier posted review", !/Replaces the review/.test(composeReview({ head: "abcdef1234", mode: "full", lane: "light", model: "m", body: "Body" })));
+  const pr0 = PREVIOUS_RULE("/r/input/previous.md", "1234567890abcdef"), pr2 = PREVIOUS_RULE("/r/input/previous.md", "1234567890abcdef", true);
+  check("51d the previous-review rule names the file and commit, asks for the Replaces line, and never lets the old review decide", pr0.includes("/r/input/previous.md") && pr0.includes("`Replaces the review of 1234567: N fixed, M still open.`") && /never decides your verdict/.test(pr0) && /Do your own review of the current diff first/.test(pr0), pr0);
+  check("51e the second look gets the rule without the Replaces line", pr2.includes("/r/input/previous.md") && !/Replaces the review/.test(pr2), pr2);
+  const hb = { repo: "o/r", number: 1, head: "a".repeat(40), lane: "light", mode: "full", diffFile: "/r/d", diffLines: 1, files: [], title: "t" };
+  check("51f the header carries the previous-review rule only when given, and never beside the held-review rule", runHeader({ ...hb, previousRule: pr0 }).includes(pr0) && !runHeader(hb).includes("Your earlier review") && !runHeader({ ...hb, previousRule: pr0, earlierRule: EARLIER_RULE("/r/e.md", "c".repeat(40)) }).includes("Your earlier review") && runHeader({ ...hb, previousRule: pr0, earlierRule: EARLIER_RULE("/r/e.md", "c".repeat(40)) }).includes("not posted, because the PR moved"));
+  const posted = { lastHead: "1".repeat(40), lastReview: { posted: true, file: "/r/old.md" } };
+  check("51i the previous-review rule applies only after an earlier posted review of another commit, with post on and no held review", previousFor({ cfg: { post: true }, st: posted, head }) === "1".repeat(40) && previousFor({ cfg: { post: false }, st: posted, head }) === null && previousFor({ cfg: { post: true }, st: { ...posted, lastReview: { posted: false, file: "/r/old.md" } }, head }) === null && previousFor({ cfg: { post: true }, st: { ...posted, lastHead: head }, head }) === null && previousFor({ cfg: { post: true }, st: posted, head, earlier: { head: "3".repeat(40) } }) === null && previousFor({ cfg: { post: true }, st: posted, head, secondOnly: { head } }) === null && previousFor({ cfg: { post: true }, st: undefined, head }) === null);
+  const wc = [];
+  const wGh = (args) => {
+    wc.push(args);
+    if (args.includes("--slurp")) return JSON.stringify([[{ id: 41, user: { login: "owner" }, commit_id: "1".repeat(40), state: "APPROVED", body: "a " + MARK }, { id: 42, user: { login: "owner" }, commit_id: "1".repeat(40), state: "CHANGES_REQUESTED", body: "b " + MARK }, { id: 43, user: { login: "owner" }, commit_id: head, state: "CHANGES_REQUESTED", body: "c " + MARK }, { id: 44, user: { login: "someone" }, commit_id: "1".repeat(40), state: "CHANGES_REQUESTED", body: "d " + MARK }, { id: 45, user: { login: "owner" }, commit_id: "1".repeat(40), state: "COMMENTED", body: "e " + MARK }]]);
+    return "{}";
+  };
+  const w = withdrawStale({ repo: "o/r", number: 7, head, ghFn: wGh, me: "owner" });
+  const dis = wc.filter((a) => a.some((x) => /dismissals/.test(x)));
+  check("51g withdraw on push dismisses only our own approvals and change requests on older commits", w.withdrawn === 2 && dis.length === 2 && dis.some((a) => a.includes("repos/o/r/pulls/7/reviews/41/dismissals")) && dis.some((a) => a.includes("repos/o/r/pulls/7/reviews/42/dismissals")) && dis.every((a) => a.includes("message=New commits since this review of 1111111, so it no longer matches the code.") && a.includes("event=DISMISS") && a.includes("PUT")), wc);
+  const lim = new Error("API rate limit exceeded");
+  let thrown = null;
+  try { withdrawStale({ repo: "o/r", number: 7, head, ghFn: (a) => { if (a.some((x) => /dismissals/.test(x))) throw lim; return wGh(a); }, me: "owner", isLimit: (e) => e === lim }); } catch (e) { thrown = e; }
+  const soft = withdrawStale({ repo: "o/r", number: 7, head, ghFn: (a) => { if (a.some((x) => /reviews\/41\/dismissals/.test(x))) throw new Error("boom"); return wGh(a); }, me: "owner" });
+  check("51h a limit error stops the withdrawal; any other error is returned and the rest still go", thrown === lim && soft.withdrawn === 1 && /boom/.test(soft.error?.message), soft);
+}
+{
+  const root = tempDir("reviewer-withdraw");
+  const data = join(root, "data");
+  mkdirSync(data, { recursive: true });
+  const cfgFile = join(root, "reviewer.config.json");
+  const base = { repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: true, minutes: 10 }, dataDir: data, post: true };
+  writeFileSync(cfgFile, JSON.stringify(base));
+  const gh = fakeGh(root);
+  const TICK = join(dirname(fileURLToPath(import.meta.url)), "tick.mjs");
+  const env = gh.env({ PITWALL_DATA: join(root, "pitwall") });
+  const oldHead = "1".repeat(40), newHead = "2".repeat(40);
+  const pr = { number: 3, title: "t", author: { login: "alice" }, isDraft: false, headRefOid: newHead, updatedAt: "2026-01-01T00:00:00Z", labels: [], url: "u" };
+  const reviews = [[{ id: 61, user: { login: "owner" }, commit_id: oldHead, state: "CHANGES_REQUESTED", body: "x " + MARK }, { id: 62, user: { login: "someone" }, commit_id: oldHead, state: "APPROVED", body: "human" }, { id: 63, user: { login: "owner" }, commit_id: oldHead, state: "APPROVED", body: "not ours" }]];
+  const reply = { "pr list": [pr], "api user": "owner", "api repos/o/r/pulls/3/reviews?per_page=100": reviews, "api -X PUT": {} };
+  const fresh = () => writeFileSync(join(data, "state.json"), JSON.stringify({ prs: { "o/r#3": { lastHead: oldHead, lastReview: { at: "2026-01-01T00:00:00Z", verdict: "CONCERNS", posted: true, file: join(root, "old.md") } } } }));
+  const puts = () => gh.calls().filter((x) => x.startsWith("api -X PUT"));
+  const reads = () => gh.calls().filter((x) => x.startsWith("api repos/o/r/pulls/3/reviews"));
+  fresh(); gh.setReply({ reply });
+  let t = run(TICK, ["--config", cfgFile], env);
+  let st = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+  check("WP1 a push withdraws our older change request while the PR cools down, never a person's or an unmarked one", t.code === 0 && puts().length === 1 && puts()[0].includes("repos/o/r/pulls/3/reviews/61/dismissals") && puts()[0].includes("New commits since this review of 1111111, so it no longer matches the code.") && st.prs["o/r#3"].withdrawnFor === newHead && st.jobs.length === 0 && /withdrew 1 older review/.test(readText(join(data, "reviewer.log"))), { t, calls: gh.calls() });
+  gh.clearCalls();
+  t = run(TICK, ["--config", cfgFile], env);
+  check("WP2 once per head: the next tick reads no reviews and dismisses nothing", t.code === 0 && reads().length === 0 && puts().length === 0, gh.calls());
+  fresh(); gh.clearCalls();
+  t = run(TICK, ["--config", cfgFile, "--plan"], env);
+  let plan = {}; try { plan = JSON.parse(t.out.slice(t.out.search(/^\{/m))); } catch {}
+  check("WP3 a plan run writes nothing to GitHub and only says it would withdraw", t.code === 0 && puts().length === 0 && reads().length === 0 && plan.wouldWithdraw?.[0]?.key === "o/r#3" && !JSON.parse(readFileSync(join(data, "state.json"), "utf8")).prs["o/r#3"].withdrawnFor, { t, calls: gh.calls() });
+  writeFileSync(cfgFile, JSON.stringify({ ...base, post: false }));
+  fresh(); gh.clearCalls();
+  t = run(TICK, ["--config", cfgFile], env);
+  check("WP4 post off: nothing is read or dismissed", t.code === 0 && puts().length === 0 && reads().length === 0 && !gh.calls().some((x) => x.startsWith("api user")), gh.calls());
+  writeFileSync(cfgFile, JSON.stringify({ ...base, withdrawOnPush: false }));
+  fresh(); gh.clearCalls();
+  t = run(TICK, ["--config", cfgFile], env);
+  check("WP5 the switch off: nothing is read or dismissed", t.code === 0 && puts().length === 0 && reads().length === 0, gh.calls());
+  writeFileSync(cfgFile, JSON.stringify(base));
+  fresh(); gh.clearCalls();
+  gh.setReply({ reply, limit: ["api repos/o/r/pulls/3/reviews"] });
+  t = run(TICK, ["--config", cfgFile], env);
+  st = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+  check("WP6 a used-up GitHub limit stops the tick and the withdrawal is tried again later", t.code === 0 && puts().length === 0 && !st.prs["o/r#3"].withdrawnFor && existsSync(join(root, "pitwall", "gh-limit.json")), { t, calls: gh.calls() });
+  rmDir(root);
+}
 
 // ---- a used-up GitHub limit pauses the tick (fake gh, no real GitHub, no claude job) ----
 {

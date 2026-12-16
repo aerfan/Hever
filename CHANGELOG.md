@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- Stale reviews no longer stand. A new push dismisses the reviewer's older approvals and change requests right away (**Withdraw old reviews on a new push**, on by default), every new review dismisses the older ones it replaces and opens with `Replaces the review of <commit>`, and a new setting, **Request changes for**, makes only blockers request changes by default, so a review with concerns is a comment.
+
 - New optional setting, **Check names against the code** (off by default). The reviewer reads a local read-only copy of a code repository, refreshed at most every 10 minutes, and lists names that differ from the PR under **Code differs**, as information that never changes the verdict. Claude and read-only Codex use it; Antigravity and NVIDIA skip it. See docs/setup.md.
 
 - Hever is review-only now. Remove the issue builder and everything that served it: `builder/`, the build queue, PR follow-up, the Builder tab, Setup's build wizard, the build caps, the `build`, `note`, `okay`, `tell`, `close`, `hide`, `unhide`, `hold-merge` and `hold-keep` verbs, and the Builder role. Issue sync moves to the Reviewer tab. `brains/both.mjs` keeps its path and now runs only the reviewer.

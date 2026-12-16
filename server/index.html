@@ -2628,7 +2628,7 @@ function mCardDeps(r, depth = 0) {
   return mCard(r) + deps.map((d) => mCardDeps(d, depth + 1)).join("");
 }
 const RULE_PLACES = [
-  ["rulesSet", "Posting", "What reviews do on GitHub.", (r) => ["reviewer.post", "reviewer.approve", "reviewer.requestChanges"].includes(r.key)],
+  ["rulesSet", "Posting", "What reviews do on GitHub.", (r) => ["reviewer.post", "reviewer.approve", "reviewer.requestChanges", "reviewer.requestChangesOn", "reviewer.withdrawOnPush"].includes(r.key)],
   ["rulesSet", "PR sizes", "How PRs are sorted by size.", (r) => secName(r) === "Reviewer lanes"],
   ["rulesSet", "Volume and time", "How much the reviewer runs, and for how long.", (r) => ["reviewer.maxParallel", "reviewer.caps.quietDeadMinutes"].includes(r.key) || secName(r) === "Reviewer caps"],
   ["rulesSet", "Wait for a quiet PR", "A review starts only after the pushes stop.", (r) => r.key.startsWith("reviewer.cooldown.")],

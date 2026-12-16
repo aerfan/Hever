@@ -98,7 +98,8 @@ What each key does:
 - **`checkouts`**: optional. A throwaway clone for each repo, so the model can read the whole code, not only the diff. Make it with `git clone` first, and never point it at a clone you work in. The reviewer fetches each PR into it and switches to it.
 - **`post`**: `false` is a dry run. Each review is saved as `review.md` in its run folder and nothing goes to GitHub. Set it to `true` once you like the reviews.
 - **`approve`**: with `true`, a posted review whose verdict is `LOOKS_GOOD` is sent as an approval instead of a comment.
-- **`requestChanges`**: with `true`, a posted review with concerns or blockers is sent as "changes requested".
+- **`requestChanges`**: with `true`, a posted review with blockers is sent as "changes requested". Set `"requestChangesOn": "concerns"` to send concerns that way too; by default a review with concerns is a comment, so small points never block merging.
+- **`withdrawOnPush`**: `true` by default. When a PR gets new commits, the reviewer dismisses its own older approvals and change requests at once, and each new review dismisses every older one it replaces, so only the current review stands.
 - **`maxParallel`**: how many reviews run at once.
 - **`models`**: the Claude model for each lane (`words` for docs, `light` for small code, `screens` for UI files, `critical` for risky or very large changes).
 
