@@ -3036,7 +3036,7 @@ function usagePage(x) {
   }).join("") + `<div class="fosave"${dirty ? "" : " hidden"}><span class="small dim">Order changed: ${esc(cur.map((k) => FB_NAME[k] ?? k).join(", then "))}</span><span class="sp"></span><button class="small" data-fosave="0">Cancel</button><button class="small primary" data-fosave="1">Save order</button></div>`;
 }
 let FOP = null, FO_DRAG = null;
-const foCur = () => { if (FOP) return FOP; const r = ruleByKey("reviewer.fallback.order"), a = String(ruleVal(r) ?? "").split(",").filter(Boolean); return r?.items?.includes("claude") && !a.includes("claude") ? ["claude", ...a] : a; };
+const foCur = () => { if (FOP) return FOP; const r = ruleByKey("reviewer.fallback.order"), a = String(ruleVal(r) ?? "").split(",").filter(Boolean); return a.length ? a : String(r?.default ?? "").split(",").filter(Boolean); };
 document.addEventListener("click", (ev) => {
   const m = ev.target.closest("[data-fomv]"), t = ev.target.closest("[data-fotog]"), sv = ev.target.closest("[data-fosave]");
   if (!m && !t && !sv) return;

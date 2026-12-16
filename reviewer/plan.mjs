@@ -46,8 +46,16 @@ export function fallbackDecision({ cfg, lane, claudeWeekPct, claudeFivePct, opti
   return { use: false, full: true, why: `${claude}; ${reasons.length ? reasons.join("; ") : "no fallback provider is set"}: waits` };
 }
 
+export const claudeOff = (fb) => Array.isArray(fb?.providers) && fb.providers.length > 0 && !fb.providers.map(String).includes("claude");
+export const providerOff = (fb, id) => Array.isArray(fb?.providers) && fb.providers.length > 0 && !fb.providers.map(String).includes(id);
+
 export function orderDecision({ cfg, lane, claudeFull, claudeWeekPct, claudeFivePct, options = [], nowMs = Date.now() }) {
   const ids = fallbackIds(cfg.fallback), ci = ids.indexOf("claude"), fb = cfg.fallback ?? {};
+  if (claudeOff(fb)) {
+    const { pick, reasons } = pickFallback({ cfg, lane, options: options.filter((o) => ids.includes(o.id)), nowMs });
+    if (pick) return { use: true, why: `Claude is off in your review order; ${[...reasons, `${pick.name} reviews`].join("; ")}`, route: { kind: "review", size: lane, provider: pick.provider.id, account: pick.provider.id, builder: "cli", model: pick.model, fallback: true } };
+    return { use: false, why: `Claude is off in your review order; ${reasons.join("; ") || "no other provider in the order has room"}: waits` };
+  }
   const ahead = ci > 0 ? ids.slice(0, ci) : [], behind = ci >= 0 ? ids.slice(ci + 1) : ids;
   const only = (list) => options.filter((o) => list.includes(o.id));
   if (ahead.length) {
@@ -123,6 +131,7 @@ export const fallbackIds = (fb) => [...new Set((Array.isArray(fb?.providers) && 
 export function codexDecision({ lane, cfg, weekUsedPct, primaryBuilder = "claude" }) {
   const c = cfg.codex ?? {};
   if (!c.enabled) return { use: false, why: "Codex is off" };
+  if (providerOff(cfg.fallback, "codex")) return { use: false, why: "Codex is off in your review order" };
   if (primaryBuilder !== "claude") return { use: false, why: "No independently identified second reviewer for this CLI primary; primary review continues" };
   if (!Number.isFinite(weekUsedPct) || weekUsedPct < 0 || weekUsedPct > 100) return { use: false, why: "the Codex week could not be read; primary review continues" };
   const cap = c.weekCap ?? 60;
