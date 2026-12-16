@@ -16,10 +16,10 @@ import { validateRoleSetting } from "../core/provider-settings.mjs";
 
 const DEMO = process.argv.includes("--demo") || process.env.PITWALL_DEMO === "1";
 const wakeTimers = {};
-function wakeAfterSet() {
+function wakeAfterSet(ms = 10_000) {
   if (DEMO || process.platform !== "darwin") return;
   clearTimeout(wakeTimers.reviewer);
-  wakeTimers.reviewer = setTimeout(() => execFile("launchctl", ["kickstart", `gui/${process.getuid()}/com.pitwall.reviewer`], () => {}), 10_000);
+  wakeTimers.reviewer = setTimeout(() => execFile("launchctl", ["kickstart", `gui/${process.getuid()}/com.pitwall.reviewer`], () => {}), ms);
 }
 // The demo never touches disk: these stand-ins make every write below a no-op.
 const writeFileSync = DEMO ? () => {} : writeFileSyncReal;
@@ -503,6 +503,7 @@ const server = http.createServer(async (req, res) => {
       // Start after any in-flight read so a pre-action snapshot cannot confirm the switch.
       const fresh = inflight ? inflight.then(() => refresh(true)) : refresh(true);
       if (r.ok && ["resume", "pause", "stop"].includes(body.verb)) {
+        if (body.verb === "resume") wakeAfterSet(1_000);
         await fresh;
         return send(res, 200, { ...r, state: payload() });
       }

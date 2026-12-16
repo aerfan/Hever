@@ -482,7 +482,7 @@ state.checkedAt = now();
 state.lastReport = report;
 save();
 if (!PLAN) { try { backfillEfficiency(); } catch {} }
-if (!PLAN && !activeLimit()) { try { const r = prStates({ history: state.history, file: join(cfg.dataDir, "pr-states.json"), ghFn: gh }); for (const [k, s] of Object.entries(state.prs ?? {})) { const ps = r.states?.[k]?.state; if ((ps === "MERGED" || ps === "CLOSED") && (s.held || s.retry)) { delete s.held; delete s.retry; log(`${k}: the PR was ${ps.toLowerCase()}, so its kept review and retries are dropped`); } } if (r.error) log(`could not read whether reviewed PRs are open, merged or closed: ${oneLine(r.error)}`); } catch {} }
+if (!PLAN && !activeLimit()) { try { const r = prStates({ history: state.history, file: join(cfg.dataDir, "pr-states.json"), ghFn: gh }); let dropped = false; for (const [k, s] of Object.entries(state.prs ?? {})) { const ps = r.states?.[k]?.state; if ((ps === "MERGED" || ps === "CLOSED") && (s.held || s.retry)) { delete s.held; delete s.retry; dropped = true; log(`${k}: the PR was ${ps.toLowerCase()}, so its kept review and retries are dropped`); } } if (dropped) save(); if (r.error) log(`could not read whether reviewed PRs are open, merged or closed: ${oneLine(r.error)}`); } catch {} }
 // Acknowledge only after persisting the skip and only for repositories we could read.
 if (!PLAN && (stops.length || first.length)) {
   const latest = readJson(P.control, {});
