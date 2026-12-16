@@ -50,7 +50,7 @@ async function check(browser, width) {
   await page.click('[data-act="review"]');
   await idle();
   assert.equal(await review.inputValue(), "123");
-  assert.match(await page.innerText("#toast"), /Not allowed/);
+  assert.match(await page.innerText("#tstack"), /Not allowed/);
   let release;
   reply = () => new Promise(resolve => { release = () => resolve({ json: { ok: true } }); });
   const request = page.waitForRequest(r => r.method() === "POST");
@@ -74,7 +74,7 @@ async function check(browser, width) {
   await page.evaluate(n => { S.watcher.prs.find(p => p.n === n).status = "active"; }, waiting);
   await choose(true); await idle();
   assert.equal(posts.length, 3);
-  assert.match(await page.innerText("#toast"), /review changed/);
+  assert.match(await page.innerText("#tstack"), /review changed/);
   for (const action of [stop, "restart:now", "proc-stop:4321", "stop:base", "stop:all"]) {
     const count = posts.length;
     await dispatch("do", action); await choose(false);
