@@ -24,6 +24,8 @@ export const DEFAULTS = {
   checkouts: {}, // { "owner/name": "~/path/to/a/throwaway/clone" }. Without one the reviewer sees only the diff.
   approve: false,
   requestChanges: false,
+  requestChangesOn: "blockers",
+  withdrawOnPush: true,
   post: false, // false = dry run: the review is written to a file in the run folder and nothing is posted
   maxParallel: 2,
   effort: "",
@@ -78,6 +80,8 @@ export function loadConfig(file) {
   c.repos = (Array.isArray(c.repos) ? c.repos : []).map(String).filter((r) => /^[\w.-]+\/[\w.-]+$/.test(r));
   c.approve = c.approve === true;
   c.requestChanges = c.requestChanges === true;
+  c.requestChangesOn = c.requestChangesOn === "concerns" ? "concerns" : "blockers";
+  c.withdrawOnPush = c.withdrawOnPush !== false;
   c.codex = { ...c.codex, words: c.codex?.words === true };
   c.fallback = { ...c.fallback, enabled: c.fallback?.enabled === true, approve: c.fallback?.approve === true };
   c.code = { enabled: c.code?.enabled === true, path: home(base.code?.path, dir), branch: typeof base.code?.branch === "string" ? base.code.branch.trim() : "" };

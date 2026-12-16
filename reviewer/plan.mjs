@@ -125,6 +125,13 @@ export const EARLIER_RULE = (file, head) => [
   "Do your own review of the current diff first. Then check each earlier point against the current code and keep it only when you confirm it still holds; drop what newer commits fixed.",
   "The earlier review is not evidence on its own, and its verdict never decides yours. Do not mention the earlier review or that it exists.",
 ].join(" ");
+export const previousFor = ({ cfg, st, head, earlier, secondOnly }) => cfg.post === true && !earlier && !secondOnly && st?.lastReview?.posted === true && st.lastReview.file && st.lastHead && st.lastHead !== head ? st.lastHead : null;
+export const PREVIOUS_RULE = (file, head, second = false) => [
+  `Your earlier review of commit ${String(head).slice(0, 7)} is in ${file}.`,
+  "Do your own review of the current diff first. Then check each earlier point against the current code.",
+  second ? "Keep only the points that still hold, in your own words." : `After the VERDICT line, start your review body with one line: \`Replaces the review of ${String(head).slice(0, 7)}: N fixed, M still open.\` and keep only the points that still hold, in your own words.`,
+  "The earlier review is not evidence on its own and never decides your verdict.",
+].join(" ");
 
 export const fallbackIds = (fb) => [...new Set((Array.isArray(fb?.providers) && fb.providers.length ? fb.providers : [fb?.provider ?? "codex"]).map(String))];
 
@@ -178,8 +185,11 @@ export function parseRun(text) {
 
 // "VERDICT: LOOKS_GOOD | CONCERNS | BLOCKERS" on the first line; the body is the rest.
 export function splitVerdict(text) {
-  const m = /^\s*VERDICT:\s*(LOOKS_GOOD|CONCERNS|BLOCKERS)\s*\n?/i.exec(String(text ?? ""));
-  return { verdict: m ? m[1].toUpperCase() : "UNKNOWN", body: m ? String(text).slice(m[0].length).trim() : String(text ?? "").trim() };
+  const lead = /^\s*([*_`]*Replaces the review of\b[^\n]*)\n+(?=\s*VERDICT:)/i.exec(String(text ?? ""));
+  const rest = lead ? String(text).slice(lead[0].length) : String(text ?? "");
+  const m = /^\s*VERDICT:\s*(LOOKS_GOOD|CONCERNS|BLOCKERS)\s*\n?/i.exec(rest);
+  const body = m ? rest.slice(m[0].length).trim() : String(text ?? "").trim();
+  return { verdict: m ? m[1].toUpperCase() : "UNKNOWN", body: m && lead ? `${lead[1].trim()}\n\n${body}` : body };
 }
 
 export const secondBlocks = (t) => /^\s*(\*\*|#+\s*)?Fix before merge\b/im.test(String(t ?? ""));
@@ -190,9 +200,11 @@ const MAX_POST = 60_000; // GitHub rejects a comment over 65 536 characters
 
 // The text of the file the review is saved as (and, when post is on, the comment).
 export const runMark = (run) => `<!-- pitwall-run: ${String(run).replace(/[^\w.-]/g, "").slice(0, 120)} -->`;
-export function composeReview({ head, mode, lane, model, body, second, secondBy = "Codex", run = "" }) {
+export const REPLACES_LINE = /^\s*[*_`]*Replaces the review of\b/i;
+export function composeReview({ head, mode, lane, model, body, second, secondBy = "Codex", run = "", replaces = "" }) {
   const title = `Automated review of ${String(head).slice(0, 7)} (${mode === "delta" ? "changes since the last review" : "whole PR"}, ${lane} lane, ${model})`;
-  const parts = [`**${title}**`, "", body.trim()];
+  const text0 = String(body ?? "").trim();
+  const parts = [`**${title}**`, "", replaces && !REPLACES_LINE.test(text0) ? `Replaces the review of ${String(replaces).slice(0, 7)}.\n\n${text0}` : text0];
   if (second && !/^\s*Nothing further\.?\s*$/i.test(second)) parts.push("", `### Second look (${secondBy})`, "", second.trim());
   parts.push("", ...(run ? [runMark(run)] : []), MARK);
   let text = parts.join("\n");
@@ -200,7 +212,20 @@ export function composeReview({ head, mode, lane, model, body, second, secondBy 
   return text;
 }
 
-// Dry run by default: the review is saved to a file and nothing is posted unless cfg.post is true.
+export const staleOwn = (reviews, me, head) => reviews.filter((r) => r.user?.login === me && r.body?.includes(MARK) && (r.state === "APPROVED" || r.state === "CHANGES_REQUESTED") && r.commit_id !== head);
+const dismissReview = (ghFn, endpoint, id, message) => ghFn(["api", "-X", "PUT", `${endpoint}/${id}/dismissals`, "-f", `message=${message}`, "-f", "event=DISMISS"]);
+
+export function withdrawStale({ repo, number, head, ghFn, me, isLimit = () => false }) {
+  const endpoint = `repos/${repo}/pulls/${number}/reviews`;
+  const pages = JSON.parse(ghFn(["api", endpoint + "?per_page=100", "--paginate", "--slurp"]));
+  let n = 0, error = null;
+  for (const r of staleOwn(pages.flat(), me, head)) {
+    try { dismissReview(ghFn, endpoint, r.id, `New commits since this review of ${String(r.commit_id).slice(0, 7)}, so it no longer matches the code.`); n++; }
+    catch (e) { if (isLimit(e)) throw e; error ??= e; }
+  }
+  return { withdrawn: n, error };
+}
+
 export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, run = "" }) {
   if (cfg.post !== true) return { posted: false, why: "post is off (dry run): the review is saved to a file only" };
   if (!/^[a-f0-9]{40}$/.test(head)) throw new Error("Missing reviewed commit");
@@ -212,11 +237,19 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, ru
   const me = ghFn(["api", "user", "--jq", ".login"]).trim();
   if (!me) throw new Error("Cannot verify the posting identity");
   const pages = JSON.parse(ghFn(["api", endpoint+"?per_page=100", "--paginate", "--slurp"]));
+  const replace = () => {
+    let n = 0;
+    for (const r of staleOwn(pages.flat(), me, head)) {
+      try { dismissReview(ghFn, endpoint, r.id, `Replaced by the review of ${String(head).slice(0, 7)}.`); n++; }
+      catch {}
+    }
+    return n ? `; withdrew ${n} earlier review${n === 1 ? "" : "s"}` : "";
+  };
   const prior = pages.flat().find(r => r.user?.login === me && r.commit_id === head && ["COMMENTED", "APPROVED", "CHANGES_REQUESTED"].includes(r.state) && r.body?.includes(MARK) && (!run || r.body.includes(runMark(run))));
-  if (prior) return { posted: true, approved: prior.state === "APPROVED", requested: prior.state === "CHANGES_REQUESTED", why: "already posted for this commit" };
+  if (prior) return { posted: true, approved: prior.state === "APPROVED", requested: prior.state === "CHANGES_REQUESTED", why: `already posted for this commit${replace()}` };
   const send = (event) => JSON.parse(ghFn(["api", endpoint, "-f", `event=${event}`, "-f", `commit_id=${head}`, "-F", `body=@${file}`]));
   const want = cfg.approve === true && verdict === "LOOKS_GOOD";
-  const ask = cfg.requestChanges === true && (verdict === "CONCERNS" || verdict === "BLOCKERS");
+  const ask = cfg.requestChanges === true && (verdict === "BLOCKERS" || (verdict === "CONCERNS" && cfg.requestChangesOn === "concerns"));
   const tryEvent = (event, state) => {
     let r = null;
     try { r = send(event); }
@@ -224,29 +257,12 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, ru
     if (r && (!r.id || r.commit_id !== head || r.state !== state)) throw new Error("Review delivery is unconfirmed");
     return r;
   };
-  const problems = verdict === "CONCERNS" || verdict === "BLOCKERS";
-  const withdraw = () => {
-    if (!problems) return 0;
-    let n = 0;
-    for (const r of pages.flat().filter((r) => r.user?.login === me && r.state === "APPROVED" && r.body?.includes(MARK))) {
-      try { ghFn(["api", "-X", "PUT", `${endpoint}/${r.id}/dismissals`, "-f", `message=A newer review of ${String(head).slice(0, 7)} found ${verdict === "BLOCKERS" ? "blockers" : "concerns"}, so this approval no longer stands.`, "-f", "event=DISMISS"]); n++; }
-      catch {}
-    }
-    return n;
-  };
-  if (want && tryEvent("APPROVE", "APPROVED")) return { posted: true, approved: true, why: "posted as an approval" };
-  if (ask && tryEvent("REQUEST_CHANGES", "CHANGES_REQUESTED")) { const n = withdraw(); return { posted: true, requested: true, why: `posted as a change request${n ? `; withdrew ${n} earlier approval${n === 1 ? "" : "s"}` : ""}` }; }
+  if (want && tryEvent("APPROVE", "APPROVED")) return { posted: true, approved: true, why: `posted as an approval${replace()}` };
+  if (ask && tryEvent("REQUEST_CHANGES", "CHANGES_REQUESTED")) return { posted: true, requested: true, why: `posted as a change request${replace()}` };
   const posted = send("COMMENT");
   if (!posted.id || posted.commit_id !== head || posted.state !== "COMMENTED") throw new Error("Review delivery is unconfirmed");
-  if (verdict === "LOOKS_GOOD") {
-    for (const r of pages.flat().filter((r) => r.user?.login === me && r.state === "CHANGES_REQUESTED" && r.body?.includes(MARK))) {
-      try { ghFn(["api", "-X", "PUT", `${endpoint}/${r.id}/dismissals`, "-f", "message=A newer review of this PR looks good.", "-f", "event=DISMISS"]); }
-      catch {}
-    }
-  }
-  const pulled = withdraw();
-  if (pulled) return { posted: true, why: `posted as a comment; withdrew ${pulled} earlier approval${pulled === 1 ? "" : "s"}` };
-  if (want) return { posted: true, why: "posted as a comment: GitHub does not let you approve your own pull request" };
-  if (ask) return { posted: true, why: "posted as a comment: GitHub does not let you request changes on your own pull request" };
-  return { posted: true, why: "posted as a comment" };
+  const pulled = replace();
+  if (want) return { posted: true, why: `posted as a comment: GitHub does not let you approve your own pull request${pulled}` };
+  if (ask) return { posted: true, why: `posted as a comment: GitHub does not let you request changes on your own pull request${pulled}` };
+  return { posted: true, why: `posted as a comment${pulled}` };
 }
