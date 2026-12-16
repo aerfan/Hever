@@ -6,10 +6,6 @@ app/node_modules/
 config.json
 app/gen/
 
-# builder settings and runtime data
-builder.config.json
-builder/data/
-
 # local backups
 *.bak-*
 

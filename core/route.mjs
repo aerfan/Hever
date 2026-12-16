@@ -7,7 +7,7 @@ import { refreshAuto } from './auto.mjs';
 import { DEFAULTS, loadRouteConfig } from "./config.mjs";
 import { readCache, readUsage } from "./meter.mjs";
 import { pacePlan, readHistory, SLOWNESS } from "./pace.mjs";
-import { providersFor, roleFor, rolePick, localDecision } from './providers.mjs';
+import { providersFor, roleFor, rolePick } from './providers.mjs';
 import { dirname } from "node:path";
 import { peerRoute, peerState } from './peer-route.mjs';
 import { readProviderUsage } from './provider-meter.mjs';
@@ -99,13 +99,10 @@ function legacyRoute({ kind, size }, { usage, config = loadRouteConfig(), now = 
   return { ...base(readable[0].acc, { why: `no account has room (${why}); waits for the limit to reset at ${iso(waitUntil)}` }), rung: 5, hold: true, waitUntil: iso(waitUntil) };
 }
 
-const localHold = (kind) => ({ kind, role: null, provider: null, model: null, account: null, builder: null, hold: true, rung: 5, waitUntil: null, why: 'Local decision only; no model can approve or merge.' });
-
 export function route(job, { usage, config = loadRouteConfig(), now = Date.now(), running = 0, history } = {}) {
-  if (localDecision(job.kind)) return localHold(job.kind);
   const cfg = { ...DEFAULTS, ...config };
   try {
-    const legacy = cfg.providers === undefined && !cfg.otherBuilder?.enabled && !cfg.requirements && !cfg.engine && !job.needs?.length && rolePick(cfg, roleFor(job)) === 'auto';
+    const legacy = cfg.providers === undefined && !cfg.requirements && !cfg.engine && !job.needs?.length && rolePick(cfg, roleFor(job)) === 'auto';
     if (legacy) return legacyRoute(job, { usage, config: cfg, now, running, history });
     return peerRoute(job, { usage, config: cfg, now, running, history: history ?? (cfg.pace?.enabled === false ? [] : readHistory(30)) });
   } catch (e) {
@@ -122,7 +119,7 @@ export function routingState({ config = loadRouteConfig(), usage = readCache(), 
 
 // ---- Provider engine view (config.engine): what sample jobs would get now, and the last real decisions. --------------
 // The panel shows them in Who does what as providerRouting.decisions (docs/state-schema.md).
-export const SAMPLE_JOBS = [{ kind: "build" }, { kind: "fix", size: "light" }, { kind: "fix", size: "critical" }, { kind: "build", size: "critical" }, { kind: "fix", size: "screens" }];
+export const SAMPLE_JOBS = [{ kind: "review", size: "words" }, { kind: "review", size: "light" }, { kind: "review", size: "screens" }, { kind: "review", size: "critical" }];
 export const decisionsFile = () => `${dataDir()}/provider-decisions.jsonl`;
 const nameOf = (config, provider, model) => { try { return providersFor(config).find((p) => p.id === provider)?.models.find((m) => m.id === model)?.name ?? model; } catch { return model; } };
 export const decisionBrief = (config, r) => ({ provider: r.provider ?? null, providerLabel: r.accountLabel ?? r.provider ?? null, model: r.model ?? null, modelName: r.model ? nameOf(config, r.provider, r.model) : null, hold: !!r.hold, why: r.why ?? null, candidates: r.candidates ?? [] });
@@ -151,7 +148,6 @@ export function decisionsState({ config = loadRouteConfig(), usage = readCache()
 
 // Convenience for a brain: read the meter (cached) and route. Never throws; any failure gives the no-reading answer.
 export async function routeNow(job, { config, running = 0, force = false, providerPauses } = {}) {
-  if (localDecision(job.kind)) return localHold(job.kind);
   const cfg = config ?? loadRouteConfig();
   let usage = null;
   try { usage = readProviderUsage(cfg, await readUsage({ config: cfg, force })); await refreshAuto(cfg, usage); }

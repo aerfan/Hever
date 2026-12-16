@@ -27,8 +27,6 @@
   "paths": {
     "autopilot": "C:/Users/you/.claude/autopilot",
     "watcher": "C:/Users/you/.claude/pr-autoreview",
-    "builder": "C:/Users/you/.claude/issue-builder",
-    "buildRuns": "C:/Users/you/work/autobuild-runs",
     "reviewRuns": "C:/Users/you/work/autoreview-runs"
   }
 }

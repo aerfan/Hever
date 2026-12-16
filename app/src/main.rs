@@ -20,7 +20,7 @@ use tauri_plugin_opener::OpenerExt;
 
 #[cfg(windows)]
 const NO_WINDOW: u32 = 0x0800_0000;
-const PAGES: [(&str, &str); 9] = [("overview", "Overview"), ("reviews", "Reviews"), ("builder", "Builder"), ("accounts", "Accounts and limits"), ("activity", "Activity"), ("follow-up", "PR follow-up"), ("settings", "Settings"), ("help", "How it works"), ("setup", "Setup")];
+const PAGES: [(&str, &str); 7] = [("overview", "Overview"), ("reviews", "Reviews"), ("accounts", "Accounts and limits"), ("activity", "Activity"), ("settings", "Settings"), ("help", "How it works"), ("setup", "Setup")];
 // Links that open a new tab go through a normal navigation, which on_navigation sends to the browser.
 const INIT: &str = r#"document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[target=_blank]');if(a&&/^https?:/.test(a.href)){e.preventDefault();location.href=a.href;}},true);"#;
 
@@ -53,7 +53,7 @@ fn post(verb: &str, args: &[&str]) -> String {
             Ok(v) if v["ok"] == true && !outdated(&v["state"]) && v["state"]["control"].is_object() => {
                 let expected = if verb == "pause" { "paused" } else { "on" };
                 let parts = &v["state"]["control"];
-                let mismatches = ["reviews","builder","base","docker"].iter().any(|k| parts[*k].is_object() && parts[*k]["state"] != expected);
+                let mismatches = ["reviews","base","docker"].iter().any(|k| parts[*k].is_object() && parts[*k]["state"] != expected);
                 if mismatches { "Some switches did not change. Check Hever for details.".into() }
                 else { format!("Switches confirmed: {expected}.") }
             }
@@ -181,24 +181,9 @@ fn status_lines(v: &Value) -> (Vec<String>, Vec<String>) {
     let ctl = |p: &str| v["control"][p]["state"].as_str().unwrap_or("unavailable");
     let prs: Vec<String> = v["watcher"]["prs"].as_array().map(|a| a.iter().filter(|p| p["status"] == "active").map(|p| p["n"].to_string()).collect()).unwrap_or_default();
     let rev = if !prs.is_empty() { format!("Reviewing PR {}", prs.join(", ")) } else { format!("Reviews {}", ctl("reviews")) };
-    let j = &v["builderDetail"]["job"];
-    let local = &v["builderDetail"]["localWork"];
-    let work = v["prFollowUp"]["rows"].as_array().into_iter().flatten();
-    let pending = work.clone().filter(|p| p["progress"]["stage"] == "tested").count();
-    let mut bld = format!("Builder {}", ctl("builder"));
-    if v["control"]["builder"]["quotaLimited"] == true { bld.push_str(" · limited"); }
-    if j.is_object() {
-        bld.push_str(&format!(" · {} {}", s(&j["kind"]), j["target"].as_str().map(String::from).unwrap_or_else(|| j["target"].to_string())));
-    } else if local["state"] == "running" {
-        bld.push_str(" · local work");
-    } else if let Some(row) = work.into_iter().find(|p| matches!(p["progress"]["stage"].as_str(), Some("repair" | "analysis"))) {
-        bld.push_str(&format!(" · PR #{} follow-up", row["n"]));
-    } else if pending > 0 || local["state"] == "review-patch-ready" {
-        bld.push_str(" · local work awaiting review");
-    }
     let top = v["accounts"].as_array().into_iter().flatten().filter_map(|x| x["week"].as_f64()).reduce(f64::max);
     let usage = top.map(|x| format!("Highest reported weekly usage: {:.0}%", x * 100.0)).unwrap_or_else(|| "Weekly usage unavailable".into());
-    (needs, vec![rev, bld, usage])
+    (needs, vec![rev, usage])
 }
 
 fn build_menu(app: &AppHandle, v: Option<&Value>) -> tauri::Result<Menu<tauri::Wry>> {
@@ -226,7 +211,7 @@ fn build_menu(app: &AppHandle, v: Option<&Value>) -> tauri::Result<Menu<tauri::W
     m.append(&PredefinedMenuItem::separator(app)?)?;
     let can_change = |resume: bool| v.is_some_and(|state| {
         !outdated(state) && state["control"].as_object().is_some_and(|parts| {
-            ["builder", "reviews", "base", "docker"].iter().filter_map(|key| parts.get(*key)).any(|c| {
+            ["reviews", "base", "docker"].iter().filter_map(|key| parts.get(*key)).any(|c| {
                 if resume { c["state"] == "stopped" || (c["state"] == "paused" && c["by"] != "meter") }
                 else { c["state"] == "on" }
             })

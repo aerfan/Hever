@@ -36,9 +36,9 @@
   },
   "prmap": {
     "enabled": false,
-    "model": "your-provider/a-cheap-model",
-    "keyEnv": "OPENROUTER_API_KEY",
-    "weekCapUsd": 1,
+    "via": "opencode",
+    "command": "opencode",
+    "model": "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
     "maxDiffChars": 60000
   }
 }

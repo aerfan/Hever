@@ -1,21 +1,22 @@
-// node reviewer/selftest.mjs: checks of the reviewer's decisions on fixtures. Calls no GitHub, Claude, Codex or OpenRouter.
-// Exits 1 on any failure.
 import { parseAgyUsage } from "./agymeter.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff, wrapLongLines } from "./diffparts.mjs";
-import { existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
-import { killCommandTree } from "../builder/common.mjs";
+import { killCommandTree } from "../core/util.mjs";
 import { orderDecision } from "./plan.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
+import { OTHERS_RULE, othersNotes } from "./others.mjs";
+import { MARK as OUR_MARK } from "./plan.mjs";
 import { parseCodexWeek } from "./codexmeter.mjs";
-import { mapPrompt, spentThisWeek } from "./prmap.mjs";
+import { mapPrompt } from "./prmap.mjs";
+import { manualApproval } from "./prstate.mjs";
 import { fakeGh, rmDir, run, tempDir } from "../core/testkit.mjs";
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -58,6 +59,15 @@ const C = cfg();
 check("13 a draft is skipped", !eligibility(pr({ isDraft: true }), undefined, C).ok);
 check("14 an author outside trustedAuthors is skipped", !eligibility(pr({ author: { login: "mallory" } }), undefined, C).ok && /trustedAuthors/.test(eligibility(pr({ author: { login: "mallory" } }), undefined, C).why));
 check("15 trusted author match ignores case", eligibility(pr(), undefined, C).ok);
+check("15q a PR skipped from the panel runs again when you queue it", !eligibility(pr(), { skipHead: pr().headRefOid }, C).ok && eligibility(pr(), { skipHead: pr().headRefOid }, C, Date.now(), { picked: true }).ok);
+{
+  const CC = { ...C, cooldown: { enabled: true, minutes: 10 } }, t0 = Date.parse("2026-12-15T10:00:00Z"), st = { seen: { head: "bbb222", at: "2026-12-15T10:00:00Z" } };
+  check("15c a PR pushed 4 minutes ago waits for its cool-down", !eligibility(pr(), st, CC, t0 + 4 * 60_000).ok && /cooling down/.test(eligibility(pr(), st, CC, t0 + 4 * 60_000).why));
+  check("15d a PR quiet for 10 minutes is reviewed", eligibility(pr(), st, CC, t0 + 10 * 60_000).ok);
+  check("15e Do next skips the cool-down", eligibility(pr(), st, CC, t0 + 60_000, { picked: true }).ok);
+  check("15f with the cool-down off, a fresh push is reviewed at once", eligibility(pr(), st, { ...CC, cooldown: { enabled: false, minutes: 10 } }, t0 + 60_000).ok);
+  check("15g a new head is not held by the old head's time", eligibility(pr({ headRefOid: "ccc333" }), st, CC, t0 + 60_000).ok);
+}
 { const done = { lastHead: pr().headRefOid };
   check("15a an already reviewed head waits unless it is asked for again", !eligibility(pr(), done, C).ok && eligibility(pr(), done, C, Date.now(), { picked: true }).ok && /again/.test(eligibility(pr(), done, C, Date.now(), { picked: true }).why)); }
 check("16 the same head twice is not reviewed again", !eligibility(pr(), { lastHead: "bbb222" }, C).ok);
@@ -81,7 +91,7 @@ check("25 cheap model for words and light, strong for screens and critical", mod
 // ---- Codex second look ----
 const cx = (lane, week, over = {}) => codexDecision({ lane, cfg: cfg({ codex: { enabled: true, weekCap: 60, ...over } }), weekUsedPct: week });
 check("26 Codex is off by default", !codexDecision({ lane: "critical", cfg: C, weekUsedPct: 0 }).use);
-check("27 light and screens get it under the cap, not at or over it", cx("light", 30).use && cx("screens", 59).use && !cx("light", 60).use && !cx("screens", 95).use);
+check("27 every lane gets a Codex second look under the cap, not at or over it", cx("light", 30).use && cx("screens", 59).use && cx("words", 10).use && !cx("light", 60).use && !cx("screens", 95).use);
 check("28 critical gets an optional look only with fresh room", cx("critical", 52).use && !cx("critical", 99).use && !cx("critical", null).use);
 const cliPrimary = codexDecision({lane:"critical", cfg:cfg({codex:{enabled:true,weekCap:60}}),weekUsedPct:15,primaryBuilder:"cli"});
 check("28a an external primary cannot get a second look from a potentially identical reviewer", !cliPrimary.use && /independent/i.test(cliPrimary.why));
@@ -96,12 +106,23 @@ check("28b invalid second look meter fails closed without blocking the primary",
   check("29c Claude with room keeps the review on Claude", !fd({ week: 40 }).use && !fd({ week: 40 }).full);
   check("29d Claude over the week cap goes to the first provider with the lane's model, as a CLI", fd().use && fd().route.provider === "codex" && fd().route.builder === "cli" && fd().route.model === "m-light" && fd({ lane: "critical" }).route.model === "m-crit");
   check("29e a nearly full Claude 5 h falls back too", fd({ week: 10, five: 96 }).use);
-  check("29f a full or unreadable first provider passes to the next one", fd({ status: { five: 0.96, week: 0.1 } }).route?.provider === "agy" && fd({ status: null }).route?.model === "g-med" && fd({ status: { blocked: "workspace_member_credits_depleted" }, lane: "critical" }).route?.model === "g-high" && /Codex 5 h at 96%/.test(fd({ status: { five: 0.96, week: 0.1 } }).why));
+  check("29f a full or unreadable first provider passes to the next one", fd({ status: { five: 0.96, week: 0.1 } }).route?.provider === "agy" && fd({ status: null }).route?.model === "g-med" && fd({ status: { blocked: "workspace_member_credits_depleted" }, lane: "critical", cfg: { strongCritical: false } }).route?.model === "g-high" && /Codex 5 h at 96%/.test(fd({ status: { five: 0.96, week: 0.1 } }).why));
   check("29g with every provider full the review waits", !fd({ status: { five: 0.1, week: 0.91 }, agyStatus: { five: 0.97, week: 0 } }).use && fd({ status: null, agyStatus: null }).full && /waits$/.test(fd({ status: null, agyStatus: null }).why));
   const fs2 = (o = {}) => fallbackSecond({ cfg: fcfg(o.cfg), lane: o.lane ?? "light", primary: o.primary ?? "codex", options: opts(o) });
   check("29g1 a Codex fallback review gets its second look from the next provider with room", fs2().use && fs2().provider === "agy" && fs2().model === "g-med" && /Antigravity/.test(fs2().name));
   check("29g2 the second look never uses the primary and waits for room", !fs2({ agyStatus: { five: 0.98, week: 0 } }).use && fs2({ primary: "agy" }).provider === "codex");
-  check("29g3 the fallback second look can be turned off, and docs PRs follow the docs switch", !fs2({ cfg: { second: false } }).use && !fs2({ lane: "words" }).use);
+  check("29g3 every review gets a second look: docs and screens PRs too, and an old off switch is ignored", fs2({ cfg: { second: false } }).use && fs2({ lane: "words" }).use && fs2({ lane: "screens" }).use);
+  const ls = (o = {}) => laneSecond({ cfg: fcfg({ secondFirst: { critical: "agy" }, ...(o.cfg ?? {}) }), lane: o.lane ?? "critical", primary: o.primary ?? "claude", options: opts(o) });
+  check("29g3c a provider picked for a lane gives that lane's second look with its lane model, ahead of Codex", ls()?.provider === "agy" && ls()?.model === "g-high" && /second look on this lane/.test(ls()?.why));
+  check("29g3d other lanes keep the usual order, and a full lane pick hands back to it", ls({ lane: "light" }) === null && ls({ agyStatus: { five: 0.98, week: 0 } }) === null && ls({ cfg: { secondFirst: {} } }) === null);
+  const sb = (o = {}) => secondBackups({ cfg: fcfg({ strongBackup: "agy", ...(o.cfg ?? {}) }), lane: "light", primary: o.primary ?? "claude", options: opts(o), skip: o.skip ?? [] });
+  check("29g3e every review's backup second look tries the picked backup first", sb()[0]?.provider === "agy" && sb({ primary: "codex" }).every((b) => b.provider !== "codex") && sb({ primary: "codex" })[0]?.provider === "agy" && sb({ primary: "nvidia" })[0]?.provider === "agy");
+  check("29g3f the picked backup waits for room and never backs up its own review", sb({ agyStatus: { five: 0.98, week: 0 } }).every((b) => b.provider !== "agy") && sb({ primary: "agy" }).every((b) => b.provider !== "agy"));
+  const hd = { head: "a".repeat(40), reason: "no second look" };
+  check("HL1 a review kept for its second look on the same commit runs only the second look again", heldAction(hd, "a".repeat(40)) === "second" && heldAction(null, "a".repeat(40)) === null);
+  check("HL2 a kept review the PR moved past is carried into the next review, and a moved one on its own commit waits", heldAction(hd, "b".repeat(40)) === "carry" && heldAction({ ...hd, reason: "moved" }, "b".repeat(40)) === "carry" && heldAction({ ...hd, reason: "moved" }, "a".repeat(40)) === null);
+  check("HL3 the carried notes are checked, never trusted, and never named", /keep it only when you confirm it still holds/.test(EARLIER_RULE("/x/earlier.md", "c".repeat(40))) && /Do not mention the earlier review/.test(EARLIER_RULE("/x/earlier.md", "c".repeat(40))) && /ccccccc/.test(EARLIER_RULE("/x/earlier.md", "c".repeat(40))));
+  check("29g3b a Claude review whose Codex look has no room gets one from another provider, never from Codex past its cap", fallbackSecond({ cfg: fcfg(), lane: "light", primary: "claude", options: opts({}), skip: ["codex"] }).provider === "agy");
   check("29g4 a second look under a Codex fallback names who wrote it", composeReview({ head: "abcdef1", mode: "full", lane: "light", model: "m", body: "VERDICT: LOOKS_GOOD", second: "1. X", secondBy: "Antigravity" }).includes("### Second look (Antigravity)"));
   check("29h screens never fall back to a provider that cannot open design files", !fd({ lane: "screens" }).use);
   check("29i a paused or missing provider is skipped", fd({ paused: new Date(Date.now() + 6e5).toISOString() }).route?.provider === "agy" && fd({ provider: null }).route?.provider === "agy" && !fd({ provider: null, agy: null }).use);
@@ -109,8 +130,8 @@ check("28b invalid second look meter fails closed without blocking the primary",
 { const now = Date.parse("2026-12-13T17:00:00Z"), u = (f, w) => JSON.stringify({ command: { data: { groups: [{ buckets: [{ window: "weekly", remaining_fraction: w, reset_time: "2026-12-15T18:46:06Z" }, { window: "5h", remaining_fraction: f, reset_time: "2026-12-13T22:00:00Z" }] }] } } });
   const a = parseAgyUsage(u(0.25, 0.9), now);
   check("29k the Antigravity usage reading becomes used shares", Math.round(a.five * 100) === 75 && Math.round(a.week * 100) === 10 && parseAgyUsage("not json", now) === null && parseAgyUsage(u(0.5, 0.5), Date.parse("2026-12-14T00:00:00Z")).five === 0 && parseAgyUsage(JSON.stringify({ command: { data: { groups: [{ buckets: [{ window: "weekly", remaining_fraction: 0.8 }] }] } } }), now).five === 0); }
-check("29 words get no look by default", !cx("words", 0).use);
-check("29a the docs-only switch gives words a look under the cap only", cx("words", 30, { words: true }).use && !cx("words", 60, { words: true }).use && !cx("words", 30, { words: "yes" }).use);
+check("29 docs PRs get a Codex look too, with no switch needed", cx("words", 0).use);
+check("29a docs PRs keep the Codex week cap", cx("words", 30).use && !cx("words", 60).use);
 check("30 an unreadable Codex week gives no second look outside critical", !cx("light", null).use && /could not be read/.test(cx("light", null).why));
 check("31 the cap is the one setting: raising it lets the same week through", !cx("light", 70).use && cx("light", 70, { weekCap: 80 }).use);
 const rl = (used, reset) => JSON.stringify({ type: "event_msg", payload: { type: "token_count", rate_limits: { primary: { used_percent: 12, window_minutes: 300, resets_at: 2000000000 }, secondary: { used_percent: used, window_minutes: 10080, resets_at: reset } } } });
@@ -119,13 +140,10 @@ check("33 a week that already reset counts as empty", parseCodexWeek(rl(88, 1000
 check("34 no rate limit line gives null", parseCodexWeek('{"type":"x"}\n') === null);
 
 // ---- PR map ----
-const mp = (o, spent, key = true) => mapDecision({ cfg: cfg({ prmap: { enabled: true, model: "a/b", weekCapUsd: 1, keyEnv: "K", ...o } }), spentUsd: spent, hasKey: key });
-check("35 PR map is off by default", !mapDecision({ cfg: C, spentUsd: 0, hasKey: true }).use);
-check("36 PR map runs under the dollar cap, stops at it, needs a key and a model", mp({}, 0.5).use && !mp({}, 1).use && !mp({}, 0, false).use && !mp({ model: "" }, 0).use);
+const mp = (o) => mapDecision({ cfg: cfg({ prmap: { enabled: true, model: "nvidia/x", ...o } }) });
+check("35 PR map is off by default", !mapDecision({ cfg: C }).use);
+check("36 PR map runs through opencode when on with a model, and not without a model", mp({}).use && /opencode/.test(mp({}).why) && !mp({ model: "" }).use && !mp({ enabled: false }).use);
 const dir = mkdtempSync(join(tmpdir(), "reviewer-test-"));
-const spend = join(dir, "spend.jsonl");
-writeFileSync(spend, [{ at: new Date().toISOString(), usd: 0.2 }, { at: new Date().toISOString(), usd: 0.3 }, { at: new Date(Date.now() - 9 * 864e5).toISOString(), usd: 5 }].map((x) => JSON.stringify(x)).join("\n"));
-check("37 weekly spend adds the last 7 days only", Math.abs(spentThisWeek(spend) - 0.5) < 1e-9, spentThisWeek(spend));
 check("38 the map prompt carries only the diff, in a fence", /```diff\n.*\n```$/s.test(mapPrompt("x", false)) && !/PATH|token|key/i.test(mapPrompt("x", false).split("```diff")[0]));
 
 // ---- prompt order, for the cache ----
@@ -254,7 +272,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const data = join(root, "data");
   mkdirSync(data, { recursive: true });
   const cfgFile = join(root, "reviewer.config.json");
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: true }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, bothLooks: false, dataDir: data, post: true }));
   const gh = fakeGh(root);
   const TICK = join(dirname(fileURLToPath(import.meta.url)), "tick.mjs");
   const env = gh.env({ PITWALL_DATA: join(root, "pitwall") });
@@ -265,7 +283,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   let t = run(TICK, ["--config", cfgFile], env);
   check("52 a limit on the diff read pauses the tick; it is not a skip", t.code === 0 && limitOf()?.who === "reviewer" && gh.calls().filter((x) => x.startsWith("pr diff")).length === 1, { t, calls: gh.calls() });
   const stateAfter = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
-  check("53 nothing was marked skipped or failed for that PR, and no job started", !stateAfter.prs?.["o/r#3"] && stateAfter.jobs.length === 0, stateAfter);
+  check("53 nothing was marked skipped or failed for that PR, and no job started", !["lastHead", "skipHead", "retry", "lastReview"].some((k) => stateAfter.prs?.["o/r#3"]?.[k]) && stateAfter.jobs.length === 0, stateAfter);
   gh.clearCalls();
   t = run(TICK, ["--config", cfgFile], env);
   check("54 while paused the next tick makes no GitHub call", t.code === 0 && gh.calls().length === 0, gh.calls());
@@ -278,7 +296,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   check("queued skip persists on this commit", JSON.parse(readFileSync(join(data,"state.json"))).prs["o/r#3"]?.skipHead === head,skip);
   writeFileSync(join(data,"control.json"),"{}");
   const brain = join(dirname(TICK), "brain.mjs");
-  const multi = {repos:["o/r","o/other"],trustedAuthors:["alice"],dataDir:data,post:true};
+  const multi = {repos:["o/r","o/other"],trustedAuthors:["alice"],cooldown:{enabled:false},bothLooks:false,dataDir:data,post:true};
   writeFileSync(cfgFile,JSON.stringify(multi));
   const command = value => run(brain,["--config",cfgFile,"review-stop",value],env);
   check("numeric stops are refused across repositories", command("3").code === 1);
@@ -313,12 +331,12 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const data = join(root, "data");
   mkdirSync(data, { recursive: true });
   const cfgFile = join(root, "reviewer.config.json");
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false, maxParallel: 2 }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false, maxParallel: 2 }));
   const here = dirname(fileURLToPath(import.meta.url));
   const BRAIN = join(here, "brain.mjs"), TICK = join(here, "tick.mjs");
   const gh = fakeGh(root);
   const env = gh.env({ PITWALL_DATA: join(root, "pitwall") });
-  const brain = (...args) => run(BRAIN, ["--config", cfgFile, ...args], env);
+  const brain = (...args) => run(BRAIN, ["--config", cfgFile, ...args], { ...env, PITWALL_NO_WAKE: "1" });
   const brainJson = () => { const r = brain("--json"); try { return JSON.parse(r.out); } catch { return { failed: r }; } };
   const readCtl = () => { try { return JSON.parse(readFileSync(join(data, "control.json"), "utf8")); } catch { return {}; } };
   const writeCtl = (c) => writeFileSync(join(data, "control.json"), JSON.stringify(c));
@@ -362,7 +380,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   {
     const wdata = join(root, "wake-data"), wcfg = join(root, "wake.json");
     mkdirSync(wdata, { recursive: true });
-    writeFileSync(wcfg, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: wdata, post: false, maxParallel: 2 }));
+    writeFileSync(wcfg, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: wdata, post: false, maxParallel: 2 }));
     const set = (n, extra = {}) => run(BRAIN, ["--config", wcfg, "set", "rule.reviewer.maxParallel", String(n)], { ...env, ...extra });
     let w = set(1);
     check("B6w lowering the parallel limit starts no tick", w.code === 0 && !/start now/.test(w.out) && !existsSync(join(wdata, "tick.lock")), w);
@@ -422,7 +440,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const data = join(root, "data");
   mkdirSync(data, { recursive: true });
   const cfgFile = join(root, "reviewer.config.json");
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false, maxParallel: 2 }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false, maxParallel: 2 }));
   const BRAIN = join(dirname(fileURLToPath(import.meta.url)), "brain.mjs");
   const env = { ...process.env, PITWALL_DATA: join(root, "pitwall") };
   const brainJson = () => { const r = run(BRAIN, ["--config", cfgFile, "--json"], env); try { return JSON.parse(r.out); } catch { return { failed: r }; } };
@@ -468,6 +486,7 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
   const runPeer = (name, changes = {}, providerChanges = {}) => {
     const runDir = join(root, name); mkdirSync(runDir);
     writeFileSync(join(runDir, "prompt.md"), "Review this exact change.");
+    writeFileSync(join(runDir, "codex-prompt.md"), "Second look.");
     writeFileSync(join(runDir, "settings.json"), "{}");
     writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: peer.id, builder: "cli", kind: "review", size: "light", model: "peer-model", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", ...changes }));
     writeFileSync(routeFile, JSON.stringify({ providers: [{ ...peer, ...providerChanges }] }));
@@ -483,9 +502,9 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
     const r = runPeer(name.replaceAll(" ", "-"), changes, providerChanges);
     check(`P2 reviewer refuses ${name} without running Claude`, r.done.primary?.reason === "error" && !r.received.model && /runner_error/.test(r.log) && !/pitwall-no-claude-selftest/.test(r.log), r);
   }
-  const timeout = runPeer("timeout", {}, { command: [process.execPath, "-e", "setInterval(()=>{},1000)"], timeoutSeconds: 1 });
-  check("P3 reviewer enforces the local provider timeout", timeout.done.primary?.reason === "timeout", timeout);
-  const treeTimeout = runPeer("tree-timeout", {}, { command: [process.execPath, "-e", 'const child=require("node:child_process").spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"inherit"}); require("node:fs").writeFileSync(process.argv[1]+"/child.pid",String(child.pid)); setInterval(()=>{},1000);', "{runDir}"], timeoutSeconds: 1 });
+  const timeout = runPeer("timeout", { minutes: 1 / 60 }, { command: [process.execPath, "-e", "setInterval(()=>{},1000)"], timeoutSeconds: 600 });
+  check("P3 the time cap set in the app stops the review, even when the provider allows longer", timeout.done.primary?.reason === "timeout", timeout);
+  const treeTimeout = runPeer("tree-timeout", { minutes: 1 / 60 }, { command: [process.execPath, "-e", 'const child=require("node:child_process").spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"inherit"}); require("node:fs").writeFileSync(process.argv[1]+"/child.pid",String(child.pid)); setInterval(()=>{},1000);', "{runDir}"], timeoutSeconds: 600 });
   const treeDead = treeTimeout.childPid > 0 && !pidUp(treeTimeout.childPid);
   check("P3a reviewer timeout kills descendants that hold the output pipes", treeTimeout.done.primary?.reason === "timeout" && treeDead, treeTimeout);
   if (!treeDead && treeTimeout.childPid > 0) killCommandTree(treeTimeout.childPid);
@@ -499,6 +518,41 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
   check("P3c3 a CLI review that read no file fails and is not posted", unread.done.primary?.reason === "error" && parseRun(unread.log).error && /read no file/.test(unread.log), unread);
   const readOne = runPeer("read-review", {}, { command: [process.execPath, "-e", 'console.log(JSON.stringify({type:"item.completed",item:{type:"command_execution",exit_code:0,status:"completed"}}));console.log(JSON.stringify({type:"turn.completed",usage:{}}));console.log(JSON.stringify({type:"result",result:"VERDICT: LOOKS_GOOD\\nFine."}))'] });
   check("P3c4 a CLI review that read a file with a shell command stands", readOne.done.primary?.reason === "ok" && !parseRun(readOne.log).error, readOne);
+  {
+    const fake = join(root, "fake-codex.mjs");
+    writeFileSync(fake, '#!/usr/bin/env node\nimport { writeFileSync } from "node:fs";\nconst a = process.argv.slice(2);\nwriteFileSync(a[a.indexOf("-o") + 1], JSON.stringify(a));\n');
+    chmodSync(fake, 0o755);
+    const codexJob = (fast) => ({ codexFast: fast, codex: { command: fake, model: "astra", effort: "high", minutes: 1 } });
+    const read = (r) => { try { return JSON.parse(readFileSync(join(r.runDir, "codex.md"), "utf8")); } catch { return []; } };
+    const on = runPeer("codex-fast-on", codexJob(true), {}), off = runPeer("codex-fast-off", codexJob(false), {});
+    check("P3c5 with Codex fast mode on, Codex runs ask for the fast speed", read(on).join(" ").includes('service_tier="fast"') && read(on)[0] === "exec", read(on));
+    check("P3c6 with it off, Codex runs at normal speed", read(off).length > 0 && !read(off).join(" ").includes("service_tier"), read(off));
+  }
+  {
+    const goodRead = 'console.log(JSON.stringify({type:"item.completed",item:{type:"command_execution",exit_code:0,status:"completed"}}));console.log(JSON.stringify({type:"turn.completed",usage:{}}));console.log(JSON.stringify({type:"result",result:"VERDICT: LOOKS_GOOD\\nFine."}))';
+    const looker = (id, code) => ({ id, kind: "cli", models: [{ id: id + "-m", tier: 2 }], tools: [], command: [process.execPath, "-e", code], input: "stdin", timeoutSeconds: 5 });
+    const chain = (name, seconds, extra = {}) => {
+      const runDir = join(root, name); mkdirSync(join(runDir, "second"), { recursive: true });
+      writeFileSync(join(runDir, "prompt.md"), "Review this exact change."); writeFileSync(join(runDir, "second", "prompt.md"), "Second look."); writeFileSync(join(runDir, "second", "prompt-noshell.md"), "Second look, no shell."); writeFileSync(join(runDir, "settings.json"), "{}");
+      writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: "lead", builder: "cli", kind: "review", size: "light", model: "lead-m", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", second: { provider: seconds[0].id, model: seconds[0].id + "-m", name: seconds[0].id, size: "light", minutes: 1, noShell: !!seconds[0].noShell }, backups: seconds.slice(1).map((x) => ({ provider: x.id, model: x.id + "-m", name: x.id, size: "light", minutes: 1, noShell: !!x.noShell })), ...extra }));
+      writeFileSync(routeFile, JSON.stringify({ providers: [looker("lead", goodRead), ...seconds] }));
+      run(runner, [runDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall") }, 20000);
+      const read = (f) => { try { return readFileSync(join(runDir, f), "utf8"); } catch { return ""; } };
+      return { done: JSON.parse(read("done.json") || "{}"), md: read("second.md"), hb: JSON.parse(read("heartbeat.json") || "{}") };
+    };
+    const bad = looker("bad", "process.exit(1)"), good = looker("good", 'console.log("1. A small thing to fix.")'), good2 = looker("good2", 'console.log("Nothing further.")');
+    const a = chain("chain-backup", [bad, good]);
+    check("P3g a second look that fails passes to the backup, which gives it", a.done.second?.reason === "ok" && a.done.second.provider === "good" && /small thing/.test(a.md) && a.done.second.tried?.map((x) => x.provider).join() === "bad,good", a.done);
+    const b = chain("chain-first", [good2, bad]);
+    check("P3h a second look that finishes needs no backup", b.done.second?.provider === "good2" && b.done.second.tried?.length === 1, b.done);
+    const c = chain("chain-none", [bad, looker("bad2", "process.exit(2)")]);
+    const echo = 'let t="";process.stdin.on("data",(d)=>t+=d).on("end",()=>{console.log(t.includes("no shell")?"1. Got the no-shell prompt.":"1. Got the shell prompt.")})';
+    const mixed = chain("chain-mixed", [looker("shelly", echo), { ...looker("noshelly", echo), noShell: true }]);
+    check("P3j a second look that may use shell gets the shell prompt even when a backup may not", /Got the shell prompt/.test(mixed.md), mixed);
+    const ns = chain("chain-noshell", [{ ...looker("noshelly2", echo), noShell: true }]);
+    check("P3k a second look that may not use shell gets the no-shell prompt", /Got the no-shell prompt/.test(ns.md), ns);
+    check("P3i when every second look fails, done says which were tried and none is written", c.done.second?.reason !== "ok" && c.done.second.tried?.length === 2 && !c.md, c.done);
+  }
   const preload = join(root, "fake-claude.cjs"), claudeDir = join(root, "claude"); mkdirSync(claudeDir);
   writeFileSync(preload, `const cp=require('node:child_process'),fs=require('node:fs'),E=require('node:events'); const spawn=cp.spawn;
 cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,args,opts); const child=new E(); child.stdout=new E(); child.stderr=new E(); child.stdin=new E(); child.stdin.end=(prompt)=>{ fs.writeFileSync(process.env.PITWALL_FAKE_RECORD,JSON.stringify({args,prompt,configDir:opts.env.CLAUDE_CONFIG_DIR,token:opts.env.CLAUDE_CODE_OAUTH_TOKEN})); queueMicrotask(()=>{child.stdout.emit('data',Buffer.from(JSON.stringify({type:'result',is_error:false,result:'VERDICT: LOOKS_GOOD\\nClaude reviewed.'})+'\\n')); child.emit('close',0);}); }; return child; }; require('node:module').syncBuiltinESMExports();`);
@@ -519,7 +573,7 @@ cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,
   check("P3f a Claude capability without local review tool bindings is refused", noMcpDone.primary?.reason === "error", noMcpDone);
   const gh = fakeGh(root), data = join(root, "review-data"), cfgFile = join(root, "reviewer.json"); mkdirSync(data);
   const ready = runPeer("ready");
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false }));
   writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [{ repo: "o/r", number: 8, head: "abc1234", lane: "light", mode: "full", provider: "test-cli", builder: "cli", model: "peer-model", runDir: ready.runDir, startedAt: new Date().toISOString(), minutes: 1 }] }));
   gh.setReply({ reply: { "pr list": [] } });
   const tick = run(join(dirname(runner), "tick.mjs"), ["--config", cfgFile], gh.env({ PITWALL_DATA: join(root, "pitwall") }));
@@ -528,7 +582,7 @@ cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,
   const tickView = run(join(dirname(runner), "brain.mjs"), ["--json", "--config", cfgFile], gh.env({ PITWALL_DATA: join(root, "pitwall") }));
   const saved = JSON.parse(tickView.out).extra.verdicts[0];
   check("P4b a saved verdict is not a posted GitHub event", saved?.posted === false && saved.event === "SAVED" && saved.verdict === "CONCERNS", saved);
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], dataDir: data, post: false, router: true, claudeCommand: "pitwall-no-claude-selftest" }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false, router: true, claudeCommand: "pitwall-no-claude-selftest" }));
   writeFileSync(routeFile, JSON.stringify({ providers: [peer], roles: { reviewer: { provider: "test-cli", model: "peer-model" } } }));
   const pipelinePr = { number: 9, title: "Small change", author: { login: "alice" }, isDraft: false, headRefOid: "abc2345", updatedAt: "2026-01-01T00:00:00Z", labels: [] };
   gh.setReply({ reply: { "pr list": [pipelinePr], "pr view": { files: [{ path: "a.js", additions: 1, deletions: 1 }] }, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
@@ -536,7 +590,8 @@ cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,
   const pipelineStart = run(join(dirname(runner), "tick.mjs"), ["--config", cfgFile], pipelineEnv);
   const started = JSON.parse(readFileSync(join(data, "state.json"), "utf8")), pipelineJob = started.jobs[0];
   let pipelineDone = {};
-  if (pipelineJob) for (let i = 0; i < 50; i++) { try { pipelineDone = JSON.parse(readFileSync(join(pipelineJob.runDir, "done.json"), "utf8")); break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
+  if (pipelineJob) for (let i = 0; i < 300; i++) { try { pipelineDone = JSON.parse(readFileSync(join(pipelineJob.runDir, "done.json"), "utf8")); break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
+  if (pipelineJob?.pid) for (let i = 0; i < 300 && pidUp(pipelineJob.pid); i++) await new Promise((r) => setTimeout(r, 100));
   gh.setReply({ reply: { "pr list": [] } });
   run(join(dirname(runner), "tick.mjs"), ["--config", cfgFile], pipelineEnv);
   const pipelineFinished = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
@@ -594,14 +649,151 @@ let failed = 0;
   check("O3 when both are full, the next one below Claude reviews", c?.use && c.route.provider === "nvidia", c);
   const off = orderDecision({ cfg: { ...base, fallback: { ...base.fallback, enabled: false } }, lane: "light", claudeFull: false, options: full });
   check("O4 with fallback off, only the first in the order reviews, and it waits when that one has no room", off && !off.use, off);
-  check("O5 an order without Claude keeps Claude first, as before", orderDecision({ cfg: { ...base, fallback: { ...base.fallback, providers: ["codex"] } }, lane: "light", claudeFull: false, options: opts }) === null);
+  const noClaude = orderDecision({ cfg: { ...base, fallback: { ...base.fallback, providers: ["codex"] } }, lane: "light", claudeFull: false, options: opts });
+  check("O5 with Claude switched off in the order, Claude never reviews, even with room", noClaude?.use && noClaude.route.provider === "codex", noClaude);
+  const noClaudeFull = orderDecision({ cfg: { ...base, fallback: { ...base.fallback, enabled: false, providers: ["codex"] } }, lane: "light", claudeFull: false, options: full });
+  check("O5b with Claude off and no one else with room, the review waits instead of going to Claude", noClaudeFull && !noClaudeFull.use && /Claude is off/.test(noClaudeFull.why), noClaudeFull);
+  check("O5c with no order set at all, Claude still reviews first", orderDecision({ cfg: { ...base, fallback: { enabled: true, claudeFivePct: 95 } }, lane: "light", claudeFull: false, options: opts }) === null);
+  const cxOff = codexDecision({ lane: "light", cfg: { codex: { enabled: true, weekCap: 100 }, fallback: { providers: ["claude", "nvidia"] } }, weekUsedPct: 5 });
+  check("O5d with Codex switched off in the order, Codex gives no second look", !cxOff.use && /off in your review order/.test(cxOff.why), cxOff);
+  check("O5e with Codex on in the order, Codex still gives the second look", codexDecision({ lane: "light", cfg: { codex: { enabled: true, weekCap: 100 }, fallback: { providers: ["claude", "codex"] } }, weekUsedPct: 5 }).use);
+  const cb = { ...base, fallback: { ...base.fallback, providers: ["claude", "codex", "nvidia"] } };
+  const crit = orderDecision({ cfg: cb, lane: "critical", claudeFull: true, claudeWeekPct: 95, options: full });
+  check("O6 a big or risky PR waits when Claude and Codex are full, and a free model does not take it", crit && !crit.use && /wait for Claude or Codex/.test(crit.why), crit);
+  const critOk = orderDecision({ cfg: cb, lane: "critical", claudeFull: true, claudeWeekPct: 95, options: opts });
+  check("O7 a big or risky PR goes to Codex when Claude is full", critOk?.use && critOk.route.provider === "codex", critOk);
+  const critOff = orderDecision({ cfg: { ...cb, fallback: { ...cb.fallback, strongCritical: false } }, lane: "critical", claudeFull: true, claudeWeekPct: 95, options: full });
+  check("O8 with the setting off, a big or risky PR can go to a free model", critOff?.use && critOff.route.provider === "nvidia", critOff);
+  const nv = { ...base, fallback: { ...base.fallback, providers: ["claude", "codex", "nvidia"], secondModels: { nvidia: "glm" } } };
+  const nvOpts = opts.map((o) => o.id === "nvidia" ? { ...o, provider: { ...o.provider, models: [...(o.provider.models ?? []), { id: "glm", tier: 2 }] } } : o);
+  const nvSecond = fallbackSecond({ cfg: nv, lane: "light", primary: "nvidia", primaryModel: "review-model", options: nvOpts, skip: ["codex"] });
+  check("O10 NVIDIA can give the second look on its own review with its second-look model", nvSecond.use && nvSecond.provider === "nvidia" && nvSecond.model === "glm", nvSecond);
+  const nvSame = fallbackSecond({ cfg: { ...nv, fallback: { ...nv.fallback, secondModels: { nvidia: "same" } } }, lane: "light", primary: "nvidia", options: nvOpts, skip: ["codex"] });
+  check("O11 with the same model set, NVIDIA does not second-look its own review", nvSame.provider !== "nvidia", nvSame);
+  const nvOther = fallbackSecond({ cfg: nv, lane: "light", primary: "codex", options: nvOpts });
+  check("O12 NVIDIA's second look on another reviewer's review uses its second-look model", nvOther.provider === "nvidia" && nvOther.model === "glm", nvOther);
+  check("O9 a second look on a big or risky PR can still come from a free model", fallbackSecond({ cfg: cb, lane: "critical", primary: "claude", options: opts, skip: ["codex"] }).provider === "nvidia");
 }
 {
   const t0 = Date.parse("2026-12-14T10:00:00Z");
   const agy = quotaPauseUntil('error: Individual quota reached. Resets in 4h3m18s.\nAGY_ERROR: {"status":"RESOURCE_EXHAUSTED","error_code":429}', t0);
   check("Q1 a quota error with a reset time pauses the provider until then", agy === t0 + (4 * 3600 + 3 * 60 + 18) * 1000 + 60_000, new Date(agy).toISOString());
   check("Q2 a rate limit with no reset time pauses it for 30 minutes", quotaPauseUntil("HTTP 429 rate limited", t0) === t0 + 31 * 60_000);
+  check("Q2b Codex out of workspace credits pauses it for 30 minutes", quotaPauseUntil('{"type":"error","message":"Your workspace is out of credits. Ask your workspace owner to refill in order to continue."}', t0) === t0 + 31 * 60_000);
   check("Q3 an ordinary error does not pause it", quotaPauseUntil("TypeError: cannot read file", t0) === null);
+}
+{
+  const root = tempDir("reviewer-stages"), data = join(root, "data");
+  mkdirSync(data, { recursive: true });
+  const cfgFile = join(root, "reviewer.config.json");
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false }));
+  const BRAIN = join(dirname(fileURLToPath(import.meta.url)), "brain.mjs");
+  const at = (ms) => new Date(Date.now() - ms).toISOString();
+  const mk = (n, files) => { const d = join(root, "run" + n); mkdirSync(d, { recursive: true }); for (const [f, v] of Object.entries(files)) writeFileSync(join(d, f), typeof v === "string" ? v : JSON.stringify(v)); return d; };
+  const second = { provider: "nvidia", model: "nvidia/kimi", minutes: 20 };
+  const dirs = {
+    21: mk(21, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(120_000), firstOk: true, secondAt: at(120_000) }, "second.log": '{"type":"tool.completed","name":"read","error":false}\n{"type":"tool.completed","name":"read","error":false}\n' }),
+    22: mk(22, { "run.log": "", "job.json": { codex: { model: "gpt-x", minutes: 15 } }, "codex.log": "working" }),
+    23: mk(23, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "done", firstAt: at(300_000), firstEnd: at(10_000), firstOk: false } }),
+    24: mk(24, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(100_000), firstOk: true, secondAt: at(100_000), retry: 1 }, "second.log": "x" }),
+    25: mk(25, { "run.log": "", "job.json": {} }),
+    26: mk(26, { "run.log": "", "job.json": { second, backups: [{ provider: "agy", model: "gemini-x", minutes: 20 }] }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(200_000), firstOk: true, secondAt: at(30_000), secondProvider: "agy", secondModel: "gemini-x", secondName: "Antigravity", secondLog: "second-2.log" }, "second-2.log": "x" }),
+  };
+  const job = (n, up) => ({ repo: "o/r", number: n, title: "pr " + n, head: "h" + n, lane: "critical", model: "sonnet", runDir: dirs[n], pid: up ? process.pid : 999999, startedAt: at(600_000), minutes: 45, secondName: n === 22 ? null : "NVIDIA", log: join(dirs[n], "run.log") });
+  writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [job(21, true), job(22, true), job(23, true), job(24, true), job(25, true), job(26, true)] }));
+  const r = run(BRAIN, ["--config", cfgFile, "--json"], {});
+  let s = {}; try { s = JSON.parse(r.out); } catch {}
+  const st = (n) => (s.watcher?.prs ?? []).find((p) => p.n === n)?.stages ?? [];
+  const pair = (n) => st(n).map((x) => x.state).join(",");
+  check("B8a a running second look shows the first review done and the second look running, with its model, limit and reads", pair(21) === "done,running" && st(21)[1].model === "nvidia/kimi" && st(21)[1].capMin === 20 && st(21)[1].reads === 2 && st(21)[0].capMin === 45, st(21));
+  check("B8b a run from the old runner is seen in its second look from the Codex log", pair(22) === "done,running" && st(22)[1].name === "Codex" && st(22)[1].capMin === 15, st(22));
+  check("B8c a failed first review skips the second look", pair(23) === "failed,skipped", st(23));
+  check("B8d a second look asked to read again shows it is retrying", pair(24) === "done,running" && st(24)[1].retry === true && /read the files again/.test((s.watcher?.prs ?? []).find((p) => p.n === 24)?.step), st(24));
+  check("B8f the step of a running second look counts its reads", (s.watcher?.prs ?? []).find((p) => p.n === 21)?.step === "2 files read", s.watcher?.prs);
+  check("B8e a review with no second look says so", pair(25) === "running,none", st(25));
+  check("B8g after a backup takes over, the card shows the backup's model and its own start time", pair(26) === "done,running" && st(26)[1].model === "gemini-x" && Date.now() - Date.parse(st(26)[1].startedAt) < 60_000, st(26));
+  rmDir(root);
+}
+{
+  const { prStates, keepRecent } = await import("./prstate.mjs");
+  const root = tempDir("reviewer-prstates"), file = join(root, "pr-states.json"), t0 = Date.parse("2026-12-14T12:00:00Z");
+  const hist = [{ at: new Date(t0 - 864e5).toISOString(), repo: "o/r", number: 4 }, { at: new Date(t0 - 2 * 864e5).toISOString(), repo: "o/r", number: 4 }, { at: new Date(t0 - 864e5).toISOString(), repo: "o/x", number: 9 }, { at: new Date(t0 - 31 * 864e5).toISOString(), repo: "o/r", number: 1 }];
+  const calls = [];
+  const ghFn = (args) => { calls.push(args.join(" ")); return JSON.stringify({ data: { repository: /n=r/.test(args.join(" ")) ? { p4: { state: "MERGED", mergedAt: "2026-12-14T10:00:00Z", closedAt: "2026-12-14T10:00:00Z" } } : { p9: { state: "OPEN", mergedAt: null, closedAt: null } } } }); };
+  const a = prStates({ history: hist, file, ghFn, now: t0 });
+  check("S1 one GitHub call per repository reads every reviewed PR of the last 30 days", calls.length === 2 && calls.every((c) => !/p1:/.test(c)) && a.states["o/r#4"]?.state === "MERGED" && a.states["o/x#9"]?.state === "OPEN", { calls, a });
+  prStates({ history: hist, file, ghFn, now: t0 + 9 * 60_000 });
+  check("S2 the states are read again only after 10 minutes", calls.length === 2);
+  prStates({ history: hist, file, ghFn, now: t0 + 9 * 60_000, force: true });
+  check("S3 opening Done reads them again when the last read is over a minute old", calls.length === 4);
+  check("S4 reviews older than 30 days are dropped", keepRecent(hist, t0).length === 3);
+  const bad = prStates({ history: hist, file: join(root, "b.json"), ghFn: () => { throw new Error("HTTP 502"); }, now: t0 });
+  check("S5 a failed read keeps going and says why", bad.error === "HTTP 502" && bad.fetched, bad);
+  rmDir(root);
+}
+{
+  const head = "h".repeat(40);
+  const t = othersNotes({
+    me: "Me",
+    head,
+    reviews: [{ user: { login: "bob" }, state: "CHANGES_REQUESTED", body: "Real blocker in a.md:10", commit_id: head, submitted_at: "2026-12-15T01:00:00Z" },
+      { user: { login: "me" }, state: "COMMENTED", body: "my own note", commit_id: head, submitted_at: "2026-12-15T02:00:00Z" },
+      { user: { login: "bot" }, state: "COMMENTED", body: `posted by us ${OUR_MARK}`, commit_id: head, submitted_at: "2026-12-15T02:00:00Z" },
+      { user: { login: "carol" }, state: "APPROVED", body: "", commit_id: head }],
+    inline: [{ user: { login: "dan" }, path: "b.md", line: 4, body: "old point ``` with fence", commit_id: "o".repeat(40), created_at: "2026-12-15T00:30:00Z" }],
+    talk: [{ user: { login: "erin" }, body: "please check the totals", created_at: "2026-12-15T03:00:00Z" }],
+  });
+  check("OT1 other reviewers' points keep others, drop our own reviews and empty approvals", /Review by bob: CHANGES_REQUESTED/.test(t) && /Comment by erin/.test(t) && !/my own note/.test(t) && !/posted by us/.test(t) && !/carol/.test(t), t);
+  check("OT2 a point on an older commit says so, and a fence inside a comment cannot break out", /b\.md:4 \(on an older commit\)/.test(t) && !/old point ```/.test(t), t);
+  check("OT3 with no other points there is no file", othersNotes({ me: "me", head, reviews: [], inline: [], talk: [] }) === "");
+  const big = othersNotes({ me: "me", head, maxChars: 500, talk: Array.from({ length: 10 }, (_, i) => ({ user: { login: "x" }, body: "y".repeat(200), created_at: `2026-12-15T0${i}:00:00Z` })) });
+  check("OT4 the file stays under its size and says how many older items were left out", big.length < 1200 && /older items were left out/.test(big), big.length);
+  const rule = OTHERS_RULE("/r/input/others.md");
+  check("OT5 the rule says to review first, confirm each point in the diff, and never let others change the verdict", /own full review of the diff first/.test(rule) && /only if you confirm it in the diff/.test(rule) && /not evidence/.test(rule) && /Never quote or name/.test(rule), rule);
+  const hdr = runHeader({ repo: "o/r", number: 1, head, lane: "light", mode: "full", diffFile: "/r/d", diffLines: 1, files: [], title: "t", othersRule: rule });
+  check("OT6 the review header carries the rule only when there is a file", hdr.includes("/r/input/others.md") && !runHeader({ repo: "o/r", number: 1, head, lane: "light", mode: "full", diffFile: "/r/d", diffLines: 1, files: [], title: "t" }).includes("Other reviewers"), hdr);
+}
+{
+  const head = "c".repeat(40), merged = () => JSON.stringify({ headRefOid: head, state: "MERGED", isDraft: false });
+  const pm = publishReview({ cfg: { post: true }, repo: "o/r", number: 9, head, ghFn: merged });
+  check("MG1 a review that ends after the PR was merged is not posted and not kept for later", !pm.posted && pm.closed === true && !/moved/.test(pm.why), pm);
+  const key = "o/r#9", hist = [{ repo: "o/r", number: 9, at: "2026-12-16T10:00:00Z", approved: true }];
+  check("MG2 an approval the reviewer posted is not counted as yours", manualApproval({ myApprovals: ["2026-12-16T09:59:30Z"] }, hist, key) === null);
+  check("MG3 your own later approval is found", manualApproval({ myApprovals: ["2026-12-16T09:59:30Z", "2026-12-16T12:00:00Z"] }, hist, key) === "2026-12-16T12:00:00.000Z");
+  check("MG4 no approvals means no manual approval", manualApproval({}, hist, key) === null && manualApproval(null, [], key) === null);
+}
+{
+  const { prStates, manualChangeRequests } = await import("./prstate.mjs");
+  const { reviewQuality, outcomeOf } = await import("./quality.mjs");
+  const root = tempDir("reviewer-quality"), t0 = Date.parse("2026-12-14T12:00:00Z"), A = "a".repeat(40), B = "b".repeat(40);
+  const hist1 = [{ at: new Date(t0 - 864e5).toISOString(), repo: "o/r", number: 4 }];
+  const node = { state: "MERGED", mergedAt: "2026-12-14T10:00:00Z", closedAt: "2026-12-14T10:00:00Z", headRefOid: B, reviews: { nodes: [{ state: "APPROVED", author: { login: "me" }, submittedAt: "2026-12-14T09:00:00Z" }, { state: "CHANGES_REQUESTED", author: { login: "me" }, submittedAt: "2026-12-14T08:00:00Z" }, { state: "CHANGES_REQUESTED", author: { login: "bob" }, submittedAt: "2026-12-14T08:30:00Z" }] } };
+  const full = prStates({ history: hist1, file: join(root, "f.json"), ghFn: () => JSON.stringify({ data: { viewer: { login: "me" }, repository: { p4: node } } }), now: t0 }).states["o/r#4"];
+  check("Q1 the PR read keeps its head and splits your approvals from your change requests", full?.head === B && full.myApprovals.join() === "2026-12-14T09:00:00Z" && full.myChangeRequests.join() === "2026-12-14T08:00:00Z", full);
+  const calls = [];
+  const slim = prStates({ history: hist1, file: join(root, "s.json"), ghFn: (args) => { const q = args.join(" "); calls.push(q); if (/headRefOid/.test(q)) throw new Error("field error"); return JSON.stringify({ data: { viewer: { login: "me" }, repository: { p4: { state: "OPEN", mergedAt: null, closedAt: null, reviews: { nodes: [{ author: { login: "me" }, submittedAt: "2026-12-14T09:00:00Z" }] } } } } }); }, now: t0 });
+  check("Q2 when the new fields fail, the old read still gives the state and your approvals", !slim.error && slim.states["o/r#4"]?.state === "OPEN" && slim.states["o/r#4"].myApprovals.length === 1 && !("head" in slim.states["o/r#4"]) && calls.length === 2, { slim, calls });
+  const key = "o/r#4", at = "2026-12-14T09:00:00Z", mk = (over) => ({ at, repo: "o/r", number: 4, title: "t", head: A, verdict: "LOOKS_GOOD", lane: "words", model: "m1", posted: true, ...over });
+  const merged = (over = {}) => ({ state: "MERGED", mergedAt: "2026-12-14T11:00:00Z", head: A, myApprovals: [], myChangeRequests: [], ...over });
+  const oc = (h, s, extra = []) => outcomeOf(h, s, [h, ...extra]).outcome;
+  check("Q3 looks good and merged at the same commit is agreed", oc(mk(), merged()) === "agreed");
+  check("Q4 looks good, then your own change request, is missed, even while open", oc(mk(), merged({ myChangeRequests: ["2026-12-14T10:00:00Z"] })) === "missed" && oc(mk(), { state: "OPEN", myChangeRequests: ["2026-12-14T10:00:00Z"] }) === "missed");
+  check("Q5 looks good, then new commits before merge, is changed after approval", oc(mk(), merged({ head: B })) === "changed");
+  check("Q6 concerns, then new commits before merge, is agreed", oc(mk({ verdict: "CONCERNS" }), merged({ head: B })) === "agreed");
+  check("Q7 blockers and your own change request is agreed", oc(mk({ verdict: "BLOCKERS" }), merged({ myChangeRequests: ["2026-12-14T10:00:00Z"] })) === "agreed");
+  const strict = outcomeOf(mk({ verdict: "CONCERNS" }), merged({ myApprovals: ["2026-12-14T10:30:00Z"] }), []);
+  check("Q8 concerns and merged at the reviewed commit is too strict, and notes your approval", strict.outcome === "strict" && strict.youApproved === "2026-12-14T10:30:00.000Z", strict);
+  check("Q9 open and closed PRs are not decided", oc(mk(), { state: "OPEN", head: B }) === "open" && oc(mk({ verdict: "CONCERNS" }), { state: "CLOSED", head: A }) === "closed" && oc(mk(), null) === "open");
+  check("Q10 an unknown head never counts as new commits", oc(mk(), merged({ head: undefined })) === "unknown" && oc(mk({ head: undefined, verdict: "CONCERNS" }), merged()) === "unknown" && oc(mk({ head: undefined, file: "/x/runs/o-r-4-aaaaaaa/review.md" }), merged()) === "agreed");
+  const ours = mk({ verdict: "CONCERNS", requested: true, at: "2026-12-14T10:00:00Z" });
+  check("Q11 a change request the reviewer posted is not counted as yours", manualChangeRequests({ myChangeRequests: ["2026-12-14T10:02:00Z", "2026-12-14T10:30:00Z"] }, [ours], key).join() === "2026-12-14T10:30:00.000Z" && oc(ours, merged({ myChangeRequests: ["2026-12-14T10:02:00Z"] })) === "strict");
+  check("Q12 your change request from before the review does not count", oc(mk(), merged({ myChangeRequests: ["2026-12-14T08:00:00Z"] })) === "agreed");
+  const H = [mk({ number: 1, at: "2026-12-13T09:00:00Z", verdict: "CONCERNS" }), mk({ number: 1, at: "2026-12-14T09:00:00Z" }), mk({ number: 2, model: "m2", lane: "light", verdict: "CONCERNS" }), mk({ number: 3, posted: false, verdict: "CONCERNS" }), mk({ number: 3, verdict: "UNKNOWN", at: "2026-12-14T10:00:00Z" }), mk({ number: 5, at: "2026-11-01T09:00:00Z" })];
+  const P = { "o/r#1": merged(), "o/r#2": merged(), "o/r#3": merged(), "o/r#5": merged() };
+  const q = reviewQuality({ history: H, prStates: P, now: t0 });
+  check("Q13 the summary uses the last posted review, skips old ones, and splits by model and lane", q.decided === 2 && q.agreed === 1 && q.strict === 1 && q.rate === 50 && q.byModel.map((b) => b.key + ":" + b.decided).join() === "m1:1,m2:1" && q.byLane.find((b) => b.key === "light")?.strict === 1 && q.worth.length === 1 && q.worth[0].n === 2 && q.worth[0].outcome === "strict", q);
+  check("Q14 nothing decided gives no rate", reviewQuality({ history: [], prStates: {}, now: t0 }).rate === null);
+  rmDir(root);
 }
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);

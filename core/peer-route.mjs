@@ -1,10 +1,8 @@
 // Provider-neutral routing. Tier is a property of a model; capacity is a property of a provider.
-import { preferPeer } from "./build-work-selection.mjs";
 import { providersFor, roleFor, rolePick, ROLES, quickPrompt } from './providers.mjs';
 import { pacePlan, SLOWNESS } from './pace.mjs';
 
-const build = { words: { tier: 3, floor: 3 }, light: { tier: 3, floor: 3 }, screens: { tier: 4, floor: 3, needs: ['pen'] }, critical: { tier: 4, floor: 4 }, '*': { tier: 4, floor: 4 } };
-export const REQUIREMENTS = { build, fix: build, finish: build, check: build, held: build, review: { ...build, screens: { tier: 4, floor: 4, needs: ['pen'] } }, live: { '*': { tier: 4, floor: 4 } }, quick: { '*': { tier: 1, floor: 1 } } };
+export const REQUIREMENTS = { review: { words: { tier: 3, floor: 3 }, light: { tier: 3, floor: 3 }, screens: { tier: 4, floor: 4, needs: ['pen'] }, critical: { tier: 4, floor: 4 }, '*': { tier: 4, floor: 4 } }, live: { '*': { tier: 4, floor: 4 } }, quick: { '*': { tier: 1, floor: 1 } } };
 const pc = (n) => `${Math.round(n * 100)}%`;
 const iso = (n) => new Date(n).toISOString();
 
@@ -66,7 +64,7 @@ export const ENGINE_DEFAULTS = {
   qualityFirst: false, guidance: false, minCapability: 0, defaultCategory: 'light', heavyTakesTop: true,
   paceWeight: { behind: 1.25, on: 1, fast: 0.6, out: 0 },
   sizeRoom: { small: 1, medium: 2, large: 4 },
-  jobScale: { build: 'large', fix: 'medium', finish: 'medium', check: 'medium', review: 'medium', '*': 'small' },
+  jobScale: { review: 'medium', '*': 'small' },
 };
 const SCALES = ['small', 'medium', 'large'];
 export function engineFor(config) {
@@ -132,7 +130,7 @@ export function peerRoute(job, { config, usage, now, history = [], running = 0 }
   const go = (x, why, rung = 1, extra = {}) => {
     const ck = checkerFor(x.row);
     // Advice never replaces a mandatory check or spends a second call on unknown capacity.
-    const peer = config.autoDir && eng?.guidance && pick === 'auto' && !ck && ['build','fix','finish','review'].includes(job.kind)
+    const peer = config.autoDir && eng?.guidance && pick === 'auto' && !ck && job.kind === 'review'
       ? pairs.filter(y => y.row !== x.row && y.row.p.adapter !== x.row.p.adapter && !unfit(y) &&
           y.fits && y.row.valid && y.room >= .10 && y.m.tier >= needed.floor && !y.row.p.checkedBy &&
           (eng.paceWeight[y.row.pace?.state ?? 'on'] ?? 1) > 0)
@@ -177,11 +175,6 @@ export function peerRoute(job, { config, usage, now, history = [], running = 0 }
     quality(a,b) ||
     (config.autoDir && (role === 'reviewer' || cls.category === 'words') ? Number(b.row.p.kind === 'claude') - Number(a.row.p.kind === 'claude') : 0) ||
     order(a,b) : eng ? (a, b) => Number(a.row.unknown) - Number(b.row.unknown) || score(b) - score(a) || order(a, b) : order);
-  // Preserve short-window capacity only among known, already eligible peers.
-  if (sorted[0]?.row.valid && preferPeer(job.kind, job.size ?? job.lane, sorted[0].row.five, 0)) {
-    const other = sorted.find(x => x.row.valid && x.row.five != null && x.row.five < .6 && x.m.tier >= sorted[0].m.tier && x.room > sorted[0].room);
-    if (other) sorted.unshift(...sorted.splice(sorted.indexOf(other),1));
-  }
   // Engine: one plain line per provider, with its score or why it can't take the job (the panel shows them).
   const lines = !eng ? null : rows.map((row) => {
     const mine = pairs.filter((y) => y.row === row), compat = mine.filter((y) => !unfit(y)), fit = compat.filter((y) => y.fits);
@@ -206,7 +199,7 @@ export function peerRoute(job, { config, usage, now, history = [], running = 0 }
   return hold(waiting, `${fallback}No provider fits tier ${needed.tier} (floor ${needed.floor})${needed.needs.length ? ` with ${needed.needs.join(', ')}` : ''}; ${[...rows.map((r) => `${r.p.label}: ${r.summary}`), ...exclusions].join('; ')}`, null, extra);
 }
 
-export const ROLE_JOBS = { builder: { kind: 'build', size: 'light' }, reviewer: { kind: 'review', size: 'screens' }, quick: { kind: 'quick', task: 'summarize-counts', source: 'synthetic', counts: { passed: 4, failed: 1, pending: 0 } }, live: { kind: 'live' } };
+export const ROLE_JOBS = { reviewer: { kind: 'review', size: 'screens' }, quick: { kind: 'quick', task: 'summarize-counts', source: 'synthetic', counts: { passed: 4, failed: 1, pending: 0 } }, live: { kind: 'live' } };
 export function peerState(config, usage, now, history, route) {
   const rows = providerRooms(config, usage, now, history);
   return { providers: rows.map(({ p, summary }) => ({ id: p.id, label: p.label, kind: p.kind, models: p.models.map(({ id, tier, kinds }) => ({ id, tier, ...(kinds ? { kinds } : {}) })), tools: p.tools, room: summary })),

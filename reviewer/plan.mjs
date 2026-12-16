@@ -14,11 +14,15 @@ export function eligibility(pr, st, cfg, nowMs = Date.now(), { picked = false } 
   if (!cfg.trustedAuthors.includes(author)) return { ok: false, why: `author ${author || "unknown"} is not in trustedAuthors` };
   if ((cfg.skipLabels ?? []).some((l) => labels.includes(String(l).toLowerCase()))) return { ok: false, why: "has a skip label" };
   if (st?.lastHead === pr.headRefOid && !picked) return { ok: false, why: "this head was already reviewed" };
-  if (st?.skipHead === pr.headRefOid) return { ok: false, why: "skipped from the panel until the next push" };
+  if (st?.skipHead === pr.headRefOid && !picked) return { ok: false, why: "skipped from the panel until the next push" };
   const r = st?.retry;
   if (r?.head === pr.headRefOid && !picked) {
     if (r.n >= MAX_RETRIES) return { ok: false, why: `${r.n} runs failed on this head; waits for a new push` };
     if (Date.parse(r.until) > nowMs) return { ok: false, why: `retry back-off until ${r.until}` };
+  }
+  if (cfg.cooldown?.enabled && !picked && st?.seen?.head === pr.headRefOid) {
+    const left = Date.parse(st.seen.at) + Math.max(0, Number(cfg.cooldown.minutes) || 0) * 60_000 - nowMs;
+    if (left > 0) return { ok: false, why: `cooling down after a push: starts in ${Math.ceil(left / 60_000)} min if no new push comes` };
   }
   return { ok: true, why: st?.lastHead === pr.headRefOid ? "asked to review again" : st?.lastHead ? "new push since the last review" : "not reviewed yet" };
 }
@@ -42,8 +46,16 @@ export function fallbackDecision({ cfg, lane, claudeWeekPct, claudeFivePct, opti
   return { use: false, full: true, why: `${claude}; ${reasons.length ? reasons.join("; ") : "no fallback provider is set"}: waits` };
 }
 
+export const claudeOff = (fb) => Array.isArray(fb?.providers) && fb.providers.length > 0 && !fb.providers.map(String).includes("claude");
+export const providerOff = (fb, id) => Array.isArray(fb?.providers) && fb.providers.length > 0 && !fb.providers.map(String).includes(id);
+
 export function orderDecision({ cfg, lane, claudeFull, claudeWeekPct, claudeFivePct, options = [], nowMs = Date.now() }) {
   const ids = fallbackIds(cfg.fallback), ci = ids.indexOf("claude"), fb = cfg.fallback ?? {};
+  if (claudeOff(fb)) {
+    const { pick, reasons } = pickFallback({ cfg, lane, options: options.filter((o) => ids.includes(o.id)), nowMs });
+    if (pick) return { use: true, why: `Claude is off in your review order; ${[...reasons, `${pick.name} reviews`].join("; ")}`, route: { kind: "review", size: lane, provider: pick.provider.id, account: pick.provider.id, builder: "cli", model: pick.model, fallback: true } };
+    return { use: false, why: `Claude is off in your review order; ${reasons.join("; ") || "no other provider in the order has room"}: waits` };
+  }
   const ahead = ci > 0 ? ids.slice(0, ci) : [], behind = ci >= 0 ? ids.slice(ci + 1) : ids;
   const only = (list) => options.filter((o) => list.includes(o.id));
   if (ahead.length) {
@@ -57,17 +69,22 @@ export function orderDecision({ cfg, lane, claudeFull, claudeWeekPct, claudeFive
   return fallbackDecision({ cfg: { ...cfg, fallback: { ...fb, providers: behind.length ? behind : ["none"] } }, lane, claudeWeekPct, claudeFivePct, options: only(behind), nowMs });
 }
 
-export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), exclude = [] }) {
+export const STRONG = ["claude", "codex"];
+
+export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), exclude = [], forSecond = false, primary = null, primaryModel = null }) {
   const fb = cfg.fallback ?? {}, reasons = [];
   for (const { id, provider, status, pausedUntil } of options) {
+    const sm = forSecond && fb.secondModels?.[id] && fb.secondModels[id] !== "same" ? fb.secondModels[id] : null;
     if (exclude.includes(id)) continue;
+    if (forSecond && id === primary && !(sm && sm !== primaryModel)) continue;
     const name = provider?.label ?? id;
     const skip = (why) => { reasons.push(why); };
     if (!provider || provider.kind !== "cli") { skip(`the fallback provider "${id}" is not in the route config`); continue; }
-    const own = fb.models?.[id], model = (own && typeof own === "object" ? own[lane] : null) || (id === "codex" ? cfg.codex?.models?.[lane] || cfg.codex?.model : null) || provider.models?.find((x) => !x.kinds || x.kinds.includes("review"))?.id;
+    const own = fb.models?.[id], model = sm || (own && typeof own === "object" ? own[lane] : null) || (id === "codex" ? cfg.codex?.models?.[lane] || cfg.codex?.model : null) || provider.models?.find((x) => !x.kinds || x.kinds.includes("review"))?.id;
     const m = provider.models?.find((x) => x.id === model);
     if (!m || (m.kinds && !m.kinds.includes("review"))) { skip(`${name} has no review model for the ${lane} lane`); continue; }
-    if (lane === "screens" && !(provider.tools ?? []).includes("pen")) { skip(`${name} cannot open design files`); continue; }
+    if (lane === "screens" && !forSecond && !(provider.tools ?? []).includes("pen")) { skip(`${name} cannot open design files`); continue; }
+    if (lane === "critical" && !forSecond && fb.strongCritical !== false && !STRONG.includes(id)) { skip(`${name} does not take big or risky PRs, which wait for Claude or Codex`); continue; }
     if (Date.parse(pausedUntil) > nowMs) { skip(`${name} is waiting for its quota reset`); continue; }
     if (!status) { skip(`${name} usage could not be read`); continue; }
     if (status.blocked) { skip(`${name} is out of room (${String(status.blocked).replace(/_/g, " ")})`); continue; }
@@ -79,22 +96,43 @@ export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), excl
   return { pick: null, reasons };
 }
 
-export function fallbackSecond({ cfg, lane, primary, options = [], nowMs = Date.now() }) {
-  if (cfg.fallback?.second === false) return { use: false, why: "the fallback second look is off" };
-  if (lane === "words" && cfg.codex?.words !== true) return { use: false, why: "docs PRs get no second look" };
-  const { pick, reasons } = pickFallback({ cfg, lane, options, nowMs, exclude: [primary] });
+export function fallbackSecond({ cfg, lane, primary, primaryModel = null, options = [], nowMs = Date.now(), skip = [] }) {
+  const { pick, reasons } = pickFallback({ cfg, lane, options, nowMs, exclude: skip, forSecond: true, primary, primaryModel });
   if (!pick) return { use: false, why: `no other fallback has room for a second look${reasons.length ? ` (${reasons.join("; ")})` : ""}` };
   return { use: true, provider: pick.provider.id, model: pick.model, name: pick.name, why: `${pick.name} gives the second look` };
 }
 
+export function laneSecond({ cfg, lane, primary, primaryModel = null, options = [], nowMs = Date.now() }) {
+  const id = cfg.fallback?.secondFirst?.[lane];
+  if (!id) return null;
+  const r = fallbackSecond({ cfg, lane, primary, primaryModel, options: options.filter((o) => o.id === id), nowMs });
+  return r.use ? { ...r, why: `${r.name} gives the second look on this lane` } : null;
+}
+
+export function secondBackups({ cfg, lane, primary, primaryModel = null, options = [], nowMs = Date.now(), skip = [], max = 2 }) {
+  const special = cfg.fallback?.strongBackup || "", out = [];
+  const taken = () => [...skip, ...out.map((b) => b.provider)];
+  const add = (opts) => { const r = fallbackSecond({ cfg, lane, primary, primaryModel, options: opts, nowMs, skip: taken() }); if (r.use) out.push({ provider: r.provider, model: r.model, name: r.name }); return r.use; };
+  if (special) add(options.filter((o) => o.id === special));
+  while (out.length < max && add(options));
+  return out;
+}
+
+export const heldAction = (held, head) => (!held ? null : held.head === head ? (held.reason === "no second look" ? "second" : null) : "carry");
+
+export const EARLIER_RULE = (file, head) => [
+  `An earlier review of commit ${String(head).slice(0, 7)} was finished but not posted, because the PR moved. Its points are in ${file}.`,
+  "Do your own review of the current diff first. Then check each earlier point against the current code and keep it only when you confirm it still holds; drop what newer commits fixed.",
+  "The earlier review is not evidence on its own, and its verdict never decides yours. Do not mention the earlier review or that it exists.",
+].join(" ");
+
 export const fallbackIds = (fb) => [...new Set((Array.isArray(fb?.providers) && fb.providers.length ? fb.providers : [fb?.provider ?? "codex"]).map(String))];
 
-// Optional Codex second look: a lane can request it but neither require it nor override its quota cap.
 export function codexDecision({ lane, cfg, weekUsedPct, primaryBuilder = "claude" }) {
   const c = cfg.codex ?? {};
   if (!c.enabled) return { use: false, why: "Codex is off" };
+  if (providerOff(cfg.fallback, "codex")) return { use: false, why: "Codex is off in your review order" };
   if (primaryBuilder !== "claude") return { use: false, why: "No independently identified second reviewer for this CLI primary; primary review continues" };
-  if (!(c.alwaysLanes ?? ["critical"]).includes(lane) && ![...(c.lanes ?? ["light", "screens"]), ...(c.words === true ? ["words"] : [])].includes(lane)) return { use: false, why: `the ${lane} lane gets no second look` };
   if (!Number.isFinite(weekUsedPct) || weekUsedPct < 0 || weekUsedPct > 100) return { use: false, why: "the Codex week could not be read; primary review continues" };
   const cap = c.weekCap ?? 60;
   if (!Number.isFinite(cap) || cap < 0 || cap > 100 || weekUsedPct >= cap)
@@ -102,14 +140,11 @@ export function codexDecision({ lane, cfg, weekUsedPct, primaryBuilder = "claude
   return { use: true, why: `Codex week at ${Math.round(weekUsedPct)}%, under the ${cap}% cap` };
 }
 
-// The PR map from a cheap model: off by default, needs a key and a model, and stops at the weekly dollar cap.
-export function mapDecision({ cfg, spentUsd, hasKey }) {
+export function mapDecision({ cfg }) {
   const m = cfg.prmap ?? {};
   if (!m.enabled) return { use: false, why: "PR map is off" };
   if (!m.model) return { use: false, why: "prmap.model is not set" };
-  if (!hasKey) return { use: false, why: `no key in $${m.keyEnv}` };
-  if (spentUsd >= m.weekCapUsd) return { use: false, why: `spent $${spentUsd.toFixed(2)} this week, at the $${m.weekCapUsd} cap` };
-  return { use: true, why: `$${spentUsd.toFixed(2)} of $${m.weekCapUsd} spent this week` };
+  return { use: true, why: `${m.model} through opencode, free` };
 }
 
 // The model for a lane without the router: the config's table. With the router the caller asks core/route.mjs instead.
@@ -170,6 +205,7 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, ru
   if (cfg.post !== true) return { posted: false, why: "post is off (dry run): the review is saved to a file only" };
   if (!/^[a-f0-9]{40}$/.test(head)) throw new Error("Missing reviewed commit");
   const current = JSON.parse(ghFn(["pr", "view", String(number), "-R", repo, "--json", "headRefOid,state,isDraft"]));
+  if (current.state === "MERGED" || current.state === "CLOSED") return { posted: false, closed: true, why: current.state === "MERGED" ? "the PR was merged" : "the PR was closed" };
   if (current.state !== "OPEN" || current.isDraft !== false || current.headRefOid !== head)
     return { posted: false, why: "PR moved, closed or became a draft" };
   const endpoint = `repos/${repo}/pulls/${number}/reviews`;

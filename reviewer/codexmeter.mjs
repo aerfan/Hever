@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { tailText } from "../builder/common.mjs";
+import { tailText } from "../core/util.mjs";
 
 const findKey = (v, key) => {
   if (!v || typeof v !== "object") return null;

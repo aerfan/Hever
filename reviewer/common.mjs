@@ -1,10 +1,9 @@
 // Shared helpers for the starter reviewer: config, data folder, state, small gh and file helpers.
-// The low-level ones come from the builder so there is one copy of each.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { gh, ghJson, killTree, pidUp, readJson, slash, tailText, writeJsonAtomic } from "../builder/common.mjs";
+import { gh, ghJson, killTree, pidUp, readJson, slash, tailText, writeJsonAtomic } from "../core/util.mjs";
 
 export { gh, ghJson, killTree, pidUp, readJson, slash, tailText, writeJsonAtomic };
 export const HERE = dirname(fileURLToPath(import.meta.url));
@@ -43,9 +42,12 @@ export const DEFAULTS = {
     hugeFiles: 15,
   },
   caps: { minutes: { words: 10, light: 20, screens: 30, critical: 45 }, silenceMinutes: 15, quietDeadMinutes: 10, startsPer24h: 40, weekPct: 100 },
-  codex: { enabled: false, command: "codex", model: "", effort: "high", models: {}, efforts: {}, weekCap: 60, lanes: ["light", "screens"], words: false, alwaysLanes: ["critical"], minutes: 20 },
-  fallback: { enabled: false, provider: "codex", models: {}, weekCap: 90, fivePct: 95, claudeFivePct: 95, approve: false, second: true, noShell: ["agy", "opencode", "nvidia", "zai"] },
-  prmap: { enabled: false, model: "", keyEnv: "OPENROUTER_API_KEY", weekCapUsd: 1, maxDiffChars: 60000 },
+  codex: { enabled: false, fast: false, fastUntil: "2026-12-31", command: "codex", model: "", effort: "high", models: {}, efforts: {}, weekCap: 60, lanes: ["light", "screens"], words: false, alwaysLanes: ["critical"], minutes: 20 },
+  bothLooks: true,
+  fallback: { enabled: false, provider: "codex", models: {}, weekCap: 90, fivePct: 95, claudeFivePct: 95, strongCritical: true, secondModels: {}, secondFirst: {}, strongBackup: "", approve: false, second: true, noShell: ["agy", "nvidia"] },
+  cooldown: { enabled: true, minutes: 10 },
+  others: { enabled: true },
+  prmap: { enabled: false, via: "opencode", command: "opencode", model: "nvidia/nvidia/nemotron-3-ultra-550b-a55b", maxDiffChars: 60000 },
 };
 
 const isObj = (x) => x != null && typeof x === "object" && !Array.isArray(x);
@@ -81,7 +83,7 @@ export function loadConfig(file) {
   return c;
 }
 
-export const paths = (c) => ({ state: join(c.dataDir, "state.json"), log: join(c.dataDir, "reviewer.log"), control: join(c.dataDir, "control.json"), lock: join(c.dataDir, "tick.lock"), spend: join(c.dataDir, "prmap-spend.jsonl"), settings: join(c.dataDir, "settings.json") });
+export const paths = (c) => ({ state: join(c.dataDir, "state.json"), log: join(c.dataDir, "reviewer.log"), control: join(c.dataDir, "control.json"), lock: join(c.dataDir, "tick.lock"), settings: join(c.dataDir, "settings.json") });
 
 export function appendLog(c, line, dry = false) {
   if (dry) return console.log(`log: ${line}`);

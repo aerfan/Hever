@@ -4,7 +4,7 @@ A small Tauri 2 app (Rust) for Windows, macOS and Linux. It puts a tray icon and
 
 ## What it does
 
-- Tray icon with a status dot (green fine, amber needs you, red broke, grey server not answering), a tooltip and a menu: what needs you, reviews, builder, Claude weekly use, Open, Go to, Pause all, Resume all.
+- Tray icon with a status dot (green fine, amber needs you, red broke, grey server not answering), a tooltip and a menu: what needs you, reviews, Claude weekly use, Open, Go to, Pause all, Resume all.
 - Window with the panel page (closing it keeps the tray running; "Quit" leaves background jobs running).
 - Desktop notifications when something new needs you (switch off from the menu).
 - "Start at login" (Windows registry, macOS LaunchAgent, Linux autostart entry). It is switched on once on first run; toggle it in the menu.

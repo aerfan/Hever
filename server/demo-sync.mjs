@@ -29,6 +29,6 @@ export function syncAct(S, verb, args) {
   }
   const [repo, n] = String(args[0]).split(":"), it = S.items.find((i) => i.repo === repo && i.issue === Number(n));
   if (!it || it.action !== "proposed") return { ok: false, output: `Nothing proposed for ${args[0]}. (demo)` };
-  it.action = "done"; it.actionNote = it.kind === "plain" ? "updated, builds normally" : it.verdict === "answered" && it.his ? "took Blocked off and commented" : "commented"; it.newText = null;
+  it.action = "done"; it.actionNote = it.kind === "plain" ? "updated" : it.verdict === "answered" && it.his ? "took Blocked off and commented" : "commented"; it.newText = null;
   return { ok: true, output: `Done on ${args[0]}: ${it.actionNote}. (demo)` };
 }

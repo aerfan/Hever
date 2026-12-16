@@ -1,13 +1,11 @@
 // Local provider catalog and executable contract. No panel data defines a command or path.
 import { readFileSync } from 'node:fs';
-import { otherConfig } from './other-builder.mjs';
 
-export const ROLES = ['builder', 'reviewer', 'quick', 'live'];
+export const ROLES = ['reviewer', 'quick', 'live'];
 const idOK = (s) => typeof s === 'string' && /^[a-zA-Z0-9_][\w.-]{0,63}$/.test(s) && !['__proto__', 'constructor', 'prototype'].includes(s);
 const modelOK = (s) => typeof s === 'string' && /^[\w][\w./:-]{0,159}$/.test(s);
 const tierOf = (m, i, n) => ({ haiku: 1, sonnet: 3, opus: 4, fable: 4 }[m] ?? Math.max(1, Math.min(4, Math.round(1 + i * 3 / Math.max(1, n - 1)))));
-export const localDecision = (kind) => ['merge', 'fold', 'approved', 'can-merge'].includes(kind);
-export const roleFor = ({ role, kind }) => localDecision(kind) ? null : ROLES.includes(role) ? role : ['build', 'fix', 'finish', 'check', 'held'].includes(kind) ? 'builder' : kind === 'review' ? 'reviewer' : kind === 'live' ? 'live' : 'quick';
+export const roleFor = ({ role, kind }) => ROLES.includes(role) ? role : kind === 'review' ? 'reviewer' : kind === 'live' ? 'live' : 'quick';
 
 // Only this closed shape can be converted to a legwork prompt. No arbitrary text or identifiers cross the boundary.
 export function quickPrompt(job) {
@@ -27,9 +25,6 @@ export function providersFor(config) {
     const names = [...new Set([...ladder, ...Object.values(config.first ?? {}).flatMap((row) => Object.values(row ?? {})), config.ceiling, config.floor].filter((m) => typeof m === 'string' && m))];
     list = (config.accounts ?? []).map((a) => ({ id: a.key, label: a.label, kind: 'claude', configDir: a.configDir, tokenEnv: a.tokenEnv,
       meter: 'claude', tools: ['pen', 'browser'], models: names.map((id, i) => ({ id, tier: tierOf(id, i, ladder.length) })) }));
-    const old = otherConfig(config.otherBuilder);
-    if (old.enabled === true) list.push({ id: old.tool, label: old.tool, kind: 'cli', models: [{ id: old.tool, tier: 3, kinds: old.kinds, sizes: old.sizes }],
-      command: old.command, input: old.input, timeoutSeconds: old.timeoutSeconds, caps: old.caps, tools: [], meter: 'unknown', legacy: true });
   }
   if (!Array.isArray(list) || !list.length) throw new Error('provider config needs a nonempty providers list');
   const seen = new Set();
@@ -57,7 +52,7 @@ export function providersFor(config) {
     if (meter === 'claude' && p.kind !== 'claude') throw new Error(`provider config: Claude meter requires a Claude account`);
     const out = { ...p, models: normalized, tools: p.tools ?? [], meter, label: p.label || p.id, account: p.id, configDir: p.configDir ?? '', tokenEnv: p.tokenEnv ?? '' };
     if (p.legworkOnly !== undefined && typeof p.legworkOnly !== 'boolean') throw new Error('legworkOnly must be a boolean');
-    if (p.legworkOnly || /^openrouter$/i.test(p.id)) {
+    if (p.legworkOnly) {
       if (p.kind !== 'cli' || out.tools.length || p.checkedBy) throw new Error('legwork providers must be tool-free CLIs without a checker');
       out.legworkOnly = true;
     }
@@ -78,18 +73,14 @@ export function providersFor(config) {
 
 export function rolePick(config, role) {
   const pick = config.roles?.[role];
-  if (pick !== undefined) return pick;
-  const old = otherConfig(config.otherBuilder);
-  if (!config.providers && role === 'builder' && old.enabled === true && old.when === 'always') return { provider: old.tool, model: old.tool, fallbackToAuto: true };
-  return 'auto';
+  return pick !== undefined ? pick : 'auto';
 }
 
 export function providerInvocation(config, route, { promptFile, runDir, cwd }) {
   const p = providersFor(config).find((p) => p.id === route.provider);
-  if (localDecision(route.kind)) throw new Error('a local decision cannot start a provider');
   if (p?.legworkOnly) throw new Error('legwork cannot run with a repository prompt; use quickPrompt with an isolated, read-only adapter');
   const m = p?.models.find((m) => m.id === route.model);
-  if (!p || p.kind !== 'cli' || route.builder !== 'cli' || !m || (m.kinds && !m.kinds.includes(route.kind) && !(route.kind === 'check' && m.kinds.some((k) => ['build', 'fix', 'finish'].includes(k)))) || (m.sizes && !m.sizes.includes(route.size))) throw new Error('selected CLI provider/model is no longer configured for this job; route again');
+  if (!p || p.kind !== 'cli' || route.builder !== 'cli' || !m || (m.kinds && !m.kinds.includes(route.kind)) || (m.sizes && !m.sizes.includes(route.size))) throw new Error('selected CLI provider/model is no longer configured for this job; route again');
   const wantsPrompt = p?.command?.includes('{prompt}');
   const values = { promptFile, runDir, cwd, outFile: `${runDir}/primary.md`, ...(wantsPrompt ? { prompt: readFileSync(promptFile, 'utf8') } : {}), kind: route.kind, size: route.size ?? '', model: route.model, provider: p.id };
   const [file, ...args] = p.command.map((a) => /^\{\w+\}$/.test(a) ? (Object.hasOwn(values, a.slice(1, -1)) ? String(values[a.slice(1, -1)]) : (() => { throw new Error(`unknown provider command placeholder ${a}`); })()) : a);

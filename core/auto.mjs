@@ -156,7 +156,7 @@ export function observeClaude(config, provider, log) {
 // Use only structured provider errors, never quota keywords in a PR, tool output or assistant prose.
 export function quotaPauseUntil(text, now = Date.now()) {
   const t = String(text ?? "");
-  if (!/RESOURCE_EXHAUSTED|error_code"?\s*:\s*429|code 429|quota (reached|exceeded)|usage limit|rate[ -]?limit(ed)?\b/i.test(t)) return null;
+  if (!/RESOURCE_EXHAUSTED|error_code"?\s*:\s*429|code 429|quota (reached|exceeded)|usage limit|out of credits|credits?[ _]depleted|rate[ -]?limit(ed)?\b/i.test(t)) return null;
   const m = /resets? in (?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?/i.exec(t);
   const ms = m && (m[1] || m[2] || m[3]) ? ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000 : 30 * 60_000;
   return now + ms + 60_000;

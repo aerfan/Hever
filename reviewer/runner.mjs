@@ -7,9 +7,10 @@
 import { recordRun } from "../core/efficiency.mjs";
 import { guidance } from '../core/guidance.mjs';
 import { spawn } from "node:child_process";
-import { appendFileSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { delimiter, extname, isAbsolute, join } from "node:path";
-import { killCommandTree } from "../builder/common.mjs";
+import { appendFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { delimiter, dirname, extname, isAbsolute, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { killCommandTree } from "../core/util.mjs";
 import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { providerInvocation, providersFor } from "../core/providers.mjs";
 import { parseRun, readsIn, REREAD } from "./plan.mjs";
@@ -17,7 +18,9 @@ import { requirementFor } from "../core/peer-route.mjs";
 
 const runDir = process.argv[2];
 const job = JSON.parse(readFileSync(join(runDir, "job.json"), "utf8"));
-const beat = () => { try { writeFileSync(join(runDir, "heartbeat.json"), JSON.stringify({ pid: process.pid, at: new Date().toISOString() })); } catch {} };
+const stage = { stage: "first", firstAt: new Date().toISOString() };
+const beat = () => { try { writeFileSync(join(runDir, "heartbeat.json"), JSON.stringify({ pid: process.pid, at: new Date().toISOString(), ...stage })); } catch {} };
+const enter = (o) => { Object.assign(stage, o); beat(); };
 beat();
 const hb = setInterval(beat, 20_000);
 const note = (file, o) => { try { appendFileSync(file, `\n${JSON.stringify(o)}\n`); } catch {} };
@@ -83,7 +86,7 @@ async function primaryReview() {
     if (cli) {
       const invocation = providerInvocation(config, route, { promptFile, runDir, cwd: job.cwd });
       let output = "";
-      const primary = await step({ name: job.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? prompt : undefined, logFile, minutes: Math.min(job.minutes, invocation.timeoutMs / 60_000), silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
+      const primary = await step({ name: job.provider, command: invocation.file, args: fastArgs(job.provider, invocation.args), stdin: invocation.stdin ? prompt : undefined, logFile, minutes: job.minutes ?? invocation.timeoutMs / 60_000, silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
       let answer = "";
       if (primary.reason === "ok") {
         try { const file = join(runDir, "primary.md"); if (statSync(file).size <= 400_000) answer = readFileSync(file, "utf8").trim(); } catch {}
@@ -104,61 +107,76 @@ async function primaryReview() {
       name: "claude", command: job.claudeCommand, logFile, minutes: job.minutes, silenceMinutes: job.silenceMinutes, env,
       stdin: prompt,
       args: ["-p", "--model", job.model, ...(/^(low|medium|high|xhigh|max)$/.test(job.effort ?? "") ? ["--effort", job.effort] : []), "--output-format", "stream-json", "--verbose", "--settings", join(runDir, "settings.json"),
-        ...mcpArgs, "--no-session-persistence", ...(job.addDir ? ["--add-dir", job.addDir] : []), "--allowedTools", ["Read", "Grep", "Glob", ...reviewTools].join(",")],
+        ...mcpArgs, "--no-session-persistence", ...(job.addDir ? ["--add-dir", job.addDir] : []), "--tools", ["Read", "Grep", "Glob", ...reviewTools.filter((t) => /^[A-Z][A-Za-z]+$/.test(t))].join(","), "--allowedTools", ["Read", "Grep", "Glob", ...reviewTools].join(",")],
     });
   } catch (e) {
     note(logFile, { type: "runner_error", step: job.provider || "primary", message: String(e.message) });
     return { code: 127, reason: "error" };
   }
 }
-const primary = await primaryReview();
-recordRun({repo:job.repo,kind:"review",model:job.model,logFile,ok:primary.code===0,assisted:!!job.assisted});
+const fastArgs = (provider, args) => (job.codexFast && provider === "codex" && args[0] === "exec" ? ["exec", "-c", 'service_tier="fast"', ...args.slice(1)] : args);
+const primary = job.secondOnly ? { code: 0, reason: "ok" } : await primaryReview();
+if (!job.secondOnly) recordRun({repo:job.repo,kind:"review",model:job.model,logFile,ok:primary.code===0,assisted:!!job.assisted});
 result.primary = primary;
+enter({ firstEnd: new Date().toISOString(), firstOk: primary.reason === "ok", ...(primary.reason === "ok" && (job.codex || job.second) ? { stage: "second", secondAt: new Date().toISOString() } : { stage: "done" }) });
 if (!cli) result.claude = primary;
 if (primary.reason === "ok" && job.codex) {
   const c = job.codex;
   const args = ["exec", ...(c.model ? ["-m", c.model] : []), ...(c.effort ? ["-c", `model_reasoning_effort=${c.effort}`] : []), "-s", "read-only", "-C", job.cwd, "--skip-git-repo-check", "-o", join(runDir, "codex.md"), "-"];
-  result.codex = await step({ name: "codex", command: c.command, args, logFile: join(runDir, "codex.log"), minutes: c.minutes, silenceMinutes: job.silenceMinutes, stdin: readFileSync(join(runDir, "codex-prompt.md"), "utf8") });
-  if (c.model) recordRun({ repo: job.repo, kind: "review", model: c.model, logFile: join(runDir, "codex.log"), ok: result.codex.code === 0, assisted: false });
+  result.codex = await step({ name: "codex", command: c.command, args: fastArgs("codex", args), logFile: join(runDir, "codex.log"), minutes: c.minutes, silenceMinutes: job.silenceMinutes, stdin: readFileSync(join(runDir, "codex-prompt.md"), "utf8") });
+  recordRun({ repo: job.repo, kind: "review", model: c.model || "codex", logFile: join(runDir, "codex.log"), ok: result.codex.code === 0, assisted: false });
 }
-if (primary.reason === "ok" && job.second && !job.codex) {
-  try {
-    const s = job.second, dir = join(runDir, "second"), config = loadRouteConfig(), secondLog = join(runDir, "second.log");
-    const size = () => { try { return statSync(secondLog).size; } catch { return 0; } };
-    const attempt = async (promptFile) => {
-      const invocation = providerInvocation(config, { kind: "review", size: s.size, provider: s.provider, account: s.provider, model: s.model, builder: "cli" }, { promptFile, runDir: dir, cwd: job.cwd });
-      let output = "";
-      const from = size();
-      const run = await step({ name: s.provider, command: invocation.file, args: invocation.args, stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: secondLog, minutes: Math.min(s.minutes, invocation.timeoutMs / 60_000), silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
-      let answer = "", reads = null;
-      if (run.reason === "ok") {
-        try { const f = join(dir, "primary.md"); if (statSync(f).size <= 400_000) answer = readFileSync(f, "utf8").trim(); } catch {}
-        answer ||= parseRun(output).result || output.trim();
-        if (!answer) run.reason = "error";
-        try { reads = readsIn(readFileSync(secondLog).subarray(from).toString("utf8")); } catch {}
-      }
-      return { run, answer, reads };
-    };
-    const promptFile = join(dir, "prompt.md");
-    let got = await attempt(promptFile);
-    if (got.run.reason === "ok" && got.reads === 0) {
-      note(secondLog, { type: "runner_retry", step: "second", reason: "answered without reading any file" });
-      const again = join(dir, "prompt-reread.md");
-      writeFileSync(again, readFileSync(promptFile, "utf8") + REREAD);
-      rmSync(join(dir, "primary.md"), { force: true });
-      got = await attempt(again);
-      if (got.run.reason === "ok" && got.reads === 0) { got.run.reason = "unread"; note(secondLog, { type: "runner_note", step: "second", reason: "answered twice without reading any file" }); }
+async function secondLook(s, secondLog) {
+  const dir = join(runDir, "second"), config = loadRouteConfig();
+  const size = () => { try { return statSync(secondLog).size; } catch { return 0; } };
+  const attempt = async (promptFile) => {
+    const invocation = providerInvocation(config, { kind: "review", size: s.size, provider: s.provider, account: s.provider, model: s.model, builder: "cli" }, { promptFile, runDir: dir, cwd: job.cwd });
+    let output = "";
+    const from = size();
+    const run = await step({ name: s.provider, command: invocation.file, args: fastArgs(s.provider, invocation.args), stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: secondLog, minutes: s.minutes ?? invocation.timeoutMs / 60_000, silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
+    let answer = "", reads = null;
+    if (run.reason === "ok") {
+      try { const f = join(dir, "primary.md"); if (statSync(f).size <= 400_000) answer = readFileSync(f, "utf8").trim(); } catch {}
+      answer ||= parseRun(output).result || output.trim();
+      if (!answer) run.reason = "error";
+      try { reads = readsIn(readFileSync(secondLog).subarray(from).toString("utf8")); } catch {}
     }
-    result.second = got.run;
-    if (got.run.reason === "ok") writeFileSync(join(runDir, "second.md"), got.answer);
-    recordRun({ repo: job.repo, kind: "review", model: s.model, logFile: join(runDir, "second.log"), ok: result.second.reason === "ok", assisted: false });
-  } catch (e) {
-    note(join(runDir, "second.log"), { type: "runner_error", step: "second", message: String(e.message) });
-    result.second = { code: 127, reason: "error" };
+    return { run, answer, reads };
+  };
+  const promptFile = s.noShell && existsSync(join(dir, "prompt-noshell.md")) ? join(dir, "prompt-noshell.md") : join(dir, "prompt.md");
+  rmSync(join(dir, "primary.md"), { force: true });
+  let got = await attempt(promptFile);
+  if (got.run.reason === "ok" && got.reads === 0) {
+    note(secondLog, { type: "runner_retry", step: "second", reason: "answered without reading any file" });
+    const again = join(dir, s.noShell ? "prompt-noshell-reread.md" : "prompt-reread.md");
+    writeFileSync(again, readFileSync(promptFile, "utf8") + REREAD);
+    rmSync(join(dir, "primary.md"), { force: true });
+    enter({ retry: 1 });
+    got = await attempt(again);
+    if (got.run.reason === "ok" && got.reads === 0) { got.run.reason = "unread"; note(secondLog, { type: "runner_note", step: "second", reason: "answered twice without reading any file" }); }
+  }
+  recordRun({ repo: job.repo, kind: "review", model: s.model, logFile: secondLog, ok: got.run.reason === "ok", assisted: false });
+  return got;
+}
+const looks = [...(job.second && !job.codex ? [job.second] : []), ...(job.backups ?? [])];
+if (primary.reason === "ok" && looks.length && result.codex?.reason !== "ok") {
+  const tried = [];
+  for (const [i, s] of looks.entries()) {
+    const secondLog = join(runDir, i ? `second-${i + 1}.log` : "second.log");
+    if (i || job.codex) { enter({ secondProvider: s.provider, secondModel: s.model, secondName: s.name ?? s.provider, retry: 0, secondAt: new Date().toISOString(), secondLog: secondLog.split(/[\\/]/).pop() }); note(join(runDir, "second.log"), { type: "runner_note", step: "second", reason: `trying ${s.name ?? s.provider} for the second look` }); }
+    let got;
+    try { got = await secondLook(s, secondLog); }
+    catch (e) { note(secondLog, { type: "runner_error", step: "second", message: String(e.message) }); got = { run: { code: 127, reason: "error" } }; }
+    tried.push({ provider: s.provider, name: s.name ?? s.provider, reason: got.run.reason });
+    result.second = { ...got.run, provider: s.provider, name: s.name ?? s.provider, model: s.model, log: secondLog.split(/[\\/]/).pop(), tried };
+    if (got.run.reason === "ok") { writeFileSync(join(runDir, "second.md"), got.answer); break; }
   }
 }
 clearInterval(hb);
+if (stage.secondAt) enter({ stage: "done", secondEnd: new Date().toISOString() });
+Object.assign(result, { firstEnd: stage.firstEnd, secondAt: stage.secondAt, secondEnd: stage.secondEnd });
 result.endedAt = new Date().toISOString();
 note(join(runDir, "run.log"), { type: "runner_exit", code: primary.code });
 writeFileSync(join(runDir, "done.json"), JSON.stringify(result));
+if (job.configFile && !process.env.PITWALL_NO_WAKE) { try { spawn(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "tick.mjs"), "--config", job.configFile], { detached: true, stdio: "ignore", env: process.env, windowsHide: true }).unref(); } catch {} }
 setTimeout(() => process.exit(0), 300);

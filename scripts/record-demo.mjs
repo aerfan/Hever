@@ -3,7 +3,6 @@
 // Works on Windows, macOS and Linux. Run from any folder that has playwright-core installed:
 //   node <repo>/scripts/record-demo.mjs <repo>/docs
 // PITWALL_CHROMIUM=<path> picks a browser binary; PITWALL_DEMO_URL picks the demo server (default :47810).
-// Writes demo.gif, demo.mp4, overview.png, builder.png, settings.png, help.png and phone.png into that folder.
 import { chromium } from "playwright-core";
 import { readdirSync, renameSync, rmSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -31,7 +30,7 @@ async function go(loc) { await loc.scrollIntoViewIfNeeded(); const box = await l
 async function click(loc) { await go(loc); await p.mouse.down(); await wait(90); await p.mouse.up(); }
 const t0 = Date.now();
 // 1. Overview: what needs you, what runs, who opened each PR
-await p.goto(URL + "/#overview"); await p.waitForSelector(".need"); await p.mouse.move(700, 420); await wait(2600);
+await p.goto(URL + "/#reviews"); await p.waitForSelector(".need"); await p.mouse.move(700, 420); await wait(2600);
 // 2. Pause everything, then undo it from the message
 await click(p.locator("#bPauseAll")); await wait(1800);
 await click(p.locator("#toastUndo")); await wait(2000);
@@ -41,20 +40,18 @@ await click(p.locator('#revList [data-do^="review-stop:"]').first()); await wait
 await click(p.locator("#cfmYes")); await wait(1800);
 // 3b. Up next: the reviews you picked, in your order
 await go(p.locator("#revUp")); await wait(1800);
-// 4. Builder: the job, the queue, the PRs it waits on
-await click(p.locator('nav a[data-p="builder"]')); await wait(2000);
+await click(p.locator("#ntRev")); await wait(2000);
 // 4b. Issue sync: run it now and open what it found
 if (await p.locator("#syncCard").isVisible()) { await click(p.locator("#syncBtn")); await wait(3200); await p.locator("#syncDet summary").click({ timeout: 4000 }).then(() => wait(2000), () => {}); }
 await p.mouse.wheel(0, 700); await wait(1800);
 // 5. Settings: turn a switch on (its On line lights up), change a number under More settings (open in the demo, it holds a change), then Reset all
 await click(p.locator('nav a[data-p="settings"]')); await wait(1800);
-await click(p.locator('button[data-set2="rule.builder.mergeReady:true"]')); await wait(2200);
-const waitBox = p.locator('input[data-rule="builder.waitForReviewsMin"]');
-await click(waitBox); await p.keyboard.press("Control+A"); await p.keyboard.type("0", { delay: 120 }); await p.keyboard.press("Enter"); await wait(1800);
+await click(p.locator('button[data-set2="rule.review.finishPopup:true"]')); await wait(2200);
+const waitBox = p.locator('input[data-rule="review.checkEveryMin"]');
+await click(waitBox); await p.keyboard.press("Control+A"); await p.keyboard.type("2", { delay: 120 }); await p.keyboard.press("Enter"); await wait(1800);
 await p.mouse.wheel(0, -2000); await wait(800);
 await click(p.locator("[data-sreset]")); await wait(2400);
 await click(p.locator("#cfmYes")); await wait(2200);
-// 6. How it works: the round from issue to merge, then one card per part
 await click(p.locator('nav a[data-p="help"]')); await p.mouse.move(700, 300, { steps: 12 }); await wait(5000);
 await p.mouse.wheel(0, 650); await wait(2600);
 await p.mouse.wheel(0, 650); await wait(2400);
@@ -64,13 +61,11 @@ await p.goto(URL + "/#settings"); await p.waitForSelector("#rules .tg"); await w
 await p.screenshot({ path: join(OUT, "settings.png") });
 await p.goto(URL + "/#help"); await p.waitForSelector("#hv-needs-you"); await wait(1200);
 await p.screenshot({ path: join(OUT, "help.png") });
-await p.goto(URL + "/#overview"); await p.waitForSelector(".need"); await wait(800);
+await p.goto(URL + "/#reviews"); await p.waitForSelector(".need"); await wait(800);
 await p.screenshot({ path: join(OUT, "overview.png") });
-await p.goto(URL + "/#builder"); await wait(1200);
-await p.screenshot({ path: join(OUT, "builder.png") });
 await ctx.close();
 const phone = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: "dark", isMobile: true, hasTouch: true });
-const q = await phone.newPage(); await q.goto(URL + "/#overview"); await q.waitForSelector(".need"); await q.waitForTimeout(800);
+const q = await phone.newPage(); await q.goto(URL + "/#reviews"); await q.waitForSelector(".need"); await q.waitForTimeout(800);
 await q.screenshot({ path: join(OUT, "phone.png") });
 await phone.close(); await b.close();
 const f = readdirSync(VID).find((x) => x.endsWith(".webm")); renameSync(join(VID, f), join(OUT, "walkthrough.webm")); rmSync(VID, { recursive: true, force: true });

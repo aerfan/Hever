@@ -40,7 +40,7 @@ async function check(browser, width) {
     b.dataset[key] = value;
     document.body.append(b); b.click(); b.remove();
   }, [key, value]);
-  const idle = () => page.waitForFunction(() => !sending.size && !issueRequests.size && !suBusy && !closingIssues && !confirming);
+  const idle = () => page.waitForFunction(() => !sending.size && !issueRequests.size && !confirming);
   const review = page.locator("#revPr");
   await review.fill("0");
   await page.click('[data-act="review"]');
@@ -50,7 +50,7 @@ async function check(browser, width) {
   await page.click('[data-act="review"]');
   await idle();
   assert.equal(await review.inputValue(), "123");
-  assert.match(await page.innerText("#toast"), /Not allowed/);
+  assert.match(await page.innerText("#tstack"), /Not allowed/);
   let release;
   reply = () => new Promise(resolve => { release = () => resolve({ json: { ok: true } }); });
   const request = page.waitForRequest(r => r.method() === "POST");
@@ -74,8 +74,8 @@ async function check(browser, width) {
   await page.evaluate(n => { S.watcher.prs.find(p => p.n === n).status = "active"; }, waiting);
   await choose(true); await idle();
   assert.equal(posts.length, 3);
-  assert.match(await page.innerText("#toast"), /review changed/);
-  for (const action of [stop, "restart:now", "proc-stop:4321", "stop:builder", "stop:all"]) {
+  assert.match(await page.innerText("#tstack"), /review changed/);
+  for (const action of [stop, "restart:now", "proc-stop:4321", "stop:base", "stop:all"]) {
     const count = posts.length;
     await dispatch("do", action); await choose(false);
     await dispatch("do", action); await page.keyboard.press("Escape"); await idle();
@@ -84,39 +84,24 @@ async function check(browser, width) {
     const [verb, arg] = action.split(":");
     assert.deepEqual(posts.slice(count), [{ verb, args: [arg] }]);
   }
-  for (const step of ["enable", "disable", "clone"]) {
-    const count = posts.length;
-    await dispatch("su", step); await choose(false); assert.equal(posts.length, count);
-    reply = () => ({ status: 500, json: { ok: true } });
-    await dispatch("su", step); await choose(true); await idle();
-    assert.deepEqual(posts.slice(count), [{ step }]);
-    assert.equal(await page.evaluate(() => suMsg.ok), false);
-  }
-  await page.evaluate(() => {
-    S.builderDetail.skipped = [21,22,23].map(issue => ({ issue, title: "Example", group: "close", actions: ["close"] }));
-  });
   const count = posts.length;
-  await dispatch("sk", "closeall");
-  await page.fill("#cfmBody", "  ");
-  await page.click("#cfmYes");
-  assert.equal(await page.innerText("#cfmErr"), "Write a short comment first.");
-  assert.equal(posts.length, count);
-  await page.fill("#cfmBody", "Done");
-  reply = data => ({ json: { ok: data.args[0] !== "22", output: "Refused" } });
-  await page.click("#cfmYes"); await idle();
-  assert.deepEqual(posts.slice(count), ["21", "22"].map(id => ({ verb: "close", args: [id, "Done"] })));
-  assert.match(await page.innerText("#toast"), /Closed 1 of 3.*Refused/);
-  await page.evaluate(() => {
-    S.issueSync = { items: [{ repo: "docs", issue: 24, comment: "Ready" }] };
-  });
-  await dispatch("sync", "apply:docs:24");
+  state.issueSync = { items: [{ repo: "docs", issue: 24, comment: "Ready" }] };
+  for (let i = 0; i < 5 && !(await dialog.isVisible()); i++) {
+    await page.evaluate(() => {
+      lastOk = Date.now();
+      S.issueSync = { items: [{ repo: "docs", issue: 24, comment: "Ready" }] };
+    });
+    await dispatch("sync", "apply:docs:24");
+    await dialog.waitFor({ timeout: 1500 }).catch(() => {});
+  }
+  state.issueSync.items[0].comment = "Changed";
   await page.evaluate(() => { S.issueSync.items[0].comment = "Changed"; });
   await choose(true); await idle();
-  assert.equal(posts.length, count + 2);
+  assert.equal(posts.length, count);
   await page.evaluate(() => { offline = true; });
   await dispatch("do", stop);
   assert.equal(await dialog.isVisible(), false);
-  assert.equal(posts.length, count + 2);
+  assert.equal(posts.length, count);
   const cases = await page.evaluate(() => {
     offline = false; lastOk = Date.now();
     S.reviewCatalog = { rows: [] };
@@ -142,11 +127,9 @@ async function check(browser, width) {
     S.upNext = {review:[item]};
     reviews({});
     if (!document.querySelector("#revRunning .reviewTiming") || document.querySelector("#revUp .reviewTiming, #revList .reviewTiming")) throw Error("Running review duplicated or missing");
-    S.extra.builds = [4,6,10,12,18].map(minutes => ({minutes,outcome:"pr",kind:"build"}));
-    const build = jobMeter({kind:"build",elapsed:7});
     const steps = row({...progress,completed:7,total:10});
-    const late = jobMeter({kind:"build",elapsed:15});
-    return {active,unknown,quiet,build,steps,late,offline:stale,queued:reviewRow({...pr,status:"waiting",progress})};
+    const late = row({...progress,elapsedSec:720});
+    return {active,unknown,quiet,steps,late,offline:stale,queued:reviewRow({...pr,status:"waiting",progress})};
   });
   assert.match(cases.active,/Running for 2 min · About 6 min left/);
   assert.match(cases.active,/Tests &lt;private&gt;/);
@@ -154,7 +137,6 @@ async function check(browser, width) {
   assert.match(cases.active,/25% of usual time/);
   assert.match(cases.steps,/70% of steps done/);
   assert.match(cases.steps,/aria-valuenow="70"/);
-  assert.match(cases.build,/70% of usual time/);
   assert.match(cases.late,/150% of usual time/);
   assert.doesNotMatch(cases.late,/steps done/);
   assert.doesNotMatch(cases.unknown + cases.quiet + cases.offline + cases.queued,/workMeter/);

@@ -7,7 +7,7 @@ import { providersFor, rolePick, ROLES } from './providers.mjs';
 const folder = () => process.env.PITWALL_DATA || join(homedir(), '.claude', 'control-panel');
 export const roleSettingsFile = () => join(folder(), 'route-settings.json');
 export function validateRoleSetting(config, key, raw) {
-  const m = /^route\.roles\.(builder|reviewer|quick|live)\.(pick|fallbackToAuto)$/.exec(key);
+  const m = /^route\.roles\.(reviewer|quick|live)\.(pick|fallbackToAuto)$/.exec(key);
   if (!m || typeof raw !== 'string') throw new Error('only configured role picks and fallback switches can be changed');
   const [, role, field] = m;
   if (field === 'fallbackToAuto') {

@@ -11,22 +11,23 @@
 //
 // Point Hever at it in config.json:  "brain": ["node", "/path/to/reviewer/brain.mjs"]
 // Use the same --config / REVIEWER_CONFIG as the scheduled tick if your config is not next to tick.mjs.
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { readCache } from "../core/meter.mjs";
+import { readCache, readUsage } from "../core/meter.mjs";
 import { loadRouteConfig } from '../core/config.mjs';
 import { routingState } from '../core/route.mjs';
 import { setRoleSetting, resetRoleSettings } from '../core/provider-settings.mjs';
 import { activeLimit, limitCard } from "../core/ghlimit.mjs";
 import { probeCodex, readCodexStatus } from "./codexmeter.mjs";
 import { readAgyCached } from "./agymeter.mjs";
-import { readOpenRouterCached } from "./openroutermeter.mjs";
 import { fallbackIds } from "./plan.mjs";
 import { providersFor } from "../core/providers.mjs";
 import { dataDir } from "../core/config.mjs";
 import { join } from "node:path";
-import { appendLog, DEFAULTS, killTree, loadConfig, now, paths, pidUp, readJson, readText, tailText, writeJsonAtomic } from "./common.mjs";
+import { appendLog, DEFAULTS, gh, killTree, loadConfig, now, paths, pidUp, readJson, readText, tailText, writeJsonAtomic } from "./common.mjs";
+import { manualApproval, prStates } from "./prstate.mjs";
+import { reviewQuality } from "./quality.mjs";
 
 const cfg = loadConfig();
 const P = paths(cfg);
@@ -40,13 +41,12 @@ const LANES = ["words", "light", "screens", "critical"];
 const LANE_TEXT = { words: "docs-only PRs", light: "small code PRs", screens: "PRs that change screens", critical: "big or risky PRs" };
 const CLAUDE_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"];
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
-const NAMES = { claude: "Claude", codex: "Codex", agy: "Antigravity", opencode: "OpenRouter (free)", nvidia: "NVIDIA (free)", zai: "Z.ai (free)" };
-const DAILY = routeProviders.filter((p) => p.kind === "cli" && p.daily === true && p.id !== "opencode" && NAMES[p.id]).map((p) => p.id);
+const NAMES = { claude: "Claude", codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA (free)" };
+const DAILY = routeProviders.filter((p) => p.kind === "cli" && p.daily === true && NAMES[p.id]).map((p) => p.id);
 const fallbackItems = ["claude", ...routeProviders.filter((p) => p.kind === "cli" && modelsOf(p.id).length && NAMES[p.id]).map((p) => p.id)];
 const fallbackChoices = fallbackItems.length > 1 ? [fallbackIds(cfg.fallback).join(",")] : [];
 const nameList = (v) => String(v).split(",").map((id) => NAMES[id] ?? id).join(", then ");
 const agyCommand = (routeProviders.find((p) => p.id === "agy")?.command ?? []).find((a) => /(^|[\\/])agy(\.exe)?$/.test(a)) ?? "agy";
-const opencodeCommand = (routeProviders.find((p) => p.id === "opencode")?.command ?? []).find((a) => /(^|[\\/])opencode$/.test(a)) ?? "opencode";
 const state = readJson(P.state, {});
 const say = (ok, text) => { console.log(text); process.exit(ok ? 0 : 1); };
 const saveControl = (c) => { mkdirSync(cfg.dataDir, { recursive: true }); writeJsonAtomic(P.control, c); };
@@ -60,16 +60,19 @@ const MAX_PICKS = 50;
 // ---- the settings the panel can change (Settings page, "rules") ------------------------------------------------------
 const CATALOG = [
   { key: "reviewer.post", section: "Reviewer", label: "Post reviews to GitHub", help: "Off: each review is saved to a file and nothing is posted. On: it is posted as a comment.", type: "bool", default: false },
+  { key: "reviewer.codex.fast", section: "Reviewer", label: "Codex fast mode", help: "On: every Codex run, first reviews and second looks, asks for the fast speed (about twice as fast). It turns itself off after 31 December 2026, when the free fast mode ends.", type: "bool", default: false },
+  { key: "reviewer.cooldown.enabled", section: "Reviewer", label: "Wait for a quiet PR", help: "On: a review starts only after the PR has had no new push for the cool-down time, so a review is not thrown away when the author pushes again. Do next skips the wait.", type: "bool", default: true },
+  { key: "reviewer.cooldown.minutes", section: "Reviewer", label: "Cool-down after a push", help: "How long a PR must go without a new push before its review starts. The reviewer checks every few minutes, so the real wait can be a little longer.", type: "num", default: 10, min: 1, max: 120, unit: "min" },
+  { key: "reviewer.others.enabled", section: "Reviewer", label: "Check other reviewers' points", help: "On: each review also gets the other reviewers' comments on the PR as leads. The model does its own review first, then checks each point against the diff and keeps only what it confirms. Their approvals or change requests never change our verdict.", type: "bool", default: true },
   { key: "reviewer.approve", section: "Reviewer", label: "Approve when it looks good", help: "On: a LOOKS_GOOD review is posted as an approval from your GitHub account, except on your own PRs. Off: every review is a plain comment.", type: "bool", default: false },
   { key: "reviewer.requestChanges", section: "Reviewer", label: "Request changes when it finds problems", help: "On: a CONCERNS or BLOCKERS review is posted as a change request, which blocks merging until a newer review clears it. Not possible on your own PRs, so those stay comments. Off: those reviews are plain comments.", type: "bool", default: false },
   { key: "reviewer.maxParallel", section: "Reviewer", label: "Reviews at once", help: "How many reviews may run side by side.", type: "num", default: 2, min: 1, max: 6 },
   { key: "reviewer.caps.quietDeadMinutes", section: "Reviewer", label: "Quiet minutes before a review counts as dead", help: "A running review with no heartbeat for this long is ended and retried.", type: "num", default: 10, min: 3, max: 120, unit: "min" },
   { key: "reviewer.triage.criticalMinLines", section: "Reviewer lanes", label: "Critical from this many lines", help: "A PR this big goes in the critical lane even without a risky path.", type: "num", default: 800, min: 50, max: 20000, unit: "lines" },
   { key: "reviewer.triage.hugeLines", section: "Reviewer lanes", label: "Huge from this many lines", help: "A PR this big is reviewed on its riskiest files only.", type: "num", default: 2000, min: 100, max: 100000, unit: "lines" },
-  { key: "reviewer.codex.enabled", section: "Reviewer second look", label: "Codex second look", help: "A second model reads light and screens PRs while the Codex week is under the cap, and always reads critical ones.", type: "bool", default: false },
-  { key: "reviewer.codex.words", section: "Reviewer second look", label: "Codex for docs-only PRs", help: "Docs and text PRs (the words lane) get a Codex second look too, under the same weekly cap.", type: "bool", default: false },
+  { key: "reviewer.codex.enabled", section: "Reviewer second look", label: "Codex gives second looks", help: "Every review gets a second look. On: Codex gives it while its week is under the cap. Off, or over the cap: the next provider in the fallback order with room gives it.", type: "bool", default: false },
   { key: "reviewer.codex.weekCap", section: "Codex limits", label: "Codex weekly cap for second looks", help: "No second look on small code, screens or docs PRs once the Codex week is this full. Big or risky PRs still get one.", type: "num", default: 60, min: 0, max: 100, unit: "%" },
-  { key: "reviewer.prmap.enabled", section: "Reviewer PR map", label: "PR map from a cheap model", help: "A cheap model writes a short map of the diff in the background. Needs prmap.model and a key in the environment.", type: "bool", default: false },
+  { key: "reviewer.prmap.enabled", section: "Reviewer PR map", label: "PR map from a cheap model", help: "A cheap model writes a short map of the diff in the background, as a guide for the reviewer.", type: "bool", default: false },
   ...LANES.map((l) => ({ key: `reviewer.claudeModel.${l}`, path: `models.${l}`, section: "Reviewer models", label: `Claude for ${LANE_TEXT[l]}`, help: `The Claude model that reviews ${LANE_TEXT[l]} (the ${l} lane).`, type: "choice", dropdown: true, choices: withCurrent(CLAUDE_MODELS, [cfg.models?.[l], DEFAULTS.models[l]]), default: DEFAULTS.models[l] })),
   { key: "reviewer.effort", section: "Reviewer models", label: "Claude effort", help: "How hard Claude thinks on each review. Empty uses the model's own default.", type: "choice", dropdown: true, choices: withCurrent(["", ...EFFORTS], cfg.effort), choiceLabels: { "": "Model default" }, default: DEFAULTS.effort },
   ...LANES.map((l) => ({ key: `reviewer.claudeEffort.${l}`, path: `efforts.${l}`, section: "Reviewer models", label: `Claude effort for ${LANE_TEXT[l]}`, help: `How hard Claude thinks on ${LANE_TEXT[l]}. Empty follows Claude effort.`, type: "choice", dropdown: true, choices: withCurrent(["", ...EFFORTS], cfg.efforts?.[l]), choiceLabels: { "": `Claude effort setting (${cfg.effort || "default"})` }, default: "" })),
@@ -78,33 +81,33 @@ const CATALOG = [
     { key: `reviewer.codex.laneEffort.${l}`, path: `codex.efforts.${l}`, section: "Reviewer models", label: `Codex effort for ${LANE_TEXT[l]}`, help: `How hard Codex thinks on ${LANE_TEXT[l]}.`, type: "choice", dropdown: true, choices: withCurrent(["", "low", "medium", "high", "xhigh"], cfg.codex?.efforts?.[l]), choiceLabels: { "": `Codex effort setting (${cfg.codex?.effort || "default"})` }, default: "" },
   ]) : []),
   { key: "reviewer.fallback.enabled", section: "Reviewer fallback", label: "Fall back when Claude is full", help: "When Claude is over the reviewer's weekly cap or its 5 h is nearly full, the review runs on the fallback provider (Codex by default, read-only) instead of waiting. Fallback reviews are posted as comments.", type: "bool", default: false },
-  ...(fallbackChoices.length ? [{ key: "reviewer.fallback.order", path: "fallback.providers", list: true, section: "Reviewer fallback", label: "Review order", help: "Who reviews, tried in this order. Claude can be anywhere in it: a provider above Claude reviews first while it has room. Each must have room. The next one with room gives the second look.", type: "choice", order: true, items: fallbackItems, itemLabels: Object.fromEntries(fallbackItems.map((id) => [id, NAMES[id] ?? id])), choices: fallbackChoices, choiceLabels: Object.fromEntries(fallbackChoices.map((c) => [c, nameList(c)])), default: "codex" }] : []),
+  ...(fallbackChoices.length ? [{ key: "reviewer.fallback.order", path: "fallback.providers", list: true, section: "Reviewer fallback", label: "Review order", help: "Who reviews, tried in this order. Claude can be anywhere in it: a provider above Claude reviews first while it has room. Each must have room. The next one with room gives the second look.", type: "choice", order: true, items: fallbackItems, itemLabels: Object.fromEntries(fallbackItems.map((id) => [id, NAMES[id] ?? id])), choices: fallbackChoices, choiceLabels: Object.fromEntries(fallbackChoices.map((c) => [c, nameList(c)])), default: "claude,codex" }] : []),
+  { key: "reviewer.bothLooks", section: "Reviewer second look", label: "Post only when both looks are done", help: "On: a review posts only with its second look. When no second look finishes, the first review is kept and only the second look runs again with the next provider that has room. A review the PR moved past is carried into the review of the newest commit, so its work is not lost.", type: "bool", default: true },
+  { key: "reviewer.fallback.strongBackup", path: "fallback.strongBackup", section: "Reviewer second look", label: "Backup second look", help: "When a second look times out or fails, this provider tries next, before the rest of the order, on every review it did not write itself.", type: "choice", dropdown: true, choices: withCurrent(["", ...fallbackItems.filter((id) => id !== "claude")], cfg.fallback?.strongBackup), choiceLabels: { "": "The review order", ...Object.fromEntries(fallbackItems.map((id) => [id, NAMES[id] ?? id])) }, default: "" },
+  ...LANES.map((l) => ({ key: `reviewer.fallback.secondFirst.${l}`, path: `fallback.secondFirst.${l}`, section: "Reviewer second look", label: `Second look on ${LANE_TEXT[l]}`, help: `Who gives the second look on ${LANE_TEXT[l]}. A provider picked here goes first, ahead of Codex, with its model for this lane, while it has room; when it has none, the usual order takes over.`, type: "choice", dropdown: true, choices: withCurrent(["", ...fallbackItems.filter((id) => id !== "claude")], cfg.fallback?.secondFirst?.[l]), choiceLabels: { "": "Codex, then the review order", ...Object.fromEntries(fallbackItems.map((id) => [id, NAMES[id] ?? id])) }, default: "" })),
+  ...fallbackItems.map((id) => ({ key: `reviewer.fallback.${id}AtOnce`, path: `fallback.caps.${id}.atOnce`, section: "Reviewer fallback", label: `${(NAMES[id] ?? id).replace(/ \(free\)$/, "")} reviews at once`, help: `How many PRs ${NAMES[id] ?? id} reviews at the same time. More is faster but uses its limits sooner. Reviews at once for the whole reviewer still caps the total.`, type: "num", default: 1, min: 1, max: 6, unit: "reviews" })),
   ...(modelsOf("agy").length ? ["words", "light", "critical"].map((l) => ({ key: `reviewer.fallback.agyModel.${l}`, path: `fallback.models.agy.${l}`, section: "Reviewer fallback", label: `Antigravity for ${LANE_TEXT[l]}`, help: `The Antigravity model when it reviews ${LANE_TEXT[l]}. Screens PRs never go to it.`, type: "choice", dropdown: true, choices: withCurrent(["", ...modelsOf("agy")], cfg.fallback?.models?.agy?.[l]), choiceLabels: { "": "First listed model" }, default: "" })) : []),
-  ...(modelsOf("opencode").length ? ["words", "light", "critical"].map((l) => ({ key: `reviewer.fallback.opencodeModel.${l}`, path: `fallback.models.opencode.${l}`, section: "Reviewer fallback", label: `OpenRouter for ${LANE_TEXT[l]}`, help: `The free OpenRouter model when it reviews ${LANE_TEXT[l]}. Screens PRs never go to it.`, type: "choice", dropdown: true, choices: withCurrent(modelsOf("opencode"), cfg.fallback?.models?.opencode?.[l]), choiceLabels: Object.fromEntries(modelsOf("opencode").map((m) => [m, m.replace(/^openrouter\//, "").replace(/:free$/, "")])), default: modelsOf("opencode")[0] })) : []),
-  ...(modelsOf("opencode").length ? [{ key: "reviewer.fallback.opencodeDayCap", path: "fallback.caps.opencode.dayReviews", section: "OpenRouter limits (PR map)", label: "OpenRouter fallback reviews per day", help: "The free OpenRouter models take no more fallback reviews than this in 24 hours. The free plan allows about 50 requests a day.", type: "num", default: 10, min: 1, max: 200, unit: "reviews" }] : []),
   ...DAILY.flatMap((id) => [
     ...["words", "light", "critical"].map((l) => ({ key: `reviewer.fallback.${id}Model.${l}`, path: `fallback.models.${id}.${l}`, section: "Reviewer fallback", label: `${NAMES[id].replace(/ \(free\)$/, "")} for ${LANE_TEXT[l]}`, help: `The ${NAMES[id]} model when it reviews ${LANE_TEXT[l]}. Screens PRs never go to it.`, type: "choice", dropdown: true, choices: withCurrent(modelsOf(id), cfg.fallback?.models?.[id]?.[l]), choiceLabels: Object.fromEntries(modelsOf(id).map((m) => [m, m.replace(/^[^/]+\//, "")])), default: modelsOf(id)[0] })),
+    { key: `reviewer.fallback.${id}SecondModel`, path: `fallback.secondModels.${id}`, section: "Reviewer fallback", label: `${NAMES[id].replace(/ \(free\)$/, "")} for second looks`, help: `The ${NAMES[id]} model when it gives a second look. A model other than its review model can also give the second look on a review that ${NAMES[id]} wrote itself.`, type: "choice", dropdown: true, choices: withCurrent(["same", ...modelsOf(id)], cfg.fallback?.secondModels?.[id]), choiceLabels: { same: "Same as its review model", ...Object.fromEntries(modelsOf(id).map((m) => [m, m.replace(/^[^/]+\//, "")])) }, default: "same" },
     { key: `reviewer.fallback.${id}DayCap`, path: `fallback.caps.${id}.dayReviews`, section: `${NAMES[id].replace(/ \(free\)$/, "")} limits`, label: `${NAMES[id].replace(/ \(free\)$/, "")} fallback reviews per day`, help: `${NAMES[id]} takes no more fallback reviews or second looks than this in 24 hours. Its free key has its own rate limit; a refused request pauses it until later.`, type: "num", default: 10, min: 1, max: 500, unit: "reviews" },
   ]),
   ...(modelsOf("agy").length ? [{ key: "reviewer.fallback.agyWeekCap", path: "fallback.caps.agy.weekCap", section: "Antigravity limits", label: "Antigravity weekly cap", help: "Antigravity takes no fallback review once its week is this full.", type: "num", default: 90, min: 1, max: 100, unit: "%" }] : []),
-  { key: "reviewer.fallback.second", section: "Reviewer fallback", label: "Second look on fallback reviews", help: "When a fallback reviews, the next provider in the fallback order with room reads the PR again, like Codex does for Claude.", type: "bool", default: true },
   { key: "reviewer.fallback.approve", section: "Reviewer fallback", label: "Fallback reviews can approve", help: "Off: a fallback review is always posted as a comment. On: it can approve like a Claude review when its second look finds nothing to fix.", type: "bool", default: false },
   { key: "reviewer.caps.weekPct", section: "Claude limits", label: "Claude weekly cap for reviews", help: "No new Claude review once the Claude week is this full. With fallback on, the review goes to the fallback instead.", type: "num", default: DEFAULTS.caps.weekPct, min: 1, max: 100, unit: "%" },
   { key: "reviewer.caps.startsPer24h", section: "Reviewer caps", label: "Reviews started in 24 hours", help: "No new review once this many started in the last 24 hours.", type: "num", default: DEFAULTS.caps.startsPer24h, min: 1, max: 500, unit: "reviews" },
-  ...LANES.map((l) => ({ key: `reviewer.caps.minutes.${l}`, section: "Reviewer caps", label: `Time cap for ${LANE_TEXT[l]}`, help: `A review of ${LANE_TEXT[l]} is stopped after this long.`, type: "num", default: DEFAULTS.caps.minutes[l], min: 2, max: 180, unit: "min" })),
-  { key: "reviewer.codex.secondLanes", path: "codex.lanes", list: true, section: "Reviewer second look", label: "Codex second look on", help: "Which lanes get a Codex second look under the weekly cap. Big or risky PRs always get one, and docs-only PRs have their own switch.", type: "choice", dropdown: true, choices: withCurrent(["light,screens", "light", "screens", ""], (cfg.codex?.lanes ?? []).join(",")), choiceLabels: { "light,screens": "Small code and screens PRs", light: "Small code PRs only", screens: "Screens PRs only", "": "Big or risky PRs only" }, default: DEFAULTS.codex.lanes.join(",") },
+  ...LANES.map((l) => ({ key: `reviewer.caps.minutes.${l}`, section: "Reviewer caps", label: `Time cap for ${LANE_TEXT[l]}`, help: `For ${LANE_TEXT[l]}: the first review and each second look get this long before they are stopped. A change applies to reviews that start after it.`, type: "num", default: DEFAULTS.caps.minutes[l], min: 2, max: 180, unit: "min" })),
   { key: "reviewer.codex.effort", section: "Reviewer second look", label: "Codex default effort", help: "How hard Codex thinks when a lane has no effort of its own.", type: "choice", dropdown: true, choices: withCurrent(["low", "medium", "high", "xhigh"], cfg.codex?.effort), default: DEFAULTS.codex.effort },
+  { key: "reviewer.fallback.strongCritical", section: "Reviewer fallback", label: "Big or risky PRs wait for Claude or Codex", help: "On: a PR in the critical lane (it touches a risky path or changes many lines) is reviewed only by Claude or Codex. When both are full or busy it waits, and free models never review it first. Second looks still come from any provider.", type: "bool", default: true },
   { key: "reviewer.fallback.claudeFivePct", section: "Claude limits", label: "Fall back when Claude 5 h reaches", help: "The fallback also starts when Claude's 5 hour limit is this full, so reviews don't fail at the limit.", type: "num", default: 95, min: 50, max: 100, unit: "%" },
   ...(modelsOf("agy").length ? [{ key: "reviewer.fallback.agyFivePct", path: "fallback.caps.agy.fivePct", section: "Antigravity limits", label: "Antigravity 5 h cap", help: "Antigravity takes no fallback review once its 5 hour limit is this full.", type: "num", default: 95, min: 1, max: 100, unit: "%" }] : []),
-  { key: "reviewer.claudeBuildFive", routeCap: "fiveHour", section: "Claude limits", label: "Claude 5 h cap for builds", help: "The builder starts no new job on Claude once its 5 hour limit is this full.", type: "num", default: 90, min: 1, max: 100, unit: "%" },
-  { key: "reviewer.claudeBuildWeek", routeCap: "week", section: "Claude limits", label: "Claude weekly cap for builds", help: "The builder starts no new job on Claude once its week is this full.", type: "num", default: 95, min: 1, max: 100, unit: "%" },
   ...(modelsOf("codex").length ? [
     { key: "reviewer.fallback.codexWeekCap", path: "fallback.caps.codex.weekCap", section: "Codex limits", label: "Codex weekly cap for fallback reviews", help: "Codex takes no fallback review once its week is this full.", type: "num", default: 90, min: 1, max: 100, unit: "%" },
     { key: "reviewer.fallback.codexFivePct", path: "fallback.caps.codex.fivePct", section: "Codex limits", label: "Codex 5 h cap for fallback reviews", help: "Codex takes no fallback review once its 5 hour limit is this full.", type: "num", default: 95, min: 1, max: 100, unit: "%" },
   ] : []),
-  { key: "reviewer.prmap.weekCapUsd", section: "OpenRouter limits (PR map)", label: "PR map weekly cap", help: "No new map once this much was spent in the last 7 days.", type: "num", default: 1, min: 0, max: 100, unit: "USD" },
+  { key: "reviewer.prmap.model", section: "Reviewer PR map", label: "PR map model", help: "The model that writes the map. With NVIDIA, pick a fast one: the map is only a short guide to the diff.", type: "choice", dropdown: true, choices: withCurrent([...new Set([...modelsOf("nvidia"), "nvidia/nvidia/nemotron-3-ultra-550b-a55b"])], cfg.prmap?.model), choiceLabels: Object.fromEntries([...new Set([...modelsOf("nvidia"), "nvidia/nvidia/nemotron-3-ultra-550b-a55b"])].map((m) => [m, m.replace(/^[^/]+\//, "")])), default: "nvidia/nvidia/nemotron-3-ultra-550b-a55b" },
 ];
-const SECTION_ORDER = ["Reviewer", "Reviewer lanes", "Reviewer models", "Reviewer second look", "Reviewer fallback", "Reviewer caps", "Claude limits", "Codex limits", "Antigravity limits", "OpenRouter limits (PR map)", "Reviewer PR map"];
+const SECTION_ORDER = ["Reviewer", "Reviewer lanes", "Reviewer models", "Reviewer second look", "Reviewer fallback", "Reviewer caps", "Claude limits", "Codex limits", "Antigravity limits", "Reviewer PR map"];
 CATALOG.sort((a, b) => (SECTION_ORDER.indexOf(a.section) + 1 || 99) - (SECTION_ORDER.indexOf(b.section) + 1 || 99));
 
 function wakeTick() {
@@ -121,14 +124,6 @@ function setRule(key, raw) {
   else if (r.order) { const ids = String(raw ?? "").split(",").filter(Boolean); if (!ids.length || new Set(ids).size !== ids.length || !ids.every((x) => r.items.includes(x))) say(false, `${k} is a list of ${r.items.join(", ")}, each once`); v = ids; }
   else if (r.type === "choice") { v = String(raw ?? ""); if (!r.choices.includes(v)) say(false, `${k} is one of ${r.choices.join(", ")}`); if (r.list) v = v ? v.split(",") : []; }
   else { v = Number(raw); if (!Number.isFinite(v) || v < r.min || v > r.max) say(false, `${k} is a number from ${r.min} to ${r.max}`); }
-  if (r.routeCap) {
-    const file = join(dataDir(), "route-caps.json"), caps = readJson(file, {});
-    caps[r.routeCap] = v;
-    mkdirSync(dataDir(), { recursive: true });
-    writeJsonAtomic(file, caps);
-    appendLog(cfg, `panel: set ${k} ${v}`);
-    say(true, `${r.label}: ${v}%.`);
-  }
   const saved = readJson(P.settings, {});
   let o = saved;
   const parts = (r.path ?? k.replace(/^reviewer\./, "")).split(".");
@@ -148,7 +143,6 @@ function resetRules() {
   const saved = readJson(P.settings, {});
   const gone = [];
   for (const r of CATALOG) {
-    if (r.routeCap) { const file = join(dataDir(), "route-caps.json"), caps = readJson(file, {}); if (r.routeCap in caps) { delete caps[r.routeCap]; writeJsonAtomic(file, caps); gone.push(r.label); } continue; }
     const parts = (r.path ?? r.key.replace(/^reviewer./, "")).split(".");
     const holder = parts.slice(0, -1).reduce((o, p) => (o && typeof o[p] === "object" ? o[p] : null), saved);
     if (holder && parts.at(-1) in holder) { delete holder[parts.at(-1)]; gone.push(r.label); }
@@ -206,10 +200,11 @@ if (verb && verb !== "--json") {
         (!targets.has(target) || !cfg.repos.includes(target.split("#")[0]) || !/@[0-9a-f]{40}$/.test(target)))
       say(false, "Choose a current PR row with its repository and commit.");
     const key = stop ? "stopPr" : "reviewFirst";
-    saveControl({ ...control, [key]: [...new Set([target, ...(control[key] ?? [])])] });
+    const same = (x) => String(x).split("@")[0] === String(target).split("@")[0] || x === Number(String(target).split("#")[1]?.split("@")[0]);
+    saveControl({ ...control, [key]: [...new Set([target, ...(control[key] ?? [])])], ...(stop ? {} : { stopPr: (control.stopPr ?? []).filter((x) => !same(x)) }) });
     const live = stop ? (state.jobs ?? []).find((j) => `${j.repo}#${j.number}@${j.head}` === target && j.pid && pidUp(j.pid)) : null;
     if (live) { killTree(live.pid); appendLog(cfg, `panel: stopped the running review of ${live.repo}#${live.number}`); say(true, `${live.repo}#${live.number}: review stopped. It runs again on the next push.`); }
-    say(true, `${String(target).split("@")[0]}: ${stop ? "skipped for this commit" : "requested first on the next tick"}.`);
+    say(true, `${String(target).split("@")[0]}: ${stop ? "skipped for this commit" : wakeTick() ? "starts now, ahead of the other waiting PRs" : "requested first on the next tick"}.`);
   }
   if (verb === "order") {
     if (arg !== "review") say(false, `this brain orders reviews only, not "${String(arg ?? "").slice(0, 20)}"`);
@@ -225,15 +220,19 @@ if (verb && verb !== "--json") {
   }
   if (verb === "set") setRule(arg, arg2 ?? "");
   if (verb === "defaults") resetRules();
+  if (verb === "pr-states") {
+    const r = prStates({ history: state.history ?? [], file: join(cfg.dataDir, "pr-states.json"), ghFn: gh, force: true });
+    say(!r.error, r.error ? `Could not read whether the PRs are open, merged or closed: ${r.error}` : r.fetched ? "Read whether each reviewed PR is open, merged or closed." : "Read less than a minute ago.");
+  }
   if (verb === "meter") {
     const parts = [];
+    try { const u = await readUsage({ force: true }); const bad = Object.values(u?.accounts ?? {}).filter((a) => a.error).length; if (Object.keys(u?.accounts ?? {}).length) parts.push(bad ? `Claude limits read, ${bad} account could not be read.` : "Claude limits read."); } catch {}
     if (cfg.codex?.enabled || fallbackIds(cfg.fallback).includes("codex")) {
       const r = probeCodex({ command: cfg.codex.command || "codex", model: cfg.codex.models?.light || cfg.codex.model });
       const s = readCodexStatus();
       parts.push(r.ok ? "Codex read." : `Codex could not be read: ${String(r.why).slice(0, 160)}${s?.at ? `; last reading ${s.at}` : ""}.`);
     }
     if (modelsOf("agy").length) parts.push(readAgyCached({ command: agyCommand, file: join(cfg.dataDir, "agy-usage.json"), force: true }) ? "Antigravity read." : "Antigravity could not be read.");
-    if (modelsOf("opencode").length) parts.push(readOpenRouterCached({ command: opencodeCommand, dataDir: dataDir(), file: join(cfg.dataDir, "openrouter-usage.json"), force: true }) ? "OpenRouter read." : "OpenRouter could not be read.");
     writeMeters();
     say(true, parts.join(" ") || "No other provider to read.");
   }
@@ -269,6 +268,7 @@ const ended = jobs.filter((j) => !j.up);
 const ctl = control.state ?? "on";
 const checkedMin = min(state.checkedAt);
 const history = state.history ?? [];
+const prStatesFile = readJson(join(cfg.dataDir, "pr-states.json"), null), prStatesNow = prStatesFile?.prs ?? {};
 
 const logLines = tailLines(P.log, 256 * 1024);
 const activity = logLines.map((l) => /^(\S+Z) (.*)$/.exec(l)).filter((m) => m && Date.parse(m[1]) > Date.now() - 2 * 864e5).map((m) => ({ t: m[1], src: "reviews", text: m[2].slice(0, 200) })).reverse();
@@ -281,7 +281,7 @@ if (unposted) needsYou.push({ severity: "low", owner: "you", text: `${unposted} 
 
 const meterAccounts = () => {
   const u = readCache();
-  if (!cfg.router || !u?.accounts) return undefined;
+  if (!u?.accounts) return undefined;
   const list = Object.entries(u.accounts).map(([key, a]) => ({
     key, dir: a.configDir, role: "reviewer", doingNow: running.filter((j) => j.account === key).map((j) => `${j.repo}#${j.number}`),
     fiveHour: a.error ? null : a.fiveHour ?? null, week: a.error ? null : a.week ?? null, fiveResets: a.fiveResets ?? null, weekResets: a.weekResets ?? null,
@@ -292,6 +292,30 @@ const meterAccounts = () => {
 const accounts = meterAccounts();
 const postWaits = Boolean(cfg.post && activeLimit());
 const endStep = (j) => (j.ok ? (postWaits ? "finished, posts when GitHub's limit refills" : "finished, recorded on the next tick") : "ended without a result, recorded on the next tick");
+const fileAt = (f, birth) => { try { const s = statSync(f); return new Date(birth ? s.birthtimeMs || s.ctimeMs : s.mtimeMs).toISOString(); } catch { return null; } };
+const readCount = (f) => tailLines(f, 400_000).filter((l) => /"type":"tool\.completed"/.test(l) && !/"error":true/.test(l) && /"name":"(read|grep|glob|list|view|find|search)/i.test(l)).length;
+const shortName = (id) => (NAMES[id] ?? id ?? "").replace(/ \(free\)$/, "");
+function stagesOf(j) {
+  const dir = j.runDir;
+  const job = dir ? readJson(`${dir}/job.json`, null) : null, hb = dir ? readJson(`${dir}/heartbeat.json`, null) : null, done = j.done;
+  let two = job?.codex ? { provider: "codex", name: "Codex", model: job.codex.model ?? null, capMin: job.codex.minutes ?? null, log: `${dir}/codex.log`, reason: done?.codex?.reason }
+    : job?.second ? { provider: job.second.provider, name: j.secondName ?? shortName(job.second.provider), model: job.second.model ?? null, capMin: job.second.minutes ?? null, log: `${dir}/second.log`, reason: done?.second?.reason } : null;
+  const sw = done?.second?.provider ? { provider: done.second.provider, name: done.second.name, model: done.second.model, log: done.second.log, reason: done.second.reason } : hb?.secondProvider ? { provider: hb.secondProvider, name: hb.secondName, model: hb.secondModel, log: hb.secondLog } : null;
+  if (two && sw && sw.provider !== two.provider) Object.assign(two, { provider: sw.provider, name: shortName(sw.provider) || sw.name, model: sw.model ?? two.model, log: `${dir}/${sw.log ?? "second.log"}`, reason: sw.reason ?? two.reason });
+  if (!two && sw) Object.assign((two = {}), { provider: sw.provider, name: shortName(sw.provider) || sw.name, model: sw.model, capMin: job?.backups?.[0]?.minutes ?? null, log: `${dir}/${sw.log ?? "second.log"}`, reason: sw.reason });
+  const guess = two ? fileAt(two.log, true) : null;
+  const secondAt = done?.secondAt ?? hb?.secondAt ?? guess;
+  const firstEnd = done?.firstEnd ?? hb?.firstEnd ?? secondAt ?? (done ? done.endedAt ?? null : null);
+  const firstOk = done ? (done.primary ?? done.claude)?.reason === "ok" : hb?.firstOk ?? (secondAt ? true : null);
+  const firstState = !firstEnd ? (j.up ? "running" : "failed") : firstOk ? "done" : "failed";
+  const first = { key: "first", label: "First review", provider: j.provider ?? null, name: shortName(j.provider ?? j.builder ?? "claude"), model: j.model ?? null, account: j.account ?? null, state: firstState, startedAt: j.startedAt ?? null, endedAt: firstEnd, capMin: j.minutes ?? null };
+  if (!two) return [first, { key: "second", label: "Second look", state: "none" }];
+  const secondEnd = done?.secondEnd ?? (done && secondAt ? done.endedAt ?? null : null);
+  const secondState = firstState === "failed" ? "skipped" : !secondAt ? "waiting" : secondEnd ? (two.reason === "ok" ? "done" : two.reason === "unread" ? "unread" : "failed") : j.up ? "running" : "failed";
+  const reads = secondAt ? readCount(two.log) : 0;
+  return [first, { key: "second", label: "Second look", provider: two.provider, name: two.name, model: two.model, state: secondState, startedAt: secondAt, endedAt: secondEnd, capMin: two.capMin, ...(reads ? { reads } : {}), ...(hb?.retry && secondState === "running" ? { retry: true } : {}) }];
+}
+const liveStep = (j, stages) => stages[1].state === "running" ? (stages[1].retry ? "asked to read the files again" : stages[1].reads ? `${stages[1].reads} file${stages[1].reads === 1 ? "" : "s"} read` : "reading the PR") : step(j);
 const watchRow = (j) => {
   const base = { n: j.number, repo: j.repo, title: j.title, lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), typical: j.minutes, by: null, url: prUrl(j.repo, j.number) };
   if (j.up) return { ...base, status: "active", step: step(j), elapsed: min(j.startedAt), over: (min(j.startedAt) ?? 0) > j.minutes };
@@ -313,15 +337,14 @@ const upNextReview = [...picks.map(pickRow), ...queued.filter((r) => !picks.incl
 const headline = [running.length ? `Reviewing ${running.length} PR${running.length === 1 ? "" : "s"}` : "", ended.length ? `${ended.length} ${ended.every((j) => j.ok) ? endStep({ ok: true }) : ended.some((j) => j.ok) ? "ended, recorded on the next tick" : endStep({ ok: false })}` : "", queued.length ? `${queued.length} waiting${running.length || ended.length ? "" : " to start"}` : ""].filter(Boolean).join(" · ") || "Nothing to review";
 const posted = history.filter((h) => h.posted === true);
 const saved = history.filter((h) => h.posted !== true);
-const routeCaps = (() => { try { return loadRouteConfig().caps ?? {}; } catch { return {}; } })();
-const values = Object.fromEntries(CATALOG.map((r) => { if (r.routeCap) return [r.key, routeCaps[r.routeCap]]; const v = (r.path ?? r.key.replace(/^reviewer\./, "")).split(".").reduce((o, p) => o?.[p], cfg); return [r.key, Array.isArray(v) ? v.join(",") : v]; }).filter(([, v]) => v !== undefined));
+const values = Object.fromEntries(CATALOG.map((r) => { const v = (r.path ?? r.key.replace(/^reviewer\./, "")).split(".").reduce((o, p) => o?.[p], cfg); return [r.key, Array.isArray(v) ? v.join(",") : v]; }).filter(([, v]) => v !== undefined));
 
 const { codexStatus, agyStatus } = writeMeters();
-const orStatus = modelsOf("opencode").length ? (() => { const st = readOpenRouterCached({ command: opencodeCommand, dataDir: dataDir(), file: join(cfg.dataDir, "openrouter-usage.json") }); if (!st) return null; const since = Date.now() - 864e5; return { ...st, reviewsToday: history.filter((h) => h.provider === "opencode" && Date.parse(h.at) > since).length, reviewCap: Number(cfg.fallback?.caps?.opencode?.dayReviews ?? 10), order: fallbackIds(cfg.fallback).indexOf("opencode") + 1 }; })() : null;
-const dailyStatus = DAILY.map((id) => { const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10), day = history.filter((h) => (h.provider === id || h.second === id) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
+const pauseOf = (id) => (Date.parse(state.providerPauses?.[id]) > Date.now() ? state.providerPauses[id] : null);
+const dailyStatus = DAILY.map((id) => { const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10), day = history.filter((h) => (h.provider === id || h.second === id || h.tried?.includes(id)) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
   return { id, name: NAMES[id], day, dayCap: cap, order: fallbackIds(cfg.fallback).indexOf(id) + 1, pausedUntil: Date.parse(state.providerPauses?.[id]) > Date.now() ? state.providerPauses[id] : null, models: modelsOf(id) }; });
 const out = {
-  ...(codexStatus || agyStatus || orStatus || dailyStatus.length ? { usage: { ...(codexStatus ? { codex: codexStatus } : {}), ...(agyStatus ? { agy: agyStatus } : {}), ...(orStatus ? { openrouter: orStatus } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
+  ...(codexStatus || agyStatus || dailyStatus.length || accounts ? { usage: { ...(accounts ? { at: readCache()?.at ?? null } : {}), ...(codexStatus ? { codex: { ...codexStatus, pausedUntil: pauseOf("codex") } } : {}), ...(agyStatus ? { agy: { ...agyStatus, pausedUntil: pauseOf("agy") } } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
   ...(cfg.router ? { providerRouting: routingState({ usage: { ...readCache(), providerPauses: state.providerPauses } }) } : {}),
   control: { reviews: { state: ctl, since: control.since ?? null }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {
@@ -330,7 +353,7 @@ const out = {
     checkedMin, held: 0,
     saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, event: "SAVED", saved: true, posted: false })),
   },
-  watcher: { prs: running.map((j) => ({ n: j.number, repo: j.repo, target: `${j.repo}#${j.number}@${j.head}`, title: j.title, status: "active", step: step(j), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
+  watcher: { prs: running.map((j) => [j, stagesOf(j)]).map(([j, stages]) => ({ n: j.number, repo: j.repo, target: `${j.repo}#${j.number}@${j.head}`, title: j.title, status: "active", stages, step: liveStep(j, stages), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
   upNext: { review: queued.slice(0, 8).map((r) => ({ repo: r.key.split("#")[0], target: r.head ? `${r.key}@${r.head}` : null, n: Number(String(r.key).split("#")[1]), title: r.title ?? "", why: r.wait ?? "Starts on the next tick.", stuck: false })) },
   health: [
     { name: "Reviewer tick", color: checkedMin == null ? "a" : checkedMin > 30 ? "r" : "g", text: checkedMin == null ? "no tick yet" : `${checkedMin} min ago` },
@@ -342,7 +365,9 @@ const out = {
   rules: { reset: true, catalog: CATALOG, values },
   settings: {},
   extra: {
-    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED" })),
+    verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, title: h.title ?? null, head: h.head ?? /-([0-9a-f]{7})(?:-\d+)?[\\/][^\\/]*$/.exec(h.file ?? "")?.[1] ?? null, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED", lane: h.lane ?? null, model: h.model ?? null, provider: h.provider ?? null, second: h.second ?? null, secondName: h.secondName ?? null, secondModel: h.secondModel ?? null, secondOk: h.secondOk ?? null, held: h.held ?? null, minutes: h.minutes ?? null, prState: prStatesNow[`${h.repo}#${h.number}`] ?? null, youApproved: manualApproval(prStatesNow[`${h.repo}#${h.number}`], history, `${h.repo}#${h.number}`) })),
+    prStatesAt: prStatesFile?.at ?? null,
+    quality: (() => { try { return reviewQuality({ history, prStates: prStatesNow }); } catch { return null; } })(),
     activity,
   },
 };

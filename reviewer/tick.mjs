@@ -6,29 +6,30 @@
 //
 // By default it is a dry run: a finished review is written to <dataDir>/runs/<run>/review.md and nothing is posted.
 // Set "post": true in the config to post it as a plain PR comment.
-import { hint } from "../core/efficiency.mjs";
+import { hint, recordRun, recorded, runKey } from "../core/efficiency.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff } from "./diffparts.mjs";
-import { FREE_REQUESTS_PER_DAY, logFile, readLog } from "./openroutermeter.mjs";
 import { observeClaude, providerReset, quotaPauseUntil } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { OTHERS_RULE, readOthers } from "./others.mjs";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
 import { readAgyStatus } from "./agymeter.mjs";
-import { spentThisWeek, startMap } from "./prmap.mjs";
+import { startMap } from "./prmap.mjs";
 import { routeNow } from "../core/route.mjs";
 import { readUsage } from "../core/meter.mjs";
-import { dataDir, loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
+import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { missingToolsPrompt, providersFor } from "../core/providers.mjs";
 import { activeLimit, clearLimit, hhmm, isLimitError, noteLimit } from "../core/ghlimit.mjs";
+import { keepRecent, prStates } from "./prstate.mjs";
 
 // A scheduler (cron) starts us with a minimal PATH. Add the usual folders so gh, git and claude are found.
 if (process.platform !== "win32") {
@@ -104,15 +105,25 @@ function finish(j, done) {
   if (ok) {
     const { verdict: first, body } = splitVerdict(parsed.result);
     let second = null;
+    const backups = Number(j.backups) || 0, sname = done.second?.name ?? j.secondName ?? j.second;
     if (done.codex?.reason === "ok") { const t = readText(join(j.runDir, "codex.md")).trim(); if (t && !/^nothing further\.?$/i.test(t)) second = t; }
-    else if (j.codex) log(`${key}: the Codex second look did not finish (${done.codex?.reason ?? "not run"}); the review stands without it`);
-    else if (done.second?.reason === "ok") { const t = readText(join(j.runDir, "second.md")).replace(/^\s*VERDICT:[^\n]*\n?/i, "").trim(); if (t && !/^[`*\s]*nothing further\.?[`*\s]*$/i.test(t)) second = t; }
-    else if (j.second) {
-      log(done.second?.reason === "unread" ? `${key}: the ${j.secondName ?? j.second} second look answered twice without reading any file, so it was not used; the review stands without it` : `${key}: the ${j.secondName ?? j.second} second look did not finish (${done.second?.reason ?? "not run"}); the review stands without it`);
-      const until = done.second?.reason === "error" ? quotaPauseUntil(readText(join(j.runDir, "second.log"))) : null;
-      if (until) { (state.providerPauses ??= {})[j.second] = new Date(until).toISOString(); log(`${j.secondName ?? j.second} is out of quota; it is not used again until ${new Date(until).toISOString()}`); }
+    else if (done.second?.reason === "ok") {
+      if (j.codex) log(`${key}: the Codex second look did not finish (${done.codex?.reason ?? "not run"}); ${sname} gave it instead`);
+      else if (done.second.provider && done.second.provider !== j.second) log(`${key}: the ${j.secondName ?? j.second} second look did not finish; ${sname} gave it instead`);
+      const t = readText(join(j.runDir, "second.md")).replace(/^\s*VERDICT:[^\n]*\n?/i, "").trim(); if (t && !/^[`*\s]*nothing further\.?[`*\s]*$/i.test(t)) second = t;
     }
-    const secondBy = j.codex ? "Codex" : j.secondName ?? j.second ?? "Codex";
+    else if (j.codex && !backups) log(`${key}: the Codex second look did not finish (${done.codex?.reason ?? "not run"}); the review stands without it`);
+    else if (j.second || backups) {
+      const tried = (done.second?.tried ?? []).map((x) => `${x.name} (${x.reason})`).join(", ") || `${sname} (${done.second?.reason ?? "not run"})`;
+      log(`${key}: no second look finished: ${j.codex ? `Codex (${done.codex?.reason ?? "not run"}), ` : ""}${tried}; the review stands without it`);
+      for (const x of done.second?.tried ?? [{ provider: j.second, name: sname, reason: done.second?.reason }]) {
+        if (x.reason !== "error" || !x.provider) continue;
+        const logName = (done.second?.tried ?? []).indexOf(x) > 0 ? `second-${(done.second.tried.indexOf(x)) + 1}.log` : "second.log";
+        const until = quotaPauseUntil(readText(join(j.runDir, logName)));
+        if (until) { (state.providerPauses ??= {})[x.provider] = new Date(until).toISOString(); log(`${x.name} is out of quota; it is not used again until ${new Date(until).toISOString()}`); }
+      }
+    }
+    const secondBy = done.codex?.reason === "ok" ? "Codex" : done.second?.reason === "ok" ? sname : j.codex ? "Codex" : sname ?? "Codex";
     const soft = onlyNotBlocking(first, body);
     if (soft) log(`${key}: the review found only points that need not hold the merge, so it counts as LOOKS_GOOD`);
     const base = soft ? "LOOKS_GOOD" : first;
@@ -122,17 +133,39 @@ function finish(j, done) {
     const text = composeReview({ head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second, secondBy, run });
     const file = join(j.runDir, "review.md");
     writeFileSync(file, text);
+    const looked = done.codex?.reason === "ok" || done.second?.reason === "ok";
+    const hold = (reason) => {
+      const tried = [...new Set([...(st.held?.head === j.head ? st.held.tried ?? [] : []), ...(done.second?.tried ?? []).map((x) => x.provider).filter(Boolean), ...(j.codex && done.codex?.reason !== "ok" ? ["codex"] : [])])];
+      st.held = { head: j.head, reason, at: now(), runDir: j.runDir, verdict: first, body, second, secondBy: looked ? secondBy : null, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", fallback: Boolean(j.fallback), lane: j.lane, mode: j.mode, tried };
+      delete st.retry;
+      state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: null, secondOk: looked, tried, posted: false, held: reason === "moved" ? "carry" : "second", file, minutes }, ...state.history]);
+    };
+    if (cfg.bothLooks !== false && cfg.post === true && !looked) {
+      hold("no second look");
+      log(`review ${key}: no second look finished, so the first review is not posted alone; it is kept and only the second look runs again`);
+      return;
+    }
     let pub;
-    const secondMissing = Boolean(j.second) && done.second?.reason !== "ok";
+    const secondMissing = Boolean(j.second || backups || j.codex) && done.second?.reason !== "ok" && done.codex?.reason !== "ok";
     try { pub = publishReview({ cfg: j.fallback && (!cfg.fallback.approve || secondMissing) ? { ...cfg, approve: false } : cfg, repo: j.repo, number: j.number, head: j.head, file, ghFn: gh, verdict, run }); }
     catch (e) {
       if (isLimitError(e)) { noteLimit(e, "reviewer"); log(`review ${key} is finished but GitHub's limit is used up: posting waits until it refills`); return "defer"; }
       return failed(j, st, "post failed", oneLine(e.message), ms);
     }
+    if (!pub.posted && /moved/.test(pub.why ?? "")) {
+      hold("moved");
+      log(`review ${key} ended: ${verdict} after ${took(ms)}, not posted because the PR moved; it is carried into the next review of the newest commit`);
+      return;
+    }
     st.lastHead = j.head;
+    delete st.held;
     st.lastReview = { at: now(), verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", file, posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), second: Boolean(second), minutes };
     delete st.retry;
-    state.history = [{ at: now(), repo: j.repo, number: j.number, title: j.title, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: j.second ?? null, posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), file, minutes }, ...state.history].slice(0, 50);
+    for (const k of Object.keys(state.alerts)) if (k.startsWith(`${key}-`)) delete state.alerts[k];
+    const ran = readJson(join(j.runDir, "job.json"), null), codexOk = done.codex?.reason === "ok", secOk = done.second?.reason === "ok";
+    const gaveBy = codexOk ? { provider: "codex", name: "Codex", model: ran?.codex?.model ?? null, ok: true } : done.second?.provider ? { provider: done.second.provider, name: sname, model: done.second.model ?? null, ok: secOk } : j.codex ? { provider: "codex", name: "Codex", model: ran?.codex?.model ?? null, ok: false } : j.second ? { provider: j.second, name: sname, model: ran?.second?.model ?? null, ok: secOk } : { provider: null, name: null, model: null, ok: null };
+    state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: gaveBy.provider, secondName: gaveBy.name, secondModel: gaveBy.model, secondOk: gaveBy.ok, tried: (done.second?.tried ?? []).map((x) => x.provider), posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), file, minutes }, ...state.history]);
+    if (j.fallback && verdict === "LOOKS_GOOD" && cfg.approve && pub.posted) log(pub.approved ? `${key}: approved by a fallback review${codexOk || secOk ? ` with ${secondBy}'s finished second look` : ", with no second look (no provider had room)"}` : !cfg.fallback.approve ? `${key}: posted as a comment, not approved: fallback reviews cannot approve (Settings: Fallback reviews can approve)` : secondMissing ? `${key}: posted as a comment, not approved: a fallback review approves only when a second look finishes, and none did` : `${key}: posted as a comment, not approved`);
     log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.approved ? " [approved]" : pub.requested ? " [changes requested]" : pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${took(ms)}`);
     return;
   }
@@ -168,7 +201,7 @@ for (const j of state.jobs) {
   }
   if (!done) {
     const quiet = (Date.now() - Date.parse(readJson(join(j.runDir, "heartbeat.json"), null)?.at ?? j.startedAt)) / 60_000;
-    const over = (Date.now() - Date.parse(j.startedAt)) / 60_000 > j.minutes + (j.codex || j.second ? cfg.codex.minutes ?? 15 : 0) + 5;
+    const over = (Date.now() - Date.parse(j.startedAt)) / 60_000 > j.minutes + ((j.codex || j.second ? 1 : 0) + (Number(j.backups) || 0)) * (j.secondMinutes ?? cfg.codex.minutes ?? 15) + 5;
 
     const stopAll = Date.parse(control.stoppedAt ?? 0) > Date.parse(j.startedAt);
     if (PLAN) { stillRunning.push(j); continue; }
@@ -210,10 +243,12 @@ for (const repo of cfg.repos) {
   for (const pr of prs) {
     const key = prKey(repo, pr.number);
     const st = state.prs[key];
+    if (!PLAN && st?.seen?.head !== pr.headRefOid) (state.prs[key] ??= {}).seen = { head: pr.headRefOid, at: now() };
     if (state.jobs.some((j) => j.repo === repo && j.number === pr.number)) { report.push({ key, why: "a review is running" }); continue; }
     if (matches(stops, repo, pr.number, pr.headRefOid) && !PLAN) { (state.prs[key] ??= {}).skipHead = pr.headRefOid; report.push({ key, why: "skipped from the panel until the next push" }); continue; }
-    const e = eligibility(pr, st, cfg, Date.now(), { picked: matches(first, repo, pr.number, pr.headRefOid) }); // Do next beats a retry wait
+    const e = eligibility(pr, state.prs[key] ?? st, cfg, Date.now(), { picked: matches(first, repo, pr.number, pr.headRefOid) }); // Do next beats a retry wait
     report.push({ key, head: pr.headRefOid, title: oneLine(pr.title), ok: e.ok, why: e.why });
+    if (e.ok && !PLAN && state.prs[key]?.skipHead === pr.headRefOid) delete state.prs[key].skipHead;
     if (e.ok) candidates.push({ repo, pr, st });
   }
 }
@@ -226,10 +261,40 @@ candidates.sort((a, b) => (picked(b) ? 1 : 0) - (picked(a) ? 1 : 0) || Date.pars
 const fallbackSeen = new Map();
 function dayStatus(id) {
   const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10);
-  const n = (state.history ?? []).filter((h) => (h.provider === id || h.second === id) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
-  const meter = id === "opencode" ? readLog(logFile(dataDir()), Date.now()) : { requests: 0, limitedUntil: null };
-  return { five: null, week: null, day: n, dayCap: cap, blocked: n >= cap ? `daily cap of ${cap} reviews reached` : meter.limitedUntil || meter.requests >= FREE_REQUESTS_PER_DAY ? "free daily requests used" : null };
+  const n = (state.history ?? []).filter((h) => (h.provider === id || h.second === id || h.tried?.includes(id)) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
+  return { five: null, week: null, day: n, dayCap: cap, blocked: n >= cap ? `daily cap of ${cap} reviews reached` : null };
 }
+function backfillEfficiency(limit = 60) {
+  const have = recorded(), since = Date.now() - 30 * 864e5;
+  let n = 0;
+  for (const d of readdirSync(cfg.runsDir)) {
+    if (n >= limit) break;
+    const dir = slash(join(cfg.runsDir, d)), done = readJson(join(dir, "done.json"), null);
+    if (!done) continue;
+    const job = readJson(join(dir, "job.json"), null), repo = job?.repo ?? String(readJson(join(dir, "receipt.json"), null)?.pr ?? "").split("#")[0];
+    if (!job || !/^[\w.-]+\/[\w.-]+$/.test(repo)) continue;
+    for (const [f, model, ok] of [["run.log", job.model, (done.primary ?? done.claude)?.reason === "ok"], ["second.log", job.second?.model, done.second?.reason === "ok"], ["codex.log", job.codex ? job.codex.model || "codex" : null, done.codex?.reason === "ok"]]) {
+      const log = slash(join(dir, f));
+      if (!model || have.has(runKey(log)) || !existsSync(log) || statSync(log).mtimeMs < since) continue;
+      if (recordRun({ repo, kind: "review", model, logFile: log, ok, assisted: f === "run.log" && !!job.assisted })) n++;
+    }
+  }
+  return n;
+}
+
+function atOnce(id) { return Math.max(1, Math.floor(Number(cfg.fallback?.caps?.[id]?.atOnce ?? 1)) || 1); }
+function hasRoom(id) { return state.jobs.filter((j) => !j.secondOnly && (j.provider ?? "claude") === id).length < atOnce(id); }
+function checkoutSlot(repo) {
+  const base = cfg.checkouts[repo], used = new Set(state.jobs.filter((j) => j.repo === repo && j.checkout).map((j) => j.checkoutDir ?? base));
+  for (let i = 0; i < Math.max(1, cfg.maxParallel); i++) { const dir = i ? `${base}-${i + 1}` : base; if (!used.has(dir)) return dir; }
+  return null;
+}
+function secondOrder(options) {
+  const since = Date.now() - 3 * 3600_000, recent = (id) => (state.history ?? []).filter((h) => Date.parse(h.at) > since && (h.second === id || h.tried?.includes(id))).slice(0, 3);
+  const flaky = (id) => recent(id).filter((h) => h.second !== id || h.secondOk === false).length >= 2;
+  return [...options.filter((o) => !flaky(o.id)), ...options.filter((o) => flaky(o.id))];
+}
+
 function fallbackOptions() {
   let providers = [];
   try { providers = providersFor(loadRouteConfig()); } catch {}
@@ -237,7 +302,7 @@ function fallbackOptions() {
     const provider = providers.find((x) => x.id === id) ?? null;
     if (!fallbackSeen.has(id)) {
       const exe = (provider?.command ?? []).find((a) => !/(^|[\\/])(node|quiet-run\.mjs|opencode-run\.mjs)(\.exe)?$/.test(a)) ?? "", bin = String(exe).split(/[\\/]/).pop().replace(/\.exe$/, "");
-      fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: exe }) : id === "opencode" || provider?.daily === true ? dayStatus(id) : null);
+      fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: exe }) : provider?.daily === true ? dayStatus(id) : null);
     }
     return { id, provider, status: fallbackSeen.get(id), pausedUntil: state.providerPauses?.[id] };
   });
@@ -261,26 +326,42 @@ async function prepare({ repo, pr, st }) {
   if (t.huge && mode === "delta") risky = riskyFiles(deltaFiles.filter((f) => !matcher(cfg.triage.ignorePaths)(f.path)), cfg.triage);
   let useDiff = shrinkLongLines(t.huge ? filterDiff(diff, risky) : diff);
   if (useDiff.length > MAX_DIFF_CHARS) useDiff = `${useDiff.slice(0, MAX_DIFF_CHARS)}\n\n[the diff was cut here at ${MAX_DIFF_CHARS} characters]\n`;
-  const fb = !cfg.router ? orderDecision({ cfg, lane: t.lane, claudeFull, claudeWeekPct: weekUsed, claudeFivePct: fiveUsed, options: fallbackOptions() }) : null;
-  const route = fb ? (fb.use ? fb.route : { hold: true, why: fb.why, waitUntil: null }) : cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
-  const model = route?.model || modelFor(cfg, t.lane);
+  const busy = new Set(state.jobs.map((j) => j.provider ?? "claude").filter((id) => !hasRoom(id)));
+  const fb = !cfg.router ? orderDecision({ cfg, lane: t.lane, claudeFull: claudeFull || busy.has("claude"), claudeWeekPct: busy.has("claude") ? 100 : weekUsed, claudeFivePct: busy.has("claude") ? 100 : fiveUsed, options: fallbackOptions().filter((o) => !busy.has(o.id)) }) : null;
+  const held = state.prs[prKey(repo, pr.number)]?.held ?? null, act = heldAction(held, pr.headRefOid);
+  let route = fb ? (fb.use ? fb.route : { hold: true, why: fb.why, waitUntil: null }) : cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
+  if (act === "second") route = held.provider ? { kind: "review", size: t.lane, provider: held.provider, account: held.provider, builder: held.builder, model: held.model, fallback: held.fallback } : null;
+  const model = act === "second" ? held.model : route?.model || modelFor(cfg, t.lane);
   const week = cfg.codex.enabled ? readCodexWeek() : null;
   const cx = codexDecision({ lane: t.lane, cfg, weekUsedPct: week?.weekUsedPct ?? null, primaryBuilder: route?.builder ?? "claude" });
+  if (act === "second" && cx.use && held.tried?.includes("codex")) { cx.use = false; cx.why = "Codex already failed this second look"; }
   // An explicitly configured second look keeps its own spend policy.
   if (route?.advisor?.provider === "codex" && cfg.codex.enabled) delete route.advisor;
   if (cx.use && Date.parse(state.providerPauses?.codex) > Date.now()) {
     cx.use = false;
     cx.why = "Codex is waiting for its quota reset";
   }
-  const mp = mapDecision({ cfg, spentUsd: spentThisWeek(P.spend), hasKey: Boolean(cfg.prmap.keyEnv && process.env[cfg.prmap.keyEnv]) });
-  const second = route?.fallback && !cx.use ? fallbackSecond({ cfg, lane: t.lane, primary: route.provider, options: fallbackOptions() }) : { use: false, why: route?.fallback ? cx.why : "Claude reviews; the Codex second look applies" };
-  return { repo, pr, st, files, mode, since, tri: { ...t, riskyFiles: risky }, diff: useDiff, route, model, codex: cx, second, map: mp };
+  const mp = mapDecision({ cfg });
+  const primaryId = route?.provider ?? "claude";
+  const pref = laneSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()) });
+  if (pref && cx.use) { cx.use = false; cx.why = pref.why; }
+  const skipBase = [...(primaryId === "claude" && !pref ? ["codex"] : []), ...(act === "second" ? held.tried ?? [] : [])];
+  const second = pref ?? (cx.use ? { use: false, why: "Codex gives the second look" } : fallbackSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: skipBase }));
+  const backups = secondBackups({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: [...skipBase, ...(second.use ? [second.provider] : [])] });
+  if (act === "second" && !cx.use && !second.use && !backups.length) {
+    if (!PLAN && held.tried?.length) held.tried = [];
+    return { skip: "the first review is kept and waits for a second look with room" };
+  }
+  return { repo, pr, st, files, mode, since, tri: { ...t, riskyFiles: risky }, diff: useDiff, route, model, codex: cx, second, backups, map: act === "second" ? { use: false, why: "second look only" } : mp, secondOnly: act === "second" ? held : null, earlier: act === "carry" ? held : null };
 }
 
+let me = null;
+const codexFastOn = () => Boolean(cfg.codex?.fast) && (!cfg.codex.fastUntil || Date.now() <= Date.parse(`${cfg.codex.fastUntil}T23:59:59`));
 function startJob(p) {
   const { repo, pr, tri } = p;
   const key = prKey(repo, pr.number);
-  const co = cfg.checkouts[repo] || "";
+  const co = p.slot ?? (cfg.checkouts[repo] || "");
+  if (co && !existsSync(co)) execFileSync("git", ["-C", cfg.checkouts[repo], "worktree", "add", "--quiet", "--detach", co], { timeout: 120_000, windowsHide: true });
   if (co) { // a throwaway clone: put it on the PR head
     execFileSync("git", ["-C", co, "fetch", "--quiet", "origin", `pull/${pr.number}/head`], { timeout: 180_000, windowsHide: true });
     execFileSync("git", ["-C", co, "checkout", "--quiet", "--force", "--detach", "FETCH_HEAD"], { timeout: 60_000, windowsHide: true });
@@ -298,8 +379,22 @@ function startJob(p) {
   let commits = "";
   try { commits = gh(["api", `repos/${repo}/pulls/${pr.number}/commits?per_page=100`, "--jq", '.[] | .sha[0:12] + " " + (.commit.message | split("\\n")[0])']).trim(); } catch {}
   if (commits) writeFileSync(`${inputDir}/commits.txt`, `${commits}\n`);
+  let othersFile = null;
+  if (cfg.others?.enabled) {
+    try {
+      me ??= gh(["api", "user", "--jq", ".login"]).trim();
+      const notes = readOthers({ ghJson, repo, number: pr.number, head: pr.headRefOid, me });
+      if (notes) { othersFile = `${inputDir}/others.md`; writeFileSync(othersFile, `${notes}\n`); }
+    } catch (e) { log(`${key}: could not read the other reviewers' points: ${oneLine(e.message)}`); }
+  }
   writeFileSync(`${runDir}/settings.json`, JSON.stringify({ disableAllHooks: true })); // headless runs never run your hooks
-  const hdrArgs = { repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files };
+  const hdrArgs = { repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffBig: p.diff.length > 80_000, diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), checkoutDir: co || null, mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files };
+  if (othersFile) hdrArgs.othersRule = OTHERS_RULE(othersFile);
+  if (p.earlier) {
+    const e = p.earlier, f = `${inputDir}/earlier.md`;
+    writeFileSync(f, [`Earlier review of ${String(e.head).slice(0, 7)} (${e.model}), not posted because the PR moved:`, "", `VERDICT: ${e.verdict}`, "", e.body, ...(e.second ? ["", `Second look (${e.secondBy}):`, "", e.second] : []), ""].join("\n"));
+    hdrArgs.earlierRule = EARLIER_RULE(f, e.head);
+  }
   const baseHeader = runHeader(hdrArgs);
   let header = baseHeader;
   const fixed = readFixed("review.md");
@@ -312,24 +407,31 @@ function startJob(p) {
   const prompt = assemble(fixed, header);
   writeFileSync(`${runDir}/prompt.md`, prompt.text);
   if (p.codex.use) writeFileSync(`${runDir}/codex-prompt.md`, assemble(readFixed("second-look.md"), runHeader({ ...hdrArgs, noShell: false }) + tip + SHELL_READ).text);
-  if (p.second?.use) {
+  if (p.second?.use || p.backups?.length) {
     mkdirSync(`${runDir}/second`, { recursive: true });
-    const sh = (cfg.fallback.noShell ?? []).includes(p.second.provider) ? "\n\nRead files only with your file-reading tools. Do not run terminal or shell commands: they are not allowed here and would end the review with no answer." : "";
-    writeFileSync(`${runDir}/second/prompt.md`, assemble(readFixed("second-look.md"), baseHeader + tip + sh + "\n\nAnswer with your findings only, under the two headings, or exactly: Nothing further. Do not write a VERDICT line.").text);
+    const tail = "\n\nAnswer with your findings only, under the two headings, or exactly: Nothing further. Do not write a VERDICT line.";
+    writeFileSync(`${runDir}/second/prompt.md`, assemble(readFixed("second-look.md"), baseHeader + tip + SHELL_READ + tail).text);
+    writeFileSync(`${runDir}/second/prompt-noshell.md`, assemble(readFixed("second-look.md"), baseHeader + tip + "\n\nRead files only with your file-reading tools. Do not run terminal or shell commands: they are not allowed here and would end the review with no answer." + tail).text);
   }
-  const job = { repo, assisted: !!tip, advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, effort: p.route ? undefined : cfg.efforts?.[tri.lane] || cfg.effort, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.models?.[tri.lane] || cfg.codex.model, effort: cfg.codex.efforts?.[tri.lane] || cfg.codex.effort, minutes: cfg.codex.minutes } : null, second: p.second?.use ? { provider: p.second.provider, model: p.second.model, size: tri.lane, minutes: cfg.codex.minutes ?? 15 } : null };
+  const secMin = cfg.caps.minutes[tri.lane] ?? cfg.codex.minutes ?? 20;
+  const job = { configFile: cfg.configFile, codexFast: codexFastOn(), repo, assisted: !!tip, advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, effort: p.route ? undefined : cfg.efforts?.[tri.lane] || cfg.effort, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.models?.[tri.lane] || cfg.codex.model, effort: cfg.codex.efforts?.[tri.lane] || cfg.codex.effort, minutes: secMin } : null, second: p.second?.use ? { provider: p.second.provider, model: p.second.model, name: p.second.name, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(p.second.provider) } : null, backups: (p.backups ?? []).map((b) => ({ ...b, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(b.provider) })) };
+  if (p.secondOnly) {
+    job.secondOnly = true;
+    writeFileSync(`${runDir}/run.log`, `${JSON.stringify({ type: "result", is_error: false, result: `VERDICT: ${p.secondOnly.verdict}\n\n${p.secondOnly.body}` })}\n`);
+  }
   writeJsonAtomic(`${runDir}/job.json`, job);
   writeJsonAtomic(`${runDir}/receipt.json`, { at: now(), pr: key, head: pr.headRefOid, lane: tri.lane, advisor: job.advisor, reasons: tri.reasons, mode: p.mode, since: p.since, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, fixedChars: prompt.fixedChars, fixedSha1: createHash("sha1").update(fixed.trimEnd()).digest("hex").slice(0, 12), headerChars: header.length, diffChars: p.diff.length, codex: p.codex.why, second: p.second?.why ?? null, map: p.map.why });
-  if (p.map.use) { try { startMap({ runDir, inputDir, diffFile: `${inputDir}/diff.patch`, spendFile: P.spend, prmap: cfg.prmap }); } catch (e) { log(`${key}: could not start the PR map: ${oneLine(e.message)}`); } }
+  if (p.map.use) { try { startMap({ runDir, inputDir, diffFile: `${inputDir}/diff.patch`, prmap: cfg.prmap }); } catch (e) { log(`${key}: could not start the PR map: ${oneLine(e.message)}`); } }
   const env = { ...process.env };
   if (env.PITWALL_ROUTE_CONFIG) env.PITWALL_ROUTE_CONFIG = resolve(env.PITWALL_ROUTE_CONFIG);
   if (ownClaudeDir(p.route?.configDir)) env.CLAUDE_CONFIG_DIR = p.route.configDir;
   if (p.route?.tokenEnv && process.env[p.route.tokenEnv]) env.CLAUDE_CODE_OAUTH_TOKEN = process.env[p.route.tokenEnv];
   const child = spawn(process.execPath, [join(HERE, "runner.mjs"), runDir], { detached: true, stdio: "ignore", windowsHide: true, env });
   child.unref();
-  state.jobs.push({ repo, number: pr.number, title: pr.title, head: pr.headRefOid, fallback: Boolean(p.route?.fallback), lane: tri.lane, mode: p.mode, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), second: job.second?.provider ?? null, secondName: p.second?.use ? p.second.name : null, checkout: Boolean(co), log: `${runDir}/run.log` });
+  state.jobs.push({ repo, number: pr.number, title: pr.title, head: pr.headRefOid, fallback: Boolean(p.route?.fallback), lane: tri.lane, mode: p.mode, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), second: job.second?.provider ?? null, secondName: p.second?.use ? p.second.name : null, backups: (p.backups ?? []).length, secondMinutes: secMin, checkout: Boolean(co), checkoutDir: co || null, log: `${runDir}/run.log`, ...(p.secondOnly ? { secondOnly: true } : {}) });
   state.starts.push(now());
-  log(`started review ${key} (${p.mode}, ${tri.lane} lane: ${tri.reasons.join("; ")}) with ${p.model}${p.route?.account ? ` on ${p.route.account}` : ""}; Codex: ${p.codex.why}${p.second?.use ? `; second look: ${p.second.name}` : ""}; map: ${p.map.why} -> ${runDir}`);
+  if (p.secondOnly) log(`${key}: the first review is kept; only the second look runs again`);
+  log(`started review ${key} (${p.mode}, ${tri.lane} lane: ${tri.reasons.join("; ")}) with ${p.model}${p.route?.account ? ` on ${p.route.account}` : ""}; Codex: ${p.codex.why}${p.second?.use ? `; second look: ${p.second.name}` : ""}${p.backups?.length ? `, then ${p.backups.map((b) => b.name).join(", then ")} if it does not finish` : ""}; map: ${p.map.why} -> ${runDir}`);
 }
 
 state.starts = state.starts.filter((t) => Date.now() - Date.parse(t) < DAY_MS);
@@ -347,13 +449,22 @@ else for (const c of candidates) {
   if (slots <= 0) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "waits for a free slot"; continue; }
   if (weekUsed >= weekCap && !cfg.fallback.enabled && fallbackIds(cfg.fallback).indexOf("claude") <= 0) { state.waiting = `Claude week at ${Math.round(weekUsed)}%, the reviewer cap is ${weekCap}%: waits`; break; }
   if (state.starts.length >= cfg.caps.startsPer24h) { state.waiting = `${cfg.caps.startsPer24h} reviews started in 24 hours: waits`; break; }
-  if (cfg.checkouts[c.repo] && state.jobs.some((j) => j.repo === c.repo && j.checkout)) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "the checkout is busy with another review"; continue; }
+  const slot = cfg.checkouts[c.repo] ? checkoutSlot(c.repo) : undefined;
+  if (slot === null) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "every review checkout is busy"; continue; }
   let p;
   try { p = await prepare(c); } catch (e) { limitStop(e); log(`${prKey(c.repo, c.pr.number)}: could not prepare (${oneLine(e.message)})`); continue; }
   const row = report.find((r) => r.key === prKey(c.repo, c.pr.number));
+  if (!p.skip && slot !== undefined) p.slot = slot;
+  const by = p.route?.provider ?? "claude";
+  if (!p.skip && !p.secondOnly && !p.route?.hold && !hasRoom(by)) { row.wait = `waits: ${by === "claude" ? "Claude" : by} is already reviewing ${atOnce(by) > 1 ? `${atOnce(by)} PRs` : "another PR"}`; continue; }
   if (p.skip) {
     row.why = p.skip;
     if (p.markReviewed && !PLAN) (state.prs[prKey(c.repo, c.pr.number)] ??= {}).lastHead = c.pr.headRefOid;
+    continue;
+  }
+  if (p.route?.hold && p.tri.lane === "critical" && cfg.fallback.strongCritical !== false) {
+    row.wait = "big or risky: waits for Claude or Codex, smaller PRs go ahead";
+    if (state.holdLoggedFor !== `critical:${row.key}`) { log(`${row.key}: ${row.wait} (${p.route.why})`); state.holdLoggedFor = `critical:${row.key}`; }
     continue;
   }
   if (p.route?.hold) {
@@ -362,7 +473,7 @@ else for (const c of candidates) {
     break;
   }
   Object.assign(row, { lane: p.tri.lane, mode: p.mode, model: p.model, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", lines: p.tri.lines, huge: p.tri.huge, codex: p.codex.why, second: p.second?.why ?? null, map: p.map.why });
-  if (PLAN) { plans.push(row); slots--; continue; }
+  if (PLAN) { plans.push({ ...row, slot: p.slot ?? null }); state.jobs.push({ repo: c.repo, number: c.pr.number, provider: p.route?.provider ?? null, checkout: Boolean(p.slot), checkoutDir: p.slot ?? null }); slots--; continue; }
   try { startJob(p); slots--; }
   catch (e) { log(`${prKey(c.repo, c.pr.number)}: could not start (${oneLine(e.message)})`); }
 }
@@ -370,6 +481,8 @@ else for (const c of candidates) {
 state.checkedAt = now();
 state.lastReport = report;
 save();
+if (!PLAN) { try { backfillEfficiency(); } catch {} }
+if (!PLAN && !activeLimit()) { try { const r = prStates({ history: state.history, file: join(cfg.dataDir, "pr-states.json"), ghFn: gh }); let dropped = false; for (const [k, s] of Object.entries(state.prs ?? {})) { const ps = r.states?.[k]?.state; if ((ps === "MERGED" || ps === "CLOSED") && (s.held || s.retry)) { delete s.held; delete s.retry; dropped = true; log(`${k}: the PR was ${ps.toLowerCase()}, so its kept review and retries are dropped`); } } if (dropped) save(); if (r.error) log(`could not read whether reviewed PRs are open, merged or closed: ${oneLine(r.error)}`); } catch {} }
 // Acknowledge only after persisting the skip and only for repositories we could read.
 if (!PLAN && (stops.length || first.length)) {
   const latest = readJson(P.control, {});

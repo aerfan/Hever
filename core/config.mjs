@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { OTHER_DEFAULTS } from "./other-builder.mjs";
 import { readRoleSettings } from "./provider-settings.mjs";
 
 export const CORE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -20,9 +19,6 @@ export const DEFAULTS = {
   // First choice per kind and size. "*" is the fallback for a size (or kind) that is not listed.
   first: {
     review: { words: "sonnet", light: "sonnet", screens: "opus", critical: "opus", "*": "opus" },
-    build: { words: "sonnet", light: "sonnet", screens: "opus", critical: "opus", "*": "opus" },
-    fix: { words: "sonnet", light: "sonnet", screens: "opus", critical: "opus", "*": "opus" },
-    merge: { "*": "sonnet" },
     "*": { "*": "sonnet" },
   },
   ceiling: "opus", // never pick a model above this, whatever the table says
@@ -33,7 +29,6 @@ export const DEFAULTS = {
   staleMinutes: 70, // a reading older than this is ignored
   waitIfResetWithinMinutes: 15,
   draftTool: { enabled: false, name: "", kinds: ["review"] }, // deprecated; no executable means no runnable provider
-  otherBuilder: OTHER_DEFAULTS, // local config only; the panel cannot set executable configuration
   // Pacing (core/pace.mjs): end each week near `target`% at its reset, slow when spending too fast, spend more when behind.
   pace: { enabled: true, target: 98, fastAt: 125, behindBy: 5, liftModel: true },
 };
@@ -64,7 +59,6 @@ export function loadRouteConfig(file) {
   delete c.autoDir;
   managed(c, f, raw);
   c.roles = { ...c.roles, ...readRoleSettings(c) };
-  try { const o = JSON.parse(readFileSync(join(dataDir(), "route-caps.json"), "utf8")); for (const k of ["fiveHour", "week"]) if (Number.isFinite(o?.[k]) && o[k] >= 1 && o[k] <= 100) c.caps = { ...c.caps, [k]: o[k] }; } catch {}
   return c;
 }
 
