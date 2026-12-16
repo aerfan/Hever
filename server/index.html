@@ -2632,7 +2632,7 @@ const RULE_PLACES = [
   ["rulesSet", "PR sizes", "How PRs are sorted by size.", (r) => secName(r) === "Reviewer lanes"],
   ["rulesSet", "Volume and time", "How much the reviewer runs, and for how long.", (r) => ["reviewer.maxParallel", "reviewer.caps.quietDeadMinutes"].includes(r.key) || secName(r) === "Reviewer caps"],
   ["rulesSet", "Wait for a quiet PR", "A review starts only after the pushes stop.", (r) => r.key.startsWith("reviewer.cooldown.")],
-  ["rulesSet", "Features", "Extra steps in each review.", (r) => r.key === "reviewer.others.enabled" || secName(r) === "Reviewer PR map"],
+  ["rulesSet", "Features", "Extra steps in each review.", (r) => ["reviewer.others.enabled", "reviewer.code.enabled"].includes(r.key) || secName(r) === "Reviewer PR map"],
   ["rulesOrder", "When Claude is full", "Who reviews when Claude has no room.", (r) => secName(r) === "Reviewer fallback" && !/SecondModel$/.test(r.key)],
   ["rulesFirst", "Defaults", "Used where a PR type has no choice of its own.", (r) => ["reviewer.effort", "reviewer.codex.fast"].includes(r.key)],
   ["rulesSecond", "Who gives it", "Another model checks each review.", (r) => secName(r) === "Reviewer second look" || /^reviewer\.fallback\.\w+SecondModel$/.test(r.key)],

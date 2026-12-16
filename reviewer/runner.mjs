@@ -107,7 +107,7 @@ async function primaryReview() {
       name: "claude", command: job.claudeCommand, logFile, minutes: job.minutes, silenceMinutes: job.silenceMinutes, env,
       stdin: prompt,
       args: ["-p", "--model", job.model, ...(/^(low|medium|high|xhigh|max)$/.test(job.effort ?? "") ? ["--effort", job.effort] : []), "--output-format", "stream-json", "--verbose", "--settings", join(runDir, "settings.json"),
-        ...mcpArgs, "--no-session-persistence", ...(job.addDir ? ["--add-dir", job.addDir] : []), "--tools", ["Read", "Grep", "Glob", ...reviewTools.filter((t) => /^[A-Z][A-Za-z]+$/.test(t))].join(","), "--allowedTools", ["Read", "Grep", "Glob", ...reviewTools].join(",")],
+        ...mcpArgs, "--no-session-persistence", ...(job.addDir ? ["--add-dir", job.addDir] : []), ...(job.codeDir ? ["--add-dir", job.codeDir] : []), "--tools", ["Read", "Grep", "Glob", ...reviewTools.filter((t) => /^[A-Z][A-Za-z]+$/.test(t))].join(","), "--allowedTools", ["Read", "Grep", "Glob", ...reviewTools].join(",")],
     });
   } catch (e) {
     note(logFile, { type: "runner_error", step: job.provider || "primary", message: String(e.message) });
@@ -143,7 +143,7 @@ async function secondLook(s, secondLog) {
     }
     return { run, answer, reads };
   };
-  const promptFile = s.noShell && existsSync(join(dir, "prompt-noshell.md")) ? join(dir, "prompt-noshell.md") : join(dir, "prompt.md");
+  const promptFile = s.noShell && existsSync(join(dir, "prompt-noshell.md")) ? join(dir, "prompt-noshell.md") : s.code && existsSync(join(dir, "prompt-code.md")) ? join(dir, "prompt-code.md") : join(dir, "prompt.md");
   rmSync(join(dir, "primary.md"), { force: true });
   let got = await attempt(promptFile);
   if (got.run.reason === "ok" && got.reads === 0) {

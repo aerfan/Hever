@@ -13,12 +13,14 @@ import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { OTHERS_RULE, othersNotes } from "./others.mjs";
+import { CODE_FETCH_MS, CODE_RULE, codeCopy, codePlan, readsCode } from "./code.mjs";
 import { MARK as OUR_MARK } from "./plan.mjs";
 import { parseCodexWeek } from "./codexmeter.mjs";
 import { mapPrompt } from "./prmap.mjs";
 import { manualApproval } from "./prstate.mjs";
 import { fakeGh, rmDir, run, tempDir } from "../core/testkit.mjs";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -452,6 +454,12 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
     const cat = j.rules?.catalog ?? [], order = cat.find((x) => x.key === "reviewer.fallback.order");
     check("F1 a daily-capped provider gets a model picker per lane, a daily cap, and a place in the fallback order", cat.some((x) => x.key === "reviewer.fallback.nvidiaDayCap" && x.default === 10) && cat.some((x) => x.key === "reviewer.fallback.nvidiaModel.critical" && x.choices.includes("nvidia/z-ai/glm-5.3-flash")) && order?.items?.includes("nvidia") && order.items[0] === "claude" && order.itemLabels?.nvidia === "NVIDIA (free)", { r: r.err.slice(0, 300), keys: cat.map((x) => x.key).filter((k) => /fallback/.test(k)) });
   }
+  {
+    const j = brainJson(), cat = j.rules?.catalog ?? [];
+    const sw = cat.filter((x) => x.key === "reviewer.code.enabled"), ro = cat.filter((x) => /^reviewer\.code\.(path|branch)$/.test(x.key));
+    const setPath = run(BRAIN, ["--config", cfgFile, "set", "rule.reviewer.code.path", "/tmp/x"], env);
+    check("CODE17 the brain lists the code switch once, off by default, with the folder and branch read-only under it, and refuses to set them", sw.length === 1 && sw[0].type === "bool" && sw[0].default === false && ro.length === 2 && ro.every((x) => x.readOnly && x.showWhen?.key === "reviewer.code.enabled") && setPath.code !== 0 && /never from the panel/.test(setPath.out), { sw, ro, setPath });
+  }
   const startedAt = new Date(Date.now() - 4 * 60_000).toISOString();
   const runDirOf = (name, reason) => {
     const dir = join(root, name);
@@ -533,8 +541,8 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
     const looker = (id, code) => ({ id, kind: "cli", models: [{ id: id + "-m", tier: 2 }], tools: [], command: [process.execPath, "-e", code], input: "stdin", timeoutSeconds: 5 });
     const chain = (name, seconds, extra = {}) => {
       const runDir = join(root, name); mkdirSync(join(runDir, "second"), { recursive: true });
-      writeFileSync(join(runDir, "prompt.md"), "Review this exact change."); writeFileSync(join(runDir, "second", "prompt.md"), "Second look."); writeFileSync(join(runDir, "second", "prompt-noshell.md"), "Second look, no shell."); writeFileSync(join(runDir, "settings.json"), "{}");
-      writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: "lead", builder: "cli", kind: "review", size: "light", model: "lead-m", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", second: { provider: seconds[0].id, model: seconds[0].id + "-m", name: seconds[0].id, size: "light", minutes: 1, noShell: !!seconds[0].noShell }, backups: seconds.slice(1).map((x) => ({ provider: x.id, model: x.id + "-m", name: x.id, size: "light", minutes: 1, noShell: !!x.noShell })), ...extra }));
+      writeFileSync(join(runDir, "prompt.md"), "Review this exact change."); writeFileSync(join(runDir, "second", "prompt.md"), "Second look."); writeFileSync(join(runDir, "second", "prompt-noshell.md"), "Second look, no shell."); writeFileSync(join(runDir, "second", "prompt-code.md"), "Second look, code copy."); writeFileSync(join(runDir, "settings.json"), "{}");
+      writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: "lead", builder: "cli", kind: "review", size: "light", model: "lead-m", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", second: { provider: seconds[0].id, model: seconds[0].id + "-m", name: seconds[0].id, size: "light", minutes: 1, noShell: !!seconds[0].noShell, code: !!seconds[0].code }, backups: seconds.slice(1).map((x) => ({ provider: x.id, model: x.id + "-m", name: x.id, size: "light", minutes: 1, noShell: !!x.noShell, code: !!x.code })), ...extra }));
       writeFileSync(routeFile, JSON.stringify({ providers: [looker("lead", goodRead), ...seconds] }));
       run(runner, [runDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall") }, 20000);
       const read = (f) => { try { return readFileSync(join(runDir, f), "utf8"); } catch { return ""; } };
@@ -551,6 +559,10 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
     check("P3j a second look that may use shell gets the shell prompt even when a backup may not", /Got the shell prompt/.test(mixed.md), mixed);
     const ns = chain("chain-noshell", [{ ...looker("noshelly2", echo), noShell: true }]);
     check("P3k a second look that may not use shell gets the no-shell prompt", /Got the no-shell prompt/.test(ns.md), ns);
+    const echoCode = 'let t="";process.stdin.on("data",(d)=>t+=d).on("end",()=>{console.log(t.includes("code copy")?"1. Got the code prompt.":"1. Got another prompt.")})';
+    const withCode = chain("chain-code", [{ ...looker("coder", echoCode), code: true }]);
+    const withoutCode = chain("chain-nocode", [looker("plain", echoCode)]);
+    check("CODE10 a second look that may read the code copy gets the code prompt, and one that may not gets the plain prompt", /Got the code prompt/.test(withCode.md) && /Got another prompt/.test(withoutCode.md), { withCode, withoutCode });
     check("P3i when every second look fails, done says which were tried and none is written", c.done.second?.reason !== "ok" && c.done.second.tried?.length === 2 && !c.md, c.done);
   }
   const preload = join(root, "fake-claude.cjs"), claudeDir = join(root, "claude"); mkdirSync(claudeDir);
@@ -562,6 +574,13 @@ cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,
   const claudeRun = run(runner, [claudeDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall"), NODE_OPTIONS: `--require=${preload}`, PITWALL_FAKE_RECORD: join(claudeDir, "record.json"), PITWALL_TEST_TOKEN: "selftest-token" });
   const claudeRecord = JSON.parse(readFileSync(join(claudeDir, "record.json"), "utf8")), claudeDone = JSON.parse(readFileSync(join(claudeDir, "done.json"), "utf8"));
   check("P3d Claude keeps the selected model, account token and read-only review arguments", claudeRun.code === 0 && claudeDone.primary?.reason === "ok" && claudeDone.claude?.reason === "ok" && claudeRecord.args.includes("opus") && claudeRecord.args.includes("Read,Grep,Glob") && claudeRecord.args.includes("--strict-mcp-config") && claudeRecord.args.includes("--no-session-persistence") && claudeRecord.prompt === "Claude review prompt" && claudeRecord.configDir.replaceAll("\\", "/") === root.replaceAll("\\", "/") && claudeRecord.token === "selftest-token", { claudeRun, claudeRecord, claudeDone });
+  const addDirs = (args) => args.filter((a) => a === "--add-dir").length;
+  check("CODE8 Claude gets no extra folder when the code check is off", addDirs(claudeRecord.args) === 1 && !claudeRecord.args.includes("/code/copy"), claudeRecord.args);
+  writeFileSync(join(claudeDir, "job.json"), JSON.stringify({ builder: "claude", provider: "claude-test", model: "opus", cwd: root, addDir: root, codeDir: "/code/copy", minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-fake-claude" }));
+  run(runner, [claudeDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall"), NODE_OPTIONS: `--require=${preload}`, PITWALL_FAKE_RECORD: join(claudeDir, "record.json"), PITWALL_TEST_TOKEN: "selftest-token" });
+  const codeRecord = JSON.parse(readFileSync(join(claudeDir, "record.json"), "utf8"));
+  const at = codeRecord.args.lastIndexOf("--add-dir");
+  check("CODE9 Claude reads the code copy through one more --add-dir and still only Read, Grep and Glob", addDirs(codeRecord.args) === 2 && codeRecord.args[at + 1] === "/code/copy" && codeRecord.args.includes("Read,Grep,Glob") && !codeRecord.args.some((a) => /Write|Edit|Bash/.test(a)), codeRecord.args);
   writeFileSync(routeFile, JSON.stringify({ providers: [{ id: "claude-test", kind: "claude", models: [{ id: "opus", tier: 4 }], tools: ["pen"], reviewAllowedTools: ["mcp__design__read"], reviewMcpConfig: join(root, "mcp.json") }] }));
   writeFileSync(join(claudeDir, "job.json"), JSON.stringify({ builder: "claude", provider: "claude-test", kind: "review", size: "screens", model: "opus", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-fake-claude" }));
   run(runner, [claudeDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall"), NODE_OPTIONS: `--require=${preload}`, PITWALL_FAKE_RECORD: join(claudeDir, "record.json") });
@@ -593,14 +612,46 @@ cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,
   if (pipelineJob) for (let i = 0; i < 300; i++) { try { pipelineDone = JSON.parse(readFileSync(join(pipelineJob.runDir, "done.json"), "utf8")); break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
   if (pipelineJob?.pid) for (let i = 0; i < 300 && pidUp(pipelineJob.pid); i++) await new Promise((r) => setTimeout(r, 100));
   gh.setReply({ reply: { "pr list": [] } });
-  run(join(dirname(runner), "tick.mjs"), ["--config", cfgFile], pipelineEnv);
-  const pipelineFinished = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+  let pipelineFinished = {};
+  for (let i = 0; i < 20; i++) {
+    run(join(dirname(runner), "tick.mjs"), ["--config", cfgFile], pipelineEnv);
+    pipelineFinished = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+    if (pipelineFinished.history?.[0]?.number === 9) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
   check("P5 reviewer tick routes a CLI peer, runs it, and consumes its primary result", pipelineStart.code === 0 && pipelineJob?.provider === "test-cli" && pipelineJob.builder === "cli" && pipelineJob.model === "peer-model" && pipelineDone.primary?.reason === "ok" && pipelineFinished.history?.[0]?.number === 9 && pipelineFinished.history[0].provider === "test-cli", { pipelineStart, started, pipelineDone, pipelineFinished });
   writeFileSync(routeFile, JSON.stringify({ providers: [] }));
   gh.setReply({ reply: { "pr list": [{ ...pipelinePr, number: 10 }], "pr view": { files: [{ path: "a.js", additions: 1, deletions: 1 }] }, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
   const invalidPlan = run(join(dirname(runner), "tick.mjs"), ["--config", cfgFile, "--plan"], pipelineEnv);
   const invalidRoute = JSON.parse(invalidPlan.out.slice(invalidPlan.out.indexOf("{")) || "{}");
   check("P6 invalid provider config holds the reviewer instead of silently choosing Claude", invalidPlan.code === 0 && invalidRoute.wouldStart?.length === 0 && /provider|config/i.test(invalidRoute.waiting), { invalidPlan, invalidRoute });
+  {
+    const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    const src = join(root, "code-src"), bare = join(root, "code-bare.git"), copy = join(root, "code-copy");
+    mkdirSync(src); git(src, "init", "-q", "-b", "development"); writeFileSync(join(src, "routes.txt"), "GET /api/v1/watches\n");
+    git(src, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one"); git(src, "add", "."); git(src, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "two");
+    git(root, "clone", "-q", "--bare", src, bare); git(root, "clone", "-q", "--depth", "1", "--single-branch", "--branch", "development", `file://${bare}`, copy);
+    const sha = git(copy, "rev-parse", "--short", "HEAD");
+    writeFileSync(join(src, "jobs.txt"), "nightly-sweep\n"); git(src, "add", "."); git(src, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "three"); git(src, "push", "-q", bare, "development");
+    const newSha = git(src, "rev-parse", "--short", "HEAD");
+    const codeRoute = join(root, "code-route.json");
+    writeFileSync(codeRoute, JSON.stringify({ providers: [{ id: "claude-x", kind: "claude", models: [{ id: "sonnet", tier: 3 }] }] }));
+    const tickWith = (name, code, number) => {
+      const d = join(root, name), f = join(root, `${name}.json`); mkdirSync(d);
+      writeFileSync(f, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, others: { enabled: false }, dataDir: d, post: false, claudeCommand: "pitwall-no-claude-selftest", code }));
+      gh.setReply({ reply: { "pr list": [{ ...pipelinePr, number, headRefOid: `cafe00${number}` }], "pr view": { files: [{ path: "a.md", additions: 1, deletions: 1 }] }, "pr diff": "diff --git a/a.md b/a.md\n-old\n+new\n" } });
+      const r = run(join(dirname(runner), "tick.mjs"), ["--config", f], gh.env({ PITWALL_DATA: join(root, "pitwall"), PITWALL_ROUTE_CONFIG: codeRoute, PITWALL_NO_WAKE: "1" }));
+      const st = JSON.parse(readFileSync(join(d, "state.json"), "utf8")), runDir = st.jobs?.[0]?.runDir ?? "";
+      const read = (x) => { try { return readFileSync(join(runDir, x), "utf8"); } catch { return ""; } };
+      return { r, runDir, prompt: read("prompt.md"), job: JSON.parse(read("job.json") || "{}"), receipt: JSON.parse(read("receipt.json") || "{}"), log: readText(join(d, "reviewer.log")) };
+    };
+    const on = tickWith("code-on", { enabled: true, path: copy, branch: "development" }, 21);
+    check("CODE18 a tick with the switch on fetches the copy to the branch head, puts the rule in the prompt and the folder on Claude", on.r.code === 0 && on.runDir && sha !== newSha && git(copy, "rev-parse", "--short", "HEAD") === newSha && on.prompt.includes(`Application code: ${copy}, branch development at ${newSha}`) && on.job.codeDir === copy && on.receipt.code?.sha === newSha && on.receipt.code.primary === true && /code check at/.test(on.log), { r: on.r, job: on.job, receipt: on.receipt, log: on.log });
+    const off = tickWith("code-off", { enabled: false, path: copy, branch: "development" }, 22);
+    check("CODE19 a tick with the switch off writes no rule and gives Claude no extra folder", off.r.code === 0 && off.runDir && !off.prompt.includes("Application code:") && off.job.codeDir === "" && off.receipt.code === null, { r: off.r, job: off.job });
+    const gone = tickWith("code-gone", { enabled: true, path: join(root, "no-such-copy"), branch: "development" }, 23);
+    check("CODE20 a tick with a missing copy still starts the review, without the rule, and logs it once", gone.r.code === 0 && gone.runDir && !gone.prompt.includes("Application code:") && gone.job.codeDir === "" && (gone.log.match(/not a git copy/g) ?? []).length === 1, { r: gone.r, log: gone.log });
+  }
   rmDir(root);
 }
 
@@ -793,6 +844,63 @@ let failed = 0;
   const q = reviewQuality({ history: H, prStates: P, now: t0 });
   check("Q13 the summary uses the last posted review, skips old ones, and splits by model and lane", q.decided === 2 && q.agreed === 1 && q.strict === 1 && q.rate === 50 && q.byModel.map((b) => b.key + ":" + b.decided).join() === "m1:1,m2:1" && q.byLane.find((b) => b.key === "light")?.strict === 1 && q.worth.length === 1 && q.worth[0].n === 2 && q.worth[0].outcome === "strict", q);
   check("Q14 nothing decided gives no rate", reviewQuality({ history: [], prStates: {}, now: t0 }).rate === null);
+  rmDir(root);
+}
+{
+  const head = "abcdef1234567890";
+  const copy = { path: "/home/me/.hever/monorepo", branch: "development", sha: "1a2b3c4" };
+  const rule = CODE_RULE(copy);
+  check("CODE1 the rule names the folder, branch and commit, says read-only, own review first, and that a mismatch never goes under Fix before merge", rule.includes(copy.path) && rule.includes("branch development at 1a2b3c4") && /read-only/.test(rule) && /own full review of the diff first/.test(rule) && /never goes under Fix before merge/.test(rule) && /never changes the verdict/.test(rule) && /Code differs/.test(rule) && /not be built yet/.test(rule), rule);
+  const base = { repo: "o/r", number: 1, head, lane: "light", mode: "full", diffFile: "/r/d", diffLines: 1, files: [], title: "t" };
+  check("CODE2 the header carries the rule only when it is given", runHeader({ ...base, codeRule: rule }).includes("Application code:") && !runHeader(base).includes("Application code:") && !runHeader({ ...base, codeRule: "" }).includes("Application code:"));
+  const codex = { id: "codex", kind: "cli", command: ["codex", "exec", "--json", "-s", "read-only", "-C", "{cwd}", "-"] };
+  const codexWrite = { id: "codexw", kind: "cli", command: ["codex", "exec", "-s", "workspace-write", "-"] };
+  const agy = { id: "agy", kind: "cli", command: ["/opt/homebrew/bin/node", "/x/reviewer/quiet-run.mjs", "/u/.local/bin/agy", "--mode", "plan", "--sandbox", "--add-dir", "{cwd}", "-p", "{prompt}"] };
+  const nvidia = { id: "nvidia", kind: "cli", command: ["/opt/homebrew/bin/node", "/x/reviewer/opencode-run.mjs", "/opt/homebrew/bin/opencode", "run", "--agent", "plan", "-f", "{promptFile}"] };
+  check("CODE3 Claude and read-only Codex may read the copy; writable Codex, Antigravity and opencode may not", readsCode(null) && readsCode({ kind: "claude" }) && readsCode(codex) && !readsCode(codexWrite) && !readsCode(agy) && !readsCode(nvidia) && !readsCode({ kind: "cli" }));
+  const providers = [codex, codexWrite, agy, nvidia];
+  const off = codePlan({ code: null, route: null, providers, second: "codex", backups: ["agy"] });
+  check("CODE4 with no copy, no prompt gets the rule and Claude gets no extra folder", off.rule === "" && !off.primary && off.claudeDir === "" && !off.second && off.backups.every((x) => !x), off);
+  const onClaude = codePlan({ code: copy, route: null, providers, second: "codex", backups: ["agy", "nvidia", "codexw"], noShell: ["agy", "nvidia"] });
+  check("CODE5 with a copy, a Claude review and a Codex second look get the rule; Antigravity, NVIDIA and writable Codex are left out", onClaude.primary && onClaude.claudeDir === copy.path && onClaude.second && onClaude.backups.join() === "false,false,false", onClaude);
+  const onAgy = codePlan({ code: copy, route: { provider: "agy", builder: "cli" }, providers, second: null, noShell: ["agy", "nvidia"] });
+  const onCodex = codePlan({ code: copy, route: { provider: "codex", builder: "cli" }, providers });
+  const onlySecond = codePlan({ code: copy, route: null, providers, secondOnly: true });
+  check("CODE6 an Antigravity review gets no rule, a Codex review gets it without a Claude folder, and a second-look-only run gives the first review nothing", !onAgy.primary && onAgy.claudeDir === "" && onCodex.primary && onCodex.claudeDir === "" && !onlySecond.primary && onlySecond.claudeDir === "", { onAgy, onCodex, onlySecond });
+  const root = tempDir("pitwall-code");
+  const logs = [], calls = [];
+  const git = (fail) => (args) => { calls.push(args.slice(2).join(" ")); if (fail && args[2] === "fetch") throw new Error("could not resolve host"); return args[2] === "rev-parse" ? "1a2b3c4\n" : ""; };
+  const t0 = Date.parse("2026-12-16T10:00:00Z");
+  let st = {};
+  check("CODE7 off: nothing runs", codeCopy({ code: { enabled: false, path: root, branch: "development" }, state: st, run: git(), now: t0, log: (l) => logs.push(l) }) === null && !calls.length && !logs.length);
+  const missing = { enabled: true, path: join(root, "nope"), branch: "development" };
+  const m1 = codeCopy({ code: missing, state: st, run: git(), now: t0, log: (l) => logs.push(l) });
+  const m2 = codeCopy({ code: missing, state: st, run: git(), now: t0 + 30 * 60_000, log: (l) => logs.push(l) });
+  const m3 = codeCopy({ code: missing, state: st, run: git(), now: t0 + 61 * 60_000, log: (l) => logs.push(l) });
+  check("CODE11 a missing copy is skipped quietly: no git runs and at most one log line an hour", m1 === null && m2 === null && m3 === null && !calls.length && logs.length === 2 && /not a git copy/.test(logs[0]), { logs, calls });
+  check("CODE12 a branch name that could be an option is refused", codeCopy({ code: { enabled: true, path: root, branch: "--upload-pack=x" }, state: {}, run: git(), now: t0, log: () => {} }) === null && !calls.length);
+  mkdirSync(join(root, ".git"));
+  const on = { enabled: true, path: root, branch: "development" };
+  st = {}; calls.length = 0; logs.length = 0;
+  const a = codeCopy({ code: on, state: st, run: git(), now: t0, log: (l) => logs.push(l) });
+  const firstCalls = [...calls];
+  const b = codeCopy({ code: on, state: st, run: git(), now: t0 + 9 * 60_000, log: (l) => logs.push(l) });
+  const secondCalls = calls.slice(firstCalls.length);
+  const c = codeCopy({ code: on, state: st, run: git(), now: t0 + CODE_FETCH_MS + 1000, log: (l) => logs.push(l) });
+  const thirdCalls = calls.slice(firstCalls.length + secondCalls.length);
+  check("CODE13 the copy is fetched shallow and checked out detached, at most once every 10 minutes, and the commit is read each time", a?.sha === "1a2b3c4" && a.branch === "development" && b?.sha === "1a2b3c4" && c?.sha === "1a2b3c4" && firstCalls.join("|") === "fetch --quiet --depth 1 origin development|checkout --quiet --force --detach FETCH_HEAD|rev-parse --short HEAD" && secondCalls.join("|") === "rev-parse --short HEAD" && thirdCalls[0] === "fetch --quiet --depth 1 origin development" && !logs.length, { firstCalls, secondCalls, thirdCalls, logs });
+  st = {}; calls.length = 0; logs.length = 0;
+  const f1 = codeCopy({ code: on, state: st, run: git(true), now: t0, log: (l) => logs.push(l) });
+  const f2 = codeCopy({ code: on, state: st, run: git(true), now: t0 + 5 * 60_000, log: (l) => logs.push(l) });
+  check("CODE14 a failed fetch logs one line, skips the code check, and does not try again for 10 minutes", f1 === null && f2 === null && logs.length === 1 && /could not update/.test(logs[0]) && calls.filter((x) => x.startsWith("fetch")).length === 1, { logs, calls });
+  st = {}; calls.length = 0;
+  const pl = codeCopy({ code: on, state: st, run: git(), now: t0, log: () => {}, plan: true });
+  check("CODE15 a plan run never fetches", pl?.sha === "1a2b3c4" && calls.join("|") === "rev-parse --short HEAD", calls);
+  const cfgFile = join(root, "reviewer.json"), data = join(root, "data"); mkdirSync(data);
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["a"], dataDir: data }));
+  writeFileSync(join(data, "settings.json"), JSON.stringify({ code: { enabled: true, path: "/somewhere/else", branch: "main" } }));
+  const lc = loadConfig(cfgFile);
+  check("CODE16 the switch comes from settings, but the folder and branch only from the config file", lc.code.enabled === true && lc.code.path.endsWith("/.hever/monorepo") && !lc.code.path.startsWith("~") && lc.code.branch === "development" && DEFAULTS.code.enabled === false, lc.code);
   rmDir(root);
 }
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }

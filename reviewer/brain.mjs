@@ -64,6 +64,9 @@ const CATALOG = [
   { key: "reviewer.cooldown.enabled", section: "Reviewer", label: "Wait for a quiet PR", help: "On: a review starts only after the PR has had no new push for the cool-down time, so a review is not thrown away when the author pushes again. Do next skips the wait.", type: "bool", default: true },
   { key: "reviewer.cooldown.minutes", section: "Reviewer", label: "Cool-down after a push", help: "How long a PR must go without a new push before its review starts. The reviewer checks every few minutes, so the real wait can be a little longer.", type: "num", default: 10, min: 1, max: 120, unit: "min" },
   { key: "reviewer.others.enabled", section: "Reviewer", label: "Check other reviewers' points", help: "On: each review also gets the other reviewers' comments on the PR as leads. The model does its own review first, then checks each point against the diff and keeps only what it confirms. Their approvals or change requests never change our verdict.", type: "bool", default: true },
+  { key: "reviewer.code.enabled", section: "Reviewer", label: "Check names against the code", help: "On: after its own review, the reviewer looks up the names the PR mentions in a read-only copy of the code and lists any mismatch as information, never as a reason to hold the merge.", type: "bool", default: false },
+  { key: "reviewer.code.path", section: "Reviewer", label: "Code copy folder", help: "The local git copy of the code. The reviewer updates it from origin at most every 10 minutes and only reads it.", type: "text", readOnly: true, setIn: "the reviewer's config file, code.path", showWhen: { key: "reviewer.code.enabled", is: [true] }, default: DEFAULTS.code.path },
+  { key: "reviewer.code.branch", section: "Reviewer", label: "Code branch", help: "The branch the copy follows.", type: "text", readOnly: true, setIn: "the reviewer's config file, code.branch", showWhen: { key: "reviewer.code.enabled", is: [true] }, default: DEFAULTS.code.branch },
   { key: "reviewer.approve", section: "Reviewer", label: "Approve when it looks good", help: "On: a LOOKS_GOOD review is posted as an approval from your GitHub account, except on your own PRs. Off: every review is a plain comment.", type: "bool", default: false },
   { key: "reviewer.requestChanges", section: "Reviewer", label: "Request changes when it finds problems", help: "On: a CONCERNS or BLOCKERS review is posted as a change request, which blocks merging until a newer review clears it. Not possible on your own PRs, so those stay comments. Off: those reviews are plain comments.", type: "bool", default: false },
   { key: "reviewer.maxParallel", section: "Reviewer", label: "Reviews at once", help: "How many reviews may run side by side.", type: "num", default: 2, min: 1, max: 6 },
@@ -119,6 +122,7 @@ function setRule(key, raw) {
   const k = String(key).replace(/^rule\./, "");
   const r = CATALOG.find((x) => x.key === k);
   if (!r) say(false, `${key} is not a setting of this brain`);
+  if (r.readOnly) say(false, `${r.label} is set in ${r.setIn}, never from the panel`);
   let v;
   if (r.type === "bool") { if (!/^(true|false)$/.test(raw)) say(false, `${k} is On or Off`); v = raw === "true"; }
   else if (r.order) { const ids = String(raw ?? "").split(",").filter(Boolean); if (!ids.length || new Set(ids).size !== ids.length || !ids.every((x) => r.items.includes(x))) say(false, `${k} is a list of ${r.items.join(", ")}, each once`); v = ids; }
