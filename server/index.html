@@ -1468,6 +1468,38 @@ button.ut2-open,:root:not([data-theme=light]) button.ut2-open{min-height:48px}
 .pill.info,.u-chip.info,.prst.info{background:var(--info-bg);color:var(--info)}
 .pill.mute,.u-chip.mute{background:var(--raise);color:var(--dim)}
 .prs,.prs.ok,.prs.info,.prs.bad,.prs:not(.info):not(.bad){color:var(--dim);font-weight:400}
+#accts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@media (max-width:900px){#accts{grid-template-columns:minmax(0,1fr)}}
+.pcard{display:flex;flex-direction:column;min-width:0}
+.pch{display:flex;align-items:center;gap:8px;min-height:28px;padding-bottom:10px}
+.pch h2{font-size:14px;font-weight:600;margin:0}
+.pch .plogo{width:18px;height:18px}
+.pcr{font-size:13px;color:var(--dim)}
+.pch .pill{margin-left:auto}
+.pwr{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px 12px;align-items:center;padding:11px 0;border-top:1px solid var(--line2)}
+.pwr:last-child{padding-bottom:0}
+.pwl{font-size:13px;color:var(--dim)}
+.pwt{position:relative;height:6px;border-radius:99px;background:var(--line2)}
+.pwt i{display:block;height:100%;border-radius:99px;background:color-mix(in oklch,var(--fg) 55%,var(--line))}
+.pwt i.warn{background:var(--warn)}
+.pwt u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--fg)}
+.pwx{grid-column:2;font-size:13px;line-height:20px;color:var(--dim);font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.pwr>.pwx:nth-child(2){grid-row:1}
+.pwx b{color:var(--fg);font-weight:600}
+button.capb,:root:not([data-theme=light]) button.capb{display:inline;min-height:0;height:auto;padding:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none;font:inherit;color:var(--fg);text-decoration:underline dotted;text-decoration-color:var(--dim);text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+button.capb:hover{background:none;text-decoration-color:var(--fg)}
+.capedit{grid-column:2;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-size:13px;color:var(--dim);padding-top:4px}
+.capedit label{color:var(--fg);flex-basis:100%}
+.capedit input[type=number]{width:64px;height:28px;min-height:28px;padding:2px 8px;text-align:right;font-variant-numeric:tabular-nums}
+.capedit button,.capedit button.small{height:28px;min-height:28px;padding:0 10px}
+.capedit .capu{color:var(--dim)}
+button.capd,:root:not([data-theme=light]) button.capd{background:none;border:0;box-shadow:none;color:var(--dim);padding:0 4px}
+.pwn{padding:11px 0 0;border-top:1px solid var(--line2);font-size:13px;color:var(--dim)}
+.pwn.bad{color:var(--bad)}
+.pwn b{color:var(--fg);font-weight:600}
+.pcard>.acaps{margin-top:0}
+#acctSteer .pwr .seg{vertical-align:middle;margin-right:6px}
+#acctSteer .pwr{grid-template-columns:96px minmax(0,1fr)}
 </style>
 </head>
 <body class="loading">
@@ -1542,7 +1574,7 @@ button.ut2-open,:root:not([data-theme=light]) button.ut2-open{min-height:48px}
       <div id="rulesFirst"></div></div>
       <div class="mgrp"><div class="usec-h"><h2 title="Who checks each review">Second look</h2></div>
       <div id="rulesSecond"></div></div>
-      <div class="mgrp"><div class="usec-h"><h2 title="Usage and caps for each provider">Providers</h2><span class="sp"></span><button class="small" data-refresh-usage="1"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>Refresh</button></div>
+      <div class="mgrp"><div class="usec-h"><h2 title="Usage and caps for each provider">Providers</h2><a class="qh" href="#help/accounts-and-limits" aria-label="How limits work" title="How limits work">?</a><span class="sp"></span><button class="small" data-refresh-usage="1"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>Refresh</button></div>
       <div class="lline" id="limitLine" aria-live="polite" hidden></div>
       <div class="grid2" id="accts"></div>
       <div id="rulesU"></div>
@@ -1687,7 +1719,7 @@ button.ut2-open,:root:not([data-theme=light]) button.ut2-open{min-height:48px}
       </div>
           </div>
           <div data-sp="appearance"><div class="card" id="look"></div></div>
-          <div data-sp="setup" class="mstack"><div class="card" id="settings"></div><div class="card"><div class="sh"><h2>Where this runs</h2></div><div id="where" class="small"></div></div><div class="card" id="resetCard"></div></div>
+          <div data-sp="setup" class="mstack"><div class="card" id="settings"></div><div class="card" id="acctSteer" hidden></div><div class="card"><div class="sh"><h2>Where this runs</h2></div><div id="where" class="small"></div></div><div class="card" id="resetCard"></div></div>
         </div>
       </div>
     </section>
@@ -2260,33 +2292,34 @@ const PROV_ROLE = (id, x) => {
   const ord = String(ruleVal(ruleByKey("reviewer.fallback.order") ?? { default: "" }) ?? "").split(",").filter(Boolean);
   if (id === "codex" && ruleVal(ruleByKey("reviewer.codex.enabled") ?? { default: false }) === true) return "Second look";
   const pos = ord.indexOf(id);
-  if (!ord.length) return id === "claude" ? "First review" : x?.order ? "Backup" : "Not in order";
+  if (!ord.length) return id === "claude" ? "First review" : "";
   return pos < 0 ? "Not in order" : pos === 0 ? "First review" : pos === ord.length - 1 ? "Last resort" : "Backup";
 };
-function capRule(key, name) {
+function capRule(key, name, join = " to ") {
   const r = shownRules().find((x) => x.key === key); if (!r) return null;
-  return { set: "rule." + key, val: Number(ruleVal(r)), def: Number(r.default), lo: r.min ?? 0, hi: r.max ?? 100, unit: r.unit ?? "%", name, label: r.label, help: String(r.help ?? ""), id: "r-" + key.replace(/\./g, "-") };
+  return { set: "rule." + key, val: Number(ruleVal(r)), def: Number(r.default), lo: r.min ?? 0, hi: r.max ?? 100, unit: r.unit ?? "%", name, join, label: r.label, help: String(r.help ?? ""), id: "r-" + key.replace(/\./g, "-") };
 }
-const capRoute = (key, val, lo, label, name) => ({ set: key, val: Number(val), def: 100, lo, hi: 100, unit: "%", name, label, help: label, id: "c-" + key.replace(/\./g, "-") });
+const capRoute = (key, val, lo, label, name) => ({ set: key, val: Number(val), def: 100, lo, hi: 100, unit: "%", name, join: " ", label, help: label, id: "c-" + key.replace(/\./g, "-") });
 const capShow = (c) => c.unit === "%" ? c.val + "%" : String(c.val);
+function capEdit(cs) {
+  const c = cs.find((x) => x && CAPED?.id === x.set); if (!c) return "";
+  const back = c.val !== c.def && Number.isFinite(c.def) ? `<button type="button" class="capd" data-capdef="${c.def}" title="Fill in the default">Default ${esc(c.unit === "%" ? c.def + "%" : String(c.def))}</button>` : "";
+  return `<div class="capedit"><label for="cape-${esc(c.id)}">${esc(c.label)}</label><input id="cape-${esc(c.id)}" type="number" inputmode="numeric" step="1" min="${c.lo}" max="${c.hi}" value="${esc(CAPED.val)}" data-cape="${esc(c.set)}" data-lo="${c.lo}" data-hi="${c.hi}" title="${esc(c.help)}"><span class="capu">${esc(c.unit === "reviews" ? "reviews/day" : c.unit)}</span><button type="button" class="small primary" data-capok="1">Save</button><button type="button" class="small" data-capno="1">Cancel</button>${back}</div>`;
+}
 function capBtn(c) {
-  if (CAPED?.id === c.set) {
-    const back = c.val !== c.def && Number.isFinite(c.def) ? `<button type="button" class="capd" data-capdef="${c.def}" title="Fill in the default">Default ${esc(c.unit === "%" ? c.def + "%" : String(c.def))}</button>` : "";
-    return `<span class="capedit">${c.name ? `<span>${esc(c.name)}</span>` : ""}<input type="number" inputmode="numeric" step="1" min="${c.lo}" max="${c.hi}" value="${esc(CAPED.val)}" data-cape="${esc(c.set)}" data-lo="${c.lo}" data-hi="${c.hi}" aria-label="${esc(c.label)}, ${c.lo} to ${c.hi}"><span class="capu">${esc(c.unit === "reviews" ? "reviews/day" : c.unit)}</span><button type="button" class="small primary" data-capok="1">Save</button><button type="button" class="small" data-capno="1">Cancel</button>${back}</span>`;
-  }
-  return `<button type="button" class="capb" id="${esc(c.id)}" data-cap="${esc(c.set)}" data-capv="${c.val}" title="${esc(c.help)}" aria-label="${esc(c.label)}: ${esc(capShow(c))}. Change">${c.name ? esc(c.name) + " to " : "cap "}${esc(capShow(c))}</button>`;
+  return `<button type="button" class="capb" id="${esc(c.id)}" data-cap="${esc(c.set)}" data-capv="${c.val}" aria-expanded="${CAPED?.id === c.set}" title="${esc(c.help)}" aria-label="${esc(c.label)}: ${esc(capShow(c))}. Change">${c.name ? esc(c.name) + c.join : "cap "}${esc(capShow(c))}</button>`;
 }
 function provWin(label, used, resets, caps, unitWord) {
   const cs = caps.filter(Boolean);
-  if (used == null) return `<div class="pwr"><span class="pwl">${esc(label)}</span><div class="pwx">${esc(label)} not reported${cs.map((c) => " · " + capBtn(c)).join("")}</div></div>`;
+  if (used == null) return `<div class="pwr"><span class="pwl">${esc(label)}</span><div class="pwx">${esc(label)} not reported${cs.map((c) => " · " + capBtn(c)).join("")}</div>${capEdit(cs)}</div>`;
   const p = unitWord ? used.count : Math.round(used * 100), frac = unitWord ? Math.min(1, used.count / Math.max(1, used.cap)) : Math.min(1, used);
   const over = unitWord ? used.count >= used.cap : cs.some((c) => c.unit === "%" && p >= c.val) || p >= 95;
-  const ticks = unitWord ? "" : cs.filter((c) => c.unit === "%" && c.val < 100).map((c) => `<u style="left:${c.val}%" title="${esc(c.name ? c.name + " to " : "cap ")}${c.val}%"></u>`).join("");
+  const ticks = unitWord ? "" : cs.filter((c) => c.unit === "%" && c.val < 100).map((c) => `<u style="left:${c.val}%" title="${esc(c.name ? c.name + c.join : "cap ")}${c.val}%"></u>`).join("");
   const reset = resets === "rolling" ? "last 24 hours" : `resets ${resets ? when(resets) : "?"}`;
-  return `<div class="pwr"><span class="pwl">${esc(label)}</span><div class="pwt" role="img" aria-label="${esc(label)}: ${unitWord ? p + " " + unitWord : p + "% used"}"><i class="${over ? "warn" : ""}" style="width:${Math.round(frac * 100)}%"></i>${ticks}</div><div class="pwx"><b>${unitWord ? p + " " + unitWord : p + "%"}</b>${unitWord ? "" : " used"}${cs.map((c) => " · " + capBtn(c)).join("")} · ${reset}</div></div>`;
+  return `<div class="pwr"><span class="pwl">${esc(label)}</span><div class="pwt" role="img" aria-label="${esc(label)}: ${unitWord ? p + " " + unitWord : p + "% used"}"><i class="${over ? "warn" : ""}" style="width:${Math.round(frac * 100)}%"></i>${ticks}</div><div class="pwx"><b>${unitWord ? p + " " + unitWord : p + "%"}</b>${unitWord ? "" : " used"}${cs.map((c) => " · " + capBtn(c)).join("")} · ${reset}</div>${capEdit(cs)}</div>`;
 }
 function provCard(logo, name, role, pill, rows, foot = "") {
-  return `<div class="card pcard"><div class="pch">${plogo(logo)}<h2>${esc(name)}</h2><span class="pcr">${esc(role)}</span>${pill ? `<span class="pill ${pill[1]}">${esc(pill[0])}</span>` : ""}</div>${rows.join("")}${foot}</div>`;
+  return `<div class="card pcard"><div class="pch">${plogo(logo)}<h2>${esc(name)}</h2>${role ? `<span class="pcr">${esc(role)}</span>` : ""}${pill ? `<span class="pill ${pill[1]}">${esc(pill[0])}</span>` : ""}</div>${rows.join("")}${foot}</div>`;
 }
 function provRest(sec, placed) {
   if (!S.rules?.catalog) return "";
@@ -2307,17 +2340,18 @@ function accounts(x) {
     const bad = a.login === "expired" || a.login === "missing", p = pf[a.key] ?? { mode: "auto", weekCap: 100, fiveCap: 100 };
     const hint = UI.tokenHint ? String(UI.tokenHint).replace(/\{(dir|email|key)\}/g, (_, k) => (k === "email" ? a.email ?? "that account" : a[k]) ?? "") : null;
     const fix = bad ? `<div class="pwn bad">Login expired.${hint ? " Fix it with:" : " Sign in again for this account."}${hint ? `<pre class="cmd">${esc(hint)}</pre>` : ""}</div>` : "";
-    const wk = i === 0 ? capRule("reviewer.caps.weekPct", null) : null, fv = i === 0 ? capRule("reviewer.fallback.claudeFivePct", "fall back at") : null;
+    const wk = i === 0 ? capRule("reviewer.caps.weekPct", null) : null, fv = i === 0 ? capRule("reviewer.fallback.claudeFivePct", "fall back at", " ") : null;
     const wkR = !wk && route ? capRoute(`route.${a.key}.weekCap`, p.weekCap, 50, `Claude ${a.key} weekly cap`, null) : null, fvR = !fv && route ? capRoute(`route.${a.key}.fiveCap`, p.fiveCap, 50, `Claude ${a.key} 5 h cap`, null) : null;
     if (i === 0) capUsed.add("Claude limits");
     const pill = bad ? ["Login expired", "bad"] : a.usageError ? ["Usage not read", "warn"] : null;
     const err = a.usageError ? `<div class="pwn">Usage not readable: ${esc(a.usageError)}</div>` : "";
-    return provCard("claude", (S.accounts ?? []).length > 1 ? `Claude ${a.key}` : "Claude", PROV_ROLE("claude"), pill,
+    const many = (S.accounts ?? []).length > 1;
+    return provCard("claude", many ? `Claude ${a.key}` : "Claude", many ? "" : PROV_ROLE("claude"), pill,
       [provWin("5 h", a.usageError ? null : a.fiveHour, a.fiveResets, [fv ?? fvR]), provWin("Week", a.usageError ? null : a.week, a.weekResets, [wk ?? wkR])],
       err + fix + (i === 0 ? provRest("Claude limits", ["reviewer.caps.weekPct", "reviewer.fallback.claudeFivePct"]) : ""));
   };
   const cxRule = S.rules?.values?.["reviewer.codex.weekCap"], cxCap = Number.isFinite(cxRule) ? cxRule : pf.codex?.weekCap ?? 60;
-  const cxRoute = hidesLimits() || ruleByKey("reviewer.codex.weekCap") ? null : capRoute("route.codex.weekCap", cxCap, 0, "Codex weekly cap", "second looks");
+  const cxRoute = hidesLimits() || ruleByKey("reviewer.codex.weekCap") ? null : ({ ...capRoute("route.codex.weekCap", cxCap, 0, "Codex weekly cap", "second looks"), join: " to " });
   const codexCard = (x) => {
     capUsed.add("Codex limits");
     const c = x.credits ?? {}, out = /credits_depleted/.test(x.blocked ?? ""), amt = c.unlimited ? "Unlimited" : c.balance != null ? c.balance.toLocaleString() : null;
@@ -2343,7 +2377,7 @@ function accounts(x) {
     const p = pf[a.key] ?? { mode: "auto", weekCap: 100, fiveCap: 100 }, more = [];
     if (i === 0 && capRule("reviewer.caps.weekPct", null)) more.push(capRoute(`route.${a.key}.weekCap`, p.weekCap, 50, `Claude ${a.key} weekly cap`, "weekly cap"));
     if (i === 0 && capRule("reviewer.fallback.claudeFivePct", null)) more.push(capRoute(`route.${a.key}.fiveCap`, p.fiveCap, 50, `Claude ${a.key} 5 h cap`, "5 h cap"));
-    return `<div class="pwr steer"><span class="pwl">${esc(a.key)}</span><div class="pwx"><span class="seg cap" role="group" aria-label="Claude ${esc(a.key)} mode">${["auto", "prefer", "avoid", "off"].map((m) => `<button class="${m === p.mode ? "sel" : ""}" data-set2="route.${esc(a.key)}.mode:${m}" aria-pressed="${m === p.mode}" title="${HELP[m]}">${m}</button>`).join("")}</span> <span>${HELP[p.mode] ?? ""}</span>${more.map((c) => " · " + capBtn(c)).join("")}</div></div>`;
+    return `<div class="pwr steer"><span class="pwl">${esc(a.key)}</span><div class="pwx"><span class="seg cap" role="group" aria-label="Claude ${esc(a.key)} mode">${["auto", "prefer", "avoid", "off"].map((m) => `<button class="${m === p.mode ? "sel" : ""}" data-set2="route.${esc(a.key)}.mode:${m}" aria-pressed="${m === p.mode}" title="${HELP[m]}">${m}</button>`).join("")}</span>${more.map((c) => " · " + capBtn(c)).join("")}<div>${HELP[p.mode] ?? ""}</div></div>${capEdit(more)}</div>`;
   }).join("") : "";
   const stF = document.activeElement?.matches?.("input,select") && $("acctSteer")?.contains(document.activeElement);
   if ($("acctSteer") && !stF) { V("acctSteer").html = steer ? `<div class="sh"><h2 title="Older account steering, read only by brains that route between Claude accounts">Claude accounts</h2></div>${steer}` : ""; $("acctSteer").hidden = !steer; }
@@ -2961,7 +2995,7 @@ const FB_NAME = { claude: "Claude", codex: "Codex", agy: "Antigravity", nvidia: 
 const Q_VERDICT = { LOOKS_GOOD: ["ok", "Looks good"], CONCERNS: ["warn", "Concerns"], BLOCKERS: ["bad", "Blockers"] };
 const Q_WHAT = { missed: () => "You asked for changes after Hever approved", changed: () => "Changed after Hever approved", strict: (w) => w.youApproved ? "You approved it as is after Hever asked for changes" : "Merged as is after Hever asked for changes" };
 function reviewQualityView(x) {
-  const q = x.extra?.quality, el = $("qual");
+  const q = x?.quality ?? S.extra?.quality, el = $("qual");
   if (!el) return;
   if (!q || !q.decided) { V("qual").html = `<p class="qline dim">${q ? `No decided reviews yet${q.open ? `: ${q.open} reviewed PR${q.open === 1 ? " is" : "s are"} still open` : ""}.` : "Not read yet."}</p>`; return; }
   const lane = (k) => (LANES.find(([id]) => id === k) ?? [k, k])[1], n = (v, label) => `<span class="u-num2"><span class="qk">${label}</span>${v}</span>`;
