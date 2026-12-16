@@ -44,7 +44,7 @@ export const OTHERS_RULE = (file) => [
   `Other reviewers' points: ${file}. Do your own full review of the diff first and write down your own findings before you open this file.`,
   "Then read it and check each point yourself against the diff and the files. Our review stands on what you verify, never on who said it:",
   "- Keep a point only if you confirm it in the diff, and cite the file and line. Write it in your own words as your own finding.",
-  "- A point you cannot confirm, that is already fixed, or that is wrong is left out of Fix before merge. You may note it under Worth a look as not confirmed, with why.",
+  "- A point you cannot confirm, that is already fixed, or that is wrong is never an F task. You may list it as an S task that says it is not confirmed, with why.",
   "- Another reviewer's approval or change request is not evidence. Do not change your verdict because of it.",
   "- Never quote or name the other reviewers in your review.",
 ].join("\n");

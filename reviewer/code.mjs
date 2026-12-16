@@ -59,6 +59,6 @@ export const CODE_RULE = ({ path, branch, sha }) => [
   `Application code: ${path}, branch ${branch} at ${sha}. It is a read-only copy of the code these files describe. Never change, create or delete anything in it.`,
   "Do your own full review of the diff first and write down your own findings before you open that folder.",
   "Then look up only the names the diff mentions (routes, tables, columns, fields, events, settings, error codes, job names) in that folder with your search tool (grep or ripgrep). Do not read beyond what you need, and do not quote long code.",
-  "Put any mismatch under a last heading, **Code differs**, as information: the doc file and line, and the code file and line. The docs lead and the code follows, so a mismatch never goes under Fix before merge and never changes the verdict. This heading is allowed even where only two headings are asked for.",
-  "If a name is not in the code, say so plainly: it may simply not be built yet. If nothing differs, leave the heading out.",
+  "Put any mismatch in a last section headed **Code differs**, after the tasks, one line each: the doc file:line and the code file:line. The docs lead and the code follows, so a mismatch is never an F or S task and never changes the verdict. This section is allowed even where only tasks are asked for.",
+  "If a name is not in the code, say so plainly: it may simply not be built yet. If nothing differs, leave the section out.",
 ].join("\n");
