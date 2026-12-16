@@ -12,7 +12,7 @@ It is a **dry run until you say otherwise**. A finished review is written to a f
 2. `gh auth login`, and sign in to your provider. For the default runner, sign in once with `claude`; for peers, enable `router` and follow [Provider routing](#provider-routing).
 3. `node reviewer/tick.mjs --plan` reads GitHub, prints which PRs it would review (lane, model, whether the optional second look and PR map take part) and why it skips the others. It starts nothing and writes nothing.
 4. `node reviewer/tick.mjs` starts the reviews. Read `<dataDir>/runs/<run>/review.md`. The selected provider receives the prompt and any context its configured tools read; the tick does not post the review yet.
-5. When you like what it writes, set `"post": true`. It then posts a plain comment. To let it approve a PR that looks good, set `"approve": true`; to let it request changes when it finds problems, set `"requestChanges": true`. Both are off by default and can be switched in Settings › Reviews › Posting. Only a review with blockers requests changes unless `"requestChangesOn": "concerns"`. A new push dismisses the reviewer's older approvals and change requests at once (`withdrawOnPush`, on by default), and each new review dismisses the older ones it replaces and opens with `Replaces the review of <commit>`. It never approves your own PRs, because GitHub does not allow it.
+5. When you like what it writes, set `"post": true`. It then posts a plain comment. To let it approve a PR that looks good, set `"approve": true`; to let it request changes when it finds problems, set `"requestChanges": true`. Both are off by default and can be switched in Settings › Reviews › Posting. Only a review with blockers requests changes unless `"requestChangesOn": "concerns"`. A new push dismisses the reviewer's older approvals and change requests at once (`withdrawOnPush`, on by default), and each new review dismisses the older ones it replaces and opens with a `Replaces <commit>: F1 fixed, S2 still open` line. It never approves your own PRs, because GitHub does not allow it.
 6. Schedule `node reviewer/tick.mjs` every 5 minutes.
 
    Windows:
@@ -28,6 +28,10 @@ It is a **dry run until you say otherwise**. A finished review is written to a f
    ```
 
 To show it on the panel, set `"brain": ["node", "/path/to/pitwall/reviewer/brain.mjs"]` in Hever's `config.json`. The panel runs one brain at a time.
+
+## Review format
+
+Reviews are written for the PR author's coding agent (Claude Code or Codex), so each point can be fixed with no guessing. The first line is `VERDICT: LOOKS_GOOD|CONCERNS|BLOCKERS`. A LOOKS_GOOD review is one sentence. A review with findings opens with `@author` (never on your own PRs) and one line with the main ask, then a task list, most serious first: `F` tasks must be fixed before the merge, `S` tasks should be fixed but do not hold it. Each task gives the file and line, the exact `Now:` and `New:` text or a `Do:` action, a `Why:` that quotes the rule, and a `Done when:` check an agent can run. A pattern lists every place it occurs in the same task. The second look answers in the same task shape and is merged into the one list: the same file and line becomes one task with the stricter severity and "(both reviewers)", new ones get the next IDs. A re-review opens with `Replaces <commit>: F1 fixed, S2 still open.` and keeps the earlier IDs. `Not checked` is a collapsed box and `Code differs` a last section. The whole review stays under about 40 lines.
 
 ## Safety
 

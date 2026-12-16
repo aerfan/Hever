@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { OTHERS_RULE, readOthers } from "./others.mjs";
 import { codeCopy, codePlan } from "./code.mjs";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
@@ -86,6 +86,7 @@ if (!PLAN) {
 }
 
 // ---- 1. running jobs: still going, over the limit, or done ----------------------------------------------------------
+let me = null;
 const took = (ms) => (ms < 60_000 ? "under 1 min" : `${Math.round(ms / 60_000)} min`);
 function finish(j, done) {
   const key = prKey(j.repo, j.number);
@@ -131,7 +132,8 @@ function finish(j, done) {
     const verdict = base === "LOOKS_GOOD" && secondBlocks(second) ? "CONCERNS" : base;
     if (verdict !== base) log(`${key}: the ${secondBy} second look found something to fix before merge, so the review is posted as CONCERNS, not approved`);
     const run = String(j.runDir ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
-    const text = composeReview({ head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second, secondBy, run, replaces: cfg.post === true ? j.previous ?? "" : "" });
+    if (verdict === "CONCERNS" || verdict === "BLOCKERS") { try { me ??= gh(["api", "user", "--jq", ".login"]).trim() || null; } catch {} }
+    const text = composeReview({ head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second, run, replaces: cfg.post === true ? j.previous ?? "" : "", base, verdict, author: j.author ?? "", me: me ?? "" });
     const file = join(j.runDir, "review.md");
     writeFileSync(file, text);
     const looked = done.codex?.reason === "ok" || done.second?.reason === "ok";
@@ -231,7 +233,6 @@ if (!PLAN) state.jobs = stillRunning;
 // ---- 2. which PRs need a review -----------------------------------------------------------------------------------------
 const report = [];
 const candidates = [];
-let me = null;
 const wouldWithdraw = [];
 function withdrawOnPush(repo, pr) {
   const key = prKey(repo, pr.number), st = state.prs[key];
@@ -416,7 +417,7 @@ function startJob(p) {
   const codeRule = cp.rule, primaryCode = cp.primary;
   if (p.earlier) {
     const e = p.earlier, f = `${inputDir}/earlier.md`;
-    writeFileSync(f, [`Earlier review of ${String(e.head).slice(0, 7)} (${e.model}), not posted because the PR moved:`, "", `VERDICT: ${e.verdict}`, "", e.body, ...(e.second ? ["", `Second look (${e.secondBy}):`, "", e.second] : []), ""].join("\n"));
+    writeFileSync(f, [`Earlier review of ${String(e.head).slice(0, 7)} (${e.model}), not posted because the PR moved:`, "", `VERDICT: ${e.verdict}`, "", mergeReview({ body: e.body, second: e.second, base: e.verdict }), ""].join("\n"));
     hdrArgs.earlierRule = EARLIER_RULE(f, e.head);
   }
   const last = state.prs[key], prevHead = previousFor({ cfg, st: last, head: pr.headRefOid, earlier: p.earlier, secondOnly: p.secondOnly });
@@ -443,7 +444,7 @@ function startJob(p) {
   if (p.codex.use) writeFileSync(`${runDir}/codex-prompt.md`, assemble(readFixed("second-look.md"), runHeader({ ...secondArgs, noShell: false, codeRule }) + tip + SHELL_READ).text);
   if (p.second?.use || p.backups?.length) {
     mkdirSync(`${runDir}/second`, { recursive: true });
-    const tail = "\n\nAnswer with your findings only, under the two headings, or exactly: Nothing further. Do not write a VERDICT line.";
+    const tail = "\n\nAnswer with your tasks only, in the task shape, or exactly: Nothing further. Do not write a VERDICT line or an opening line.";
     writeFileSync(`${runDir}/second/prompt.md`, assemble(readFixed("second-look.md"), secondHeader + tip + SHELL_READ + tail).text);
     if (codeRule) writeFileSync(`${runDir}/second/prompt-code.md`, assemble(readFixed("second-look.md"), runHeader({ ...secondArgs, codeRule }) + tip + SHELL_READ + tail).text);
     writeFileSync(`${runDir}/second/prompt-noshell.md`, assemble(readFixed("second-look.md"), secondHeader + tip + "\n\nRead files only with your file-reading tools. Do not run terminal or shell commands: they are not allowed here and would end the review with no answer." + tail).text);

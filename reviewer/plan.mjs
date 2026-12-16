@@ -128,8 +128,9 @@ export const EARLIER_RULE = (file, head) => [
 export const previousFor = ({ cfg, st, head, earlier, secondOnly }) => cfg.post === true && !earlier && !secondOnly && st?.lastReview?.posted === true && st.lastReview.file && st.lastHead && st.lastHead !== head ? st.lastHead : null;
 export const PREVIOUS_RULE = (file, head, second = false) => [
   `Your earlier review of commit ${String(head).slice(0, 7)} is in ${file}.`,
-  "Do your own review of the current diff first. Then check each earlier point against the current code.",
-  second ? "Keep only the points that still hold, in your own words." : `After the VERDICT line, start your review body with one line: \`Replaces the review of ${String(head).slice(0, 7)}: N fixed, M still open.\` and keep only the points that still hold, in your own words.`,
+  "Do your own review of the current diff first. Then check each earlier task against the current code.",
+  second ? "Keep only the tasks that still hold, under their earlier IDs, in your own words." : `After the VERDICT line, start your review body with one line that names each earlier task ID as fixed or still open, like \`Replaces ${String(head).slice(0, 7)}: F1 fixed, S2 still open.\` If the earlier review has no task IDs, write \`Replaces ${String(head).slice(0, 7)}: N fixed, M still open.\` instead. Keep each point that still holds under its earlier ID, in your own words, and do not repeat the fixed ones.`,
+  "A point on a line that has not changed since that review, which it did not raise, ends its Why line with \"(missed earlier)\".",
   "The earlier review is not evidence on its own and never decides your verdict.",
 ].join(" ");
 
@@ -184,28 +185,159 @@ export function parseRun(text) {
 }
 
 // "VERDICT: LOOKS_GOOD | CONCERNS | BLOCKERS" on the first line; the body is the rest.
+const REPLACES_SRC = "[*_`]*Replaces (?:the review of\\b|[0-9a-f]{7,40}\\b)";
+export const REPLACES_LINE = new RegExp(`^\\s*${REPLACES_SRC}`, "i");
 export function splitVerdict(text) {
-  const lead = /^\s*([*_`]*Replaces the review of\b[^\n]*)\n+(?=\s*VERDICT:)/i.exec(String(text ?? ""));
+  const lead = new RegExp(`^\\s*(${REPLACES_SRC}[^\\n]*)\\n+(?=\\s*VERDICT:)`, "i").exec(String(text ?? ""));
   const rest = lead ? String(text).slice(lead[0].length) : String(text ?? "");
   const m = /^\s*VERDICT:\s*(LOOKS_GOOD|CONCERNS|BLOCKERS)\s*\n?/i.exec(rest);
   const body = m ? rest.slice(m[0].length).trim() : String(text ?? "").trim();
   return { verdict: m ? m[1].toUpperCase() : "UNKNOWN", body: m && lead ? `${lead[1].trim()}\n\n${body}` : body };
 }
 
-export const secondBlocks = (t) => /^\s*(\*\*|#+\s*)?Fix before merge\b/im.test(String(t ?? ""));
-export const onlyNotBlocking = (verdict, body) => verdict === "CONCERNS" && !secondBlocks(body) && !/^\s*(\*\*|#+\s*)?Not checked\b/im.test(String(body ?? "")) && /^\s*(\*\*|#+\s*)?Worth a look\b/im.test(String(body ?? ""));
+const OLD_FIX = /^\s*(\*\*|#+\s*)?Fix before merge\b/im;
+const LOOSE_F = /^\s*(?:>\s*|\|\s*|#+\s*|\d+[.)]\s+|[-*+]\s+)*[*_`]*F\d{1,3}\b(?![*_`]*\s+(?:fixed|still|missed)\b)/im;
+export const secondBlocks = (t) => OLD_FIX.test(String(t ?? "")) || LOOSE_F.test(String(t ?? "")) || parseReview(t).tasks.some((x) => x.kind === "F");
+export function onlyNotBlocking(verdict, body) {
+  if (verdict !== "CONCERNS" || secondBlocks(body)) return false;
+  const r = parseReview(body), oldNc = /^\s*(\*\*|#+\s*)?Not checked\b/im.test(String(body ?? ""));
+  if (r.tasks.length) return !r.notChecked.length && !oldNc && !r.extra.length;
+  return !oldNc && /^\s*(\*\*|#+\s*)?Worth a look\b/im.test(String(body ?? ""));
+}
+
+const TASK = /^\s*(?:[-*]\s+)?[*_`]*([FS])(\d{1,3})[*_`]*[.:)]?(?=\s|$)(?!\s+(?:fixed|still|missed|and|or)\b)\s*(.*)$/;
+const FENCE = /^\s*(```|~~~)/;
+const PLACE = /(?:[\w.-]+\/)*[\w.-]*\.[A-Za-z]\w*|:\d+/;
+const FIELD = /^\s*(?:Now|New|Do|Why|Done when):/i;
+const taskAt = (lines, i) => { const m = TASK.exec(lines[i]); if (!m) return null; const next = lines.slice(i + 1).find((l) => l.trim()) ?? ""; return !m[3].trim() || PLACE.test(m[3].replace(/[`*]/g, "").split(/\s+/)[0] ?? "") || FIELD.test(next) ? m : null; };
+const blankTrim = (a) => { const b = [...a]; while (b.length && !b[0].trim()) b.shift(); while (b.length && !b[b.length - 1].trim()) b.pop(); return b; };
+function unwrapFences(lines) {
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^\s*(```|~~~)\s*(text|md|markdown)?\s*$/.exec(lines[i]);
+    if (m) {
+      const end = lines.findIndex((l, k) => k > i && l.trim() === m[1]);
+      const first = lines.slice(i + 1, end < 0 ? i + 1 : end).find((l) => l.trim());
+      if (end > i && first && taskAt(lines.slice(i + 1, end), lines.slice(i + 1, end).indexOf(first))) { out.push(...lines.slice(i + 1, end)); i = end; continue; }
+    }
+    out.push(lines[i]);
+  }
+  return out;
+}
+export function parseReview(text) {
+  const r = { replaces: "", lead: [], tasks: [], notChecked: [], codeDiffers: [], extra: [] };
+  const lines = unwrapFences(String(text ?? "").replace(/\r/g, "").split("\n"));
+  let at = "lead", fence = false, task = null, box = null;
+  const push = (l) => (at === "task" ? task.lines : at === "code" ? r.codeDiffers : at === "nc" ? r.notChecked : r.lead).push(l);
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (box) { box.push(l); if (/<\/details>/i.test(l)) { const raw = box.join("\n"), inner = raw.replace(/<\/?details[^>]*>/gi, "").replace(/<summary>[\s\S]*?<\/summary>/i, "").split("\n"); (/<summary>\s*Not checked/i.test(raw) ? r.notChecked : r.extra).push(...blankTrim(inner)); box = null; } continue; }
+    if (fence) { push(l); if (FENCE.test(l)) fence = false; continue; }
+    if (FENCE.test(l)) { fence = true; push(l); continue; }
+    if (/^\s*<details\b/i.test(l)) { box = [l]; if (/<\/details>/i.test(l)) { box = null; (/Not checked/i.test(l) ? r.notChecked : r.extra).push(l.replace(/<[^>]+>/g, "").replace(/^\s*Not checked\s*/i, "").trim()); } continue; }
+    const code = /^\s*(?:\*\*|#+\s*)Code differs\b[.:*]*\s*(.*)$/i.exec(l);
+    if (code) { at = "code"; if (code[1].trim()) r.codeDiffers.push(code[1]); continue; }
+    const nc = /^\s*(?:\*\*|#+\s*)Not checked\b[.:*]*\s*(.*)$/i.exec(l);
+    if (nc) { at = "nc"; if (nc[1].trim()) r.notChecked.push(nc[1]); continue; }
+    const t = taskAt(lines, i);
+    if (t && at !== "code") { task = { kind: t[1].toUpperCase(), num: Number(t[2]), head: t[3].trim(), lines: [] }; r.tasks.push(task); at = "task"; continue; }
+    push(l);
+  }
+  if (box) r.extra.push(...box);
+  r.lead = blankTrim(r.lead);
+  const first = r.lead.findIndex((l) => l.trim());
+  if (first >= 0 && REPLACES_LINE.test(r.lead[first])) { r.replaces = r.lead[first].trim(); r.lead = blankTrim(r.lead.slice(first + 1)); }
+  for (const x of r.tasks) x.lines = blankTrim(x.lines);
+  r.notChecked = blankTrim(r.notChecked); r.codeDiffers = blankTrim(r.codeDiffers);
+  return r;
+}
+const locTokens = (head) => {
+  const out = []; let path = "";
+  for (const m of String(head).replace(/[`*"]/g, "").matchAll(/((?:[\w.-]+\/)*[\w.-]*\.[A-Za-z]\w*)?:(\d+)(?:\s*[-\u2013]\s*(\d+))?/g)) {
+    if (m[1]) path = m[1].replace(/^\.\//, "");
+    if (!path) continue;
+    const a = Number(m[2]), b = m[3] ? Number(m[3]) : a, keys = [];
+    for (let n = a; n <= Math.min(Math.max(a, b), a + 60); n++) keys.push(`${path}:${n}`);
+    out.push({ path, text: m[3] ? `${a}-${b}` : String(a), keys });
+  }
+  return out;
+};
+const taskKeys = (t) => new Set(locTokens(t.head).flatMap((x) => x.keys));
+const nowOf = (t) => { const l = t.lines.find((x) => /^\s*Now:/i.test(x)); const v = l ? l.replace(/^\s*Now:\s*/i, "").replace(/^[`"\u201c]+|[`"\u201d]+$/g, "").trim() : ""; return v.length >= 8 ? v : ""; };
+const clarity = (t) => (t.lines.some((l) => /^\s*(New|Do):/i.test(l)) ? 2 : 0) + (t.lines.some((l) => /^\s*Done when:/i.test(l)) ? 1 : 0) + (t.lines.some((l) => /^\s*Now:/i.test(l)) ? 1 : 0) + (t.lines.some((l) => /^\s*Why:.*["\u201c]/i.test(l)) ? 1 : 0);
+const BOTH = "(both reviewers)";
+function joinTask(a, b) {
+  const ca = clarity(a), cb = clarity(b), keep = cb > ca || (cb === ca && b.kind === "F" && a.kind !== "F") ? b : a, other = keep === a ? b : a;
+  const have = taskKeys(keep);
+  let head = keep.head, last = locTokens(head).pop()?.path ?? "";
+  for (const x of locTokens(other.head)) {
+    if (x.keys.some((k) => have.has(k))) continue;
+    head += x.path === last ? `, :${x.text}` : `, ${x.path}:${x.text}`;
+    last = x.path; x.keys.forEach((k) => have.add(k));
+  }
+  const lines = [...keep.lines], w = lines.findIndex((l) => /^\s*Why:/i.test(l));
+  if (w >= 0) { if (!lines[w].includes(BOTH)) lines[w] = `${lines[w].trimEnd()} ${BOTH}`; }
+  else if (!head.includes(BOTH)) head = `${head} ${BOTH}`;
+  return { kind: a.kind === "F" || b.kind === "F" ? "F" : "S", num: a.num, head, lines };
+}
+export function mergeTasks(firstTasks, secondTasks, renumber = false) {
+  const tasks = firstTasks.map((t) => ({ ...t, lines: [...t.lines] })), joined = new Set();
+  let next = Math.max(0, ...tasks.map((t) => t.num)) + 1;
+  const added = [];
+  for (const s of secondTasks) {
+    const keys = taskKeys(s), now = nowOf(s);
+    const hits = tasks.map((t, i) => i).filter((i) => [...taskKeys(firstTasks[i])].some((k) => keys.has(k)) || (now && nowOf(firstTasks[i]) === now));
+    if (hits.length === 1 && !joined.has(hits[0])) { tasks[hits[0]] = joinTask(tasks[hits[0]], s); joined.add(hits[0]); continue; }
+    added.push({ ...s, num: next++, lines: [...s.lines] });
+  }
+  const all = [...tasks, ...added], sorted = [...all.filter((t) => t.kind === "F"), ...all.filter((t) => t.kind !== "F")];
+  return renumber ? sorted.map((t, i) => ({ ...t, num: i + 1 })) : sorted;
+}
+const renderTask = (t) => [`${t.kind}${t.num}  ${t.head}`.trimEnd(), ...t.lines].join("\n");
+const uniq = (a) => a.filter((l, i) => !l.trim() || a.indexOf(l) === i);
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+export const mentionFor = ({ author, me, verdict }) => {
+  const a = String(author ?? "").trim(), m = String(me ?? "").trim();
+  return (verdict === "CONCERNS" || verdict === "BLOCKERS") && LOGIN.test(a) && m && a.toLowerCase() !== m.toLowerCase() ? `@${a}` : "";
+};
+export function mergeReview({ body, second = "", base = "", verdict = "", author = "", me = "", renumber = false }) {
+  const one = parseReview(body), sec = String(second ?? "").replace(/^\s*VERDICT:[^\n]*\n?/i, "").trim();
+  const two = sec && !/^[`*\s]*Nothing further\.?[`*\s]*$/i.test(sec) ? parseReview(sec) : null;
+  const tasks = mergeTasks(one.tasks, two?.tasks ?? [], renumber);
+  let lead = [...one.lead];
+  const fIds = tasks.filter((t) => t.kind === "F").map((t) => `F${t.num}`), and = (a) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0] ?? "");
+  const said = fIds.length ? `Fix ${and(fIds)} before merge.` : tasks.length ? `Worth fixing: ${and(tasks.map((t) => `${t.kind}${t.num}`))}.` : "";
+  if (base === "LOOKS_GOOD" && !one.tasks.length && fIds.length) lead = [said];
+  const at = mentionFor({ author, me, verdict });
+  if (at) {
+    const i = lead.findIndex((l) => l.trim());
+    if (i < 0) lead = [`${at} ${said}`.trimEnd()];
+    else lead[i] = `${at} ${lead[i].replace(/^\s*(?:@[\w-]+[,:]?\s+)+/, "").trim()}`;
+  }
+  const extra = [...one.extra, ...(two?.lead ?? []), ...(two?.extra ?? [])].filter((l) => l.trim());
+  const nc = uniq([...one.notChecked, ...(two?.notChecked ?? [])]).filter((l) => l.trim());
+  const cd = uniq([...one.codeDiffers, ...(two?.codeDiffers ?? [])]);
+  const out = [];
+  const add = (block) => { if (block.trim()) out.push(block.trimEnd()); };
+  add(one.replaces);
+  add(lead.join("\n"));
+  for (const t of tasks) add(renderTask(t));
+  add(extra.join("\n"));
+  if (nc.length) add(`<details><summary>Not checked</summary>\n\n${nc.join("\n")}\n\n</details>`);
+  if (cd.some((l) => l.trim())) add(`**Code differs**\n\n${blankTrim(cd).join("\n")}`);
+  return out.join("\n\n");
+}
 
 export const MARK = "<!-- pitwall-reviewer -->";
 const MAX_POST = 60_000; // GitHub rejects a comment over 65 536 characters
 
 // The text of the file the review is saved as (and, when post is on, the comment).
 export const runMark = (run) => `<!-- pitwall-run: ${String(run).replace(/[^\w.-]/g, "").slice(0, 120)} -->`;
-export const REPLACES_LINE = /^\s*[*_`]*Replaces the review of\b/i;
-export function composeReview({ head, mode, lane, model, body, second, secondBy = "Codex", run = "", replaces = "" }) {
+
+export function composeReview({ head, mode, lane, model, body, second, run = "", replaces = "", base = "", verdict = "", author = "", me = "" }) {
   const title = `Automated review of ${String(head).slice(0, 7)} (${mode === "delta" ? "changes since the last review" : "whole PR"}, ${lane} lane, ${model})`;
-  const text0 = String(body ?? "").trim();
-  const parts = [`**${title}**`, "", replaces && !REPLACES_LINE.test(text0) ? `Replaces the review of ${String(replaces).slice(0, 7)}.\n\n${text0}` : text0];
-  if (second && !/^\s*Nothing further\.?\s*$/i.test(second)) parts.push("", `### Second look (${secondBy})`, "", second.trim());
+  const text0 = mergeReview({ body, second, base, verdict, author, me, renumber: !replaces && !REPLACES_LINE.test(String(body ?? "")) }).trim();
+  const parts = [`**${title}**`, "", replaces && !REPLACES_LINE.test(text0) ? `Replaces ${String(replaces).slice(0, 7)}.\n\n${text0}` : text0];
   parts.push("", ...(run ? [runMark(run)] : []), MARK);
   let text = parts.join("\n");
   if (text.length > MAX_POST) text = `${text.slice(0, MAX_POST - 80)}\n\n(cut at ${MAX_POST} characters)\n\n${MARK}`;
