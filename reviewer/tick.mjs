@@ -17,6 +17,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { OTHERS_RULE, readOthers } from "./others.mjs";
+import { codeCopy, codePlan } from "./code.mjs";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
 import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
@@ -356,6 +357,9 @@ async function prepare({ repo, pr, st }) {
 }
 
 let me = null;
+let codeNow;
+const codeFor = () => codeNow !== undefined ? codeNow : (codeNow = codeCopy({ code: cfg.code, state, log, plan: PLAN, run: (args) => execFileSync("git", args, { timeout: 90_000, encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }) }));
+const routeList = () => { try { return providersFor(loadRouteConfig()); } catch { return []; } };
 const codexFastOn = () => Boolean(cfg.codex?.fast) && (!cfg.codex.fastUntil || Date.now() <= Date.parse(`${cfg.codex.fastUntil}T23:59:59`));
 function startJob(p) {
   const { repo, pr, tri } = p;
@@ -390,13 +394,16 @@ function startJob(p) {
   writeFileSync(`${runDir}/settings.json`, JSON.stringify({ disableAllHooks: true })); // headless runs never run your hooks
   const hdrArgs = { repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffBig: p.diff.length > 80_000, diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), checkoutDir: co || null, mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files };
   if (othersFile) hdrArgs.othersRule = OTHERS_RULE(othersFile);
+  const code = codeFor();
+  const cp = codePlan({ code, route: p.route, providers: code ? routeList() : [], second: p.second?.use ? p.second.provider : null, backups: (p.backups ?? []).map((b) => b.provider), noShell: cfg.fallback.noShell ?? [], secondOnly: Boolean(p.secondOnly) });
+  const codeRule = cp.rule, primaryCode = cp.primary;
   if (p.earlier) {
     const e = p.earlier, f = `${inputDir}/earlier.md`;
     writeFileSync(f, [`Earlier review of ${String(e.head).slice(0, 7)} (${e.model}), not posted because the PR moved:`, "", `VERDICT: ${e.verdict}`, "", e.body, ...(e.second ? ["", `Second look (${e.secondBy}):`, "", e.second] : []), ""].join("\n"));
     hdrArgs.earlierRule = EARLIER_RULE(f, e.head);
   }
   const baseHeader = runHeader(hdrArgs);
-  let header = baseHeader;
+  let header = primaryCode ? runHeader({ ...hdrArgs, codeRule }) : baseHeader;
   const fixed = readFixed("review.md");
   if (p.route?.provider) header += `\n\n${missingToolsPrompt(loadRouteConfig(), p.route, `${fixed}\n${header}`)}`;
   if (p.route?.builder === "cli") header += `\n\nReturn the final review as plain text beginning with VERDICT: on stdout. If the local command captures a final-answer file, its path is ${runDir}/primary.md. Progress messages do not count as a review.`;
@@ -406,21 +413,22 @@ function startJob(p) {
   header += tip;
   const prompt = assemble(fixed, header);
   writeFileSync(`${runDir}/prompt.md`, prompt.text);
-  if (p.codex.use) writeFileSync(`${runDir}/codex-prompt.md`, assemble(readFixed("second-look.md"), runHeader({ ...hdrArgs, noShell: false }) + tip + SHELL_READ).text);
+  if (p.codex.use) writeFileSync(`${runDir}/codex-prompt.md`, assemble(readFixed("second-look.md"), runHeader({ ...hdrArgs, noShell: false, codeRule }) + tip + SHELL_READ).text);
   if (p.second?.use || p.backups?.length) {
     mkdirSync(`${runDir}/second`, { recursive: true });
     const tail = "\n\nAnswer with your findings only, under the two headings, or exactly: Nothing further. Do not write a VERDICT line.";
     writeFileSync(`${runDir}/second/prompt.md`, assemble(readFixed("second-look.md"), baseHeader + tip + SHELL_READ + tail).text);
+    if (codeRule) writeFileSync(`${runDir}/second/prompt-code.md`, assemble(readFixed("second-look.md"), runHeader({ ...hdrArgs, codeRule }) + tip + SHELL_READ + tail).text);
     writeFileSync(`${runDir}/second/prompt-noshell.md`, assemble(readFixed("second-look.md"), baseHeader + tip + "\n\nRead files only with your file-reading tools. Do not run terminal or shell commands: they are not allowed here and would end the review with no answer." + tail).text);
   }
   const secMin = cfg.caps.minutes[tri.lane] ?? cfg.codex.minutes ?? 20;
-  const job = { configFile: cfg.configFile, codexFast: codexFastOn(), repo, assisted: !!tip, advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, effort: p.route ? undefined : cfg.efforts?.[tri.lane] || cfg.effort, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.models?.[tri.lane] || cfg.codex.model, effort: cfg.codex.efforts?.[tri.lane] || cfg.codex.effort, minutes: secMin } : null, second: p.second?.use ? { provider: p.second.provider, model: p.second.model, name: p.second.name, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(p.second.provider) } : null, backups: (p.backups ?? []).map((b) => ({ ...b, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(b.provider) })) };
+  const job = { configFile: cfg.configFile, codexFast: codexFastOn(), repo, assisted: !!tip, advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, effort: p.route ? undefined : cfg.efforts?.[tri.lane] || cfg.effort, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", codeDir: cp.claudeDir, claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.models?.[tri.lane] || cfg.codex.model, effort: cfg.codex.efforts?.[tri.lane] || cfg.codex.effort, minutes: secMin } : null, second: p.second?.use ? { provider: p.second.provider, model: p.second.model, name: p.second.name, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(p.second.provider), code: cp.second } : null, backups: (p.backups ?? []).map((b, i) => ({ ...b, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(b.provider), code: cp.backups[i] })) };
   if (p.secondOnly) {
     job.secondOnly = true;
     writeFileSync(`${runDir}/run.log`, `${JSON.stringify({ type: "result", is_error: false, result: `VERDICT: ${p.secondOnly.verdict}\n\n${p.secondOnly.body}` })}\n`);
   }
   writeJsonAtomic(`${runDir}/job.json`, job);
-  writeJsonAtomic(`${runDir}/receipt.json`, { at: now(), pr: key, head: pr.headRefOid, lane: tri.lane, advisor: job.advisor, reasons: tri.reasons, mode: p.mode, since: p.since, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, fixedChars: prompt.fixedChars, fixedSha1: createHash("sha1").update(fixed.trimEnd()).digest("hex").slice(0, 12), headerChars: header.length, diffChars: p.diff.length, codex: p.codex.why, second: p.second?.why ?? null, map: p.map.why });
+  writeJsonAtomic(`${runDir}/receipt.json`, { at: now(), pr: key, head: pr.headRefOid, lane: tri.lane, advisor: job.advisor, reasons: tri.reasons, mode: p.mode, since: p.since, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, fixedChars: prompt.fixedChars, fixedSha1: createHash("sha1").update(fixed.trimEnd()).digest("hex").slice(0, 12), headerChars: header.length, diffChars: p.diff.length, codex: p.codex.why, second: p.second?.why ?? null, map: p.map.why, code: code ? { sha: code.sha, branch: code.branch, primary: primaryCode, codex: Boolean(job.codex), second: Boolean(job.second?.code), backups: job.backups.filter((b) => b.code).map((b) => b.provider) } : null });
   if (p.map.use) { try { startMap({ runDir, inputDir, diffFile: `${inputDir}/diff.patch`, prmap: cfg.prmap }); } catch (e) { log(`${key}: could not start the PR map: ${oneLine(e.message)}`); } }
   const env = { ...process.env };
   if (env.PITWALL_ROUTE_CONFIG) env.PITWALL_ROUTE_CONFIG = resolve(env.PITWALL_ROUTE_CONFIG);
@@ -431,7 +439,7 @@ function startJob(p) {
   state.jobs.push({ repo, number: pr.number, title: pr.title, head: pr.headRefOid, fallback: Boolean(p.route?.fallback), lane: tri.lane, mode: p.mode, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), second: job.second?.provider ?? null, secondName: p.second?.use ? p.second.name : null, backups: (p.backups ?? []).length, secondMinutes: secMin, checkout: Boolean(co), checkoutDir: co || null, log: `${runDir}/run.log`, ...(p.secondOnly ? { secondOnly: true } : {}) });
   state.starts.push(now());
   if (p.secondOnly) log(`${key}: the first review is kept; only the second look runs again`);
-  log(`started review ${key} (${p.mode}, ${tri.lane} lane: ${tri.reasons.join("; ")}) with ${p.model}${p.route?.account ? ` on ${p.route.account}` : ""}; Codex: ${p.codex.why}${p.second?.use ? `; second look: ${p.second.name}` : ""}${p.backups?.length ? `, then ${p.backups.map((b) => b.name).join(", then ")} if it does not finish` : ""}; map: ${p.map.why} -> ${runDir}`);
+  log(`started review ${key} (${p.mode}, ${tri.lane} lane: ${tri.reasons.join("; ")}) with ${p.model}${p.route?.account ? ` on ${p.route.account}` : ""}; Codex: ${p.codex.why}${p.second?.use ? `; second look: ${p.second.name}` : ""}${p.backups?.length ? `, then ${p.backups.map((b) => b.name).join(", then ")} if it does not finish` : ""}; map: ${p.map.why}${code ? `; code check at ${code.sha}` : ""} -> ${runDir}`);
 }
 
 state.starts = state.starts.filter((t) => Date.now() - Date.parse(t) < DAY_MS);

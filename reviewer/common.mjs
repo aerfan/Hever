@@ -47,6 +47,7 @@ export const DEFAULTS = {
   fallback: { enabled: false, provider: "codex", models: {}, weekCap: 90, fivePct: 95, claudeFivePct: 95, strongCritical: true, secondModels: {}, secondFirst: {}, strongBackup: "", approve: false, second: true, noShell: ["agy", "nvidia"] },
   cooldown: { enabled: true, minutes: 10 },
   others: { enabled: true },
+  code: { enabled: false, path: "~/.hever/monorepo", branch: "development" },
   prmap: { enabled: false, via: "opencode", command: "opencode", model: "nvidia/nvidia/nemotron-3-ultra-550b-a55b", maxDiffChars: 60000 },
 };
 
@@ -79,6 +80,7 @@ export function loadConfig(file) {
   c.requestChanges = c.requestChanges === true;
   c.codex = { ...c.codex, words: c.codex?.words === true };
   c.fallback = { ...c.fallback, enabled: c.fallback?.enabled === true, approve: c.fallback?.approve === true };
+  c.code = { enabled: c.code?.enabled === true, path: home(base.code?.path, dir), branch: typeof base.code?.branch === "string" ? base.code.branch.trim() : "" };
   c.post = c.post === true; // anything but a real true keeps the dry run
   return c;
 }

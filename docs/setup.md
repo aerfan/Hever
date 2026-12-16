@@ -207,6 +207,21 @@ node reviewer/tick.mjs --config ~/.claude/control-panel/reviewer.config.json
 
 The reviewer service runs a tick as soon as it is installed. Until you edit the config, `reviewer-tick.out` may show errors about the example repo. That is expected.
 
+## Check names against the code (optional)
+
+When your PRs change documents that a separate code repository follows, the reviewer can look up the names a PR mentions (routes, tables, columns, fields, events, settings, error codes, job names) in a read-only copy of that code. It does its own review first. Any mismatch goes under a last heading, **Code differs**, as information: the documents lead and the code follows, so a mismatch never blocks the merge or changes the verdict.
+
+1. Clone the code once, shallow, on the branch to follow:
+
+   ```bash
+   git clone --depth 1 --single-branch --branch development <url of the code repo> ~/.hever/monorepo
+   ```
+
+2. Optional: set another folder or branch in the reviewer config, `"code": { "path": "~/.hever/monorepo", "branch": "development" }`. The panel shows both but can't change them.
+3. Turn on **Settings › Reviews › Check names against the code**.
+
+Before a review, the reviewer updates the copy from `origin` at most every 10 minutes (`git fetch --depth 1`, then a detached checkout) and names the commit in the prompt. If the copy is missing or the update fails, the review runs without the code check and the log says why. Claude reads the copy through `--add-dir` with its read-only tools, and Codex through its read-only sandbox. Antigravity and NVIDIA (opencode) reviews and second looks skip the check.
+
 ## Where things live
 
 | What | Where |

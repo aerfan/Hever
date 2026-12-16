@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- New optional setting, **Check names against the code** (off by default). The reviewer reads a local read-only copy of a code repository, refreshed at most every 10 minutes, and lists names that differ from the PR under **Code differs**, as information that never changes the verdict. Claude and read-only Codex use it; Antigravity and NVIDIA skip it. See docs/setup.md.
+
 - Hever is review-only now. Remove the issue builder and everything that served it: `builder/`, the build queue, PR follow-up, the Builder tab, Setup's build wizard, the build caps, the `build`, `note`, `okay`, `tell`, `close`, `hide`, `unhide`, `hold-merge` and `hold-keep` verbs, and the Builder role. Issue sync moves to the Reviewer tab. `brains/both.mjs` keeps its path and now runs only the reviewer.
 
 - Remove the OpenRouter and Z.ai providers from the reviewer, the router and the panel. The PR map now runs only through opencode on a free NVIDIA model, so its API key and weekly dollar cap are gone.
