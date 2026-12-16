@@ -240,7 +240,7 @@ async function build() {
     const own = ap.extra ?? {};
     ownActivityAll = Array.isArray(own.activityAll) ? own.activityAll.filter((r) => r && typeof r === "object" && Number.isFinite(Date.parse(r.t))).map((r) => ({ t: String(r.t), src: String(r.src ?? "").slice(0, 40), text: String(r.text ?? "").slice(0, 1000) })).sort((a, b) => Date.parse(b.t) - Date.parse(a.t)).slice(0, 5000) : null;
     const vs = own.verdicts ?? allVerdicts();
-    const extra = { verdicts: vs.slice(0, 500), prStatesAt: own.prStatesAt ?? null, stats: own.stats ?? stats(vs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? activity(), keeper: own.keeper ?? k,
+    const extra = { verdicts: vs.slice(0, 500), prStatesAt: own.prStatesAt ?? null, quality: own.quality && typeof own.quality === "object" ? own.quality : null, stats: own.stats ?? stats(vs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? activity(), keeper: own.keeper ?? k,
       at: new Date().toISOString(), port: PORT };
     cache = { at: Date.now(), data: { ...ap, needsYou: DEMO ? ap.needsYou : stampNeeds(ap.needsYou), extra }, error: null };
   }

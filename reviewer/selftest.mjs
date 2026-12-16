@@ -754,6 +754,39 @@ let failed = 0;
   check("MG3 your own later approval is found", manualApproval({ myApprovals: ["2026-12-16T09:59:30Z", "2026-12-16T12:00:00Z"] }, hist, key) === "2026-12-16T12:00:00.000Z");
   check("MG4 no approvals means no manual approval", manualApproval({}, hist, key) === null && manualApproval(null, [], key) === null);
 }
+{
+  const { prStates, manualChangeRequests } = await import("./prstate.mjs");
+  const { reviewQuality, outcomeOf } = await import("./quality.mjs");
+  const root = tempDir("reviewer-quality"), t0 = Date.parse("2026-12-14T12:00:00Z"), A = "a".repeat(40), B = "b".repeat(40);
+  const hist1 = [{ at: new Date(t0 - 864e5).toISOString(), repo: "o/r", number: 4 }];
+  const node = { state: "MERGED", mergedAt: "2026-12-14T10:00:00Z", closedAt: "2026-12-14T10:00:00Z", headRefOid: B, reviews: { nodes: [{ state: "APPROVED", author: { login: "me" }, submittedAt: "2026-12-14T09:00:00Z" }, { state: "CHANGES_REQUESTED", author: { login: "me" }, submittedAt: "2026-12-14T08:00:00Z" }, { state: "CHANGES_REQUESTED", author: { login: "bob" }, submittedAt: "2026-12-14T08:30:00Z" }] } };
+  const full = prStates({ history: hist1, file: join(root, "f.json"), ghFn: () => JSON.stringify({ data: { viewer: { login: "me" }, repository: { p4: node } } }), now: t0 }).states["o/r#4"];
+  check("Q1 the PR read keeps its head and splits your approvals from your change requests", full?.head === B && full.myApprovals.join() === "2026-12-14T09:00:00Z" && full.myChangeRequests.join() === "2026-12-14T08:00:00Z", full);
+  const calls = [];
+  const slim = prStates({ history: hist1, file: join(root, "s.json"), ghFn: (args) => { const q = args.join(" "); calls.push(q); if (/headRefOid/.test(q)) throw new Error("field error"); return JSON.stringify({ data: { viewer: { login: "me" }, repository: { p4: { state: "OPEN", mergedAt: null, closedAt: null, reviews: { nodes: [{ author: { login: "me" }, submittedAt: "2026-12-14T09:00:00Z" }] } } } } }); }, now: t0 });
+  check("Q2 when the new fields fail, the old read still gives the state and your approvals", !slim.error && slim.states["o/r#4"]?.state === "OPEN" && slim.states["o/r#4"].myApprovals.length === 1 && !("head" in slim.states["o/r#4"]) && calls.length === 2, { slim, calls });
+  const key = "o/r#4", at = "2026-12-14T09:00:00Z", mk = (over) => ({ at, repo: "o/r", number: 4, title: "t", head: A, verdict: "LOOKS_GOOD", lane: "words", model: "m1", posted: true, ...over });
+  const merged = (over = {}) => ({ state: "MERGED", mergedAt: "2026-12-14T11:00:00Z", head: A, myApprovals: [], myChangeRequests: [], ...over });
+  const oc = (h, s, extra = []) => outcomeOf(h, s, [h, ...extra]).outcome;
+  check("Q3 looks good and merged at the same commit is agreed", oc(mk(), merged()) === "agreed");
+  check("Q4 looks good, then your own change request, is missed, even while open", oc(mk(), merged({ myChangeRequests: ["2026-12-14T10:00:00Z"] })) === "missed" && oc(mk(), { state: "OPEN", myChangeRequests: ["2026-12-14T10:00:00Z"] }) === "missed");
+  check("Q5 looks good, then new commits before merge, is changed after approval", oc(mk(), merged({ head: B })) === "changed");
+  check("Q6 concerns, then new commits before merge, is agreed", oc(mk({ verdict: "CONCERNS" }), merged({ head: B })) === "agreed");
+  check("Q7 blockers and your own change request is agreed", oc(mk({ verdict: "BLOCKERS" }), merged({ myChangeRequests: ["2026-12-14T10:00:00Z"] })) === "agreed");
+  const strict = outcomeOf(mk({ verdict: "CONCERNS" }), merged({ myApprovals: ["2026-12-14T10:30:00Z"] }), []);
+  check("Q8 concerns and merged at the reviewed commit is too strict, and notes your approval", strict.outcome === "strict" && strict.youApproved === "2026-12-14T10:30:00.000Z", strict);
+  check("Q9 open and closed PRs are not decided", oc(mk(), { state: "OPEN", head: B }) === "open" && oc(mk({ verdict: "CONCERNS" }), { state: "CLOSED", head: A }) === "closed" && oc(mk(), null) === "open");
+  check("Q10 an unknown head never counts as new commits", oc(mk(), merged({ head: undefined })) === "unknown" && oc(mk({ head: undefined, verdict: "CONCERNS" }), merged()) === "unknown" && oc(mk({ head: undefined, file: "/x/runs/o-r-4-aaaaaaa/review.md" }), merged()) === "agreed");
+  const ours = mk({ verdict: "CONCERNS", requested: true, at: "2026-12-14T10:00:00Z" });
+  check("Q11 a change request the reviewer posted is not counted as yours", manualChangeRequests({ myChangeRequests: ["2026-12-14T10:02:00Z", "2026-12-14T10:30:00Z"] }, [ours], key).join() === "2026-12-14T10:30:00.000Z" && oc(ours, merged({ myChangeRequests: ["2026-12-14T10:02:00Z"] })) === "strict");
+  check("Q12 your change request from before the review does not count", oc(mk(), merged({ myChangeRequests: ["2026-12-14T08:00:00Z"] })) === "agreed");
+  const H = [mk({ number: 1, at: "2026-12-13T09:00:00Z", verdict: "CONCERNS" }), mk({ number: 1, at: "2026-12-14T09:00:00Z" }), mk({ number: 2, model: "m2", lane: "light", verdict: "CONCERNS" }), mk({ number: 3, posted: false, verdict: "CONCERNS" }), mk({ number: 3, verdict: "UNKNOWN", at: "2026-12-14T10:00:00Z" }), mk({ number: 5, at: "2026-11-01T09:00:00Z" })];
+  const P = { "o/r#1": merged(), "o/r#2": merged(), "o/r#3": merged(), "o/r#5": merged() };
+  const q = reviewQuality({ history: H, prStates: P, now: t0 });
+  check("Q13 the summary uses the last posted review, skips old ones, and splits by model and lane", q.decided === 2 && q.agreed === 1 && q.strict === 1 && q.rate === 50 && q.byModel.map((b) => b.key + ":" + b.decided).join() === "m1:1,m2:1" && q.byLane.find((b) => b.key === "light")?.strict === 1 && q.worth.length === 1 && q.worth[0].n === 2 && q.worth[0].outcome === "strict", q);
+  check("Q14 nothing decided gives no rate", reviewQuality({ history: [], prStates: {}, now: t0 }).rate === null);
+  rmDir(root);
+}
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);
 process.exit(failed ? 1 : 0);

@@ -1265,6 +1265,9 @@ button.tclose:hover{background:var(--raise);color:var(--fg)}
 .ut2-f{border-top:1px solid var(--line2);background:color-mix(in oklch,var(--bg) 55%,var(--panel));padding:0 var(--s4);height:44px;display:flex;align-items:center}
 .ut2-more{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:500;color:var(--fg)}.ut2-more:hover{text-decoration:none;color:var(--accent)}
 .upn .ut2-r{min-height:52px}
+.qline{margin:0 2px var(--s3);font-size:13.5px}.qline b{font-variant-numeric:tabular-nums;font-weight:600}.qk{display:none}
+.qworth .u-two-1 a{color:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:820px){.ut2.qstat .ut2-r{display:flex;flex-wrap:wrap;gap:2px 14px;padding:var(--s2) var(--s3)}.ut2.qstat .ut2-r>.ut2-c:first-child{flex:1 0 100%}.qk{display:inline;color:var(--dim);margin-right:4px}.ut2.qworth .ut2-r{grid-template-columns:minmax(0,1fr) auto;padding:var(--s2) var(--s3)}.ut2.qworth .ut2-r>.ut2-c:nth-child(3){display:none}.ut2.qworth .u-two-2{white-space:normal;display:block}}
 button.ut2-open,:root:not([data-theme=light]) button.ut2-open{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:var(--s2);width:100%;min-height:56px;cursor:pointer}
 button.ut2-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
 .ut2-car{margin-left:auto;color:var(--dim);font-size:13px;transition:transform .2s var(--ease);opacity:0}
@@ -1553,6 +1556,7 @@ button.ut2-open,:root:not([data-theme=light]) button.ut2-open{min-height:48px}
     <section class="page" id="p-insights">
       <div class="whead"><span class="seg" role="radiogroup" aria-label="Date range" id="urange"></span><span class="sp"></span><button data-refresh-usage="1"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>Refresh</button></div>
       <div class="tiles" id="utiles"></div>
+      <div id="qualSec"><div class="usec-h"><h2 title="How often you agreed with Hever's last review of each PR">Review quality</h2><span class="usec-c">last 30 days</span></div><div id="qual"></div></div>
       <div class="card"><div class="sh"><h2>Weekly usage</h2><span class="note" id="histNote"></span><span class="note" style="display:inline-flex;align-items:center;gap:6px">dotted lines: daily providers <span class="effi" tabindex="0" role="img" aria-label="Daily providers" data-tip="NVIDIA has no weekly limit. Its dotted line shows how much of the daily review cap you set for it is used today. It drops back to 0 each day."><i class="ph ph-info" aria-hidden="true"></i></span></span><span class="sp"></span><span class="seg" role="radiogroup" aria-label="Usage range" id="uhrange"></span></div><div id="chUse"></div><div class="chsum" id="chUseSum"></div></div>
       <div class="grid2">
         <div class="card"><div class="sh"><h2>Reviews per day</h2><span class="note" data-urn="posted">posted</span></div><div class="chhead" id="chRevSum"></div><div class="legend" id="chRevLeg"><span><i style="background:var(--ok)"></i>approved</span><span><i style="background:var(--warn)"></i>changes requested</span><span><i style="background:var(--info)"></i>comment</span></div><div id="chRev"></div></div>
@@ -1744,7 +1748,7 @@ function put(el, html) {
   }
   if (keep) el.querySelector(keep)?.focus({ preventScroll: true });
 }
-const focusKey = (e) => { if (e.id) return "#" + CSS.escape(e.id); for (const a of ["data-review-summary", "data-do", "data-set2", "data-dn", "data-unpos", "data-un", "data-act", "data-f", "data-log", "data-go", "data-days", "data-meter"]) if (e.hasAttribute(a)) return `[${a}="${CSS.escape(e.getAttribute(a))}"]`; return null; };
+const focusKey = (e) => { if (e.id) return "#" + CSS.escape(e.id); for (const a of ["data-review-summary", "data-cape", "data-cap", "data-do", "data-set2", "data-dn", "data-unpos", "data-un", "data-act", "data-f", "data-log", "data-go", "data-days", "data-meter"]) if (e.hasAttribute(a)) return `[${a}="${CSS.escape(e.getAttribute(a))}"]`; return null; };
 const V = (id) => ({ set html(h) { put(id, h); } }); // V("id").html = "..." is put("id", "...")
 const num = (d, k) => Number(d?.[k]) || 0;
 const plural = (n, one, many = one + "s") => `${n} ${+n === 1 ? one : many}`; // "1 issue", "2 issues"
@@ -2251,48 +2255,98 @@ function upkeep() {
   $("baseState").closest(".card").hidden = !S.control?.base; $("dockState").closest(".card").hidden = !S.control?.docker;
   issueSync();
 }
-function dailyCard(x, lbar, caps = "") {
-  const logo = x.id === "nvidia" ? "nv" : x.id, full = x.day >= x.dayCap, paused = !!x.pausedUntil, off = !x.order;
-  const names = (x.models ?? []).map(mpName).join(", ");
-  return `<div class="card acct"><div class="row">${plogo(logo)}<h2>${esc(String(x.name ?? x.id).replace(/ \(free\)$/, ""))}</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">${off ? "not in the fallback order" : "fallback " + x.order}</span><span class="sp"></span>${dot(paused ? "a" : full ? "a" : off ? "" : "g")}<span class="small dim">${paused ? "rate limited, back " + when(Date.parse(x.pausedUntil)) : full ? "daily cap reached" : "ready"}</span></div>
-      <div class="small dim">Free key · ${esc(names)}</div>
-      ${lbar("Today", x.dayCap ? Math.min(1, x.day / x.dayCap) : 0, 100, "rolling")}
-      <div class="small dim" style="margin-top:6px">${esc(String(x.day))} of ${esc(String(x.dayCap))} fallback reviews in 24 hours</div>${caps}</div>`;
+let CAPED = null;
+const PROV_ROLE = (id, x) => {
+  const ord = String(ruleVal(ruleByKey("reviewer.fallback.order") ?? { default: "" }) ?? "").split(",").filter(Boolean);
+  if (id === "codex" && ruleVal(ruleByKey("reviewer.codex.enabled") ?? { default: false }) === true) return "Second look";
+  const pos = ord.indexOf(id);
+  if (!ord.length) return id === "claude" ? "First review" : x?.order ? "Backup" : "Not in order";
+  return pos < 0 ? "Not in order" : pos === 0 ? "First review" : pos === ord.length - 1 ? "Last resort" : "Backup";
+};
+function capRule(key, name) {
+  const r = shownRules().find((x) => x.key === key); if (!r) return null;
+  return { set: "rule." + key, val: Number(ruleVal(r)), def: Number(r.default), lo: r.min ?? 0, hi: r.max ?? 100, unit: r.unit ?? "%", name, label: r.label, help: String(r.help ?? ""), id: "r-" + key.replace(/\./g, "-") };
+}
+const capRoute = (key, val, lo, label, name) => ({ set: key, val: Number(val), def: 100, lo, hi: 100, unit: "%", name, label, help: label, id: "c-" + key.replace(/\./g, "-") });
+const capShow = (c) => c.unit === "%" ? c.val + "%" : String(c.val);
+function capBtn(c) {
+  if (CAPED?.id === c.set) {
+    const back = c.val !== c.def && Number.isFinite(c.def) ? `<button type="button" class="capd" data-capdef="${c.def}" title="Fill in the default">Default ${esc(c.unit === "%" ? c.def + "%" : String(c.def))}</button>` : "";
+    return `<span class="capedit">${c.name ? `<span>${esc(c.name)}</span>` : ""}<input type="number" inputmode="numeric" step="1" min="${c.lo}" max="${c.hi}" value="${esc(CAPED.val)}" data-cape="${esc(c.set)}" data-lo="${c.lo}" data-hi="${c.hi}" aria-label="${esc(c.label)}, ${c.lo} to ${c.hi}"><span class="capu">${esc(c.unit === "reviews" ? "reviews/day" : c.unit)}</span><button type="button" class="small primary" data-capok="1">Save</button><button type="button" class="small" data-capno="1">Cancel</button>${back}</span>`;
+  }
+  return `<button type="button" class="capb" id="${esc(c.id)}" data-cap="${esc(c.set)}" data-capv="${c.val}" title="${esc(c.help)}" aria-label="${esc(c.label)}: ${esc(capShow(c))}. Change">${c.name ? esc(c.name) + " to " : "cap "}${esc(capShow(c))}</button>`;
+}
+function provWin(label, used, resets, caps, unitWord) {
+  const cs = caps.filter(Boolean);
+  if (used == null) return `<div class="pwr"><span class="pwl">${esc(label)}</span><div class="pwx">${esc(label)} not reported${cs.map((c) => " · " + capBtn(c)).join("")}</div></div>`;
+  const p = unitWord ? used.count : Math.round(used * 100), frac = unitWord ? Math.min(1, used.count / Math.max(1, used.cap)) : Math.min(1, used);
+  const over = unitWord ? used.count >= used.cap : cs.some((c) => c.unit === "%" && p >= c.val) || p >= 95;
+  const ticks = unitWord ? "" : cs.filter((c) => c.unit === "%" && c.val < 100).map((c) => `<u style="left:${c.val}%" title="${esc(c.name ? c.name + " to " : "cap ")}${c.val}%"></u>`).join("");
+  const reset = resets === "rolling" ? "last 24 hours" : `resets ${resets ? when(resets) : "?"}`;
+  return `<div class="pwr"><span class="pwl">${esc(label)}</span><div class="pwt" role="img" aria-label="${esc(label)}: ${unitWord ? p + " " + unitWord : p + "% used"}"><i class="${over ? "warn" : ""}" style="width:${Math.round(frac * 100)}%"></i>${ticks}</div><div class="pwx"><b>${unitWord ? p + " " + unitWord : p + "%"}</b>${unitWord ? "" : " used"}${cs.map((c) => " · " + capBtn(c)).join("")} · ${reset}</div></div>`;
+}
+function provCard(logo, name, role, pill, rows, foot = "") {
+  return `<div class="card pcard"><div class="pch">${plogo(logo)}<h2>${esc(name)}</h2><span class="pcr">${esc(role)}</span>${pill ? `<span class="pill ${pill[1]}">${esc(pill[0])}</span>` : ""}</div>${rows.join("")}${foot}</div>`;
+}
+function provRest(sec, placed) {
+  if (!S.rules?.catalog) return "";
+  const mk = mpKeys(), rows = shownRules().filter((r) => secName(r) === sec && rulePlace(r, mk) === "caps" && !placed.includes(r.key));
+  return rows.length ? `<div class="acaps">${rows.map((r) => mCardDeps(r)).join("")}</div>` : "";
+}
+const pausedPill = (p) => p && Date.parse(p) > Date.now() ? [`Paused until ${when(Date.parse(p))}`, "warn"] : null;
+function dailyCard(x, rest = "") {
+  const logo = x.id === "nvidia" ? "nv" : x.id, nm = String(x.name ?? x.id).replace(/ \(free\)$/, ""), full = x.day >= x.dayCap;
+  const cap = capRule(`reviewer.fallback.${x.id}DayCap`, null);
+  const pill = pausedPill(x.pausedUntil) ?? (full ? ["Daily cap reached", "warn"] : null);
+  return provCard(logo, nm, x.order ? PROV_ROLE(x.id, x) : "Not in order", pill, [provWin("Today", { count: x.day, cap: x.dayCap }, "rolling", [cap], "reviews")], provRest(nm + " limits", cap ? [`reviewer.fallback.${x.id}DayCap`] : []));
 }
 function accounts(x) {
-  const u = S.usage, rt = S.routing ?? {}, pf = rt.prefs ?? {};
-  const col = (v, cap) => v == null ? "var(--dim)" : v >= .95 || (cap < 100 && v >= cap / 100) ? "var(--bad)" : "color-mix(in oklch,var(--fg) 60%,var(--line))";
-  const cxExtra = (x) => { const c = x.credits ?? {}, out = /credits_depleted/.test(x.blocked ?? ""), amt = c.unlimited ? "Unlimited" : c.balance != null ? c.balance.toLocaleString() : null; return `${amt != null ? `<div class="small" style="margin-top:8px"><b>${esc(amt)}</b> <span class="dim">extra credits</span></div>` : ""}${out ? '<div class="small" style="color:var(--bad);margin-top:8px">Out of credits: Codex second looks fail until the workspace is topped up.</div>' : x.blocked ? `<div class="small" style="color:var(--warn);margin-top:8px">Limit reached (${esc(x.blocked.replace(/_/g, " "))}).</div>` : ""}`; };
-  const lbar = (label, v, cap, resets) => { const p = v == null ? 0 : Math.round(v * 100), c = col(v, cap); return `<div class="lb"><span class="small dim">${label}</span><div class="track" role="img" aria-label="${label}: ${v == null ? "not read" : p + "% used"}"><i style="width:${p}%;background:${c}"></i>${cap < 100 ? `<u style="left:calc(${cap}% - 1px)" title="cap ${cap}%"></u>` : ""}</div><div class="lbt">${v == null ? "not read" : `<b style="color:${c}">${p}% used</b>`}${cap < 100 ? ` · cap ${cap}%` : ""} · ${resets === "rolling" ? "last 24 hours" : `resets ${resets ? when(resets) : "?"}`}</div></div>`; };
-  const step = (key, val, lo, hi, label) => `<div class="step"><span class="small dim" style="width:86px">${label}</span><button data-set2="${key}:${Math.max(lo, val - 5)}" ${val <= lo ? "disabled" : ""} aria-label="Lower ${label} by 5">−</button><b>${val}%</b><button data-set2="${key}:${Math.min(hi, val + 5)}" ${val >= hi ? "disabled" : ""} aria-label="Raise ${label} by 5">+</button></div>`;
-  const HELP = { auto: "Hever chooses automatically.", prefer: "Prefer this account when available.", avoid: "Use only if other accounts are unavailable.", off: "Never used." };
-  const capUsed = new Set(), caps = (sec) => { capUsed.add(sec); return capRows(sec); };
+  const u = S.usage, rt = S.routing ?? {}, pf = rt.prefs ?? {}, route = !hidesLimits() && !!S.routing?.prefs;
+  const capUsed = new Set();
   const acct = (a, i) => {
     const bad = a.login === "expired" || a.login === "missing", p = pf[a.key] ?? { mode: "auto", weekCap: 100, fiveCap: 100 };
-    // The fix command comes from config.json ui.tokenHint ({dir} {email} {key} are filled in); without one, a plain sentence.
     const hint = UI.tokenHint ? String(UI.tokenHint).replace(/\{(dir|email|key)\}/g, (_, k) => (k === "email" ? a.email ?? "that account" : a[k]) ?? "") : null;
-    const fix = bad ? `<div class="small" style="color:var(--bad);margin-top:6px">Login expired.${hint ? " Fix it with:" : " Sign in again for this account."}</div>${hint ? `<pre class="cmd">${esc(hint)}</pre>` : ""}` : "";
-    return `<div class="card acct"><div class="row">${plogo("claude")}<h2>Claude ${esc(a.key)}</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">reviews</span><span class="sp"></span>${dot(bad ? "r" : "g")}<span class="small dim">${bad ? "login expired" : "signed in"}</span>${refreshBtn()}</div>
-      <div class="small dim">${a.email ? esc(a.email) + " · " : ""}${(a.doingNow ?? []).length ? "doing: " + esc(a.doingNow.join(", ")) : "idle"}</div>
-      ${a.usageError ? `<div class="small" style="color:var(--bad)">Usage not readable: ${esc(a.usageError)}</div>` : ""}
-      ${lbar("5 h", a.usageError ? null : a.fiveHour, p.fiveCap, a.fiveResets)}${lbar("Week", a.usageError ? null : a.week, p.weekCap, a.weekResets)}
-      ${hidesLimits() ? '' : `<div class="row" style="margin-top:12px"><div class="seg cap" role="group" aria-label="Claude ${esc(a.key)} mode">${["auto", "prefer", "avoid", "off"].map((m) => `<button class="${m === p.mode ? "sel" : ""}" data-set2="route.${esc(a.key)}.mode:${m}" aria-pressed="${m === p.mode}" title="${HELP[m]}">${m}</button>`).join("")}</div><span class="small dim">${HELP[p.mode]}</span></div>
-      <div class="row" style="gap:8px 18px">${step(`route.${a.key}.weekCap`, p.weekCap, 50, 100, "Weekly cap")}${step(`route.${a.key}.fiveCap`, p.fiveCap, 50, 100, "5 h cap")}</div>`}
-      ${a.loginExpires ? `<div class="small dim">Token valid until ${esc(a.loginExpires)}</div>` : ""}${fix}${i === 0 ? caps("Claude limits") : ""}</div>`;
+    const fix = bad ? `<div class="pwn bad">Login expired.${hint ? " Fix it with:" : " Sign in again for this account."}${hint ? `<pre class="cmd">${esc(hint)}</pre>` : ""}</div>` : "";
+    const wk = i === 0 ? capRule("reviewer.caps.weekPct", null) : null, fv = i === 0 ? capRule("reviewer.fallback.claudeFivePct", "fall back at") : null;
+    const wkR = !wk && route ? capRoute(`route.${a.key}.weekCap`, p.weekCap, 50, `Claude ${a.key} weekly cap`, null) : null, fvR = !fv && route ? capRoute(`route.${a.key}.fiveCap`, p.fiveCap, 50, `Claude ${a.key} 5 h cap`, null) : null;
+    if (i === 0) capUsed.add("Claude limits");
+    const pill = bad ? ["Login expired", "bad"] : a.usageError ? ["Usage not read", "warn"] : null;
+    const err = a.usageError ? `<div class="pwn">Usage not readable: ${esc(a.usageError)}</div>` : "";
+    return provCard("claude", (S.accounts ?? []).length > 1 ? `Claude ${a.key}` : "Claude", PROV_ROLE("claude"), pill,
+      [provWin("5 h", a.usageError ? null : a.fiveHour, a.fiveResets, [fv ?? fvR]), provWin("Week", a.usageError ? null : a.week, a.weekResets, [wk ?? wkR])],
+      err + fix + (i === 0 ? provRest("Claude limits", ["reviewer.caps.weekPct", "reviewer.fallback.claudeFivePct"]) : ""));
   };
   const cxRule = S.rules?.values?.["reviewer.codex.weekCap"], cxCap = Number.isFinite(cxRule) ? cxRule : pf.codex?.weekCap ?? 60;
+  const cxRoute = hidesLimits() || ruleByKey("reviewer.codex.weekCap") ? null : capRoute("route.codex.weekCap", cxCap, 0, "Codex weekly cap", "second looks");
+  const codexCard = (x) => {
+    capUsed.add("Codex limits");
+    const c = x.credits ?? {}, out = /credits_depleted/.test(x.blocked ?? ""), amt = c.unlimited ? "Unlimited" : c.balance != null ? c.balance.toLocaleString() : null;
+    const pill = out ? ["Out of credits", "bad"] : x.blocked ? ["Limit reached", "warn"] : pausedPill(x.pausedUntil);
+    const sl = capRule("reviewer.codex.weekCap", "second looks"), fb = capRule("reviewer.fallback.codexWeekCap", "fallback"), f5 = capRule("reviewer.fallback.codexFivePct", "fallback");
+    const foot = amt != null ? `<div class="pwn"><b>${esc(amt)}</b> extra credits</div>` : "";
+    return provCard("codex", "Codex", PROV_ROLE("codex"), pill, [provWin("5 h", x.five, x.fiveResets, [f5]), provWin("Week", x.week, x.weekResets, [sl ?? cxRoute, fb])],
+      foot + provRest("Codex limits", ["reviewer.codex.weekCap", "reviewer.fallback.codexWeekCap", "reviewer.fallback.codexFivePct"]));
+  };
+  const agyCard = (x) => {
+    capUsed.add("Antigravity limits");
+    const wk = capRule("reviewer.fallback.agyWeekCap", null), f5 = capRule("reviewer.fallback.agyFivePct", null);
+    return provCard("agy", "Antigravity", PROV_ROLE("agy"), (x.blocked ? ["Limit reached", "warn"] : null) ?? pausedPill(x.pausedUntil), [provWin("5 h", x.five, x.fiveResets, [f5]), provWin("Week", x.week, x.weekResets, [wk])],
+      provRest("Antigravity limits", ["reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct"]));
+  };
   const accFocus = document.activeElement?.matches?.("input,select") && $("accts").contains(document.activeElement);
   if (!accFocus) V("accts").html = u || S.accounts?.length ? (S.accounts ?? []).map(acct).join("")
-    + (u ? (u.codex == null ? "" : (() => { const x = u.codex, out = /credits_depleted/.test(x.blocked ?? ""); return `<div class="card acct"><div class="row">${plogo("codex")}<h2>Codex</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">second look</span><span class="sp"></span>${dot(out ? "r" : "g")}<span class="small dim">${out ? "out of credits" : "signed in"}</span>${refreshBtn()}</div>
-      <div class="small dim">${x.plan ? esc(x.plan[0].toUpperCase() + x.plan.slice(1)) + " plan · " : ""}${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
-      ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cxCap, x.weekResets)}${cxExtra(x)}
-      ${hidesLimits() ? "" : ruleByKey("reviewer.codex.weekCap") ? "" : `<div style="margin-top:12px">${step("route.codex.weekCap", cxCap, 0, 100, "Weekly cap")}</div>`}${caps("Codex limits")}</div>`; })())
-    + (u?.agy == null ? "" : (() => { const x = u.agy, cap = Number(S.rules?.values?.["reviewer.fallback.agyWeekCap"] ?? S.rules?.values?.["reviewer.fallback.weekCap"] ?? 90); return `<div class="card acct"><div class="row">${plogo("agy")}<h2>Antigravity</h2>${qh("accounts-and-limits", "limits")}<span class="pill mute">fallback</span><span class="sp"></span>${dot("g")}<span class="small dim">signed in</span>${refreshBtn()}</div>
-      <div class="small dim">Gemini models · ${x.at ? "read " + when(Date.parse(x.at)) : "not read yet"}</div>
-      ${lbar("5 h", x.five, 100, x.fiveResets)}${lbar("Week", x.week, cap, x.weekResets)}${caps("Antigravity limits")}
-      </div>`; })())
-    + (u?.daily ?? []).map((x) => dailyCard(x, lbar, caps(String(x.name ?? x.id).replace(/ \(free\)$/, "") + " limits"))).join("") : "")
+    + (u ? (u.codex == null ? "" : codexCard(u.codex)) + (u.agy == null ? "" : agyCard(u.agy))
+    + (u.daily ?? []).map((d) => { const nm = String(d.name ?? d.id).replace(/ \(free\)$/, ""); capUsed.add(nm + " limits"); return dailyCard(d); }).join("") : "")
     : `<div class="empty">No usage yet</div>`;
+  const HELP = { auto: "Hever chooses automatically.", prefer: "Prefer this account when available.", avoid: "Use only if other accounts are unavailable.", off: "Never used." };
+  const steer = route && (S.accounts ?? []).length ? (S.accounts ?? []).map((a, i) => {
+    const p = pf[a.key] ?? { mode: "auto", weekCap: 100, fiveCap: 100 }, more = [];
+    if (i === 0 && capRule("reviewer.caps.weekPct", null)) more.push(capRoute(`route.${a.key}.weekCap`, p.weekCap, 50, `Claude ${a.key} weekly cap`, "weekly cap"));
+    if (i === 0 && capRule("reviewer.fallback.claudeFivePct", null)) more.push(capRoute(`route.${a.key}.fiveCap`, p.fiveCap, 50, `Claude ${a.key} 5 h cap`, "5 h cap"));
+    return `<div class="pwr steer"><span class="pwl">${esc(a.key)}</span><div class="pwx"><span class="seg cap" role="group" aria-label="Claude ${esc(a.key)} mode">${["auto", "prefer", "avoid", "off"].map((m) => `<button class="${m === p.mode ? "sel" : ""}" data-set2="route.${esc(a.key)}.mode:${m}" aria-pressed="${m === p.mode}" title="${HELP[m]}">${m}</button>`).join("")}</span> <span>${HELP[p.mode] ?? ""}</span>${more.map((c) => " · " + capBtn(c)).join("")}</div></div>`;
+  }).join("") : "";
+  const stF = document.activeElement?.matches?.("input,select") && $("acctSteer")?.contains(document.activeElement);
+  if ($("acctSteer") && !stF) { V("acctSteer").html = steer ? `<div class="sh"><h2 title="Older account steering, read only by brains that route between Claude accounts">Claude accounts</h2></div>${steer}` : ""; $("acctSteer").hidden = !steer; }
   if (!accFocus && !(document.activeElement?.matches?.("input,select") && $("rulesU").contains(document.activeElement))) V("rulesU").html = [...new Set(shownRules().filter((r) => rulePlace(r) === "caps").map(secName))].filter((n) => !capUsed.has(n)).map((n) => msecHtml(SEC_TITLE[n] ?? n, SEC_DESC[n] ?? "", shownRules().filter((r) => secName(r) === n && rulePlace(r) === "caps"))).join("");
   V("limitDecisions").html = decisionsBlock(S.providerRouting?.decisions, true);
   $("limitDecisions").hidden = !$("limitDecisions").childElementCount;
@@ -2495,6 +2549,23 @@ function capCancel(inp) { inp.value = inp.dataset.orig; capMark(inp); inp.blur()
 document.addEventListener("input", (ev) => { if (ev.target.dataset?.capr) capMark(ev.target); });
 document.addEventListener("keydown", (ev) => { const t = ev.target; if (!t.dataset?.capr) return; if (ev.key === "Enter") { ev.preventDefault(); capSave(t); } else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); capCancel(t); } });
 document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-capy],[data-capx]"); if (!b) return; const inp = b.closest(".capc")?.querySelector("[data-capr]"); if (!inp) return; if (b.dataset.capy) capSave(inp); else capCancel(inp); });
+function capOpen(id, val) { CAPED = id ? { id, val: String(val) } : null; if (S) accounts(S.extra ?? {}); }
+function capFocus(id, sel) { requestAnimationFrame(() => document.querySelector(`${sel}="${CSS.escape(id)}"]`)?.focus()); }
+function capCommit(inp) {
+  const id = inp.dataset.cape, v = inp.value.trim(), lo = +inp.dataset.lo, hi = +inp.dataset.hi;
+  if (!/^\d{1,5}$/.test(v) || +v < lo || +v > hi) { toast(`Enter a whole number from ${lo} to ${hi}.`, "bad"); inp.focus(); return; }
+  inp.blur(); capOpen(null); act("set", [id, v]); capFocus(id, "[data-cap");
+}
+function capDrop(inp) { const id = inp.dataset.cape; inp.blur(); capOpen(null); capFocus(id, "[data-cap"); }
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-cap]");
+  if (b) { capOpen(b.dataset.cap, b.dataset.capv); capFocus(b.dataset.cap, "[data-cape"); return; }
+  const e = ev.target.closest("[data-capok],[data-capno],[data-capdef]"); if (!e) return;
+  const inp = e.closest(".capedit")?.querySelector("[data-cape]"); if (!inp) return;
+  if (e.dataset.capdef) { inp.value = e.dataset.capdef; CAPED.val = inp.value; inp.focus(); } else if (e.dataset.capok) capCommit(inp); else capDrop(inp);
+});
+document.addEventListener("input", (ev) => { if (ev.target.dataset?.cape && CAPED) CAPED.val = ev.target.value; });
+document.addEventListener("keydown", (ev) => { const t = ev.target; if (!t.dataset?.cape) return; if (ev.key === "Enter") { ev.preventDefault(); capCommit(t); } else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); capDrop(t); } });
 function mCard(r) {
   const v = ruleVal(r), changed = ruleChanged(r), k = esc(r.key), id = "r-" + k.replace(/\./g, "-"), dv = r.default === "" ? "none" : r.default;
   const help = String(r.help ?? "");
@@ -2747,7 +2818,7 @@ function render() {
   setTitle();
   const views = {
     reviews: [overview, reviews, activity, workDone], models: [accounts, providerRoutingView, usagePage, modelsPage],
-    insights: [overview, accounts, usagePage], settings: [settingsNav, providerRoutingView, settings, reviews, upkeep, settingsRules, lookCard],
+    insights: [overview, accounts, usagePage, reviewQualityView], settings: [settingsNav, providerRoutingView, settings, reviews, upkeep, settingsRules, lookCard],
   };
   for (const f of views[route().p] ?? []) { try { f(x); } catch (e) { console.error(f.name, e); } }
   document.body.classList.remove("loading");
@@ -2887,6 +2958,26 @@ function modelsPage() {
 }
 let URANGE = 14;
 const FB_NAME = { claude: "Claude", codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA (free)" };
+const Q_VERDICT = { LOOKS_GOOD: ["ok", "Looks good"], CONCERNS: ["warn", "Concerns"], BLOCKERS: ["bad", "Blockers"] };
+const Q_WHAT = { missed: () => "You asked for changes after Hever approved", changed: () => "Changed after Hever approved", strict: (w) => w.youApproved ? "You approved it as is after Hever asked for changes" : "Merged as is after Hever asked for changes" };
+function reviewQualityView(x) {
+  const q = x.extra?.quality, el = $("qual");
+  if (!el) return;
+  if (!q || !q.decided) { V("qual").html = `<p class="qline dim">${q ? `No decided reviews yet${q.open ? `: ${q.open} reviewed PR${q.open === 1 ? " is" : "s are"} still open` : ""}.` : "Not read yet."}</p>`; return; }
+  const lane = (k) => (LANES.find(([id]) => id === k) ?? [k, k])[1], n = (v, label) => `<span class="u-num2"><span class="qk">${label}</span>${v}</span>`;
+  const head = `<p class="qline">You agreed with <b>${q.rate}%</b> of decided reviews (${q.agreed} of ${q.decided}) in the last ${q.days} days.${q.changed ? ` <span class="dim">${q.changed} changed after approval; without ${q.changed === 1 ? "it" : "them"}, ${q.rateWithoutChanged}%.</span>` : ""}</p>`;
+  const row = (b, name, kind) => ({ cells: [uTwo("", esc(name), kind), n(b.decided, "Decided"), n(b.rate + "%", "Agreed"), n(b.missed, "Missed"), n(b.changed, "Changed"), n(b.strict, "Too strict")] });
+  const cols = [{ label: "Model or PR type" }, ...["Decided", "Agreed", "Missed", "Changed", "Too strict"].map((label) => ({ label, w: "76px", align: "right" }))];
+  const stats = uTable({ cols, cls: "qstat", rows: [...q.byModel.map((b) => row(b, b.key === "unknown" ? "Unknown model" : mpName(b.key), "Model")), ...q.byLane.map((b) => row(b, lane(b.key), "PR type"))] });
+  const worth = q.worth.map((w) => {
+    const [tone, word] = Q_VERDICT[w.verdict] ?? ["mute", w.verdict], url = /^[\w.-]+\/[\w.-]+$/.test(w.repo ?? "") ? `https://github.com/${w.repo}/pull/${+w.n}` : null;
+    const l1 = `<span class="u-n">#${+w.n}</span>${lk(url, `<span class="u-ell">${esc(tidy(w.title ?? ""))}</span>`)}`;
+    const l2 = [esc((Q_WHAT[w.outcome] ?? (() => w.outcome))(w)), w.model ? esc(mpName(w.model)) : "", w.lane ? esc(lane(w.lane)) : ""].filter(Boolean).join('<span class="u-sep">·</span>');
+    return { cells: [uTwo(uTile(w.outcome === "strict" ? "git-merge" : "git-pull-request", null), l1, l2), uChip(tone, word), `<span class="u-time">${esc(when(w.t))}</span>`] };
+  });
+  const more = q.worthTotal > q.worth.length ? `<span class="u-time">${q.worthTotal - q.worth.length} older not shown</span>` : "";
+  V("qual").html = head + stats + `<div class="usec-h sub"><h3>Worth a look</h3><span class="usec-c">${q.worthTotal}</span></div>` + (worth.length ? uTable({ cols: [{ label: "Pull request" }, { label: "Hever said", w: "120px" }, { label: "When", w: "120px", align: "right" }], cls: "qworth", rows: worth, foot: more }) : `<p class="qline dim">No disagreements in the last ${q.days} days.</p>`);
+}
 function usagePage(x) {
   V("urange").html = [[7, "7 days"], [14, "14 days"]].map(([d, l]) => `<button class="${URANGE === d ? "sel" : ""}" role="radio" aria-checked="${URANGE === d}" data-urange="${d}">${l}</button>`).join("");
   const st = (x.stats ?? []).slice(-URANGE), sm = (k) => st.reduce((a, d) => a + num(d, k), 0);
@@ -3946,7 +4037,6 @@ async function loadUsage(force) {
 }
 document.addEventListener("click", (ev) => { const t = ev.target.closest("[data-wiw]"); if (!t) return; ev.preventDefault(); const id = t.dataset.wiw; if (wiwOpen.has(id)) wiwOpen.delete(id); else wiwOpen.add(id); renderWiw(); });
 var usageBusy = false;
-function refreshBtn() { return `<button class="small" data-refresh-usage="1" style="margin-left:10px" ${usageBusy ? "disabled" : ""} title="Read every provider again">${usageBusy ? "Refreshing…" : "Refresh"}</button>`; }
 const markRefresh = () => document.querySelectorAll("[data-refresh-usage]").forEach((b) => { b.disabled = usageBusy; b.textContent = usageBusy ? "Refreshing…" : "Refresh"; });
 document.addEventListener("click", async (ev) => {
   const t = ev.target.closest("[data-refresh-usage]"); if (!t || usageBusy) return;

@@ -27,6 +27,7 @@ import { dataDir } from "../core/config.mjs";
 import { join } from "node:path";
 import { appendLog, DEFAULTS, gh, killTree, loadConfig, now, paths, pidUp, readJson, readText, tailText, writeJsonAtomic } from "./common.mjs";
 import { manualApproval, prStates } from "./prstate.mjs";
+import { reviewQuality } from "./quality.mjs";
 
 const cfg = loadConfig();
 const P = paths(cfg);
@@ -366,6 +367,7 @@ const out = {
   extra: {
     verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, title: h.title ?? null, head: h.head ?? /-([0-9a-f]{7})(?:-\d+)?[\\/][^\\/]*$/.exec(h.file ?? "")?.[1] ?? null, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED", lane: h.lane ?? null, model: h.model ?? null, provider: h.provider ?? null, second: h.second ?? null, secondName: h.secondName ?? null, secondModel: h.secondModel ?? null, secondOk: h.secondOk ?? null, held: h.held ?? null, minutes: h.minutes ?? null, prState: prStatesNow[`${h.repo}#${h.number}`] ?? null, youApproved: manualApproval(prStatesNow[`${h.repo}#${h.number}`], history, `${h.repo}#${h.number}`) })),
     prStatesAt: prStatesFile?.at ?? null,
+    quality: (() => { try { return reviewQuality({ history, prStates: prStatesNow }); } catch { return null; } })(),
     activity,
   },
 };
