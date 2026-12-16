@@ -126,7 +126,7 @@ jobs:
         run: |
           npm ci
           npm run tauri -- build --bundles nsis
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.package.outputs.changed == 'true'
         with:
           name: Hever-Windows-unsigned
