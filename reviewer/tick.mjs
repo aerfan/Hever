@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { OTHERS_RULE, readOthers } from "./others.mjs";
 import { codeCopy, codePlan } from "./code.mjs";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseReview, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
@@ -31,6 +31,7 @@ import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
 import { missingToolsPrompt, providersFor } from "../core/providers.mjs";
 import { activeLimit, clearLimit, hhmm, isLimitError, noteLimit } from "../core/ghlimit.mjs";
 import { keepRecent, prStates } from "./prstate.mjs";
+import { pairOf } from "./quality.mjs";
 
 // A scheduler (cron) starts us with a minimal PATH. Add the usual folders so gh, git and claude are found.
 if (process.platform !== "win32") {
@@ -122,7 +123,7 @@ function finish(j, done) {
         if (x.reason !== "error" || !x.provider) continue;
         const logName = (done.second?.tried ?? []).indexOf(x) > 0 ? `second-${(done.second.tried.indexOf(x)) + 1}.log` : "second.log";
         const until = quotaPauseUntil(readText(join(j.runDir, logName)));
-        if (until) { (state.providerPauses ??= {})[x.provider] = new Date(until).toISOString(); log(`${x.name} is out of quota; it is not used again until ${new Date(until).toISOString()}`); }
+        if (until) log(`${x.name} is out of quota; it is not used again until ${pauseProvider(x.provider, until)}`);
       }
     }
     const secondBy = done.codex?.reason === "ok" ? "Codex" : done.second?.reason === "ok" ? sname : j.codex ? "Codex" : sname ?? "Codex";
@@ -167,20 +168,25 @@ function finish(j, done) {
     for (const k of Object.keys(state.alerts)) if (k.startsWith(`${key}-`)) delete state.alerts[k];
     const ran = readJson(join(j.runDir, "job.json"), null), codexOk = done.codex?.reason === "ok", secOk = done.second?.reason === "ok";
     const gaveBy = codexOk ? { provider: "codex", name: "Codex", model: ran?.codex?.model ?? null, ok: true } : done.second?.provider ? { provider: done.second.provider, name: sname, model: done.second.model ?? null, ok: secOk } : j.codex ? { provider: "codex", name: "Codex", model: ran?.codex?.model ?? null, ok: false } : j.second ? { provider: j.second, name: sname, model: ran?.second?.model ?? null, ok: secOk } : { provider: null, name: null, model: null, ok: null };
-    state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, author: j.author ?? null, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: gaveBy.provider, secondName: gaveBy.name, secondModel: gaveBy.model, secondOk: gaveBy.ok, tried: (done.second?.tried ?? []).map((x) => x.provider), posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), file, minutes }, ...state.history]);
+    state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, author: j.author ?? null, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: gaveBy.provider, secondName: gaveBy.name, secondModel: gaveBy.model, secondOk: gaveBy.ok, tried: (done.second?.tried ?? []).map((x) => x.provider), posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), pair: looked ? pairOf({ first: base, firstTasks: parseReview(body).tasks, secondTasks: parseReview(second).tasks, secondBlocks: secondBlocks(second) }) : null, file, minutes }, ...state.history]);
     if (j.fallback && verdict === "LOOKS_GOOD" && cfg.approve && pub.posted) log(pub.approved ? `${key}: approved by a fallback review${codexOk || secOk ? ` with ${secondBy}'s finished second look` : ", with no second look (no provider had room)"}` : !cfg.fallback.approve ? `${key}: posted as a comment, not approved: fallback reviews cannot approve (Settings: Fallback reviews can approve)` : secondMissing ? `${key}: posted as a comment, not approved: a fallback review approves only when a second look finishes, and none did` : `${key}: posted as a comment, not approved`);
     log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.approved ? " [approved]" : pub.requested ? " [changes requested]" : pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${took(ms)}`);
     return;
   }
-  const reset = j.provider && primary?.reason !== "stopped" && (providerReset(output) || (primary?.reason === "error" ? quotaPauseUntil(output) : null));
+  const limitKey = j.provider || (cfg.router ? null : "claude");
+  const reset = limitKey && primary?.reason !== "stopped" && (providerReset(output) || (j.provider && primary?.reason === "error" ? quotaPauseUntil(output) : null));
   if (reset) {
-    const until = new Date(reset).toISOString();
-    (state.providerPauses ??= {})[j.provider] = until;
-    log('Review ' + key + ' will reroute. ' + j.provider + ' limited until ' + until);
+    const until = pauseProvider(limitKey, reset);
+    log('Review ' + key + ' will reroute. ' + limitKey + ' limited until ' + until);
     return;
   }
   const why = parsed.limit ? "provider usage or API limit" : primary?.reason === "timeout" ? "hard time limit" : primary?.reason === "silence" ? `silent for ${cfg.caps.silenceMinutes} minutes` : primary?.reason === "stopped" ? "stopped" : parsed.error ? "provider error" : "no review came back";
   failed(j, st, why, "", ms);
+}
+function pauseProvider(id, until) {
+  const at = new Date(Math.max(Date.parse(state.providerPauses?.[id]) || 0, until)).toISOString();
+  (state.providerPauses ??= {})[id] = at;
+  return at;
 }
 function failed(j, st, why, extra, ms) {
   const key = prKey(j.repo, j.number);
@@ -347,6 +353,7 @@ async function prepare({ repo, pr, st }) {
   let useDiff = shrinkLongLines(t.huge ? filterDiff(diff, risky) : diff);
   if (useDiff.length > MAX_DIFF_CHARS) useDiff = `${useDiff.slice(0, MAX_DIFF_CHARS)}\n\n[the diff was cut here at ${MAX_DIFF_CHARS} characters]\n`;
   const busy = new Set(state.jobs.map((j) => j.provider ?? "claude").filter((id) => !hasRoom(id)));
+  if (!cfg.router && Date.parse(state.providerPauses?.claude) > Date.now()) busy.add("claude");
   const fb = !cfg.router ? orderDecision({ cfg, lane: t.lane, claudeFull: claudeFull || busy.has("claude"), claudeWeekPct: busy.has("claude") ? 100 : weekUsed, claudeFivePct: busy.has("claude") ? 100 : fiveUsed, options: fallbackOptions().filter((o) => !busy.has(o.id)) }) : null;
   const held = state.prs[prKey(repo, pr.number)]?.held ?? null, act = heldAction(held, pr.headRefOid);
   let route = fb ? (fb.use ? fb.route : { hold: true, why: fb.why, waitUntil: null }) : cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
@@ -474,6 +481,8 @@ state.starts = state.starts.filter((t) => Date.now() - Date.parse(t) < DAY_MS);
 const paused = (control.state ?? "on") !== "on";
 const MANUAL_WAIT = "manual mode: add it with Queue a PR to review it";
 state.waiting = null;
+let heldBy = null;
+const claudePause = !cfg.router && Date.parse(state.providerPauses?.claude) > Date.now() ? state.providerPauses.claude : null;
 let slots = cfg.maxParallel - state.jobs.length;
 const weekCap = Number(cfg.caps.weekPct ?? 100);
 const claudeAccounts = (weekCap < 100 || cfg.fallback.enabled) && !paused && candidates.some((c) => !cfg.manualOnly || queuedHead(c.repo, c.pr)) ? Object.values((await readUsage().catch(() => null))?.accounts ?? {}) : [];
@@ -506,7 +515,8 @@ else for (const c of candidates) {
     continue;
   }
   if (p.route?.hold) {
-    state.waiting = p.route.why;
+    state.waiting = claudePause ? `Claude is at its usage limit until ${hhmm(claudePause)}; ${p.route.why}` : p.route.why;
+    heldBy = state.waiting;
     if (state.holdLoggedFor !== p.route.waitUntil) { log(`${state.waiting} (${p.route.why})`); state.holdLoggedFor = p.route.waitUntil; }
     break;
   }
@@ -516,6 +526,15 @@ else for (const c of candidates) {
   catch (e) { log(`${prKey(c.repo, c.pr.number)}: could not start (${oneLine(e.message)})`); }
 }
 
+{
+  const live = Object.entries(state.providerPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
+  state.reviewCapacity = live.length ? { count: live.length, limited: live.map(([id, until]) => ({ id, until })), blocked: Boolean(heldBy) && (Boolean(claudePause) || /quota reset|usage limit/i.test(heldBy)), until: live[0][1], why: heldBy } : null;
+  const jobKeys = new Set(state.jobs.map((j) => prKey(j.repo, j.number)));
+  const waitingRows = report.filter((r) => r.ok && r.key && !jobKeys.has(r.key) && !(cfg.manualOnly && r.wait === MANUAL_WAIT));
+  if (state.waiting) for (const r of waitingRows) if (!r.wait) r.wait = `waits: ${state.waiting}`;
+  const cut = waitingRows.map((r) => r.wait).find((w) => w && w !== "waits for a free slot");
+  state.reviewSlots = !paused && waitingRows.length && state.jobs.length < cfg.maxParallel && cut ? { set: cfg.maxParallel, now: state.jobs.length, why: String(cut).replace(/^waits:\s*/, "").replace(/:\s*waits$/, "") } : null;
+}
 state.checkedAt = now();
 state.lastReport = report;
 save();

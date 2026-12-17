@@ -5,6 +5,7 @@
 import { syncInit, syncView, syncAct } from "./demo-sync.mjs";
 import { decisionBrief, route, routingState } from "../core/route.mjs";
 import { validateRoleSetting } from "../core/provider-settings.mjs";
+import { reviewQuality } from "../reviewer/quality.mjs";
 
 export const UI = {
   title: "Hever",
@@ -52,6 +53,26 @@ history.push(
 // The same line every 10 minutes: the Activity page folds these into one row ("×11 · from time to time").
 for (let k = 0; k < 11; k++) history.push({ t: iso(T0 - 80 * MIN - k * 10 * MIN), src: "autopilot", text: "blockers not read: Command failed: gh api graphql (network timeout)" });
 verdicts.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+
+const QUALITY = (() => {
+  let q = 7071;
+  const r = () => { q = (q * 48271) % 2147483647; return q / 2147483647; };
+  const hist = [], states = {}, models = ["claude-opus-4-7", "claude-opus-4-7", "gpt-5.5-codex", "glm-5.1"], lanes = ["light", "light", "words", "screens", "critical"];
+  for (let i = 0; i < 46; i++) {
+    const n = 1050 + i, at = T0 - (1 + r() * 26) * D, model = models[i % models.length], lane = lanes[Math.floor(r() * lanes.length)];
+    const head = (n * 2654435761 % 4294967296).toString(16).padStart(8, "0") + "0".repeat(32), later = r();
+    const blocks = r() < 0.38, verdict = blocks ? (r() < 0.6 ? "CONCERNS" : "BLOCKERS") : "LOOKS_GOOD";
+    const secondBlocks = blocks ? r() < 0.82 : r() < (model === "glm-5.1" ? 0.3 : 0.1), firstF = blocks ? 1 + Math.floor(r() * 3) : 0, secondF = secondBlocks ? 1 + Math.floor(r() * 2) : 0;
+    const matched = Math.min(firstF, secondF, blocks && secondBlocks ? 1 : 0);
+    const pair = r() < 0.85 ? { first: verdict === "LOOKS_GOOD" && secondBlocks ? "LOOKS_GOOD" : verdict, firstBlocks: blocks, secondBlocks, firstF, secondF, matched, secondOnlyF: secondF - matched } : null;
+    const posted = !blocks && pair?.secondBlocks ? "CONCERNS" : verdict;
+    hist.push({ at: iso(at), repo: "octo-org/storefront", number: n, title: TITLES[i % TITLES.length], head, verdict: posted, lane, model, posted: true, approved: posted === "LOOKS_GOOD", requested: posted === "BLOCKERS", pair });
+    const open = at > T0 - 2 * D && later < 0.5;
+    const mergedHead = (blocks && later < 0.85) || (!blocks && later < 0.08) ? "f".repeat(40) : head;
+    states[`octo-org/storefront#${n}`] = open ? { state: "OPEN", head } : { state: later < 0.95 ? "MERGED" : "CLOSED", head: mergedHead, mergedAt: iso(at + 6 * H), ...(!blocks && later > 0.9 ? { myChangeRequests: [iso(at + 2 * H)] } : {}) };
+  }
+  return reviewQuality({ history: hist, prStates: states, now: T0, waiting: 1 });
+})();
 
 // Usage readings every 30 min for 7 days: a saw-tooth that resets once a week.
 const weekStart = T0 - 4.3 * D;
@@ -123,7 +144,9 @@ export function state() {
       // A PR from another repository carries its repo; a pick that cannot start as things are carries status "stuck".
       review: W.reviewFirst.map((n) => { const w = W.waiting.find((r) => r.n === n); return { n, repo: w?.repo, author: w?.author ?? null, title: w?.title ?? "", why: W.reviews.some((r) => r.n === n) ? "Reviewing now." : w?.repo === "docs" ? "Won't start as things are: the docs repository has no review checkout set up." : "Waits for a free review slot; it goes first.", stuck: false, status: w?.repo === "docs" ? "stuck" : "queued" }; }),
     },
-    reviews: { state: W.control.reviews, headline: `Reviewing ${W.reviews.length} PRs side by side · ${W.waiting.length} waiting`, checkedMin: 1, held: 0 },
+    reviews: { state: W.control.reviews, headline: `Reviewing ${W.reviews.length} PRs side by side · ${W.waiting.length} waiting`, checkedMin: 1, held: 0,
+      capacity: { count: 1, limited: [{ id: "agy", name: "Antigravity", until: iso(now + 95 * MIN) }], blocked: false, until: iso(now + 95 * MIN), why: null },
+      slots: { set: W.reviews.length + 1, now: W.reviews.length, why: "Claude is already reviewing 2 PRs" } },
     watcher: { state: W.control.reviews, prs },
     base: { status: W.baseStatus, at: hhmm(T0 - 31 * MIN) + " UTC" },
     docker: "up",
@@ -168,6 +191,7 @@ export function state() {
     needsYou: W.needs.map(({ key, since, handoffKey, ...n }) => ({ ...n, since: iso(since), ...(handoffKey ? { actions: [...n.actions, ...handoffButtons(handoffKey)] } : {}) })),
     extra: {
       verdicts,
+      quality: QUALITY,
       usageHistory: usageHistory.filter((r) => Date.parse(r.at) > now - 8 * D),
       activity: activity(2),
       keeper: { state: "Ready", lastResult: "0", lastRun: hhmm(now - 3 * MIN), nextRun: hhmm(now + 2 * MIN) },

@@ -72,7 +72,7 @@ const CATALOG = [
   { key: "reviewer.requestChanges", section: "Reviewer", label: "Request changes when it finds problems", help: "On: a review that finds problems is posted as a change request, which blocks merging until a newer review clears it. Request changes for picks blockers only, or blockers and concerns. Not possible on your own PRs, so those stay comments. Off: every such review is a plain comment.", type: "bool", default: false },
   { key: "reviewer.requestChangesOn", section: "Reviewer", label: "Request changes for", help: "Blockers only: a BLOCKERS review is a change request and a CONCERNS review is a plain comment, so small points never block merging. Blockers and concerns: both are change requests.", type: "choice", choices: ["blockers", "concerns"], choiceLabels: { blockers: "Blockers only", concerns: "Blockers and concerns" }, showWhen: { key: "reviewer.requestChanges", is: [true] }, default: DEFAULTS.requestChangesOn },
   { key: "reviewer.withdrawOnPush", section: "Reviewer", label: "Withdraw old reviews on a new push", help: "On: when a PR gets new commits, its older approvals and change requests from this reviewer are dismissed right away, so nobody acts on outdated points while the fresh review waits.", type: "bool", default: DEFAULTS.withdrawOnPush },
-  { key: "reviewer.maxParallel", section: "Reviewer", label: "Reviews at once", help: "How many reviews may run side by side.", type: "num", default: 2, min: 1, max: 6 },
+  { key: "reviewer.maxParallel", section: "Reviewer", label: "Reviews at once", help: "How many reviews may run side by side, all repositories together. Any waiting PR takes the next free slot; a reviewer's own reviews-at-once cap can hold it lower.", type: "num", default: 2, min: 1, max: 6 },
   { key: "reviewer.caps.quietDeadMinutes", section: "Reviewer", label: "Quiet minutes before a review counts as dead", help: "A running review with no heartbeat for this long is ended and retried.", type: "num", default: 10, min: 3, max: 120, unit: "min" },
   { key: "reviewer.triage.criticalMinLines", section: "Reviewer lanes", label: "Critical from this many lines", help: "A PR this big goes in the critical lane even without a risky path.", type: "num", default: 800, min: 50, max: 20000, unit: "lines" },
   { key: "reviewer.triage.hugeLines", section: "Reviewer lanes", label: "Huge from this many lines", help: "A PR this big is reviewed on its riskiest files only.", type: "num", default: 2000, min: 100, max: 100000, unit: "lines" },
@@ -360,6 +360,8 @@ const out = {
   reviews: {
     router: !!cfg.router,
     headline: ctl !== "on" ? `Reviewer ${ctl}` : manualHead,
+    capacity: (() => { const c = state.reviewCapacity, limited = (c?.limited ?? []).filter((x) => Date.parse(x.until) > Date.now()); return limited.length ? { count: limited.length, limited: limited.map((x) => ({ ...x, name: x.id === "claude" ? "Claude" : NAMES[x.id] ?? x.id })), blocked: Boolean(c.blocked), until: limited[0].until, why: c.why ?? null } : null; })(),
+    slots: ctl === "on" && state.reviewSlots && queued.length ? { set: cfg.maxParallel, now: running.length, why: state.reviewSlots.why ?? null } : { set: cfg.maxParallel, now: running.length },
     checkedMin, held: 0,
     saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, event: "SAVED", saved: true, posted: false })),
   },
@@ -377,7 +379,7 @@ const out = {
   extra: {
     verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, title: h.title ?? null, author: h.author ?? null, head: h.head ?? /-([0-9a-f]{7})(?:-\d+)?[\\/][^\\/]*$/.exec(h.file ?? "")?.[1] ?? null, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED", lane: h.lane ?? null, model: h.model ?? null, provider: h.provider ?? null, second: h.second ?? null, secondName: h.secondName ?? null, secondModel: h.secondModel ?? null, secondOk: h.secondOk ?? null, held: h.held ?? null, minutes: h.minutes ?? null, prState: prStatesNow[`${h.repo}#${h.number}`] ?? null, youApproved: manualApproval(prStatesNow[`${h.repo}#${h.number}`], history, `${h.repo}#${h.number}`) })),
     prStatesAt: prStatesFile?.at ?? null,
-    quality: (() => { try { return reviewQuality({ history, prStates: prStatesNow }); } catch { return null; } })(),
+    quality: (() => { try { return reviewQuality({ history, prStates: prStatesNow, waiting: Object.values(state.prs ?? {}).filter((x) => x?.held?.reason === "no second look" && x.held.verdict === "LOOKS_GOOD").length }); } catch { return null; } })(),
     activity,
   },
 };
