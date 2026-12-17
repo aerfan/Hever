@@ -1267,7 +1267,8 @@ button.tclose:hover{background:var(--raise);color:var(--fg)}
 .upn .ut2-r{min-height:52px}
 .qline{margin:0 2px var(--s3);font-size:13.5px}.qline b{font-variant-numeric:tabular-nums;font-weight:600}.qk{display:none}
 .qworth .u-two-1 a{color:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:820px){.ut2.qstat .ut2-r{display:flex;flex-wrap:wrap;gap:2px 14px;padding:var(--s2) var(--s3)}.ut2.qstat .ut2-r>.ut2-c:first-child{flex:1 0 100%}.qk{display:inline;color:var(--dim);margin-right:4px}.ut2.qworth .ut2-r{grid-template-columns:minmax(0,1fr) auto;padding:var(--s2) var(--s3)}.ut2.qworth .ut2-r>.ut2-c:nth-child(3){display:none}.ut2.qworth .u-two-2{white-space:normal;display:block}}
+@media (max-width:1180px){.ut2.qstat .ut2-h{display:none}.ut2.qstat .ut2-r{display:flex;flex-wrap:wrap;gap:2px 14px;padding:var(--s2) var(--s3)}.ut2.qstat .ut2-r>.ut2-c:first-child{flex:1 0 100%}.qstat .qk{display:inline;color:var(--dim);margin-right:4px}}
+@media (max-width:820px){.ut2.qworth .ut2-r{grid-template-columns:minmax(0,1fr) auto;padding:var(--s2) var(--s3)}.ut2.qworth .ut2-r>.ut2-c:nth-child(3){display:none}.ut2.qworth .u-two-2{white-space:normal;display:block}}
 button.ut2-open,:root:not([data-theme=light]) button.ut2-open{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:var(--s2);width:100%;min-height:56px;cursor:pointer}
 button.ut2-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
 .ut2-car{margin-left:auto;color:var(--dim);font-size:13px;transition:transform .2s var(--ease);opacity:0}
@@ -1551,7 +1552,7 @@ button.capd,:root:not([data-theme=light]) button.capd{background:none;border:0;b
       <div class="whead"><span class="seg wtabs" role="tablist" aria-label="Reviews"><a role="tab" href="#reviews/running" data-wt="running">Running<span class="wct" id="wctRun"></span></a><a role="tab" href="#reviews/upnext" data-wt="upnext">Up next<span class="wct" id="wctUp"></span></a><a role="tab" href="#reviews/done" data-wt="done">Done</a></span></div>
       <div class="wtab" data-wtab="running">
       <div class="card"><div class="sh"><h2><label for="revPr">Queue a PR</label></h2></div><p id="revReadOnly" class="dim" hidden>Monitoring only. Open the dashboard connected to your review controller to request a review.</p><form class="row addf" id="reviewForm" style="flex-wrap:wrap" onsubmit="return false"><select aria-label="Review repository" id="revRepo" style="max-width:100%" hidden></select><input id="revPr" type="text" style="flex:1 1 180px;min-width:0;width:100%" placeholder="PR number" autocomplete="off"><button type="submit" data-act="review">Queue review</button><span class="dim small" id="revHint" aria-live="polite"></span></form></div>
-      <div class="usec"><div class="usec-h"><h2>Running</h2><span class="usec-c" id="revRunningCount"></span></div><div id="revRunning" class="ulist"></div><div id="revRunUp"></div></div>
+      <div class="usec"><div class="usec-h"><h2>Running</h2><span class="usec-c" id="revRunningCount"></span></div><p class="qline" id="revCapacity" role="status" hidden></p><div id="revRunning" class="ulist"></div><div id="revRunUp"></div></div>
       </div>
       <div class="wtab" data-wtab="upnext">
       <div class="card"><div class="sh"><h2>Reviews up next</h2><a class="qh" href="#help/auto-reviews" aria-label="How Up next works" title="How Up next works">?</a></div><div id="revUp"></div></div>
@@ -2259,11 +2260,25 @@ function reviewRow(p) {
   if (act) return reviewCard(p);
   return `<div class="item"><span class="pill ${act ? "ok" : "mute"}">${act ? (S.monitoring ? "CI running" : "reviewing") : esc(p.status)}</span><div><div class="title2" title="${esc(p.title ?? "")}">${prL(p.n, p.repo)}${authorTag(p.author)} ${esc(p.title ?? "")}</div><div class="sub">${esc(p.step ?? "")}${p.lane ? " · " + esc(p.lane) + " size" : ""} · <b class="who">${esc(w || "?")}</b> · <button type="button" class="lnk" data-log="review:${+p.n}" data-who="${esc(w)}">log</button></div>${act ? workMeter(p.progress, Number.isFinite(p.elapsed) ? p.elapsed*60 : null, Number.isFinite(p.typical) ? p.typical*60 : null) : ""}</div><div class="meta"><span class="stamp">${p.elapsed != null ? p.elapsed + " min" : ""}${p.by ? " · done by ~" + esc(p.by) : ""}</span>${doNextBtn("review", p)}<button class="small ${act ? "stop ghost" : ""}" data-do="review-stop:${esc(p.target ?? +p.n)}" aria-label="${act ? "Stop the review of" : "Skip"} PR ${+p.n}" title="${act ? "Stop this review now. A new push reviews it again." : "Skip this PR until its next push"}">${act ? "Stop" : "Skip"}</button></div></div>`;
 }
+function reviewCapacity() {
+  const q = S.reviews?.capacity;
+  return S.control?.reviews?.state === "on" && Date.parse(q?.until) > Date.now() ? { ...q, limited: (q.limited ?? []).filter((x) => Date.parse(x.until) > Date.now()) } : null;
+}
+function slotsCutText(sl, pre = "") {
+  if (!sl || !Number.isFinite(sl.now) || !Number.isFinite(sl.set) || sl.now >= sl.set || !sl.why) return "";
+  return `${pre}only ${sl.now} of ${sl.set} reviews at once, because ${tidy(String(sl.why)).replace(/\.$/, "")}`;
+}
 function reviews(x) {
   reviewSelector();
   const c = S.control?.reviews ?? {};
   V("revState").html = statePill(c.state) + (c.light && c.state === "on" ? ' <span class="pill warn">Some tasks limited</span>' : "");
-  $("revHead").textContent = (S.reviews?.headline ?? "").split(" | Codex preferences:")[0] + (!S.reviewCatalog && S.reviews?.held ? `, ${S.reviews.held} waiting` : "");
+  $("revHead").textContent = (S.reviews?.headline ?? "").split(" | Codex preferences:")[0] + (!S.reviewCatalog && S.reviews?.held ? `, ${S.reviews.held} waiting` : "") + slotsCutText(S.reviews?.slots, " · ");
+  const cap = reviewCapacity(), capEl = $("revCapacity"), cut = slotsCutText(S.reviews?.slots);
+  const capWho = cap ? cap.limited.map((x) => `${x.name} until ${when(x.until)}`).join(", ") : "";
+  const capText = cap ? (cap.blocked ? `On hold at a usage limit (${capWho}). Reviews resume on their own about ${when(cap.until)}; nothing failed.` : `At a usage limit: ${capWho}. Other reviewers with room take ${cap.limited.length === 1 ? "its" : "their"} reviews meanwhile.`) : "";
+  const capLine = [capText, cut ? cut[0].toUpperCase() + cut.slice(1) + "." : ""].filter(Boolean).join(" ");
+  capEl.hidden = !capLine;
+  if (capEl.textContent !== capLine) capEl.textContent = capLine;
   const prefs=(S.reviews?.headline??"").split(" | Codex preferences: ")[1];
   V("revCtl").html = ctl("reviews") + (prefs?'<details class="more"><summary>Preferred Codex models</summary>'+esc(prefs)+'</details>':"");
   const prs = S.watcher?.prs ?? [];
@@ -2802,9 +2817,9 @@ function settings() {
   const revSub = (c) => `When using Claude: ${Cap(floor(cap("opus", c)))} for code, ${Cap(cap("sonnet", c))} for text.`;
   const critSub = (c) => `When using Claude: ${Cap(floor(cap("fable", c)))} for critical and design reviews.`;
   V("settings").html = hidesLimits()
-    ? (has("review.slots") ? `<div class="sh"><h2>Jobs at once</h2></div>` + sel("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once") : "")
+    ? (has("review.slots") ? `<div class="sh"><h2>Jobs at once</h2></div>` + sel("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once, all repositories together. Any waiting PR takes the next free slot." + (slotsCutText(S.reviews?.slots) ? "<br><b>Now " + esc(slotsCutText(S.reviews?.slots)) + "</b>" : "")) : "")
     : `<div class="sh"><h2 title="Choose limits for each type of work.">Models and simultaneous jobs</h2>${qh("settings", "Settings")}</div>`
-    + row("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once")
+    + row("review.slots", [1, 2, 3, 4], "Reviews side by side", "How many PRs are reviewed at once, all repositories together. Any waiting PR takes the next free slot." + (slotsCutText(S.reviews?.slots) ? "<br><b>Now " + esc(slotsCutText(S.reviews?.slots)) + "</b>" : ""))
     + sel("review.model", M, "Claude limit for reviews", revSub(rs["review.model"]))
     + sel("review.criticalModel", M, "Claude limit for critical reviews", critSub(rs["review.criticalModel"]));
   $("settings").hidden = !$("settings").innerHTML.trim();
@@ -3000,12 +3015,25 @@ const Q_WHAT = { missed: () => "You asked for changes after Hever approved", cha
 function reviewQualityView(x) {
   const q = x?.quality ?? S.extra?.quality, el = $("qual");
   if (!el) return;
-  if (!q || !q.decided) { V("qual").html = `<p class="qline dim">${q ? `No decided reviews yet${q.open ? `: ${q.open} reviewed PR${q.open === 1 ? " is" : "s are"} still open` : ""}.` : "Not read yet."}</p>`; return; }
-  const lane = (k) => (LANES.find(([id]) => id === k) ?? [k, k])[1], n = (v, label) => `<span class="u-num2"><span class="qk">${label}</span>${v}</span>`;
-  const head = `<p class="qline">You agreed with <b>${q.rate}%</b> of decided reviews (${q.agreed} of ${q.decided}) in the last ${q.days} days.${q.changed ? ` <span class="dim">${q.changed} changed after approval; without ${q.changed === 1 ? "it" : "them"}, ${q.rateWithoutChanged}%.</span>` : ""}</p>`;
-  const row = (b, name, kind) => ({ cells: [uTwo("", esc(name), kind), n(b.decided, "Decided"), n(b.rate + "%", "Agreed"), n(b.missed, "Missed"), n(b.changed, "Changed"), n(b.strict, "Too strict")] });
-  const cols = [{ label: "Model or PR type" }, ...["Decided", "Agreed", "Missed", "Changed", "Too strict"].map((label) => ({ label, w: "76px", align: "right" }))];
-  const stats = uTable({ cols, cls: "qstat", rows: [...q.byModel.map((b) => row(b, b.key === "unknown" ? "Unknown model" : mpName(b.key), "Model")), ...q.byLane.map((b) => row(b, lane(b.key), "PR type"))] });
+  const sec = q?.second, gate = q?.gate;
+  if (!q || (!q.decided && !sec?.pairs && !gate)) { V("qual").html = `<p class="qline dim">${q ? `No decided reviews yet${q.open ? `: ${q.open} reviewed PR${q.open === 1 ? " is" : "s are"} still open` : ""}.` : "Not read yet."}</p>`; return; }
+  const lane = (k) => (LANES.find(([id]) => id === k) ?? [k, k])[1], n = (v, label) => `<span class="u-num2"><span class="qk">${label}</span>${v}</span>`, pv = (v) => (v == null ? "–" : v + "%");
+  const head = q.decided ? `<p class="qline">You agreed with <b>${q.rate}%</b> of decided reviews (${q.agreed} of ${q.decided}) in the last ${q.days} days.${q.changed ? ` <span class="dim">${q.changed} changed after approval; without ${q.changed === 1 ? "it" : "them"}, ${q.rateWithoutChanged}%.</span>` : ""}</p>` : `<p class="qline dim">No decided reviews yet${q.open ? `: ${q.open} reviewed PR${q.open === 1 ? " is" : "s are"} still open` : ""}.</p>`;
+  const needed = q.caught + q.missedSettled, flagged = q.caught + q.strict;
+  const catchLine = needed || flagged ? `<p class="qline">${needed ? `Of the PRs that needed changes, Hever caught <b>${q.catchRate}%</b> (${q.caught} of ${needed})` : "No PR has needed changes yet"}${flagged ? `; <b>${q.falseAlarms}%</b> of its change requests were false alarms, merged as is (${q.strict} of ${flagged})` : ""}. <span class="dim">Counted per PR, settled PRs only; a PR changed after approval counts as neither.</span></p>` : "";
+  const row = (b, name, kind) => ({ cells: [uTwo("", esc(name), kind), n(b.decided, "Decided"), n(b.rate + "%", "Agreed"), n(pv(b.catchRate), "Caught"), n(pv(b.falseAlarms), "False alarms"), n(b.missed, "Missed"), n(b.changed, "Changed"), n(b.strict, "Too strict")] });
+  const cols = [{ label: "Model or PR type" }, ...["Decided", "Agreed", "Caught", "False alarms", "Missed", "Changed", "Too strict"].map((label) => ({ label, w: label === "False alarms" ? "92px" : "70px", align: "right" }))];
+  const stats = q.decided ? uTable({ cols, cls: "qstat", rows: [...q.byModel.map((b) => row(b, b.key === "unknown" ? "Unknown model" : mpName(b.key), "Model")), ...q.byLane.map((b) => row(b, lane(b.key), "PR type"))] }) : "";
+  const WORD = { yes: ["ok", "Reliable"], no: ["warn", "Not yet"], unknown: ["mute", "Too few"] };
+  const vc = (w) => { const [tone, word] = WORD[w] ?? WORD.unknown; return uChip(tone, word); };
+  const gateLine = gate && (gate.passed + gate.held + gate.alone + gate.waiting) ? `<p class="qline">Approval gate: <b>${gate.passed}</b> approval${gate.passed === 1 ? "" : "s"} passed the second look, <b>${gate.held}</b> ${gate.held === 1 ? "was" : "were"} held as concerns${gate.alone ? `, ${gate.alone} posted with no second look` : ""}${gate.waiting ? `, ${gate.waiting} wait${gate.waiting === 1 ? "s" : ""} for one` : ""}.</p>` : "";
+  let second = "";
+  if (sec?.pairs) {
+    const verdictOf = (k) => q.byModel.find((b) => b.key === k)?.verdict;
+    const srows = sec.byModel.map((b) => { const v = verdictOf(b.key); return { cells: [uTwo("", esc(b.key === "unknown" ? "Unknown model" : mpName(b.key)), "First review"), n(b.pairs, "Pairs"), n(pv(b.agree), "Agree"), n(b.missedPerPair ?? "–", "Missed per PR"), `<span><span class="qk">Light</span>${vc(v?.light)}</span>`, `<span><span class="qk">Critical</span>${vc(v?.critical)}</span>`] }; });
+    const scols = [{ label: "Model" }, { label: "Pairs", w: "70px", align: "right" }, { label: "Agree", w: "70px", align: "right" }, { label: "Missed per PR", w: "110px", align: "right" }, { label: "Light", w: "96px" }, { label: "Critical", w: "96px" }];
+    second = `<p class="qline">The second look reads the same commit blind. Verdicts agree on <b>${pv(sec.agree)}</b> of ${sec.pairs} pair${sec.pairs === 1 ? "" : "s"}; it finds <b>${sec.missedPerPair ?? 0}</b> fix-before-merge point${sec.missedPerPair === 1 ? "" : "s"} per PR that the first review missed.</p>` + gateLine + uTable({ cols: scols, cls: "qstat", rows: srows }) + `<p class="qline dim">Reliable needs 10 decided reviews and 5 pairs: 75% agreement on light PRs or 90% on big, risky and screen PRs, at most 0.5 or 0.2 missed points per PR, and at most 25% false alarms.</p>`;
+  } else if (gate) second = gateLine + `<p class="qline dim">No second-look pairs recorded yet. Each review records one from now on when its second look finishes.</p>`;
   const worth = q.worth.map((w) => {
     const [tone, word] = Q_VERDICT[w.verdict] ?? ["mute", w.verdict], url = /^[\w.-]+\/[\w.-]+$/.test(w.repo ?? "") ? `https://github.com/${w.repo}/pull/${+w.n}` : null;
     const l1 = `<span class="u-n">#${+w.n}</span>${lk(url, `<span class="u-ell">${esc(tidy(w.title ?? ""))}</span>`)}`;
@@ -3013,7 +3041,8 @@ function reviewQualityView(x) {
     return { cells: [uTwo(uTile(w.outcome === "strict" ? "git-merge" : "git-pull-request", null), l1, l2), uChip(tone, word), `<span class="u-time">${esc(when(w.t))}</span>`] };
   });
   const more = q.worthTotal > q.worth.length ? `<span class="u-time">${q.worthTotal - q.worth.length} older not shown</span>` : "";
-  V("qual").html = head + stats + `<div class="usec-h sub"><h3>Worth a look</h3><span class="usec-c">${q.worthTotal}</span></div>` + (worth.length ? uTable({ cols: [{ label: "Pull request" }, { label: "Hever said", w: "120px" }, { label: "When", w: "120px", align: "right" }], cls: "qworth", rows: worth, foot: more }) : `<p class="qline dim">No disagreements in the last ${q.days} days.</p>`);
+  const secH = second ? `<div class="usec-h sub"><h3>Second look</h3><span class="usec-c">${sec?.pairs ? `${sec.pairs} pair${sec.pairs === 1 ? "" : "s"}` : ""}</span></div>` + second : "";
+  V("qual").html = head + catchLine + stats + secH + `<div class="usec-h sub"><h3>Worth a look</h3><span class="usec-c">${q.worthTotal}</span></div>` + (worth.length ? uTable({ cols: [{ label: "Pull request" }, { label: "Hever said", w: "120px" }, { label: "When", w: "120px", align: "right" }], cls: "qworth", rows: worth, foot: more }) : `<p class="qline dim">No disagreements in the last ${q.days} days.</p>`);
 }
 function usagePage(x) {
   V("urange").html = [[7, "7 days"], [14, "14 days"]].map(([d, l]) => `<button class="${URANGE === d ? "sel" : ""}" role="radio" aria-checked="${URANGE === d}" data-urange="${d}">${l}</button>`).join("");

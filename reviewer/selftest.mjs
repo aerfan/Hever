@@ -616,6 +616,29 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   writeCtl({ state: "paused" });
   t = run(TICK, ["--config", cfgFile], env);
   check("M14 a failed review of a queued PR keeps the mark on its retry", t.code === 0 && readState().prs?.["o/r#22"]?.retry?.queued === true, { t, prs: readState().prs });
+  {
+    const limDir = join(root, "limited-run"), reset = Math.floor(Date.now() / 1000) + 3 * 3600;
+    mkdirSync(limDir, { recursive: true });
+    const limited = (at) => { writeFileSync(join(limDir, "run.log"), JSON.stringify({ type: "result", is_error: true, error: { type: "usage_limit_reached", resets_at: at } }) + "\n"); writeFileSync(join(limDir, "done.json"), JSON.stringify({ primary: { code: 1, reason: "error" } })); };
+    const limJob = { repo: "o/r", number: 23, title: "pr 23", author: "alice", head: "abc23def", lane: "light", mode: "full", model: "sonnet", runDir: limDir, pid: 999999, startedAt: new Date(Date.now() - 60_000).toISOString(), minutes: 20, log: join(limDir, "run.log") };
+    limited(reset);
+    writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [limJob] }));
+    setCfg({});
+    writeCtl({ state: "paused" });
+    t = run(TICK, ["--config", cfgFile], env);
+    const pause1 = readState().providerPauses?.claude;
+    check("M17 a Claude usage limit with no router holds the PR at Claude's reset instead of counting a failed try", t.code === 0 && Date.parse(pause1) === reset * 1000 + 60_000 && !readState().prs?.["o/r#23"]?.retry, { t, st: readState() });
+    limited(reset - 3600);
+    writeFileSync(join(data, "state.json"), JSON.stringify({ ...readState(), jobs: [limJob] }));
+    t = run(TICK, ["--config", cfgFile], env);
+    check("M18 a later, shorter reset never shortens the pause", t.code === 0 && readState().providerPauses?.claude === pause1, readState().providerPauses);
+    writeCtl({});
+    p = planOf();
+    check("M19 while Claude is limited and fallback is off, new reviews hold and every waiting PR says why", p.t.code === 0 && (p.wouldStart ?? []).length === 0 && /^Claude is at its usage limit until /.test(p.waiting ?? "") && rowOf(21)?.wait?.startsWith("waits: Claude is at its usage limit"), p);
+    t = run(TICK, ["--config", cfgFile], env);
+    const bj = JSON.parse(run(BRAIN, ["--config", cfgFile, "--json"], env).out || "{}");
+    check("M20 the brain sends the hold with its resume time, and the reason fewer reviews run than the setting", t.code === 0 && bj.reviews?.capacity?.blocked === true && bj.reviews.capacity.until === pause1 && bj.reviews.capacity.limited?.[0]?.name === "Claude" && bj.reviews.slots?.set === 2 && bj.reviews.slots.now === 0 && /usage limit/.test(bj.reviews.slots.why ?? ""), { t, reviews: bj.reviews });
+  }
   rmDir(root);
 }
 
@@ -1061,6 +1084,26 @@ let failed = 0;
   const q = reviewQuality({ history: H, prStates: P, now: t0 });
   check("Q13 the summary uses the last posted review, skips old ones, and splits by model and lane", q.decided === 2 && q.agreed === 1 && q.strict === 1 && q.rate === 50 && q.byModel.map((b) => b.key + ":" + b.decided).join() === "m1:1,m2:1" && q.byLane.find((b) => b.key === "light")?.strict === 1 && q.worth.length === 1 && q.worth[0].n === 2 && q.worth[0].outcome === "strict", q);
   check("Q14 nothing decided gives no rate", reviewQuality({ history: [], prStates: {}, now: t0 }).rate === null);
+  {
+    const { pairOf, sameFinding, verdictLine } = await import("./quality.mjs");
+    const C = [mk({ number: 21, verdict: "CONCERNS" }), mk({ number: 22, verdict: "BLOCKERS" }), mk({ number: 23 }), mk({ number: 24 }), mk({ number: 25, verdict: "CONCERNS" }), mk({ number: 26 })];
+    const CP = { "o/r#21": merged({ head: B }), "o/r#22": merged({ myChangeRequests: ["2026-12-14T10:00:00Z"] }), "o/r#23": merged({ myChangeRequests: ["2026-12-14T10:00:00Z"] }), "o/r#24": { state: "OPEN", head: A, myChangeRequests: ["2026-12-14T10:00:00Z"] }, "o/r#25": merged(), "o/r#26": merged({ head: B }) };
+    const cq = reviewQuality({ history: C, prStates: CP, now: t0 });
+    check("Q15 catch rate and false alarms count per PR and only settled PRs; changed after approval is neither", cq.caught === 2 && cq.missedSettled === 1 && cq.missed === 2 && cq.catchRate === 67 && cq.falseAlarms === 33 && cq.changed === 1, cq);
+    check("Q16 the same counts per model and lane", cq.byModel[0].catchRate === 67 && cq.byLane[0].falseAlarms === 33, cq.byModel);
+    check("Q17 two fix points are the same within 5 lines of one file", sameFinding({ path: "a.js", line: 10 }, { path: "a.js", line: 14 }) && !sameFinding({ path: "a.js", line: 10 }, { path: "a.js", line: 16 }) && !sameFinding({ path: "a.js", line: 1 }, { path: null, line: null }));
+    const pr = pairOf({ first: "CONCERNS", firstTasks: [{ kind: "F", head: "`src/a.js:10`" }, { kind: "S", head: "b.md:3" }], secondTasks: [{ kind: "F", head: "src/a.js:12, :40" }, { kind: "F", head: "**c.ts:7**" }], secondBlocks: true });
+    check("Q18 a pair counts the first review's fix points, the second look's, and the ones only the second look found", pr.firstBlocks && pr.secondBlocks && pr.firstF === 1 && pr.secondF === 2 && pr.matched === 1 && pr.secondOnlyF === 1, pr);
+    const p = (first, sb, only = 0) => ({ first, firstBlocks: first !== "LOOKS_GOOD", secondBlocks: sb, firstF: 0, secondF: only, matched: 0, secondOnlyF: only });
+    const G = [mk({ number: 31, pair: p("LOOKS_GOOD", false) }), mk({ number: 32, verdict: "CONCERNS", pair: p("LOOKS_GOOD", true, 1) }), mk({ number: 33, verdict: "BLOCKERS", lane: "critical", pair: p("BLOCKERS", true) }), mk({ number: 34, pair: null }), mk({ number: 35 })];
+    const gq = reviewQuality({ history: G, prStates: {}, now: t0, waiting: 2 });
+    check("Q19 second-look pairs: agreement, missed points per PR, light and critical groups; entries from before the pair field never count", gq.second.pairs === 3 && gq.second.agree === 67 && gq.second.missedPerPair === 0.3 && gq.second.light.pairs === 2 && gq.second.critical.pairs === 1 && gq.second.critical.agree === 100, gq.second);
+    check("Q20 the approval gate: passed, held as concerns, posted alone, waiting", JSON.stringify(gq.gate) === JSON.stringify({ passed: 1, held: 1, alone: 1, waiting: 2 }), gq.gate);
+    check("Q21 no recorded pair and nothing waiting gives no gate", reviewQuality({ history: [mk({ number: 41 })], prStates: {}, now: t0 }).gate === null);
+    const lots = { pairs: 8, agree: 100, missedPerPair: 0, light: { pairs: 6, agree: 100, missedPerPair: 0 }, critical: { pairs: 3, agree: 50, missedPerPair: 1 } };
+    const vl = verdictLine({ decided: 12, falseAlarms: 10 }, lots, { label: "M" });
+    check("Q22 the verdict line: reliable per lane group by the thresholds, or not enough data", vl.light === "yes" && vl.critical === "no" && /^M is reliable for light reviews and not yet reliable for critical ones: /.test(vl.text) && verdictLine({ decided: 3 }, lots, { label: "M" }).light === "unknown", vl);
+  }
   rmDir(root);
 }
 {
