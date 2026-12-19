@@ -162,16 +162,98 @@ export function quotaPauseUntil(text, now = Date.now()) {
   return now + ms + 60_000;
 }
 
-export function providerReset(log, now = Date.now()) {
-  for (const line of log.split('\n').reverse()) {
-    try {
-      const msg = JSON.parse(line);
-      const err = typeof msg.error === 'object' ? msg.error : msg;
-      if (![err.code, err.type, err.error].some(code => ['usage_limit_reached','rate_limit_error'].includes(code))) continue;
-      const reset = Number(err.resets_at ?? err.resetsAt ?? msg.resetsAt);
-      if (reset > now / 1000 && reset < 1e10) return reset * 1000 + 60000;
-      return now + 5 * 60000;
-    } catch {}
+const LIMIT_CODES = ['usage_limit_reached', 'rate_limit_error'];
+const FAMILIES = ['haiku', 'sonnet', 'opus', 'fable'];
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+function wallParts(ms, zone) {
+  const f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+  const o = Object.fromEntries(f.formatToParts(new Date(ms)).filter(p => p.type !== 'literal').map(p => [p.type, Number(p.value)]));
+  return { y: o.year, mo: o.month - 1, d: o.day, h: o.hour % 24, mi: o.minute, s: o.second };
+}
+
+function wallToMs(y, mo, d, h, mi, zone) {
+  const guess = Date.UTC(y, mo, d, h, mi);
+  let ms = guess;
+  for (let i = 0; i < 2; i++) {
+    const w = wallParts(ms, zone);
+    ms -= Date.UTC(w.y, w.mo, w.d, w.h, w.mi, w.s) - guess;
+  }
+  return ms;
+}
+
+export function resetFromText(text, now = Date.now()) {
+  const t = String(text ?? '');
+  const rel = /resets? in (?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?\s*(?:(\d+)\s*s)?/i.exec(t);
+  if (rel && (rel[1] || rel[2] || rel[3])) return now + ((+rel[1] || 0) * 3600 + (+rel[2] || 0) * 60 + (+rel[3] || 0)) * 1000;
+  const m = /resets?\s+(?:at\s+)?(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b(?:\s*\(([\w+\-]+(?:\/[\w+\-]+)*)\))?/i.exec(t);
+  if (!m) return null;
+  try {
+    const zone = m[6] || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const h = (+m[3] % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0), mi = +(m[4] ?? 0);
+    if (+m[3] < 1 || +m[3] > 12 || mi > 59) return null;
+    const today = wallParts(now, zone);
+    if (m[1]) {
+      const mo = MONTHS.indexOf(m[1].toLowerCase());
+      if (mo < 0) return null;
+      let at = wallToMs(today.y, mo, +m[2], h, mi, zone);
+      if (at <= now - 864e5) at = wallToMs(today.y + 1, mo, +m[2], h, mi, zone);
+      return at;
+    }
+    for (let add = 0; add < 3; add++) {
+      const day = new Date(Date.UTC(today.y, today.mo, today.d + add));
+      const at = wallToMs(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), h, mi, zone);
+      if (at > now) return at;
+    }
+  } catch {}
+  return null;
+}
+
+export const modelFamily = (id) => FAMILIES.find(f => String(id ?? '').toLowerCase().includes(f)) ?? null;
+
+export function limitInfo(log, now = Date.now()) {
+  const lines = String(log ?? '').split('\n');
+  for (const line of [...lines].reverse()) {
+    let msg;
+    try { msg = JSON.parse(line); } catch { continue; }
+    if (!msg || typeof msg !== 'object') continue;
+    const err = msg.error && typeof msg.error === 'object' ? msg.error : msg;
+    if (![err.code, err.type, err.error, msg.api_error, msg.api_error_type].some(code => LIMIT_CODES.includes(code))) continue;
+    const text = [msg.result, err.message, msg.message].filter(x => typeof x === 'string').join(' ');
+    const fam = /\bhit your (\w+) limit\b/i.exec(text)?.[1]?.toLowerCase();
+    const family = FAMILIES.includes(fam) ? fam : null;
+    let ran = null;
+    for (const l of lines) { try { const j = JSON.parse(l); if (j?.type === 'system' && typeof j.model === 'string') { ran = j.model; break; } } catch {} }
+    const epoch = Number(err.resets_at ?? err.resetsAt ?? msg.resetsAt);
+    let until;
+    if (epoch > now / 1000 && epoch < 1e10) until = epoch * 1000 + 60000;
+    else if (/\bresets?\b/i.test(text)) until = resetFromText(text, now) ?? now + 30 * 60000;
+    else until = now + 5 * 60000;
+    return { until, family, ran };
   }
   return null;
 }
+
+export function providerReset(log, now = Date.now()) {
+  return limitInfo(log, now)?.until ?? null;
+}
+
+export function limitedModel(info, model) {
+  if (!info?.family) return null;
+  if (modelFamily(model) === info.family) return model;
+  if (modelFamily(info.ran) === info.family) return info.ran;
+  return model || info.ran || info.family;
+}
+
+export function modelPausedUntil(pauses, model, now = Date.now()) {
+  const fam = modelFamily(model);
+  let best = null;
+  for (const [id, at] of Object.entries(pauses ?? {})) {
+    if (!(Date.parse(at) > now)) continue;
+    if (id !== model && !(fam && modelFamily(id) === fam)) continue;
+    if (!best || Date.parse(at) > Date.parse(best)) best = at;
+  }
+  return best;
+}
+
+export const familyName = (id) => { const f = modelFamily(id); return f ? f[0].toUpperCase() + f.slice(1) : String(id ?? ''); };

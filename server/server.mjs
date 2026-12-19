@@ -275,6 +275,7 @@ function argsFor(verb, args) {
   if (["review", "review-stop"].includes(verb) && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}@[a-f0-9]{40}$/.test(a[0])) return a;
   if (verb === "review" && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}$/.test(a[0])) return a;
   if (["review", "review-stop"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
+  if (verb === "alert-dismiss" || verb === "alert-retry") return a.length >= 1 && a.length <= 200 && a.every((k) => /^\w[\w.-]*\/\w[\w.-]*#[1-9]\d{0,8}-[a-f0-9]{7}$/.test(k)) ? a : null;
   if (verb === "order") return a.length === 2 && a[0] === "review" && /^(none|\d{1,6}(,\d{1,6}){0,49})$/.test(a[1]) ? a : null;
   // PC guard and restart (2026-12-08): proc-stop and proc-ignore take one "<pid>-<startMs>" id from a runaway card (the brain checks it
   // against its own list and the start time before it kills anything); restart takes one word.

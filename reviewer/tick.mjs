@@ -9,7 +9,7 @@
 import { hint, recordRun, recorded, runKey } from "../core/efficiency.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff } from "./diffparts.mjs";
-import { observeClaude, providerReset, quotaPauseUntil } from '../core/auto.mjs';
+import { familyName, limitInfo, limitedModel, modelPausedUntil, observeClaude, quotaPauseUntil } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -57,7 +57,9 @@ if (!cfg.repos.length || !cfg.trustedAuthors.length) {
 const state = readJson(P.state, {});
 state.prs ??= {}; state.jobs ??= []; state.history ??= []; state.alerts ??= {}; state.starts ??= [];
 const save = () => { if (!PLAN) { mkdirSync(cfg.dataDir, { recursive: true }); writeJsonAtomic(P.state, state); } };
-const alert = (key, text) => { if (state.alerts[key]) return; state.alerts[key] = { at: now(), text }; log(`ALERT ${key}: ${text}`); };
+state.dismissedAlerts ??= {};
+const alert = (key, text, extra = {}) => { if (state.alerts[key] || state.dismissedAlerts[key]) return; state.alerts[key] = { at: now(), text, ...extra }; log(`ALERT ${key}: ${text}`); };
+const LIMIT_WHY = "provider usage or API limit", LIMIT_TRIES = 6;
 const control = readJson(P.control, {});
 const stops = control.stopPr ?? [], first = control.reviewFirst ?? [];
 const consumed = new Set(), completedRepos = new Set();
@@ -122,7 +124,9 @@ function finish(j, done) {
       for (const x of done.second?.tried ?? [{ provider: j.second, name: sname, reason: done.second?.reason }]) {
         if (x.reason !== "error" || !x.provider) continue;
         const logName = (done.second?.tried ?? []).indexOf(x) > 0 ? `second-${(done.second.tried.indexOf(x)) + 1}.log` : "second.log";
-        const until = quotaPauseUntil(readText(join(j.runDir, logName)));
+        const slog = readText(join(j.runDir, logName)), mlim = limitInfo(slog);
+        if (mlim?.family) { const id = limitedModel(mlim, x.model ?? null); log(`${id} is at its usage limit until ${hhmm(pauseModel(id, mlim.until))}; its second looks wait until then`); continue; }
+        const until = quotaPauseUntil(slog);
         if (until) log(`${x.name} is out of quota; it is not used again until ${pauseProvider(x.provider, until)}`);
       }
     }
@@ -173,15 +177,26 @@ function finish(j, done) {
     log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.approved ? " [approved]" : pub.requested ? " [changes requested]" : pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${took(ms)}`);
     return;
   }
+  const lim = primary?.reason !== "stopped" ? limitInfo(output) : null;
+  if (lim?.family) {
+    const id = limitedModel(lim, j.model), until = pauseModel(id, lim.until);
+    log(`${id} is at its usage limit until ${hhmm(until)}; its reviews wait until then`);
+    return;
+  }
   const limitKey = j.provider || (cfg.router ? null : "claude");
-  const reset = limitKey && primary?.reason !== "stopped" && (providerReset(output) || (j.provider && primary?.reason === "error" ? quotaPauseUntil(output) : null));
+  const reset = limitKey && primary?.reason !== "stopped" && (lim?.until || (j.provider && primary?.reason === "error" ? quotaPauseUntil(output) : null));
   if (reset) {
     const until = pauseProvider(limitKey, reset);
     log('Review ' + key + ' will reroute. ' + limitKey + ' limited until ' + until);
     return;
   }
-  const why = parsed.limit ? "provider usage or API limit" : primary?.reason === "timeout" ? "hard time limit" : primary?.reason === "silence" ? `silent for ${cfg.caps.silenceMinutes} minutes` : primary?.reason === "stopped" ? "stopped" : parsed.error ? "provider error" : "no review came back";
+  const why = primary?.reason === "timeout" ? "hard time limit" : primary?.reason === "silence" ? `silent for ${cfg.caps.silenceMinutes} minutes` : primary?.reason === "stopped" ? "stopped" : parsed.limit ? LIMIT_WHY : parsed.error ? "provider error" : "no review came back";
   failed(j, st, why, "", ms);
+}
+function pauseModel(id, until) {
+  const at = new Date(Math.max(Date.parse(state.modelPauses?.[id]) || 0, until)).toISOString();
+  (state.modelPauses ??= {})[id] = at;
+  return at;
 }
 function pauseProvider(id, until) {
   const at = new Date(Math.max(Date.parse(state.providerPauses?.[id]) || 0, until)).toISOString();
@@ -191,10 +206,18 @@ function pauseProvider(id, until) {
 function failed(j, st, why, extra, ms) {
   const key = prKey(j.repo, j.number);
   if (why === "stopped") { st.skipHead = j.head; log(`review ${key} ended: stopped after ${took(ms)}`); return; }
+  const same = st.retry?.head === j.head, limits = (same ? Number(st.retry.limits) || 0 : 0) + 1;
+  if (why === LIMIT_WHY && limits <= LIMIT_TRIES) {
+    st.retry = { head: j.head, n: same ? st.retry.n ?? 0 : 0, limits, until: new Date(Date.now() + backoffMin(limits) * 60_000).toISOString(), reason: "a usage limit, tried again later", ...(j.queued ? { queued: true } : {}) };
+    log(`review ${key} ended: hit a usage limit after ${took(ms)}; not counted as a failed try, it starts again in ${backoffMin(limits)} min`);
+    return;
+  }
+  const keepLimits = why === LIMIT_WHY;
+  if (keepLimits) why = `a usage or API limit ${LIMIT_TRIES} times in a row`;
   const n = (st.retry?.head === j.head ? st.retry.n : 0) + 1;
-  st.retry = { head: j.head, n, until: new Date(Date.now() + backoffMin(n) * 60_000).toISOString(), reason: why, ...(j.queued ? { queued: true } : {}) };
+  st.retry = { head: j.head, n, until: new Date(Date.now() + backoffMin(n) * 60_000).toISOString(), reason: why, ...(keepLimits ? { limits } : {}), ...(j.queued ? { queued: true } : {}) };
   log(`review ${key} ended: failed (${why}${extra ? `: ${extra}` : ""}) after ${took(ms)}, retry ${n} of ${MAX_RETRIES} in ${backoffMin(n)} min`);
-  if (n >= MAX_RETRIES) alert(`${key}-${String(j.head).slice(0, 7)}`, `The review of ${key} failed ${n} times on its latest push (${why}). It waits for a new push.`);
+  if (n >= MAX_RETRIES) alert(`${key}-${String(j.head).slice(0, 7)}`, `The review of ${key} failed ${n} times on its latest push (${why}). It waits for a new push.`, { pr: key, head: j.head, why, n });
 }
 
 const stillRunning = [];
@@ -236,8 +259,27 @@ if (!PLAN) state.jobs = stillRunning;
   }
 }
 
+const dismissNow = (control.dismissAlerts ?? []).filter((k) => typeof k === "string"), againNow = (control.retryAlerts ?? []).filter((k) => typeof k === "string");
+const ALERT_KEY = /^([\w.-]+\/[\w.-]+)#(\d+)-([0-9a-f]{7})$/;
+{
+  for (const k of [...dismissNow, ...againNow]) delete state.alerts[k];
+  for (const k of dismissNow) state.dismissedAlerts[k] = now();
+  for (const k of againNow) {
+    const m = ALERT_KEY.exec(k), st = m && state.prs[`${m[1]}#${m[2]}`];
+    if (!st) continue;
+    if (st.retry && String(st.retry.head).startsWith(m[3])) delete st.retry;
+    if (st.skipHead && String(st.skipHead).startsWith(m[3])) delete st.skipHead;
+  }
+  let dropped = 0, cleared = 0;
+  for (const [k, a] of Object.entries(state.alerts)) if (String(a?.text ?? "").includes(`(${LIMIT_WHY})`)) { delete state.alerts[k]; dropped++; }
+  for (const st of Object.values(state.prs)) if (st?.retry?.reason === LIMIT_WHY) { delete st.retry; cleared++; }
+  if (dropped || cleared) log(`usage limit failures are no longer alerts: dropped ${dropped} alert${dropped === 1 ? "" : "s"} and cleared ${cleared} retry wait${cleared === 1 ? "" : "s"}, so those PRs are reviewed again`);
+  for (const [k, at] of Object.entries(state.dismissedAlerts)) if (Date.now() - Date.parse(at) > 30 * DAY_MS) delete state.dismissedAlerts[k];
+}
+
 // ---- 2. which PRs need a review -----------------------------------------------------------------------------------------
 const report = [];
+const openHeads = new Map();
 const candidates = [];
 const wouldWithdraw = [];
 function withdrawOnPush(repo, pr) {
@@ -266,6 +308,7 @@ for (const repo of cfg.repos) {
   else report.push({ repo, error: "Showing first 10,000 open PRs. Some work may be hidden." });
   for (const pr of prs) {
     const key = prKey(repo, pr.number);
+    openHeads.set(key, pr.headRefOid);
     const st = state.prs[key];
     if (!PLAN && st?.seen?.head !== pr.headRefOid) (state.prs[key] ??= {}).seen = { head: pr.headRefOid, at: now() };
     withdrawOnPush(repo, pr);
@@ -276,6 +319,18 @@ for (const repo of cfg.repos) {
     if (e.ok && !PLAN && state.prs[key]?.skipHead === pr.headRefOid) delete state.prs[key].skipHead;
     if (e.ok) candidates.push({ repo, pr, st });
   }
+}
+{
+  const ps = readJson(join(cfg.dataDir, "pr-states.json"), null)?.prs ?? {};
+  let gone = 0, moved = 0;
+  for (const k of Object.keys(state.alerts)) {
+    const m = ALERT_KEY.exec(k);
+    if (!m) continue;
+    const pk = `${m[1]}#${m[2]}`, ended = ["MERGED", "CLOSED"].includes(ps[pk]?.state), head = openHeads.get(pk);
+    if (ended || (completedRepos.has(m[1]) && !head)) { delete state.alerts[k]; gone++; }
+    else if (head && !head.startsWith(m[3])) { delete state.alerts[k]; moved++; }
+  }
+  if (gone || moved) log(`cleared ${gone + moved} alert${gone + moved === 1 ? "" : "s"}: ${gone} for merged or closed PRs, ${moved} for commits that a newer push replaced`);
 }
 const picked = c => matches(first, c.repo, c.pr.number, c.pr.headRefOid);
 const queuedHead = (repo, pr) => { const s = state.prs[prKey(repo, pr.number)]; return matches(first, repo, pr.number, pr.headRefOid) || [s?.held, s?.retry].some((x) => x?.queued && x.head === pr.headRefOid); };
@@ -330,7 +385,7 @@ function fallbackOptions() {
       const exe = (provider?.command ?? []).find((a) => !/(^|[\\/])(node|quiet-run\.mjs|opencode-run\.mjs)(\.exe)?$/.test(a)) ?? "", bin = String(exe).split(/[\\/]/).pop().replace(/\.exe$/, "");
       fallbackSeen.set(id, bin === "codex" ? readCodexStatus() : bin === "agy" ? readAgyStatus({ command: exe }) : provider?.daily === true ? dayStatus(id) : null);
     }
-    return { id, provider, status: fallbackSeen.get(id), pausedUntil: state.providerPauses?.[id] };
+    return { id, provider, status: fallbackSeen.get(id), pausedUntil: state.providerPauses?.[id], modelPauses: state.modelPauses };
   });
 }
 
@@ -359,6 +414,8 @@ async function prepare({ repo, pr, st }) {
   let route = fb ? (fb.use ? fb.route : { hold: true, why: fb.why, waitUntil: null }) : cfg.router ? await routeNow({ kind: "review", size: t.lane }, { running: state.jobs.length, providerPauses: state.providerPauses }).catch((e) => ({ hold: true, why: `provider routing failed: ${oneLine(e.message)}`, waitUntil: null })) : null;
   if (act === "second") route = held.provider ? { kind: "review", size: t.lane, provider: held.provider, account: held.provider, builder: held.builder, model: held.model, fallback: held.fallback } : null;
   const model = act === "second" ? held.model : route?.model || modelFor(cfg, t.lane);
+  const modelHold = act === "second" ? null : modelPausedUntil(state.modelPauses, model);
+  if (modelHold) return { wait: `waits: ${familyName(model)} at its usage limit until ${hhmm(modelHold)}`, waitModel: model, waitUntil: modelHold };
   const week = cfg.codex.enabled ? readCodexWeek() : null;
   const cx = codexDecision({ lane: t.lane, cfg, weekUsedPct: week?.weekUsedPct ?? null, primaryBuilder: route?.builder ?? "claude" });
   if (act === "second" && cx.use && held.tried?.includes("codex")) { cx.use = false; cx.why = "Codex already failed this second look"; }
@@ -498,9 +555,19 @@ else for (const c of candidates) {
   if (state.starts.length >= cfg.caps.startsPer24h) { state.waiting = `${cfg.caps.startsPer24h} reviews started in 24 hours: waits`; break; }
   const slot = cfg.checkouts[c.repo] ? checkoutSlot(c.repo) : undefined;
   if (slot === null) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "every review checkout is busy"; continue; }
+  const cst = state.prs[prKey(c.repo, c.pr.number)], mw = cst?.modelWait;
+  const mwUntil = mw?.head === c.pr.headRefOid && (cfg.router || Object.values(cfg.models ?? {}).includes(mw.model)) ? modelPausedUntil(state.modelPauses, mw.model) : null;
+  if (mwUntil) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = `waits: ${familyName(mw.model)} at its usage limit until ${hhmm(mwUntil)}`; continue; }
+  if (mw) delete cst.modelWait;
   let p;
   try { p = await prepare(c); } catch (e) { limitStop(e); log(`${prKey(c.repo, c.pr.number)}: could not prepare (${oneLine(e.message)})`); continue; }
   const row = report.find((r) => r.key === prKey(c.repo, c.pr.number));
+  if (p.wait) {
+    row.wait = p.wait;
+    (state.prs[prKey(c.repo, c.pr.number)] ??= {}).modelWait = { head: c.pr.headRefOid, model: p.waitModel };
+    if ((state.modelWaitLogged ??= {})[p.waitModel] !== p.waitUntil) { log(`${p.waitModel} is at its usage limit until ${hhmm(p.waitUntil)}; reviews on it wait, other lanes go ahead`); state.modelWaitLogged[p.waitModel] = p.waitUntil; }
+    continue;
+  }
   if (!p.skip && slot !== undefined) p.slot = slot;
   const by = p.route?.provider ?? "claude";
   if (!p.skip && !p.secondOnly && !p.route?.hold && !hasRoom(by)) { row.wait = `waits: ${by === "claude" ? "Claude" : by} is already reviewing ${atOnce(by) > 1 ? `${atOnce(by)} PRs` : "another PR"}`; continue; }
@@ -528,6 +595,9 @@ else for (const c of candidates) {
 
 {
   const live = Object.entries(state.providerPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
+  const models = Object.entries(state.modelPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
+  if (state.modelPauses) state.modelPauses = Object.fromEntries(models);
+  state.modelLimits = models.length ? models.map(([model, until]) => ({ model, until })) : null;
   state.reviewCapacity = live.length ? { count: live.length, limited: live.map(([id, until]) => ({ id, until })), blocked: Boolean(heldBy) && (Boolean(claudePause) || /quota reset|usage limit/i.test(heldBy)), until: live[0][1], why: heldBy } : null;
   const jobKeys = new Set(state.jobs.map((j) => prKey(j.repo, j.number)));
   const waitingRows = report.filter((r) => r.ok && r.key && !jobKeys.has(r.key) && !(cfg.manualOnly && r.wait === MANUAL_WAIT));
@@ -541,13 +611,15 @@ save();
 if (!PLAN) { try { backfillEfficiency(); } catch {} }
 if (!PLAN && !activeLimit()) { try { const r = prStates({ history: state.history, file: join(cfg.dataDir, "pr-states.json"), ghFn: gh }); let dropped = false; for (const [k, s] of Object.entries(state.prs ?? {})) { const ps = r.states?.[k]?.state; if ((ps === "MERGED" || ps === "CLOSED") && (s.held || s.retry)) { delete s.held; delete s.retry; dropped = true; log(`${k}: the PR was ${ps.toLowerCase()}, so its kept review and retries are dropped`); } } if (dropped) save(); if (r.error) log(`could not read whether reviewed PRs are open, merged or closed: ${oneLine(r.error)}`); } catch {} }
 // Acknowledge only after persisting the skip and only for repositories we could read.
-if (!PLAN && (stops.length || first.length)) {
+if (!PLAN && (stops.length || first.length || dismissNow.length || againNow.length)) {
   const latest = readJson(P.control, {});
   const scanned = x => completedRepos.has(typeof x === "string" ? x.split("#")[0] : cfg.repos[0]);
   latest.stopPr = (latest.stopPr ?? []).filter(x => !stops.includes(x) || (!consumed.has(x) && !scanned(x)));
   latest.reviewFirst = (latest.reviewFirst ?? []).filter(x => !first.includes(x) || !scanned(x) ||
     (candidates.some(c => matches([x], c.repo, c.pr.number, c.pr.headRefOid)) &&
       !state.jobs.some(j => matches([x], j.repo, j.number, j.head))));
+  if (latest.dismissAlerts) latest.dismissAlerts = latest.dismissAlerts.filter((k) => !dismissNow.includes(k));
+  if (latest.retryAlerts) latest.retryAlerts = latest.retryAlerts.filter((k) => !againNow.includes(k));
   writeJsonAtomic(P.control, latest);
 }
 if (PLAN) console.log(JSON.stringify({ post: cfg.post, wouldStart: plans, wouldWithdraw, report, waiting: state.waiting }, null, 2));

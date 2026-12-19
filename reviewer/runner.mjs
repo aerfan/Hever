@@ -167,7 +167,7 @@ if (primary.reason === "ok" && looks.length && result.codex?.reason !== "ok") {
     let got;
     try { got = await secondLook(s, secondLog); }
     catch (e) { note(secondLog, { type: "runner_error", step: "second", message: String(e.message) }); got = { run: { code: 127, reason: "error" } }; }
-    tried.push({ provider: s.provider, name: s.name ?? s.provider, reason: got.run.reason });
+    tried.push({ provider: s.provider, name: s.name ?? s.provider, model: s.model ?? null, reason: got.run.reason });
     result.second = { ...got.run, provider: s.provider, name: s.name ?? s.provider, model: s.model, log: secondLog.split(/[\\/]/).pop(), tried };
     if (got.run.reason === "ok") { writeFileSync(join(runDir, "second.md"), got.answer); break; }
   }
