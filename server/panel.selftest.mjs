@@ -14,6 +14,25 @@ const nodes = new Map();
 const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false }); return nodes.get(id); };
 
 {
+  const until = new Date(Date.now() + 3600e3).toISOString();
+  const ctx = { S: { reviews: { modelLimits: [{ model: "claude-fable-5-2", until, provider: "claude" }, { model: "old", until: new Date(Date.now() - 1000).toISOString(), provider: null }] } }, MP_IDS: false, MP_HINT: {}, hm: () => "1:00 AM" };
+  const f = runInNewContext(`${cut("function mpName(id)", "const mpHint")}\n${cut("function modelLimits()", "function slotsCutText")}\n({ modelLimitText, modelLimits })`, ctx);
+  assert.equal(f.modelLimitText(), "Fable 5.2 at its limit, back at 1:00 AM; its reviews wait until then.");
+  assert.equal(f.modelLimitText("claude"), f.modelLimitText());
+  assert.equal(f.modelLimits().length, 1, "an ended model limit is not shown");
+  ctx.S.reviews.modelLimits = [{ model: "fable", until, provider: "claude" }];
+  assert.equal(f.modelLimitText(), "Fable at its limit, back at 1:00 AM; its reviews wait until then.");
+  const sent = new Map(), h = runInNewContext(`${cut("const handled =", "// A card that was handed")}\nhandled`, { sent });
+  const card = { actions: [{ verb: "alert-retry", args: ["o/r#1-abc1234", "o/r#2-abc1234"], hides: true }, { url: "u", label: "#1" }, { verb: "alert-dismiss", args: ["o/r#1-abc1234", "o/r#2-abc1234"], hides: true }] };
+  assert.equal(h(card), false);
+  sent.set("alert-dismiss:o/r#1-abc1234,o/r#2-abc1234", Date.now());
+  assert.equal(h(card), true, "a dismissed card hides at once");
+  sent.set("alert-dismiss:o/r#1-abc1234,o/r#2-abc1234", Date.now() - 200_000);
+  assert.equal(h(card), false, "it comes back if the next state still has it");
+  assert.match(cut('if (verb === "alert-dismiss" || verb === "alert-retry")', "\n"), /part\.split\(","\)/, "the card buttons send each alert key as its own argument");
+}
+
+{
   const ctx = { UI: { links: {} }, S: {}, V: el, esc, dayKey: (t) => String(t).slice(0, 10), dayName: (k) => k, hm: (t) => String(t).slice(11, 16), tidy: (s) => s, filter: "all", actDays: 2, olderRows: null };
   const activity = runInNewContext(`${cut("function collapseRepeats(rows)", "let setView")}\nactivity`, ctx);
   const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();

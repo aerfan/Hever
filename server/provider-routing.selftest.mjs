@@ -51,6 +51,14 @@ for (const [key, value] of [
   ["rule.reviewMcpConfig", "/tmp/server.json"], ["rule.reviewAllowedTools", "Bash"], ["rule.timeoutSeconds", "30"], ["route.reviewMcpConfig", "server.json"],
 ]) assert.equal(argsFor("set", [key, value]), null, `server refuses ${key}=${value}`);
 
+assert.deepEqual(Array.from(argsFor("alert-dismiss", ["o/r#12-abc1234"])), ["o/r#12-abc1234"]);
+assert.deepEqual(Array.from(argsFor("alert-retry", ["o/r#12-abc1234", "o/r#13-def5678"])), ["o/r#12-abc1234", "o/r#13-def5678"]);
+assert.equal(argsFor("alert-dismiss", Array.from({ length: 200 }, (_, i) => `o/r#${i + 1}-abc1234`)).length, 200);
+for (const bad of [[], ["o/r#12"], ["o/r#12-abc123"], ["../x#1-abc1234"], ["o/r#12-abc1234", "-rf"], Array.from({ length: 201 }, (_, i) => `o/r#${i + 1}-abc1234`)]) {
+  assert.equal(argsFor("alert-dismiss", bad), null, `server refuses alert-dismiss ${bad.join(" ")}`);
+  assert.equal(argsFor("alert-retry", bad), null, `server refuses alert-retry ${bad.join(" ")}`);
+}
+
 const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const fragment = page.slice(page.indexOf("// Provider routing:"), page.indexOf("function settings()"));
 assert.ok(fragment.startsWith("// Provider routing:"), "page has provider routing renderer");

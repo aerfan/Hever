@@ -110,6 +110,37 @@ r = run({ kind: 'review', size: 'screens' }, { main: reading(.1) }, { providers:
     assert.equal(providerReset('a PR says usage_limit_reached'),null);
     assert.equal(providerReset('{"error":{"code":"usage_limit_reached"}}',time),time+300000);
     assert.equal(providerReset(JSON.stringify({error:'usage_limit_reached',resetsAt:(time+H)/1000}),time),time+H+60000);
+    {
+      const { limitInfo, resetFromText, limitedModel, modelPausedUntil } = await import('./auto.mjs');
+      const at = Date.parse('2026-12-19T09:12:37Z'), real = JSON.stringify({type:'result',subtype:'success',is_error:true,api_error_status:429,api_error_type:'rate_limit_error',api_error_origin:'first_party',api_error:'usage_limit_reached',result:"You've hit your Fable limit · resets 1am (Asia/Dhaka). Switch to another model to continue."});
+      const init = JSON.stringify({type:'system',subtype:'init',model:'claude-fable-5-2'});
+      const info = limitInfo(init + '\n' + real, at);
+      assert.equal(info.until, Date.parse('2026-12-19T19:00:00Z'));
+      assert.equal(info.family, 'fable');
+      assert.equal(limitedModel(info, 'claude-fable-5-2'), 'claude-fable-5-2');
+      assert.equal(limitedModel(info, 'claude-opus-5-5'), 'claude-fable-5-2');
+      assert.equal(providerReset(real, at), Date.parse('2026-12-19T19:00:00Z'));
+      const whole = limitInfo(JSON.stringify({type:'result',is_error:true,api_error:'usage_limit_reached',result:"You've hit your limit · resets 3pm (Asia/Dhaka)"}), at);
+      assert.equal(whole.family, null);
+      assert.equal(whole.until, Date.parse('2026-12-19T09:00:00Z') + 864e5);
+      const eleven = Date.parse('2026-12-19T17:00:00Z');
+      assert.equal(resetFromText('resets 1am (Asia/Dhaka)', eleven), Date.parse('2026-12-19T19:00:00Z'));
+      assert.equal(resetFromText('resets 11pm (Asia/Dhaka)', eleven), Date.parse('2026-12-20T17:00:00Z'));
+      assert.equal(resetFromText('resets 1:30pm (Europe/London)', eleven), Date.parse('2026-12-20T13:30:00Z'));
+      assert.equal(resetFromText('resets 1:30pm (Europe/London)', Date.parse('2026-07-01T10:00:00Z')), Date.parse('2026-07-01T12:30:00Z'));
+      assert.equal(resetFromText('resets in 2h 10m', eleven), eleven + (2 * 60 + 10) * 60000);
+      assert.equal(resetFromText('resets Dec 21, 9am (Asia/Dhaka)', eleven), Date.parse('2026-12-21T03:00:00Z'));
+      assert.equal(resetFromText('resets Jan 2, 9am (Asia/Dhaka)', eleven), Date.parse('2027-01-02T03:00:00Z'));
+      assert.equal(resetFromText('resets soon (Mars/Base)', eleven), null);
+      assert.equal(resetFromText('resets 1am (Mars/Base)', eleven), null);
+      assert.equal(limitInfo(JSON.stringify({type:'result',is_error:true,api_error:'usage_limit_reached',result:"You've hit your Opus limit · resets whenever"}), at).until, at + 30 * 60000);
+      assert.equal(limitInfo(JSON.stringify({type:'result',is_error:false,result:"hit your Fable limit · resets 1am (Asia/Dhaka)"}), at), null);
+      const pauses = {'claude-fable-5-2': new Date(at + H).toISOString()};
+      assert.equal(modelPausedUntil(pauses, 'claude-fable-5-2', at), pauses['claude-fable-5-2']);
+      assert.equal(modelPausedUntil(pauses, 'fable', at), pauses['claude-fable-5-2']);
+      assert.equal(modelPausedUntil(pauses, 'claude-opus-5-5', at), null);
+      assert.equal(modelPausedUntil(pauses, 'claude-fable-5-2', at + 2 * H), null);
+    }
     const custom = { ...cfg, roles:{reviewer:{provider:'claude',model:'sonnet'}} };
     assert.equal(choose('review','light',custom).model,'sonnet');
     assert.equal(choose('review','light',custom).advisor,undefined);

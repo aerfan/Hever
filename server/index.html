@@ -2030,10 +2030,11 @@ const tone = (x) => x == null ? "mute" : x >= 0.9 ? "bad" : x >= 0.7 ? "warn" : 
 const pc = (x) => x == null ? "?" : Math.round(x * 100) + "%";
 // Only what needs you counts. "Fixing itself" and "Waiting on someone" sit in a quiet fold under the real ones.
 const quiet = (n) => n.owner === "auto" || n.owner === "waiting";
+const handled = (n) => (n.actions ?? []).some((a) => a.hides && a.verb && Date.now() - (sent.get(`${a.verb}:${(a.args ?? []).join(",")}`) ?? 0) < 180_000);
 // A card that was handed to a model says so: when, to whom, and where to look (2026-12-09).
 const handoffLine = (h, ext) => !h ? "" : `<p class="ho"><span class="pill info">Handed off</span> ${esc(tidy(h.text ?? ""))}${h.log ? ` <button type="button" class="lnk" data-log="${esc(h.log)}">${esc(h.logLabel ?? "Open")}</button>` : ""}${h.url ? " " + ext(h.url, h.urlLabel ?? "Open", "lnk") : ""}</p>`;
 function overview(x) {
-  const all = S.needsYou ?? [], nl = all.filter((n) => !quiet(n)), qt = all.filter(quiet), nolive = notLive();
+  const all = (S.needsYou ?? []).filter((n) => !handled(n)), nl = all.filter((n) => !quiet(n)), qt = all.filter(quiet), nolive = notLive();
   // Each card: who is on it (fixing itself / waiting on someone / needs you), the status line, and safe buttons.
   const OWN = { auto: ["info", "Fixing itself"], waiting: ["mute", "Waiting on someone"], you: ["warn", "Needs you"] };
   // A card button pressed in the last 3 minutes stays visibly "sent" until the controller's state catches up.
@@ -2264,6 +2265,12 @@ function reviewCapacity() {
   const q = S.reviews?.capacity;
   return S.control?.reviews?.state === "on" && Date.parse(q?.until) > Date.now() ? { ...q, limited: (q.limited ?? []).filter((x) => Date.parse(x.until) > Date.now()) } : null;
 }
+function modelLimits() {
+  return (S.reviews?.modelLimits ?? []).filter((m) => Date.parse(m.until) > Date.now());
+}
+function modelLimitText(only) {
+  return modelLimits().filter((m) => !only || m.provider === only).map((m) => `${mpName(m.model).replace(/ \(latest\)$/, "")} at its limit, back at ${hm(m.until)}; its reviews wait until then.`).join(" ");
+}
 function slotsCutText(sl, pre = "") {
   if (!sl || !Number.isFinite(sl.now) || !Number.isFinite(sl.set) || sl.now >= sl.set || !sl.why) return "";
   return `${pre}only ${sl.now} of ${sl.set} reviews at once, because ${tidy(String(sl.why)).replace(/\.$/, "")}`;
@@ -2276,7 +2283,7 @@ function reviews(x) {
   const cap = reviewCapacity(), capEl = $("revCapacity"), cut = slotsCutText(S.reviews?.slots);
   const capWho = cap ? cap.limited.map((x) => `${x.name} until ${when(x.until)}`).join(", ") : "";
   const capText = cap ? (cap.blocked ? `On hold at a usage limit (${capWho}). Reviews resume on their own about ${when(cap.until)}; nothing failed.` : `At a usage limit: ${capWho}. Other reviewers with room take ${cap.limited.length === 1 ? "its" : "their"} reviews meanwhile.`) : "";
-  const capLine = [capText, cut ? cut[0].toUpperCase() + cut.slice(1) + "." : ""].filter(Boolean).join(" ");
+  const capLine = [modelLimitText(), capText, cut ? cut[0].toUpperCase() + cut.slice(1) + "." : ""].filter(Boolean).join(" ");
   capEl.hidden = !capLine;
   if (capEl.textContent !== capLine) capEl.textContent = capLine;
   const prefs=(S.reviews?.headline??"").split(" | Codex preferences: ")[1];
@@ -2359,12 +2366,13 @@ function accounts(x) {
     const wk = i === 0 ? capRule("reviewer.caps.weekPct", null) : null, fv = i === 0 ? capRule("reviewer.fallback.claudeFivePct", "fall back at", " ") : null;
     const wkR = !wk && route ? capRoute(`route.${a.key}.weekCap`, p.weekCap, 50, `Claude ${a.key} weekly cap`, null) : null, fvR = !fv && route ? capRoute(`route.${a.key}.fiveCap`, p.fiveCap, 50, `Claude ${a.key} 5 h cap`, null) : null;
     if (i === 0) capUsed.add("Claude limits");
-    const pill = bad ? ["Login expired", "bad"] : a.usageError ? ["Usage not read", "warn"] : null;
+    const ml = i === 0 ? modelLimits().filter((m) => m.provider === "claude") : [];
+    const pill = bad ? ["Login expired", "bad"] : a.usageError ? ["Usage not read", "warn"] : ml.length ? [`${mpName(ml[0].model).replace(/ \(latest\)$/, "")} at its limit`, "warn"] : null;
     const err = a.usageError ? `<div class="pwn">Usage not readable: ${esc(a.usageError)}</div>` : "";
     const many = (S.accounts ?? []).length > 1;
     return provCard("claude", many ? `Claude ${a.key}` : "Claude", many ? "" : PROV_ROLE("claude"), pill,
       [provWin("5 h", a.usageError ? null : a.fiveHour, a.fiveResets, [fv ?? fvR]), provWin("Week", a.usageError ? null : a.week, a.weekResets, [wk ?? wkR])],
-      err + fix + (i === 0 ? provRest("Claude limits", ["reviewer.caps.weekPct", "reviewer.fallback.claudeFivePct"]) : ""));
+      err + fix + (ml.length ? `<div class="pwn">${esc(modelLimitText("claude"))}</div>` : "") + (i === 0 ? provRest("Claude limits", ["reviewer.caps.weekPct", "reviewer.fallback.claudeFivePct"]) : ""));
   };
   const cxRule = S.rules?.values?.["reviewer.codex.weekCap"], cxCap = Number.isFinite(cxRule) ? cxRule : pf.codex?.weekCap ?? 60;
   const cxRoute = hidesLimits() || ruleByKey("reviewer.codex.weekCap") ? null : ({ ...capRoute("route.codex.weekCap", cxCap, 0, "Codex weekly cap", "second looks"), join: " to " });
@@ -2863,7 +2871,7 @@ function render() {
   // Not live: say so at the top, dim the page, and never show a green all-clear.
   document.body.classList.toggle("notlive", nolive);
   banner(nolive ? `${offline ? "Panel offline" : S.stale ? "Controller not answering" : "Not live"} · last update ${hm(lastOk)} · retrying` : "", nolive ? (offline ? "offline" : "stale") : "");
-  const nl = (S.needsYou ?? []).filter((n) => !quiet(n)), high = nl.some((n) => n.severity === "high");
+  const nl = (S.needsYou ?? []).filter((n) => !quiet(n) && !handled(n)), high = nl.some((n) => n.severity === "high");
   const nb = $("navNeeds"); nb.hidden = !nl.length; nb.textContent = nl.length; nb.className = "cnt " + (high ? "bad" : "warn"); nb.setAttribute("aria-label", `${nl.length} need${nl.length === 1 ? "s" : ""} you`);
   $("lamp").style.background = nolive ? "var(--warn)" : high ? "var(--bad)" : nl.length ? "var(--warn)" : "var(--ok)";
   setTitle();
@@ -3282,7 +3290,7 @@ const provOf = (t) => { t = String(t ?? "").toLowerCase(); return /claude|anthro
 const plogo = (id) => PLOGO[id] ? `<span class="plogo" data-p="${id}" aria-hidden="true"></span>` : "";
 // The tab title carries how many things need you: "(2) Hever".
 function setTitle() {
-  const p = route().p, n = (S?.needsYou ?? []).filter((q) => !quiet(q)).length;
+  const p = route().p, n = (S?.needsYou ?? []).filter((q) => !quiet(q) && !handled(q)).length;
   document.title = `${n ? `(${n}) ` : ""}${PAGES[p]} · ${UI.title}`;
 }
 
@@ -3392,10 +3400,10 @@ function optimistic(verb, args) {
 }
 const sent = new Map(); // "verb:args" -> when it was pressed
 const who = (a) => (PART[a[0]] ?? a[0]).toLowerCase();
-const ACT_TEXT = { handoff: (a) => a[0] === "copy" ? "Building the context pack…" : "Sending this card with its logs, code and settings…", defaults: () => "Putting every setting back to its default…", review: (a) => `Asking for a review of PR ${a[0]}…`, "review-stop": (a) => `Stopping the review of PR ${a[0]}…`, fix: (a) => `Starting the ${a[0]} repair…`, meter: () => "Reading the limits (1 to 3 minutes; the page keeps updating)…", pause: (a) => `Pausing ${who(a)}…`, resume: (a) => `Turning ${who(a)} on…`, stop: (a) => `Stopping ${who(a)}…` };
+const ACT_TEXT = { "alert-dismiss": (a) => a.length > 1 ? `Dismissing ${a.length} cards…` : "Dismissing the card…", "alert-retry": (a) => a.length > 1 ? `Queueing ${a.length} reviews again…` : "Queueing the review again…", handoff: (a) => a[0] === "copy" ? "Building the context pack…" : "Sending this card with its logs, code and settings…", defaults: () => "Putting every setting back to its default…", review: (a) => `Asking for a review of PR ${a[0]}…`, "review-stop": (a) => `Stopping the review of PR ${a[0]}…`, fix: (a) => `Starting the ${a[0]} repair…`, meter: () => "Reading the limits (1 to 3 minutes; the page keeps updating)…", pause: (a) => `Pausing ${who(a)}…`, resume: (a) => `Turning ${who(a)} on…`, stop: (a) => `Stopping ${who(a)}…` };
 const UNDO = { pause: "resume", resume: "pause" };
 // What a finished action says when the controller sent no words (or only a raw prefix).
-const DONE = { defaults: "Every setting is back to its default.", pause: "Paused.", resume: "Turned on.", stop: "Stopped.", review: "Added to Up next.", "review-stop": "Review stopped or skipped for this version.", set: "Saved.", meter: "Limits read.", order: "Order saved.", sync: "Sync started." };
+const DONE = { "alert-dismiss": "Dismissed.", "alert-retry": "Queued.", defaults: "Every setting is back to its default.", pause: "Paused.", resume: "Turned on.", stop: "Stopped.", review: "Added to Up next.", "review-stop": "Review stopped or skipped for this version.", set: "Saved.", meter: "Limits read.", order: "Order saved.", sync: "Sync started." };
 const doneText = (verb, out) => { const t = tidy(String(out ?? "")).replace(/^\s*(?:\[[^\]]*\]|(?:ok|done|success)\b[:\s-]*)\s*/i, "").trim(); return t || DONE[verb] || "Done."; };
 // One call to the panel server. Reading the limits takes minutes, everything else answers in seconds.
 async function callDo(verb, args) {
@@ -3790,6 +3798,7 @@ document.addEventListener("click", async (ev) => {
   // A card button may carry its own question (a hand-off to a model that may change files, for one): ask it first.
   if (t.dataset.confirm && !(await ask({ title: `${t.textContent.trim()}?`, yes: "Go ahead", no: "Not now", body: t.dataset.confirm }))) return;
   if (verb === "handoff") return act(verb, part.split(",")); // target, card key
+  if (verb === "alert-dismiss" || verb === "alert-retry") { const done = act(verb, part.split(",")); if (typeof render === "function") render(); return done; }
   act(verb, part ? [part] : []);
 });
 document.addEventListener("keydown", ev => {

@@ -22,6 +22,7 @@ import { activeLimit, limitCard } from "../core/ghlimit.mjs";
 import { probeCodex, readCodexStatus } from "./codexmeter.mjs";
 import { readAgyCached } from "./agymeter.mjs";
 import { fallbackIds } from "./plan.mjs";
+import { modelFamily } from "../core/auto.mjs";
 import { providersFor } from "../core/providers.mjs";
 import { dataDir } from "../core/config.mjs";
 import { join } from "node:path";
@@ -51,6 +52,7 @@ const state = readJson(P.state, {});
 const say = (ok, text) => { console.log(text); process.exit(ok ? 0 : 1); };
 const saveControl = (c) => { mkdirSync(cfg.dataDir, { recursive: true }); writeJsonAtomic(P.control, c); };
 const numOfKey = (k) => Number(String(k).split("#")[1]);
+const ALERT_KEY = /^([\w.-]+\/[\w.-]+)#(\d+)-([0-9a-f]{7})$/;
 const repoOfKey = (k) => String(k).split("#")[0];
 const picks = [...new Set((control.reviewFirst ?? []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
 const jobKeys = new Set((state.jobs ?? []).map((j) => `${j.repo}#${j.number}`));
@@ -214,6 +216,17 @@ if (verb && verb !== "--json") {
     if (live) { killTree(live.pid); appendLog(cfg, `panel: stopped the running review of ${live.repo}#${live.number}`); say(true, `${live.repo}#${live.number}: review stopped. It runs again on the next push.`); }
     say(true, `${String(target).split("@")[0]}: ${stop ? "skipped for this commit" : wakeTick() ? "starts now, ahead of the other waiting PRs" : "requested first on the next tick"}.`);
   }
+  if (verb === "alert-dismiss" || verb === "alert-retry") {
+    const keys = [...new Set(REST.slice(1))];
+    if (!keys.length || keys.length > 200 || keys.some((k) => !ALERT_KEY.test(k))) say(false, "Choose a card from Needs you.");
+    if (keys.some((k) => !state.alerts?.[k] && !(control.dismissAlerts ?? []).includes(k) && !(control.retryAlerts ?? []).includes(k))) say(false, "That card is already gone.");
+    const retry = verb === "alert-retry", prs = [...new Set(keys.map((k) => { const m = ALERT_KEY.exec(k); return `${m[1]}#${m[2]}`; }))].filter((x) => cfg.repos.includes(x.split("#")[0]));
+    const listKey = retry ? "retryAlerts" : "dismissAlerts";
+    saveControl({ ...control, [listKey]: [...new Set([...(control[listKey] ?? []), ...keys])], ...(retry ? { reviewFirst: [...new Set([...prs, ...(control.reviewFirst ?? [])])], stopPr: (control.stopPr ?? []).filter((x) => !prs.includes(String(x).split("@")[0])) } : {}) });
+    appendLog(cfg, `panel: ${retry ? "review again" : "dismiss"} ${keys.join(", ")}`);
+    if (retry) say(true, `${prs.map((x) => "#" + x.split("#")[1]).join(", ")}: queued to review again${wakeTick() ? ", starting now" : " on the next tick"}.`);
+    say(true, keys.length === 1 ? "Card dismissed." : `${keys.length} cards dismissed.`);
+  }
   if (verb === "order") {
     if (arg !== "review") say(false, `this brain orders reviews only, not "${String(arg ?? "").slice(0, 20)}"`);
     const list = String(arg2 ?? "");
@@ -250,6 +263,22 @@ if (verb && verb !== "--json") {
 // ---- state ----------------------------------------------------------------------------------------------------------------
 const min = (t) => (t ? Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60_000)) : null);
 const prUrl = (repo, n) => `https://github.com/${repo}/pull/${n}`;
+function alertCards() {
+  const hidden = new Set([...(control.dismissAlerts ?? []), ...(control.retryAlerts ?? []), ...Object.keys(state.dismissedAlerts ?? {})]);
+  const rows = Object.entries(state.alerts ?? {}).filter(([k, a]) => !hidden.has(k) && Date.now() - Date.parse(a.at) < 2 * 864e5).map(([k, a]) => {
+    const m = ALERT_KEY.exec(k), t = /\(([^()]+)\)\. It waits for a new push\.$/.exec(a.text ?? "");
+    return { k, a, repo: m?.[1] ?? null, n: m ? Number(m[2]) : null, why: a.why ?? t?.[1] ?? a.text };
+  });
+  const groups = new Map();
+  for (const r of rows) groups.set(r.why, [...(groups.get(r.why) ?? []), r]);
+  return [...groups.values()].map((g) => {
+    const keys = g.map((r) => r.k), prs = [...new Map(g.filter((r) => r.repo).map((r) => [`${r.repo}#${r.n}`, r])).values()], since = g.map((r) => r.a.at).sort()[0];
+    const actions = [...(prs.length ? [{ verb: "alert-retry", args: keys, label: g.length > 1 ? "Review all again" : "Review again", primary: true, hides: true }] : []), ...prs.slice(0, 12).map((r) => ({ url: prUrl(r.repo, r.n), label: g.length > 1 ? `#${r.n}` : "Open PR" })), { verb: "alert-dismiss", args: keys, label: "Dismiss", hides: true }];
+    if (g.length === 1) return { severity: "high", owner: "you", text: g[0].a.text, status: "The reviewer stopped on this and waits for a new push.", since, alerts: keys, actions };
+    const list = prs.map((r) => `#${r.n}`).join(", ");
+    return { severity: "high", owner: "you", text: `${g.length} reviews failed on the same problem: ${g[0].why}.`, status: `PRs ${list}. Each waits for a new push.`, since, alerts: keys, prs: prs.map((r) => ({ repo: r.repo, n: r.n })), actions };
+  });
+}
 const tailLines = (file, maxBytes = 65_536) => tailText(file, maxBytes).split(/\r?\n/).filter(Boolean);
 
 function step(j) {
@@ -281,7 +310,7 @@ const prStatesFile = readJson(join(cfg.dataDir, "pr-states.json"), null), prStat
 const logLines = tailLines(P.log, 256 * 1024);
 const activity = logLines.map((l) => /^(\S+Z) (.*)$/.exec(l)).filter((m) => m && Date.parse(m[1]) > Date.now() - 2 * 864e5).map((m) => ({ t: m[1], src: "reviews", text: m[2].slice(0, 200) })).reverse();
 
-const needsYou = Object.entries(state.alerts ?? {}).filter(([, a]) => Date.now() - Date.parse(a.at) < 2 * 864e5).map(([, a]) => ({ severity: "high", owner: "you", text: a.text, status: "The reviewer stopped on this and waits for a new push.", since: a.at }));
+const needsYou = alertCards();
 { const card = limitCard(); if (card) needsYou.push(card); }
 if (!cfg.repos.length || !cfg.trustedAuthors.length) needsYou.unshift({ severity: "high", owner: "you", text: `Set "repos" and "trustedAuthors" in ${cfg.configFile}.`, status: "The reviewer has nothing to watch yet." });
 const unposted = !cfg.post ? history.filter((h) => !h.posted).length : 0;
@@ -361,6 +390,7 @@ const out = {
     router: !!cfg.router,
     headline: ctl !== "on" ? `Reviewer ${ctl}` : manualHead,
     capacity: (() => { const c = state.reviewCapacity, limited = (c?.limited ?? []).filter((x) => Date.parse(x.until) > Date.now()); return limited.length ? { count: limited.length, limited: limited.map((x) => ({ ...x, name: x.id === "claude" ? "Claude" : NAMES[x.id] ?? x.id })), blocked: Boolean(c.blocked), until: limited[0].until, why: c.why ?? null } : null; })(),
+    modelLimits: Object.entries(state.modelPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((x, y) => Date.parse(x[1]) - Date.parse(y[1])).map(([model, until]) => ({ model, until, provider: "claude" })),
     slots: ctl === "on" && state.reviewSlots && queued.length ? { set: cfg.maxParallel, now: running.length, why: state.reviewSlots.why ?? null } : { set: cfg.maxParallel, now: running.length },
     checkedMin, held: 0,
     saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, event: "SAVED", saved: true, posted: false })),

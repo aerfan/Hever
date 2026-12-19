@@ -1,6 +1,8 @@
 // The reviewer's decisions, as small pure functions so the selftest can check each one without GitHub or a model:
 // who gets reviewed, full or delta, whether Codex looks too, whether a PR map is made, the retry back-off, and posting.
 
+import { modelPausedUntil } from "../core/auto.mjs";
+
 export const BACKOFF_MIN = [15, 30, 60];
 export const MAX_RETRIES = 4; // after this many failed runs on one head it waits for a new push
 export const backoffMin = (n) => BACKOFF_MIN[Math.min(Math.max(n, 1), BACKOFF_MIN.length) - 1];
@@ -73,7 +75,7 @@ export const STRONG = ["claude", "codex"];
 
 export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), exclude = [], forSecond = false, primary = null, primaryModel = null }) {
   const fb = cfg.fallback ?? {}, reasons = [];
-  for (const { id, provider, status, pausedUntil } of options) {
+  for (const { id, provider, status, pausedUntil, modelPauses } of options) {
     const sm = forSecond && fb.secondModels?.[id] && fb.secondModels[id] !== "same" ? fb.secondModels[id] : null;
     if (exclude.includes(id)) continue;
     if (forSecond && id === primary && !(sm && sm !== primaryModel)) continue;
@@ -86,6 +88,7 @@ export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), excl
     if (lane === "screens" && !forSecond && !(provider.tools ?? []).includes("pen")) { skip(`${name} cannot open design files`); continue; }
     if (lane === "critical" && !forSecond && fb.strongCritical !== false && !STRONG.includes(id)) { skip(`${name} does not take big or risky PRs, which wait for Claude or Codex`); continue; }
     if (Date.parse(pausedUntil) > nowMs) { skip(`${name} is waiting for its quota reset`); continue; }
+    if (modelPausedUntil(modelPauses, model, nowMs)) { skip(`${name}'s ${model} is at its usage limit`); continue; }
     if (!status) { skip(`${name} usage could not be read`); continue; }
     if (status.blocked) { skip(`${name} is out of room (${String(status.blocked).replace(/_/g, " ")})`); continue; }
     const caps = fb.caps?.[id] ?? {}, fCap = Number(caps.fivePct ?? fb.fivePct ?? 95), wCap = Number(caps.weekCap ?? fb.weekCap ?? 90);
