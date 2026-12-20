@@ -46,7 +46,8 @@ export function shrinkLongLines(diff, { maxLine = 4000, keep = 400 } = {}) {
     for (let k = 0; k < Math.min(a.length, b.length); k++) {
       if (a[k].length > maxLine || b[k].length > maxLine) [a[k], b[k]] = trimPair(a[k], b[k], keep);
     }
-    out.push(...a.map((t) => "-" + trimOne(t, maxLine)), ...b.map((t) => "+" + trimOne(t, maxLine)));
+    for (const t of a) out.push("-" + trimOne(t, maxLine));
+    for (const t of b) out.push("+" + trimOne(t, maxLine));
   }
   return out.join("\n");
 }

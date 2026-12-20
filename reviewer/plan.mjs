@@ -121,6 +121,14 @@ export function secondBackups({ cfg, lane, primary, primaryModel = null, options
   return out;
 }
 
+export function claudeSecond({ cfg, lane, primary, on = true, busy = false, full = false, pausedUntil = null, name = "Claude" }) {
+  if (primary === "claude" || !on) return null;
+  const model = modelFor(cfg, lane);
+  if (!model) return null;
+  if (pausedUntil || busy || full) return null;
+  return { use: true, provider: "claude", model, effort: cfg.efforts?.[lane] || cfg.effort, name, why: `${name} gives the second look` };
+}
+
 export const heldAction = (held, head) => (!held ? null : held.head === head ? (held.reason === "no second look" ? "second" : null) : "carry");
 
 export const EARLIER_RULE = (file, head) => [

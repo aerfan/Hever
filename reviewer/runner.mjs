@@ -130,6 +130,20 @@ async function secondLook(s, secondLog) {
   const dir = join(runDir, "second"), config = loadRouteConfig();
   const size = () => { try { return statSync(secondLog).size; } catch { return 0; } };
   const attempt = async (promptFile) => {
+    if (s.provider === "claude") {
+      let output = "";
+      const from = size();
+      const run = await step({ name: "claude", command: job.claudeCommand, logFile: secondLog, minutes: s.minutes ?? job.minutes, silenceMinutes: job.silenceMinutes, stdin: readFileSync(promptFile, "utf8"), onOutput: (d) => { output = (output + d.toString()).slice(-400_000); },
+        args: ["-p", "--model", s.model, ...(/^(low|medium|high|xhigh|max)$/.test(s.effort ?? "") ? ["--effort", s.effort] : []), "--output-format", "stream-json", "--verbose", "--settings", join(runDir, "settings.json"), "--strict-mcp-config", "--no-session-persistence", ...(job.addDir ? ["--add-dir", job.addDir] : []), "--tools", "Read,Grep,Glob", "--allowedTools", "Read,Grep,Glob"] });
+      let answer = "", reads = null;
+      if (run.reason === "ok") {
+        const parsed = parseRun(output);
+        answer = (parsed.result || "").trim();
+        if (parsed.error || !answer) run.reason = "error";
+        try { reads = readsIn(readFileSync(secondLog).subarray(from).toString("utf8")); } catch {}
+      }
+      return { run, answer, reads };
+    }
     const invocation = providerInvocation(config, { kind: "review", size: s.size, provider: s.provider, account: s.provider, model: s.model, builder: "cli" }, { promptFile, runDir: dir, cwd: job.cwd });
     let output = "";
     const from = size();
