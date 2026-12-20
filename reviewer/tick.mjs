@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { OTHERS_RULE, readOthers } from "./others.mjs";
 import { codeCopy, codePlan } from "./code.mjs";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseReview, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
+import { backoffMin, claudeSecond, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseReview, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
@@ -430,11 +430,13 @@ async function prepare({ repo, pr, st }) {
   const pref = laneSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()) });
   if (pref && cx.use) { cx.use = false; cx.why = pref.why; }
   const skipBase = [...(primaryId === "claude" && !pref ? ["codex"] : []), ...(act === "second" ? held.tried ?? [] : [])];
-  const second = pref ?? (cx.use ? { use: false, why: "Codex gives the second look" } : fallbackSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: skipBase }));
+  const claudeModel = modelFor(cfg, t.lane), claudeBusy = busy.has("claude") || state.jobs.filter((j) => (!j.secondOnly && (j.provider ?? "claude") === "claude") || j.second === "claude").length >= atOnce("claude");
+  const fromClaude = pref || cx.use || (act === "second" && held.tried?.includes("claude")) ? null : claudeSecond({ cfg, lane: t.lane, primary: primaryId, on: fallbackIds(cfg.fallback).includes("claude"), busy: claudeBusy, full: claudeFull, pausedUntil: modelPausedUntil(state.modelPauses, claudeModel), name: familyName(claudeModel) });
+  const second = pref ?? fromClaude ?? (cx.use ? { use: false, why: "Codex gives the second look" } : fallbackSecond({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: skipBase }));
   const backups = secondBackups({ cfg, lane: t.lane, primary: primaryId, primaryModel: route?.model ?? null, options: secondOrder(fallbackOptions()), skip: [...skipBase, ...(second.use ? [second.provider] : [])] });
   if (act === "second" && !cx.use && !second.use && !backups.length) {
     if (!PLAN && held.tried?.length) held.tried = [];
-    return { skip: "the first review is kept and waits for a second look with room" };
+    return { skip: "the first review is kept and waits for a second look with room", holdSecond: true };
   }
   return { repo, pr, st, files, mode, since, tri: { ...t, riskyFiles: risky }, diff: useDiff, route, model, codex: cx, second, backups, map: act === "second" ? { use: false, why: "second look only" } : mp, secondOnly: act === "second" ? held : null, earlier: act === "carry" ? held : null };
 }
@@ -514,7 +516,7 @@ function startJob(p) {
     writeFileSync(`${runDir}/second/prompt-noshell.md`, assemble(readFixed("second-look.md"), secondHeader + tip + "\n\nRead files only with your file-reading tools. Do not run terminal or shell commands: they are not allowed here and would end the review with no answer." + tail).text);
   }
   const secMin = cfg.caps.minutes[tri.lane] ?? cfg.codex.minutes ?? 20;
-  const job = { configFile: cfg.configFile, codexFast: codexFastOn(), repo, assisted: !!tip, advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, effort: p.route ? undefined : cfg.efforts?.[tri.lane] || cfg.effort, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", codeDir: cp.claudeDir, claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.models?.[tri.lane] || cfg.codex.model, effort: cfg.codex.efforts?.[tri.lane] || cfg.codex.effort, minutes: secMin } : null, second: p.second?.use ? { provider: p.second.provider, model: p.second.model, name: p.second.name, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(p.second.provider), code: cp.second } : null, backups: (p.backups ?? []).map((b, i) => ({ ...b, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(b.provider), code: cp.backups[i] })) };
+  const job = { configFile: cfg.configFile, codexFast: codexFastOn(), repo, assisted: !!tip, advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, effort: p.route ? undefined : cfg.efforts?.[tri.lane] || cfg.effort, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", codeDir: cp.claudeDir, claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.models?.[tri.lane] || cfg.codex.model, effort: cfg.codex.efforts?.[tri.lane] || cfg.codex.effort, minutes: secMin } : null, second: p.second?.use ? { provider: p.second.provider, model: p.second.model, name: p.second.name, size: tri.lane, minutes: secMin, noShell: p.second.provider === "claude" || (cfg.fallback.noShell ?? []).includes(p.second.provider), code: p.second.provider === "claude" ? false : cp.second, ...(p.second.effort ? { effort: p.second.effort } : {}) } : null, backups: (p.backups ?? []).map((b, i) => ({ ...b, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(b.provider), code: cp.backups[i] })) };
   if (p.secondOnly) {
     job.secondOnly = true;
     writeFileSync(`${runDir}/run.log`, `${JSON.stringify({ type: "result", is_error: false, result: `VERDICT: ${p.secondOnly.verdict}\n\n${p.secondOnly.body}` })}\n`);
@@ -573,6 +575,7 @@ else for (const c of candidates) {
   if (!p.skip && !p.secondOnly && !p.route?.hold && !hasRoom(by)) { row.wait = `waits: ${by === "claude" ? "Claude" : by} is already reviewing ${atOnce(by) > 1 ? `${atOnce(by)} PRs` : "another PR"}`; continue; }
   if (p.skip) {
     row.why = p.skip;
+    if (p.holdSecond) row.wait = "First review done; waits for a second look from Codex, Fable or Antigravity";
     if (p.markReviewed && !PLAN) (state.prs[prKey(c.repo, c.pr.number)] ??= {}).lastHead = c.pr.headRefOid;
     continue;
   }

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../core/util.mjs";
-import { orderDecision } from "./plan.mjs";
+import { orderDecision, claudeSecond } from "./plan.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
 import { backoffMin, codexDecision, composeReview, mergeReview, mergeTasks, parseReview, mentionFor, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, withdrawStale, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
@@ -1283,6 +1283,17 @@ let failed = 0;
   const lc = loadConfig(cfgFile);
   check("CODE16 the switch comes from settings, but the folder and branch only from the config file", lc.code.enabled === true && lc.code.path.endsWith("/.hever/monorepo") && !lc.code.path.startsWith("~") && lc.code.branch === "development" && DEFAULTS.code.enabled === false, lc.code);
   rmDir(root);
+}
+{
+  const big = "--- a/x\n+++ b/x\n" + Array(300000).fill("-yyyyyyyyyy").join("\n") + "\n+" + "z".repeat(5000);
+  let r = null, err = null; try { r = shrinkLongLines(big); } catch (e) { err = e.message; }
+  check("SHRINK1 a block of 300,000 removed lines does not overflow the stack", r && r.split("\n").length === 300003, err);
+  const cfg = { models: { words: "claude-fable-5-2", light: "claude-fable-5-2" }, efforts: { words: "low" } };
+  const c1 = claudeSecond({ cfg, lane: "words", primary: "codex", name: "Fable" });
+  check("CSEC1 Fable gives the second look when Codex wrote the first review", c1?.use && c1.provider === "claude" && c1.model === "claude-fable-5-2" && c1.effort === "low", c1);
+  check("CSEC2 Claude never second-looks its own review", claudeSecond({ cfg, lane: "words", primary: "claude" }) === null);
+  check("CSEC3 Claude switched off in Review order gives no second look", claudeSecond({ cfg, lane: "words", primary: "codex", on: false }) === null);
+  check("CSEC4 a busy, full or limited Claude gives no second look", [{ busy: true }, { full: true }, { pausedUntil: "2026-12-21T01:00:00Z" }].every((x) => claudeSecond({ cfg, lane: "words", primary: "agy", ...x }) === null));
 }
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);
