@@ -25,6 +25,7 @@ import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
 import { readAgyStatus } from "./agymeter.mjs";
 import { startMap } from "./prmap.mjs";
+import { hasCommit, startFetch, waitText } from "./prfetch.mjs";
 import { routeNow } from "../core/route.mjs";
 import { readUsage } from "../core/meter.mjs";
 import { loadRouteConfig, ownClaudeDir } from "../core/config.mjs";
@@ -451,8 +452,7 @@ function startJob(p) {
   const co = p.slot ?? (cfg.checkouts[repo] || "");
   if (co && !existsSync(co)) execFileSync("git", ["-C", cfg.checkouts[repo], "worktree", "add", "--quiet", "--detach", co], { timeout: 120_000, windowsHide: true });
   if (co) { // a throwaway clone: put it on the PR head
-    execFileSync("git", ["-C", co, "fetch", "--quiet", "origin", `pull/${pr.number}/head`], { timeout: 180_000, windowsHide: true });
-    execFileSync("git", ["-C", co, "checkout", "--quiet", "--force", "--detach", "FETCH_HEAD"], { timeout: 60_000, windowsHide: true });
+    execFileSync("git", ["-C", co, "checkout", "--quiet", "--force", "--detach", pr.headRefOid], { timeout: 120_000, windowsHide: true });
   }
   let runDir = join(cfg.runsDir, runName(repo, pr.number, pr.headRefOid));
   for (let i = 2; existsSync(runDir); i++) runDir = join(cfg.runsDir, `${runName(repo, pr.number, pr.headRefOid)}-${i}`);
@@ -549,10 +549,18 @@ const weekUsed = weekCap < 100 ? Math.max(-1, ...claudeAccounts.map((a) => (type
 const fiveUsed = cfg.fallback.enabled ? Math.max(-1, ...claudeAccounts.map((a) => (typeof a.fiveHour === "number" ? a.fiveHour * 100 : -1))) : -1;
 const claudeFull = weekUsed >= weekCap || (cfg.fallback.enabled && fiveUsed >= Number(cfg.fallback.claudeFivePct ?? 95));
 const plans = [];
+const missing = new Map();
+const fetchFile = (repo) => join(cfg.dataDir, `fetch-${repo.replace(/[^\w.-]/g, "-")}.json`);
+const needsFiles = (c) => {
+  const base = cfg.checkouts[c.repo];
+  if (PLAN || !base || hasCommit(base, c.pr.headRefOid)) return false;
+  missing.set(c.repo, [...(missing.get(c.repo) ?? []), c.pr.number]);
+  return true;
+};
 if (paused && !PLAN) state.waiting = control.state === "stopped" ? "stopped from the panel" : "paused from the panel";
 else for (const c of candidates) {
   if (cfg.manualOnly && !queuedHead(c.repo, c.pr)) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = MANUAL_WAIT; continue; }
-  if (slots <= 0) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "waits for a free slot"; continue; }
+  if (slots <= 0) { needsFiles(c); report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "waits for a free slot"; continue; }
   if (weekUsed >= weekCap && !cfg.fallback.enabled && fallbackIds(cfg.fallback).indexOf("claude") <= 0) { state.waiting = `Claude week at ${Math.round(weekUsed)}%, the reviewer cap is ${weekCap}%: waits`; break; }
   if (state.starts.length >= cfg.caps.startsPer24h) { state.waiting = `${cfg.caps.startsPer24h} reviews started in 24 hours: waits`; break; }
   const slot = cfg.checkouts[c.repo] ? checkoutSlot(c.repo) : undefined;
@@ -561,6 +569,7 @@ else for (const c of candidates) {
   const mwUntil = mw?.head === c.pr.headRefOid && mw.lane && (cfg.router || modelFor(cfg, mw.lane) === mw.model) ? modelPausedUntil(state.modelPauses, mw.model) : null;
   if (mwUntil) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = `waits: ${familyName(mw.model)} at its usage limit until ${hhmm(mwUntil)}`; continue; }
   if (mw) delete cst.modelWait;
+  if (needsFiles(c)) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = waitText(fetchFile(c.repo), c.pr.number); continue; }
   let p;
   try { p = await prepare(c); } catch (e) { limitStop(e); log(`${prKey(c.repo, c.pr.number)}: could not prepare (${oneLine(e.message)})`); continue; }
   const row = report.find((r) => r.key === prKey(c.repo, c.pr.number));
@@ -597,6 +606,7 @@ else for (const c of candidates) {
 }
 
 {
+  for (const [repo, numbers] of missing) startFetch({ dir: cfg.checkouts[repo], numbers: numbers.slice(0, 12), statusFile: fetchFile(repo), configFile: cfg.configFile });
   const live = Object.entries(state.providerPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
   const models = Object.entries(state.modelPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
   if (state.modelPauses) state.modelPauses = Object.fromEntries(models);
