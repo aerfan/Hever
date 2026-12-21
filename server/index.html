@@ -1756,6 +1756,7 @@ const bdD = (x) => { const ms = typeof x === "number" ? x : Date.parse(x); retur
 const dayKey = (x) => bdD(x)?.toISOString().slice(0, 10);
 const clock12 = () => { let v = null; try { v = localStorage.getItem("pitwall-clock"); } catch {} return v ? v === "12" : UI.hour12 === true; };
 const hm = (x) => { const d = bdD(x); if (!d) return "?"; const h = d.getUTCHours(), m = pad(d.getUTCMinutes()); return clock12() ? `${h % 12 || 12}:${m} ${h < 12 ? "AM" : "PM"}` : `${pad(h)}:${m}`; };
+const hmDay = (x) => { const d = bdD(x); if (!d) return "?"; return Date.parse(x) - Date.now() > 20 * 3600_000 ? `${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()]} ${d.getUTCDate()} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]}, ${hm(x)}` : hm(x); };
 function when(x) { // "today 15:47", "yesterday 19:14", "25 Nov 17:31"
   const d = bdD(x); if (!d) return "?";
   const k = dayKey(x), t = dayKey(Date.now()), y = dayKey(Date.now() - 864e5);
@@ -2269,7 +2270,7 @@ function modelLimits() {
   return (S.reviews?.modelLimits ?? []).filter((m) => Date.parse(m.until) > Date.now());
 }
 function modelLimitText(only) {
-  return modelLimits().filter((m) => !only || m.provider === only).map((m) => `${mpName(m.model).replace(/ \(latest\)$/, "")} at its limit, back at ${hm(m.until)}; its reviews wait until then.`).join(" ");
+  return modelLimits().filter((m) => !only || m.provider === only).map((m) => `${mpName(m.model).replace(/ \(latest\)$/, "")} at its limit, back at ${hmDay(m.until)}; its reviews wait until then.`).join(" ");
 }
 function slotsCutText(sl, pre = "") {
   if (!sl || !Number.isFinite(sl.now) || !Number.isFinite(sl.set) || sl.now >= sl.set || !sl.why) return "";
@@ -3771,6 +3772,7 @@ document.addEventListener("click", async (ev) => {
     catch(err){input.focus();return toast(err.message,"bad");}
   }
   const [verb, part] = t.dataset.do.split(":");
+  if (verb === "review" && Array.isArray(S?.upNext?.review)) { const i = S.upNext.review.findIndex((u) => u.target === part); if (i > 0) { S.upNext.review.unshift(...S.upNext.review.splice(i, 1)); render(); } }
   if (verb === "proc-stop" && !(await ask({ title: "Stop this program?", danger: true, yes: "Stop it", no: "Keep it", body: "It ends at once and anything it was doing is lost. Windows parts are never stopped from here." }))) return;
   if (verb === "restart" && part === "now" && !(await ask({ title: "Restart the PC now?", danger: true, yes: "Restart in 60 seconds", no: "Not yet", body: "The PC restarts after a 60 second countdown. Running jobs end. Press Cancel on the card during the countdown to stop it. Reviews switch back on after you log in." }))) return;
   if (verb === "stop") {

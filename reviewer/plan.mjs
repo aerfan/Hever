@@ -164,7 +164,7 @@ export function mapDecision({ cfg }) {
   const m = cfg.prmap ?? {};
   if (!m.enabled) return { use: false, why: "PR map is off" };
   if (!m.model) return { use: false, why: "prmap.model is not set" };
-  return { use: true, why: `${m.model} through opencode, free` };
+  return { use: true, why: /^gpt-/i.test(m.model) ? `${m.model} through Codex` : `${m.model} through opencode, free` };
 }
 
 // The model for a lane without the router: the config's table. With the router the caller asks core/route.mjs instead.

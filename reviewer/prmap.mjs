@@ -22,17 +22,32 @@ async function workOpencode([diffFile, outFile, model, command, maxChars]) {
   else throw new Error(`no map came back${r.error ? `: ${r.error.message}` : ""}`);
 }
 
+export const viaCodex = (model) => /^gpt-/i.test(String(model ?? ""));
+
+async function workCodex([diffFile, outFile, model, command, maxChars, fast]) {
+  const raw = readFileSync(diffFile, "utf8"), max = Number(maxChars) || 60000;
+  const answer = join(process.cwd(), "map-answer.md");
+  const args = ["exec", ...(fast === "1" ? ["-c", 'service_tier="fast"'] : []), "-m", model, "-c", "model_reasoning_effort=low", "-s", "read-only", "-C", process.cwd(), "--skip-git-repo-check", "-o", answer, "-"];
+  const r = spawnSync(command, args, { input: mapPrompt(raw.slice(0, max), raw.length > max) + "\n\nAnswer with the map only. Do not run commands.", encoding: "utf8", timeout: 300_000, maxBuffer: 4_000_000, windowsHide: true });
+  let text = "";
+  try { text = readFileSync(answer, "utf8").trim(); } catch {}
+  if (text.length > 40) { writeFileSync(`${outFile}.tmp`, `<!-- PR map by ${model}: orientation only, check everything -->\n${text}\n`); renameSync(`${outFile}.tmp`, outFile); }
+  else throw new Error(`no map came back${r.error ? `: ${r.error.message}` : ""}`);
+}
+
 export function startMap({ runDir, inputDir, diffFile, prmap }) {
   const work = join(runDir, "map-work");
   mkdirSync(work, { recursive: true });
   const env = { PATH: process.env.PATH ?? "" };
   for (const k of ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "SystemRoot"]) if (process.env[k]) env[k] = process.env[k];
-  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "run-opencode", diffFile, join(inputDir, "map.md"), prmap.model, prmap.command || "opencode", String(prmap.maxDiffChars)], { cwd: work, env, detached: true, stdio: "ignore", windowsHide: true });
+  const codex = viaCodex(prmap.model);
+  const args = codex ? ["run-codex", diffFile, join(inputDir, "map.md"), prmap.model, prmap.codexCommand || "codex", String(prmap.maxDiffChars), prmap.fast ? "1" : "0"] : ["run-opencode", diffFile, join(inputDir, "map.md"), prmap.model, prmap.command || "opencode", String(prmap.maxDiffChars)];
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...args], { cwd: work, env, detached: true, stdio: "ignore", windowsHide: true });
   child.unref();
   return child.pid;
 }
 
-if (process.argv[2] === "run-opencode" && /prmap\.mjs$/.test(process.argv[1] ?? "")) {
-  try { await workOpencode(process.argv.slice(3)); } catch (e) { try { writeFileSync(join(dirname(process.argv[4]), "map-failed.txt"), String(e?.message ?? e).slice(0, 300)); } catch {} }
+if (["run-opencode", "run-codex"].includes(process.argv[2]) && /prmap\.mjs$/.test(process.argv[1] ?? "")) {
+  try { await (process.argv[2] === "run-codex" ? workCodex : workOpencode)(process.argv.slice(3)); } catch (e) { try { writeFileSync(join(dirname(process.argv[4]), "map-failed.txt"), String(e?.message ?? e).slice(0, 300)); } catch {} }
   process.exit(0);
 }
