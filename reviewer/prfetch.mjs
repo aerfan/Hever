@@ -2,6 +2,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { keepAwake } from "./awake.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const DAY_MS = 864e5;
@@ -44,12 +45,13 @@ export function waitText(statusFile, number, nowMs = Date.now()) {
   return s?.failed?.includes(number) ? "Its files did not download (the GitHub connection dropped); trying again" : "Downloading its files from GitHub";
 }
 
-export function startFetch({ dir, numbers, statusFile, configFile = "" }) {
+export function startFetch({ dir, numbers, statusFile, configFile = "", awake = false }) {
   if (!numbers.length || fetching(statusFile)) return null;
   const child = spawn(process.execPath, [SELF, "run", dir, numbers.join(","), statusFile, configFile], { detached: true, stdio: "ignore", env: ENV, windowsHide: true });
   child.on("error", () => {});
   writeFileSync(statusFile, JSON.stringify({ pid: child.pid, at: Date.now(), now: numbers[0], failed: [] }));
   child.unref();
+  keepAwake({ on: awake, pid: child.pid });
   return child.pid;
 }
 

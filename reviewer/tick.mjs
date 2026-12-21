@@ -25,6 +25,7 @@ import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
 import { readAgyStatus } from "./agymeter.mjs";
 import { startMap } from "./prmap.mjs";
+import { keepAwake } from "./awake.mjs";
 import { hasCommit, startFetch, waitText } from "./prfetch.mjs";
 import { routeNow } from "../core/route.mjs";
 import { readUsage } from "../core/meter.mjs";
@@ -86,6 +87,7 @@ if (!PLAN) {
   const l = readJson(P.lock, null);
   if (l?.pid && pidUp(l.pid) && Date.now() - l.at < 15 * 60_000) process.exit(0);
   writeFileSync(P.lock, JSON.stringify({ pid: process.pid, at: Date.now() }));
+  keepAwake({ on: cfg.keepAwake, pid: process.pid });
   process.on("exit", () => { try { if (readJson(P.lock, {}).pid === process.pid) writeFileSync(P.lock, "{}"); } catch {} });
 }
 
@@ -316,7 +318,7 @@ for (const repo of cfg.repos) {
     if (state.jobs.some((j) => j.repo === repo && j.number === pr.number)) { report.push({ key, why: "a review is running" }); continue; }
     if (matches(stops, repo, pr.number, pr.headRefOid) && !PLAN) { (state.prs[key] ??= {}).skipHead = pr.headRefOid; report.push({ key, why: "skipped from the panel until the next push" }); continue; }
     const e = eligibility(pr, state.prs[key] ?? st, cfg, Date.now(), { picked: matches(first, repo, pr.number, pr.headRefOid) }); // Do next beats a retry wait
-    report.push({ key, head: pr.headRefOid, title: oneLine(pr.title), author: pr.author?.login ?? null, ok: e.ok, why: e.why });
+    report.push({ key, head: pr.headRefOid, title: oneLine(pr.title), author: pr.author?.login ?? null, ok: e.ok, why: e.why, ...(e.coolingUntil ? { coolingUntil: e.coolingUntil } : {}) });
     if (e.ok && !PLAN && state.prs[key]?.skipHead === pr.headRefOid) delete state.prs[key].skipHead;
     if (e.ok) candidates.push({ repo, pr, st });
   }
@@ -403,7 +405,12 @@ async function prepare({ repo, pr, st }) {
     catch (e) { if (isLimitError(e)) throw e; return { skip: `GitHub could not give the diff (${oneLine(e.message)})` }; }
   }
   if (mode === "delta") deltaFiles = filesFromDiff(diff);
-  const t = triage(files, cfg.triage, mode === "delta" ? { lines: triage(deltaFiles, cfg.triage).lines } : {});
+  const t = triage(files, cfg.triage, mode === "delta" ? { lines: triage(deltaFiles, cfg.triage).lines, changed: deltaFiles } : {});
+  const laneHold = t.base && !cfg.router ? modelPausedUntil(state.modelPauses, modelFor(cfg, t.lane)) : null;
+  if (laneHold) {
+    t.reasons = [...t.base.reasons, `${t.reasons[0]}, but ${familyName(modelFor(cfg, t.lane))} is at its limit until ${hhmm(laneHold)}`];
+    t.lane = t.base.lane;
+  }
   let risky = t.riskyFiles;
   if (t.huge && mode === "delta") risky = riskyFiles(deltaFiles.filter((f) => !matcher(cfg.triage.ignorePaths)(f.path)), cfg.triage);
   let useDiff = shrinkLongLines(t.huge ? filterDiff(diff, risky) : diff);
@@ -530,6 +537,7 @@ function startJob(p) {
   if (p.route?.tokenEnv && process.env[p.route.tokenEnv]) env.CLAUDE_CODE_OAUTH_TOKEN = process.env[p.route.tokenEnv];
   const child = spawn(process.execPath, [join(HERE, "runner.mjs"), runDir], { detached: true, stdio: "ignore", windowsHide: true, env });
   child.unref();
+  keepAwake({ on: cfg.keepAwake, pid: child.pid });
   state.jobs.push({ repo, number: pr.number, title: pr.title, author: pr.author?.login ?? null, head: pr.headRefOid, fallback: Boolean(p.route?.fallback), lane: tri.lane, mode: p.mode, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), second: job.second?.provider ?? null, secondName: p.second?.use ? p.second.name : null, backups: (p.backups ?? []).length, secondMinutes: secMin, checkout: Boolean(co), checkoutDir: co || null, log: `${runDir}/run.log`, ...(previous ? { previous } : {}), ...(p.secondOnly ? { secondOnly: true } : {}), ...(queuedHead(repo, pr) ? { queued: true } : {}) });
   state.starts.push(now());
   if (p.secondOnly) log(`${key}: the first review is kept; only the second look runs again`);
@@ -606,7 +614,8 @@ else for (const c of candidates) {
 }
 
 {
-  for (const [repo, numbers] of missing) startFetch({ dir: cfg.checkouts[repo], numbers: numbers.slice(0, 12), statusFile: fetchFile(repo), configFile: cfg.configFile });
+  for (const [repo, numbers] of missing) startFetch({ dir: cfg.checkouts[repo], numbers: numbers.slice(0, 12), statusFile: fetchFile(repo), configFile: cfg.configFile, awake: cfg.keepAwake });
+  if (!PLAN && !paused && !cfg.manualOnly && report.some((r) => r.coolingUntil)) keepAwake({ on: cfg.keepAwake, seconds: 330 });
   const live = Object.entries(state.providerPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
   const models = Object.entries(state.modelPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
   if (state.modelPauses) state.modelPauses = Object.fromEntries(models);

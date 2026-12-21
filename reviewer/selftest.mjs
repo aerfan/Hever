@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../core/util.mjs";
 import { orderDecision, claudeSecond } from "./plan.mjs";
+import { keepAwake } from "./awake.mjs";
 import { hasCommit, runFetch, startFetch, waitText } from "./prfetch.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
@@ -583,6 +584,18 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   writeCtl({ reviewFirst: [23] });
   p = planOf();
   check("M5 manual mode off still puts a queued PR first", p.t.code === 0 && (p.wouldStart ?? [])[0]?.key === "o/r#23", p);
+  {
+    const money = "docs/implementation-payments-module.md";
+    gh.setReply({ reply: { "pr list": [listed[0]], "pr view": { files: [{ path: money, additions: 1, deletions: 1 }] }, "pr diff": `diff --git a/${money} b/${money}\n-old\n+new\n` } });
+    setCfg({ models: { words: "claude-opus-5-5", light: "claude-opus-5-5", screens: "claude-fable-5-2", critical: "claude-fable-5-2" }, triage: { riskyDocs: ["**/implementation-payments-module.md"] } });
+    writeCtl({});
+    const free = planOf().wouldStart?.[0];
+    writeFileSync(join(data, "state.json"), JSON.stringify({ modelPauses: { "claude-fable-5-2": new Date(Date.now() + 3600_000).toISOString() } }));
+    const held = planOf().wouldStart?.[0];
+    rmSync(join(data, "state.json"), { force: true });
+    check("ROUTE8 a risky document goes to the critical model, and back to its old lane while that model is at its limit", free?.lane === "critical" && free.model === "claude-fable-5-2" && held?.lane === "words" && held.model === "claude-opus-5-5", { free, held });
+    gh.setReply({ reply: { "pr list": listed, "pr view": { files: [{ path: "a.js", additions: 3, deletions: 1 }] }, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
+  }
   setCfg({ manualOnly: true });
   writeCtl({ state: "paused", reviewFirst: [22] });
   let t = run(TICK, ["--config", cfgFile], env);
@@ -1324,6 +1337,24 @@ let failed = 0;
   check("FETCH4 only one download runs at a time, and the row says how long it has run", startFetch({ dir: copy, numbers: [7], statusFile }) === null && waitText(statusFile, 7) === "Downloading its files from GitHub (3 min so far)" && /^Waits for its files/.test(waitText(statusFile, 9)), waitText(statusFile, 7));
   check("FETCH5 a commit id that is not a full sha is never asked for", hasCommit(copy, "--help") === false && hasCommit(copy, head.slice(0, 7)) === false, null);
   rmSync(root, { recursive: true, force: true });
+}
+{
+  const D = { ...DEFAULTS.triage, riskyDocs: ["**/implementation-payments-module.md"] };
+  const doc = { path: "architecture/implementation-payments-module.md", additions: 2, deletions: 1 }, md = { path: "notes.md", additions: 5, deletions: 0 }, pen = { path: "design/buyer.pen", additions: 9, deletions: 2 };
+  const a = triage([doc, md], D), b = triage([pen, md], D), c = triage([doc, md], D, { lines: 5, changed: [md] }), off = triage([doc, md], { ...D, riskyDocsOn: false }), big = triage([{ ...doc, additions: 900 }], D), both = triage([doc, pen], D);
+  check("ROUTE1 a small change to a risky document is critical, and remembers its old lane", a.lane === "critical" && a.base?.lane === "words" && /risky document/.test(a.reasons[0]), a);
+  check("ROUTE2 a design file goes to screens, and remembers its old lane", b.lane === "screens" && b.base?.lane === "light", b);
+  check("ROUTE3 a re-review counts only the documents changed since the last one", c.lane === "words" && !c.base, c);
+  check("ROUTE4 the switch turns the document rule off", off.lane === "words" && !off.base, off);
+  check("ROUTE5 a big PR stays critical on size, with no old lane to go back to", big.lane === "critical" && !big.base, big);
+  check("ROUTE6 a risky document beats a design file", both.lane === "critical" && both.base?.lane === "light", both);
+  const huge = triage([{ path: "a.md", additions: 5000, deletions: 0 }, doc], { ...D, hugeFiles: 1 });
+  check("ROUTE7 a huge PR reads its risky documents first", huge.huge && huge.riskyFiles[0] === doc.path, huge);
+  const ran = [], run = (cmd, args) => { ran.push([cmd, ...args].join(" ")); return { on() {}, unref() {} }; };
+  check("AWAKE1 the Mac is held awake for a run, or for a set time", keepAwake({ pid: 42, platform: "darwin", run }) && keepAwake({ seconds: 330, platform: "darwin", run }) && ran.join("|") === "/usr/bin/caffeinate -i -w 42|/usr/bin/caffeinate -i -t 330", ran);
+  check("AWAKE2 nothing runs when it is off, on another system, or with nothing to wait for", !keepAwake({ on: false, pid: 42, platform: "darwin", run }) && !keepAwake({ pid: 42, platform: "linux", run }) && !keepAwake({ platform: "darwin", run }) && ran.length === 2, ran);
+  const cool = eligibility({ number: 1, author: { login: "a" }, headRefOid: "h1", labels: [], isDraft: false }, { seen: { head: "h1", at: "2026-12-15T10:00:00Z" } }, { trustedAuthors: ["a"], cooldown: { enabled: true, minutes: 10 } }, Date.parse("2026-12-15T10:04:00Z"));
+  check("COOL1 a PR in its quiet wait says when it ends", cool.ok === false && cool.coolingUntil === "2026-12-15T10:10:00.000Z", cool);
 }
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);
