@@ -41,7 +41,7 @@ const modelsOf = (id) => (routeProviders.find((p) => p.id === id)?.models ?? [])
 const withCurrent = (list, cur) => [...new Set([...list, ...[cur].flat().filter((x) => typeof x === "string" && x)])];
 const LANES = ["words", "light", "screens", "critical"];
 const LANE_TEXT = { words: "docs-only PRs", light: "small code PRs", screens: "PRs that change screens", critical: "big or risky PRs" };
-const CLAUDE_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"];
+const CLAUDE_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5-6", "claude-fable-5-2"];
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 const NAMES = { claude: "Claude", codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA (free)" };
 const DAILY = routeProviders.filter((p) => p.kind === "cli" && p.daily === true && NAMES[p.id]).map((p) => p.id);
