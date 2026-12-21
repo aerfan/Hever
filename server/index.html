@@ -2546,7 +2546,7 @@ const SET_PAGES = [
 ];
 const SET_ALL = SET_PAGES.flatMap(([, it]) => it);
 const SEC_TITLE = { "Reviewer": "Posting", "Reviewer lanes": "PR sizes", "Reviewer caps": "Volume and time", "Reviewer models": "Models by PR type", "Reviewer second look": "Second look", "Reviewer fallback": "When Claude is full", "Claude limits": "Claude", "Codex limits": "Codex", "Antigravity limits": "Antigravity", "Reviewer PR map": "PR map" };
-const SEC_DESC = { "Reviewer": "What reviews do on GitHub.", "Reviewer lanes": "How PRs are sorted by size.", "Reviewer caps": "How much the reviewer runs, and for how long.", "Reviewer models": "Which model reviews each kind of PR.", "Reviewer second look": "Codex checks Claude's review.", "Reviewer fallback": "Who reviews when Claude has no room.", "Claude limits": "New work on Claude stops at these caps.", "Codex limits": "Second looks and fallback reviews stop at these caps.", "Antigravity limits": "Fallback reviews stop at these caps.", "Reviewer PR map": "A cheap model maps each diff first." };
+const SEC_DESC = { "Reviewer": "What reviews do on GitHub.", "Reviewer lanes": "How PRs are sorted by size and risk.", "Reviewer caps": "How much the reviewer runs, and for how long.", "Reviewer models": "Which model reviews each kind of PR.", "Reviewer second look": "Codex checks Claude's review.", "Reviewer fallback": "Who reviews when Claude has no room.", "Claude limits": "New work on Claude stops at these caps.", "Codex limits": "Second looks and fallback reviews stop at these caps.", "Antigravity limits": "Fallback reviews stop at these caps.", "Reviewer PR map": "A cheap model maps each diff first." };
 const SEC_USE = { "reviewer.caps.weekPct": ["c", "week"], "reviewer.claudeBuildWeek": ["c", "week"], "reviewer.claudeBuildFive": ["c", "five"], "reviewer.fallback.claudeFivePct": ["c", "five"], "reviewer.codex.weekCap": ["x", "week"], "reviewer.fallback.codexWeekCap": ["x", "week"], "reviewer.fallback.codexFivePct": ["x", "five"], "reviewer.fallback.agyWeekCap": ["a", "week"], "reviewer.fallback.agyFivePct": ["a", "five"] };
 const hasUpkeep = () => !S || !!(S.issueSync || S.control?.base || S.control?.docker);
 const setSub = () => { const sec = route().sec; return SET_ALL.some(([id]) => id === sec && (id !== "upkeep" || hasUpkeep())) ? sec : SET_ALL[0][0]; };
@@ -2654,8 +2654,8 @@ function mCardDeps(r, depth = 0) {
 const RULE_PLACES = [
   ["rulesSet", "Manual mode", "Review only the PRs you queue.", (r) => r.key === "reviewer.manualOnly"],
   ["rulesSet", "Posting", "What reviews do on GitHub.", (r) => ["reviewer.post", "reviewer.approve", "reviewer.requestChanges", "reviewer.requestChangesOn", "reviewer.withdrawOnPush"].includes(r.key)],
-  ["rulesSet", "PR sizes", "How PRs are sorted by size.", (r) => secName(r) === "Reviewer lanes"],
-  ["rulesSet", "Volume and time", "How much the reviewer runs, and for how long.", (r) => ["reviewer.maxParallel", "reviewer.caps.quietDeadMinutes"].includes(r.key) || secName(r) === "Reviewer caps"],
+  ["rulesSet", "PR sizes", "How PRs are sorted by size and risk.", (r) => secName(r) === "Reviewer lanes"],
+  ["rulesSet", "Volume and time", "How much the reviewer runs, and for how long.", (r) => ["reviewer.maxParallel", "reviewer.keepAwake", "reviewer.caps.quietDeadMinutes"].includes(r.key) || secName(r) === "Reviewer caps"],
   ["rulesSet", "Wait for a quiet PR", "A review starts only after the pushes stop.", (r) => r.key.startsWith("reviewer.cooldown.")],
   ["rulesSet", "Features", "Extra steps in each review.", (r) => ["reviewer.others.enabled", "reviewer.code.enabled"].includes(r.key) || secName(r) === "Reviewer PR map"],
   ["rulesOrder", "When Claude is full", "Who reviews when Claude has no room.", (r) => secName(r) === "Reviewer fallback" && !/SecondModel$/.test(r.key)],

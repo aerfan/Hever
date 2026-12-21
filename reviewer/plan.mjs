@@ -25,7 +25,7 @@ export function eligibility(pr, st, cfg, nowMs = Date.now(), { picked = false } 
   }
   if (cfg.cooldown?.enabled && !picked && st?.seen?.head === pr.headRefOid) {
     const left = Date.parse(st.seen.at) + Math.max(0, Number(cfg.cooldown.minutes) || 0) * 60_000 - nowMs;
-    if (left > 0) return { ok: false, why: `cooling down after a push: starts in ${Math.ceil(left / 60_000)} min if no new push comes` };
+    if (left > 0) return { ok: false, coolingUntil: new Date(nowMs + left).toISOString(), why: `cooling down after a push: starts in ${Math.ceil(left / 60_000)} min if no new push comes` };
   }
   return { ok: true, why: st?.lastHead === pr.headRefOid ? "asked to review again" : st?.lastHead ? "new push since the last review" : "not reviewed yet" };
 }

@@ -27,6 +27,7 @@ export const DEFAULTS = {
   requestChangesOn: "blockers",
   withdrawOnPush: true,
   manualOnly: false,
+  keepAwake: true,
   post: false, // false = dry run: the review is written to a file in the run folder and nothing is posted
   maxParallel: 2,
   effort: "",
@@ -39,6 +40,9 @@ export const DEFAULTS = {
     wordsPaths: ["**/*.md", "**/*.txt", "**/*.rst", "docs/**", "LICENSE"],
     screensPaths: ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.css", "**/*.scss", "**/*.html", "**/*.svg"],
     criticalPaths: ["**/auth/**", "**/migrations/**", "**/payments/**", "**/billing/**", "**/security/**", ".github/workflows/**", "**/Dockerfile", "**/*.sql"],
+    designPaths: ["**/*.pen"],
+    riskyDocsOn: true,
+    riskyDocs: [],
     ignorePaths: ["**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock", "**/*.min.js", "**/dist/**", "**/*.snap"],
     criticalMinLines: 800, // a PR this big is critical even without a risky path
     hugeLines: 2000, // a PR this big is reviewed on its riskiest files only

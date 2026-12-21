@@ -40,19 +40,28 @@ export function triage(files, t, opts = {}) {
   const reasons = [];
   let lane;
   const crit = counted.find((f) => isCritical(f.path));
+  const isRiskyDoc = matcher(t.riskyDocsOn === false ? [] : t.riskyDocs), isDesign = matcher(t.designPaths);
+  const round = (opts.changed ?? counted).filter((f) => !ignored(f.path));
+  const doc = round.find((f) => isRiskyDoc(f.path)), design = round.find((f) => isDesign(f.path));
   if (crit) { lane = "critical"; reasons.push(`touches ${crit.path}`); }
   else if (total >= t.criticalMinLines) { lane = "critical"; reasons.push(`${total} changed lines, over ${t.criticalMinLines}`); }
   else if (counted.some((f) => isScreen(f.path))) { lane = "screens"; reasons.push("changes UI files"); }
   else if (counted.every((f) => isWords(f.path))) { lane = "words"; reasons.push(counted.length ? "only docs and text" : "nothing but ignored files"); }
   else { lane = "light"; reasons.push(`${total} changed lines, no risky or UI files`); }
+  let base = null;
+  if (lane !== "critical" && (doc || (design && lane !== "screens"))) {
+    base = { lane, reasons: [...reasons] };
+    lane = doc ? "critical" : "screens";
+    reasons.splice(0, reasons.length, doc ? `risky document: ${doc.path}` : `design file: ${design.path}`);
+  }
   const huge = total >= t.hugeLines;
   if (huge) reasons.push(`huge (${total} lines): only the riskiest files are reviewed`);
-  return { lane, lines: total, huge, riskyFiles: huge ? riskyFiles(counted, t) : null, reasons };
+  return { lane, lines: total, huge, riskyFiles: huge ? riskyFiles(counted, t) : null, reasons, ...(base ? { base } : {}) };
 }
 
 // The files a huge PR is reviewed on: risky paths first, then UI files, then the biggest changes, up to t.hugeFiles.
 export function riskyFiles(files, t) {
-  const isCritical = matcher(t.criticalPaths), isScreen = matcher(t.screensPaths), isWords = matcher(t.wordsPaths);
+  const isCritical = matcher([...(t.criticalPaths ?? []), ...(t.riskyDocsOn === false ? [] : t.riskyDocs ?? [])]), isScreen = matcher([...(t.screensPaths ?? []), ...(t.designPaths ?? [])]), isWords = matcher(t.wordsPaths);
   const rank = (f) => (isCritical(f.path) ? 0 : isScreen(f.path) ? 1 : isWords(f.path) ? 3 : 2);
   return [...files].sort((a, b) => rank(a) - rank(b) || lines(b) - lines(a) || a.path.localeCompare(b.path)).slice(0, t.hugeFiles).map((f) => f.path);
 }

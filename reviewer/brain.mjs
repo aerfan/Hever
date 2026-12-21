@@ -11,6 +11,7 @@
 //
 // Point Hever at it in config.json:  "brain": ["node", "/path/to/reviewer/brain.mjs"]
 // Use the same --config / REVIEWER_CONFIG as the scheduled tick if your config is not next to tick.mjs.
+import { hhmm } from "../core/ghlimit.mjs";
 import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -76,6 +77,8 @@ const CATALOG = [
   { key: "reviewer.withdrawOnPush", section: "Reviewer", label: "Withdraw old reviews on a new push", help: "On: when a PR gets new commits, its older approvals and change requests from this reviewer are dismissed right away, so nobody acts on outdated points while the fresh review waits.", type: "bool", default: DEFAULTS.withdrawOnPush },
   { key: "reviewer.maxParallel", section: "Reviewer", label: "Reviews at once", help: "How many reviews may run side by side, all repositories together. Any waiting PR takes the next free slot; a reviewer's own reviews-at-once cap can hold it lower.", type: "num", default: 2, min: 1, max: 6 },
   { key: "reviewer.caps.quietDeadMinutes", section: "Reviewer", label: "Quiet minutes before a review counts as dead", help: "A running review with no heartbeat for this long is ended and retried.", type: "num", default: 10, min: 3, max: 120, unit: "min" },
+  ...(process.platform === "darwin" ? [{ key: "reviewer.keepAwake", section: "Reviewer", label: "Keep the Mac awake during reviews", help: "On: the Mac does not fall asleep while a review or a download runs, or while a PR is in its quiet wait. It sleeps as usual the rest of the time. Closing the lid still puts it to sleep.", type: "bool", default: DEFAULTS.keepAwake }] : []),
+  { key: "reviewer.triage.riskyDocsOn", section: "Reviewer lanes", label: "Treat money documents as risky", help: `On: a change to one of the listed documents is reviewed as big or risky, however small. While that type's model is at its limit, the PR is reviewed as before instead of waiting. Documents: ${(cfg.triage.riskyDocs ?? []).map((p) => String(p).split("/").pop()).join(", ") || "none set in the config file"}.`, type: "bool", default: DEFAULTS.triage.riskyDocsOn },
   { key: "reviewer.triage.criticalMinLines", section: "Reviewer lanes", label: "Critical from this many lines", help: "A PR this big goes in the critical lane even without a risky path.", type: "num", default: 800, min: 50, max: 20000, unit: "lines" },
   { key: "reviewer.triage.hugeLines", section: "Reviewer lanes", label: "Huge from this many lines", help: "A PR this big is reviewed on its riskiest files only.", type: "num", default: 2000, min: 100, max: 100000, unit: "lines" },
   { key: "reviewer.codex.enabled", section: "Reviewer second look", label: "Codex gives second looks", help: "Every review gets a second look. On: Codex gives it while its week is under the cap. Off, or over the cap: the next provider in the fallback order with room gives it.", type: "bool", default: false },
@@ -198,7 +201,7 @@ if (verb && verb !== "--json") {
     const stop = verb === "review-stop";
     const targets = new Set([
       ...(state.jobs ?? []).map(j => `${j.repo}#${j.number}@${j.head}`),
-      ...(state.lastReport ?? []).filter(r => r.ok && r.head).map(r => `${r.key}@${r.head}`),
+      ...(state.lastReport ?? []).filter(r => (r.ok || r.coolingUntil) && r.head).map(r => `${r.key}@${r.head}`),
     ]);
     let target = arg;
     if (/^[1-9]\d{0,8}$/.test(arg) && cfg.repos.length === 1) {
@@ -371,6 +374,7 @@ const pickRow = (n) => {
   return { n, repo: repoOfKey(seen.key), title: seen.title ?? "", why: retry ? "Picked: it skips its retry wait and starts on the next tick." : `Won't start: ${seen.why ?? "not eligible"}.`, stuck: !retry };
 };
 const upNextReview = [...picks.map(pickRow), ...queued.filter((r) => !picks.includes(numOfKey(r.key))).map((r) => ({ n: numOfKey(r.key), repo: repoOfKey(r.key), title: r.title ?? "", why: r.wait ?? "Starts on the next tick.", stuck: false }))].slice(0, Math.max(8, picks.length));
+const cooling = ctl === "on" && !cfg.manualOnly ? (state.lastReport ?? []).filter((r) => r.key && !r.ok && Date.parse(r.coolingUntil) > Date.now() && !jobKeys.has(r.key)).map((r) => ({ ...r, wait: `Waits for a quiet PR: starts about ${hhmm(r.coolingUntil)} if no new push comes` })) : [];
 const firstRank = (r) => { const key = String(r.key), n = numOfKey(r.key); const i = (control.reviewFirst ?? []).findIndex((x) => x === n || String(x) === key || String(x).split("@")[0] === key); return i < 0 ? Infinity : i; };
 const firstOrder = (rows) => rows.map((r, i) => [r, i]).sort((a, b) => firstRank(a[0]) - firstRank(b[0]) || a[1] - b[1]).map(([r]) => r);
 const manualHeld = cfg.manualOnly ? queued.filter((r) => /^manual mode/.test(r.wait ?? "")) : [], waitingQ = queued.filter((r) => !manualHeld.includes(r));
@@ -398,8 +402,9 @@ const out = {
     saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, event: "SAVED", saved: true, posted: false })),
   },
   watcher: { prs: running.map((j) => [j, stagesOf(j)]).map(([j, stages]) => ({ n: j.number, repo: j.repo, target: `${j.repo}#${j.number}@${j.head}`, title: j.title, author: j.author ?? null, status: "active", stages, step: liveStep(j, stages), lane: j.lane, provider: j.provider ?? j.account ?? null, builder: j.builder ?? 'claude', model: j.model, ...(j.account ? { account: j.account } : {}), elapsed: min(j.startedAt), typical: j.minutes, over: (min(j.startedAt) ?? 0) > j.minutes, by: null, url: prUrl(j.repo, j.number) })) },
-  upNext: { review: firstOrder([...waitingQ, ...manualHeld]).slice(0, 200).map((r) => ({ repo: r.key.split("#")[0], target: r.head ? `${r.key}@${r.head}` : null, n: Number(String(r.key).split("#")[1]), title: r.title ?? "", author: r.author ?? null, why: r.wait ?? "Starts on the next tick.", stuck: false })) },
+  upNext: { review: firstOrder([...waitingQ, ...manualHeld, ...cooling]).slice(0, 200).map((r) => ({ repo: r.key.split("#")[0], target: r.head ? `${r.key}@${r.head}` : null, n: Number(String(r.key).split("#")[1]), title: r.title ?? "", author: r.author ?? null, why: r.wait ?? "Starts on the next tick.", stuck: false })) },
   health: [
+    ...(process.platform === "darwin" ? [{ name: "Keep the Mac awake", color: cfg.keepAwake ? "g" : "a", text: cfg.keepAwake ? (running.length ? `on: awake for ${running.length} review${running.length === 1 ? "" : "s"}` : "on, during reviews") : "off: reviews stop while it sleeps" }] : []),
     { name: "Reviewer tick", color: checkedMin == null ? "a" : checkedMin > 30 ? "r" : "g", text: checkedMin == null ? "no tick yet" : `${checkedMin} min ago` },
     { name: "Posting", color: cfg.post ? "g" : "a", text: cfg.post ? "on: comments are posted" : "dry run: nothing is posted" },
     { name: "Reviews started (24 h)", color: "g", text: `${(state.starts ?? []).filter((t) => Date.now() - Date.parse(t) < 864e5).length} of ${cfg.caps.startsPer24h}` },
