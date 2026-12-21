@@ -247,7 +247,7 @@ for (const j of state.jobs) {
   if (cfg.post && (done.primary ?? done.claude)?.reason === "ok" && activeLimit()) { stillRunning.push(j); continue; }
   if (finish(j, done) === "defer") stillRunning.push(j);
 }
-if (!PLAN) state.jobs = stillRunning;
+if (!PLAN) { state.jobs = stillRunning; save(); }
 
 // A used-up GitHub limit pauses new checks until it refills, logged once (core/ghlimit.mjs). Running reviews were
 // already finished or kept above.
@@ -592,7 +592,7 @@ else for (const c of candidates) {
   }
   Object.assign(row, { lane: p.tri.lane, mode: p.mode, model: p.model, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", lines: p.tri.lines, huge: p.tri.huge, codex: p.codex.why, second: p.second?.why ?? null, map: p.map.why });
   if (PLAN) { plans.push({ ...row, slot: p.slot ?? null }); state.jobs.push({ repo: c.repo, number: c.pr.number, provider: p.route?.provider ?? null, checkout: Boolean(p.slot), checkoutDir: p.slot ?? null }); slots--; continue; }
-  try { startJob(p); slots--; }
+  try { startJob(p); slots--; save(); }
   catch (e) { log(`${prKey(c.repo, c.pr.number)}: could not start (${oneLine(e.message)})`); }
 }
 
