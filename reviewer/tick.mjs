@@ -415,7 +415,7 @@ async function prepare({ repo, pr, st }) {
   if (act === "second") route = held.provider ? { kind: "review", size: t.lane, provider: held.provider, account: held.provider, builder: held.builder, model: held.model, fallback: held.fallback } : null;
   const model = act === "second" ? held.model : route?.model || modelFor(cfg, t.lane);
   const modelHold = act === "second" ? null : modelPausedUntil(state.modelPauses, model);
-  if (modelHold) return { wait: `waits: ${familyName(model)} at its usage limit until ${hhmm(modelHold)}`, waitModel: model, waitUntil: modelHold };
+  if (modelHold) return { wait: `waits: ${familyName(model)} at its usage limit until ${hhmm(modelHold)}`, waitModel: model, waitUntil: modelHold, waitLane: t.lane };
   const week = cfg.codex.enabled ? readCodexWeek() : null;
   const cx = codexDecision({ lane: t.lane, cfg, weekUsedPct: week?.weekUsedPct ?? null, primaryBuilder: route?.builder ?? "claude" });
   if (act === "second" && cx.use && held.tried?.includes("codex")) { cx.use = false; cx.why = "Codex already failed this second look"; }
@@ -523,7 +523,7 @@ function startJob(p) {
   }
   writeJsonAtomic(`${runDir}/job.json`, job);
   writeJsonAtomic(`${runDir}/receipt.json`, { at: now(), pr: key, head: pr.headRefOid, lane: tri.lane, advisor: job.advisor, reasons: tri.reasons, mode: p.mode, since: p.since, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, fixedChars: prompt.fixedChars, fixedSha1: createHash("sha1").update(fixed.trimEnd()).digest("hex").slice(0, 12), headerChars: header.length, diffChars: p.diff.length, codex: p.codex.why, second: p.second?.why ?? null, map: p.map.why, code: code ? { sha: code.sha, branch: code.branch, primary: primaryCode, codex: Boolean(job.codex), second: Boolean(job.second?.code), backups: job.backups.filter((b) => b.code).map((b) => b.provider) } : null });
-  if (p.map.use) { try { startMap({ runDir, inputDir, diffFile: `${inputDir}/diff.patch`, prmap: cfg.prmap }); } catch (e) { log(`${key}: could not start the PR map: ${oneLine(e.message)}`); } }
+  if (p.map.use) { try { startMap({ runDir, inputDir, diffFile: `${inputDir}/diff.patch`, prmap: { ...cfg.prmap, codexCommand: cfg.codex.command, fast: codexFastOn() } }); } catch (e) { log(`${key}: could not start the PR map: ${oneLine(e.message)}`); } }
   const env = { ...process.env };
   if (env.PITWALL_ROUTE_CONFIG) env.PITWALL_ROUTE_CONFIG = resolve(env.PITWALL_ROUTE_CONFIG);
   if (ownClaudeDir(p.route?.configDir)) env.CLAUDE_CONFIG_DIR = p.route.configDir;
@@ -558,7 +558,7 @@ else for (const c of candidates) {
   const slot = cfg.checkouts[c.repo] ? checkoutSlot(c.repo) : undefined;
   if (slot === null) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = "every review checkout is busy"; continue; }
   const cst = state.prs[prKey(c.repo, c.pr.number)], mw = cst?.modelWait;
-  const mwUntil = mw?.head === c.pr.headRefOid && (cfg.router || Object.values(cfg.models ?? {}).includes(mw.model)) ? modelPausedUntil(state.modelPauses, mw.model) : null;
+  const mwUntil = mw?.head === c.pr.headRefOid && mw.lane && (cfg.router || modelFor(cfg, mw.lane) === mw.model) ? modelPausedUntil(state.modelPauses, mw.model) : null;
   if (mwUntil) { report.find((r) => r.key === prKey(c.repo, c.pr.number)).wait = `waits: ${familyName(mw.model)} at its usage limit until ${hhmm(mwUntil)}`; continue; }
   if (mw) delete cst.modelWait;
   let p;
@@ -566,7 +566,7 @@ else for (const c of candidates) {
   const row = report.find((r) => r.key === prKey(c.repo, c.pr.number));
   if (p.wait) {
     row.wait = p.wait;
-    (state.prs[prKey(c.repo, c.pr.number)] ??= {}).modelWait = { head: c.pr.headRefOid, model: p.waitModel };
+    (state.prs[prKey(c.repo, c.pr.number)] ??= {}).modelWait = { head: c.pr.headRefOid, model: p.waitModel, lane: p.waitLane };
     if ((state.modelWaitLogged ??= {})[p.waitModel] !== p.waitUntil) { log(`${p.waitModel} is at its usage limit until ${hhmm(p.waitUntil)}; reviews on it wait, other lanes go ahead`); state.modelWaitLogged[p.waitModel] = p.waitUntil; }
     continue;
   }

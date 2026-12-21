@@ -15,7 +15,7 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
 
 {
   const until = new Date(Date.now() + 3600e3).toISOString();
-  const ctx = { S: { reviews: { modelLimits: [{ model: "claude-fable-5-2", until, provider: "claude" }, { model: "old", until: new Date(Date.now() - 1000).toISOString(), provider: null }] } }, MP_IDS: false, MP_HINT: {}, hm: () => "1:00 AM" };
+  const ctx = { S: { reviews: { modelLimits: [{ model: "claude-fable-5-2", until, provider: "claude" }, { model: "old", until: new Date(Date.now() - 1000).toISOString(), provider: null }] } }, MP_IDS: false, MP_HINT: {}, hm: () => "1:00 AM", hmDay: () => "1:00 AM" };
   const f = runInNewContext(`${cut("function mpName(id)", "const mpHint")}\n${cut("function modelLimits()", "function slotsCutText")}\n({ modelLimitText, modelLimits })`, ctx);
   assert.equal(f.modelLimitText(), "Fable 5.2 at its limit, back at 1:00 AM; its reviews wait until then.");
   assert.equal(f.modelLimitText("claude"), f.modelLimitText());

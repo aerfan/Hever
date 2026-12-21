@@ -39,7 +39,7 @@ export function clearLimit(file = limitFile()) {
   return s;
 }
 
-export const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+export const hhmm = (iso) => { const d = new Date(iso), t = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }); return d.getTime() - Date.now() > 20 * 3600_000 ? `${d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${t}` : t; };
 
 // The panel card, or null.
 export function limitCard(file = limitFile()) {
