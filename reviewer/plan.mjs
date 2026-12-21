@@ -1,6 +1,7 @@
 // The reviewer's decisions, as small pure functions so the selftest can check each one without GitHub or a model:
 // who gets reviewed, full or delta, whether Codex looks too, whether a PR map is made, the retry back-off, and posting.
 
+import { readFileSync } from "node:fs";
 import { modelPausedUntil } from "../core/auto.mjs";
 
 export const BACKOFF_MIN = [15, 30, 60];
@@ -392,7 +393,9 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, ru
   if (prior) return { posted: true, approved: prior.state === "APPROVED", requested: prior.state === "CHANGES_REQUESTED", why: `already posted for this commit${replace()}` };
   const send = (event) => JSON.parse(ghFn(["api", endpoint, "-f", `event=${event}`, "-f", `commit_id=${head}`, "-F", `body=@${file}`]));
   const want = cfg.approve === true && verdict === "LOOKS_GOOD";
-  const ask = cfg.requestChanges === true && (verdict === "BLOCKERS" || (verdict === "CONCERNS" && cfg.requestChangesOn === "concerns"));
+  let mustFix = false;
+  try { mustFix = /^F\d+\s/m.test(readFileSync(file, "utf8")); } catch {}
+  const ask = cfg.requestChanges === true && (verdict === "BLOCKERS" || (verdict === "CONCERNS" && (mustFix || cfg.requestChangesOn === "concerns")));
   const tryEvent = (event, state) => {
     let r = null;
     try { r = send(event); }

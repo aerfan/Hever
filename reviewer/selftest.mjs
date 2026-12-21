@@ -217,6 +217,18 @@ for (const [v, on, asks] of [["BLOCKERS", "blockers", true], ["CONCERNS", "block
   r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true, requestChangesOn: on }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approveGh(), verdict: v });
   check(`48g request changes for ${on}: ${v} posts ${asks ? "a change request" : "a comment"}`, r.posted && Boolean(r.requested) === asks && calls.some((a) => a.includes(asks ? "event=REQUEST_CHANGES" : "event=COMMENT")) && !calls.some((a) => a.includes(asks ? "event=COMMENT" : "event=REQUEST_CHANGES")), calls);
 }
+{
+  const dir = mkdtempSync(join(tmpdir(), "mf-")), fF = join(dir, "f.md"), fS = join(dir, "s.md");
+  writeFileSync(fF, "VERDICT: CONCERNS\n\nF1  a.md:3\nDo: x\n\nS2  b.md:4\nDo: y\n");
+  writeFileSync(fS, "VERDICT: CONCERNS\n\nS1  b.md:4\nDo: y\n");
+  calls.length = 0;
+  r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: fF, ghFn: approveGh(), verdict: "CONCERNS" });
+  check("48g2 a CONCERNS review with a must fix task requests changes", r.requested && calls.some((a) => a.includes("event=REQUEST_CHANGES")), calls);
+  calls.length = 0;
+  r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: fS, ghFn: approveGh(), verdict: "CONCERNS" });
+  check("48g3 a CONCERNS review with only should fix points stays a comment", !r.requested && calls.some((a) => a.includes("event=COMMENT")) && !calls.some((a) => a.includes("event=REQUEST_CHANGES")), calls);
+  rmSync(dir, { recursive: true, force: true });
+}
 calls.length = 0;
 r = publishReview({ cfg: { ...dflt, post: true, requestChanges: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: approveGh(), verdict: "LOOKS_GOOD" });
 check("48h request changes on: LOOKS_GOOD stays a comment", r.posted && !r.requested && calls.some((a) => a.includes("event=COMMENT")) && !calls.some((a) => a.includes("event=REQUEST_CHANGES")), calls);
