@@ -1,12 +1,13 @@
 import { parseAgyUsage } from "./agymeter.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff, wrapLongLines } from "./diffparts.mjs";
-import { chmodSync, existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../core/util.mjs";
 import { orderDecision, claudeSecond } from "./plan.mjs";
+import { hasCommit, runFetch, startFetch, waitText } from "./prfetch.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
 import { backoffMin, codexDecision, composeReview, mergeReview, mergeTasks, parseReview, mentionFor, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, withdrawStale, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
@@ -1306,6 +1307,23 @@ let failed = 0;
   check("CSEC2 Claude never second-looks its own review", claudeSecond({ cfg, lane: "words", primary: "claude" }) === null);
   check("CSEC3 Claude switched off in Review order gives no second look", claudeSecond({ cfg, lane: "words", primary: "codex", on: false }) === null);
   check("CSEC4 a busy, full or limited Claude gives no second look", [{ busy: true }, { full: true }, { pausedUntil: "2026-12-21T01:00:00Z" }].every((x) => claudeSecond({ cfg, lane: "words", primary: "agy", ...x }) === null));
+}
+{
+  const root = mkdtempSync(join(tmpdir(), "prfetch-")), src = join(root, "src"), bare = join(root, "bare.git"), copy = join(root, "copy"), statusFile = join(root, "fetch.json");
+  const g = (cwd, ...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  mkdirSync(src); g(src, "init", "-q", "-b", "master"); g(src, "commit", "-q", "--allow-empty", "-m", "one");
+  g(root, "clone", "-q", "--bare", src, bare); g(root, "clone", "-q", `file://${bare}`, copy);
+  g(src, "commit", "-q", "--allow-empty", "-m", "two"); const head = g(src, "rev-parse", "HEAD"); g(src, "push", "-q", bare, "HEAD:refs/pull/7/head");
+  const packs = join(copy, ".git", "objects", "pack"), old = join(packs, "tmp_pack_old111"), fresh = join(packs, "tmp_pack_new111");
+  mkdirSync(packs, { recursive: true }); writeFileSync(old, "x"); writeFileSync(fresh, "x"); utimesSync(old, 1, 1);
+  const before = hasCommit(copy, head), s = runFetch({ dir: copy, numbers: [7, 8], statusFile });
+  check("FETCH1 a PR commit is missing before the download and there after it", !before && hasCommit(copy, head) && g(copy, "rev-parse", "refs/hever/pr/7") === head && g(copy, "rev-parse", "refs/hever/base").length === 40, s);
+  check("FETCH2 a PR that cannot be downloaded is named and does not stop the others", s.failed.join() === "8" && s.endedAt && /did not download/.test(waitText(statusFile, 8)), s);
+  check("FETCH3 broken downloads older than a day go, a running one stays", !existsSync(old) && existsSync(fresh), null);
+  writeFileSync(statusFile, JSON.stringify({ pid: process.pid, at: Date.now() - 3 * 60_000, now: 7, failed: [] }));
+  check("FETCH4 only one download runs at a time, and the row says how long it has run", startFetch({ dir: copy, numbers: [7], statusFile }) === null && waitText(statusFile, 7) === "Downloading its files from GitHub (3 min so far)" && /^Waits for its files/.test(waitText(statusFile, 9)), waitText(statusFile, 7));
+  check("FETCH5 a commit id that is not a full sha is never asked for", hasCommit(copy, "--help") === false && hasCommit(copy, head.slice(0, 7)) === false, null);
+  rmSync(root, { recursive: true, force: true });
 }
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);
