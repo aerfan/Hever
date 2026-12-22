@@ -238,7 +238,7 @@ export function onlyNotBlocking(verdict, body, { optional = true } = {}) {
 const TASK = /^\s*(?:[-*]\s+)?[*_`]*([FS])(\d{1,3})[*_`]*[.:)]?(?=\s|$)(?!\s+(?:fixed|still|missed|and|or)\b)\s*(.*)$/;
 const FENCE = /^\s*(```|~~~)/;
 const PLACE = /(?:[\w.-]+\/)*[\w.-]*\.[A-Za-z]\w*|:\d+/;
-const FIELD = /^\s*(?:Problem|Waits on|Now|New|Do|Why|Done when|Story):/i;
+const FIELD = /^\s*(?:Problem|Waits on|Tests only|Now|New|Do|Why|Done when|Story):/i;
 const WAITS = /^\s*Waits on:.*#\d+/i;
 const taskAt = (lines, i) => { const m = TASK.exec(lines[i]); if (!m) return null; const next = lines.slice(i + 1).find((l) => l.trim()) ?? ""; return !m[3].trim() || PLACE.test(m[3].replace(/[`*]/g, "").split(/\s+/)[0] ?? "") || FIELD.test(next) ? m : null; };
 const blankTrim = (a) => { const b = [...a]; while (b.length && !b[0].trim()) b.shift(); while (b.length && !b[b.length - 1].trim()) b.pop(); return b; };
@@ -254,6 +254,24 @@ function unwrapFences(lines) {
     out.push(lines[i]);
   }
   return out;
+}
+const TESTS_ONLY = /^\s*(?:[-*]\s+)?[*_`]*Tests only\b[*_`]*\s*:/i;
+export function settleTests(text, { optional = true } = {}) {
+  const src = String(text ?? "");
+  if (!src.split("\n").some((l) => TESTS_ONLY.test(l))) return { text: src, ids: [] };
+  const lines = unwrapFences(src.replace(/\r/g, "").split("\n")), out = [], ids = [];
+  let head = -1, fence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (FENCE.test(l)) { fence = !fence; out.push(l); continue; }
+    if (fence) { out.push(l); continue; }
+    if (taskAt(lines, i)) { head = out.push(l) - 1; continue; }
+    if (!TESTS_ONLY.test(l)) { out.push(l); continue; }
+    if (!optional || head < 0 || !/:[*_`\s]*yes\b/i.test(l)) continue;
+    const m = TASK.exec(out[head]);
+    if (m?.[1] === "F") { out[head] = out[head].replace("F", "S"); ids.push(Number(m[2])); }
+  }
+  return { text: out.join("\n"), ids };
 }
 export function parseReview(text) {
   const r = { replaces: "", lead: [], tasks: [], notChecked: [], codeDiffers: [], extra: [] };

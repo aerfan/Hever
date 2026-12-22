@@ -15,7 +15,7 @@ import { hasCommit, runFetch, startFetch, waitText } from "./prfetch.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
 import { clashTask, versionClashes } from "./clash.mjs";
-import { backoffMin, codexDecision, composeReview, earlierPoints, earlierTasks, finalVerdict, waitsIn, mergeReview, mergeTasks, parseReview, mentionFor, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, withdrawStale, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, earlierPoints, earlierTasks, finalVerdict, waitsIn, mergeReview, mergeTasks, parseReview, mentionFor, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, withdrawStale, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, settleTests, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { ANSWERS_RULE, OTHERS_RULE, authorAnswers, othersNotes } from "./others.mjs";
@@ -1497,6 +1497,12 @@ let failed = 0;
   check("WAIT5 an approval still names the PR a point waits on", /^\*\*Looks good to merge\.\*\*/.test(g) && /\*\*Waits on #1445: 1\.\*\* The rule lands with another PR\./.test(g) && /1 optional point, with exact edits/.test(g), g);
   const both = mergeTasks(parseReview(w).tasks, parseReview("F1  a.md:3\nDo: fix now.").tasks);
   check("WAIT4 when the other reviewer says it must change now, it is a must-fix", both.length === 1 && both[0].kind === "F" && !both[0].lines.some((l) => /Waits on/.test(l)), both);
+  const gap = "F29  a.md:16\nProblem: Case 970 tests only a good reload.\nTests only: yes\nNow: `old text`\nNew: `new text`\nWhy: a.md:11 says so.", real = "F2  b.md:1\nProblem: The rule is wrong.\nDo: fix it.";
+  const g1 = settleTests(gap), g2 = settleTests(`${gap}\n\n${real}`);
+  check("TEST1 a point that only asks for a missing test is optional and keeps its number", !secondBlocks(g1.text) && /^S29 {2}a\.md:16/.test(g1.text) && !/Tests only/.test(g1.text) && g1.ids.join() === "29" && finalVerdict({ base: "LOOKS_GOOD", body: "ok", second: g1.text }) === "LOOKS_GOOD", g1);
+  check("TEST2 a real point beside it still holds the merge", secondBlocks(g2.text) && parseReview(g2.text).tasks.map((x) => x.kind + x.num).join() === "S29,F2" && finalVerdict({ base: "LOOKS_GOOD", body: "ok", second: g2.text }) === "CONCERNS", g2);
+  check("TEST3 with the setting off the point stays a must-fix, without the marker", secondBlocks(settleTests(gap, { optional: false }).text) && !/Tests only/.test(settleTests(gap, { optional: false }).text));
+  check("TEST4 only the word yes counts, and quoted text does not", secondBlocks(settleTests(gap.replace("only: yes", "only: no")).text) && secondBlocks(settleTests(`${real}\n\`\`\`\nTests only: yes\n\`\`\``).text) && settleTests(real).text === real);
 }
 {
   const long = "z".repeat(9000), base = { head: "h", reviews: [], inline: [], talk: [{ user: { login: "Bob" }, body: `F2 is right as is. ${long} END`, created_at: "2026-12-20T01:00:00Z" }, { user: { login: "ann" }, body: `${long} END`, created_at: "2026-12-20T02:00:00Z" }, { user: { login: "bob" }, body: `ours ${MARK}`, created_at: "2026-12-20T03:00:00Z" }] };
