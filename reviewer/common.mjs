@@ -24,6 +24,7 @@ export const DEFAULTS = {
   checkouts: {}, // { "owner/name": "~/path/to/a/throwaway/clone" }. Without one the reviewer sees only the diff.
   approve: false,
   approveOptional: true,
+  testsOptional: true,
   requestChanges: false,
   requestChangesOn: "blockers",
   withdrawOnPush: true,
@@ -91,6 +92,7 @@ export function loadConfig(file) {
   c.approve = c.approve === true;
   c.ownPrs = c.ownPrs === true;
   c.approveOptional = c.approveOptional !== false;
+  c.testsOptional = c.testsOptional !== false;
   c.requestChanges = c.requestChanges === true;
   c.requestChangesOn = c.requestChangesOn === "concerns" ? "concerns" : "blockers";
   c.withdrawOnPush = c.withdrawOnPush !== false;

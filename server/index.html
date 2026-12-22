@@ -2656,7 +2656,7 @@ function mCardDeps(r, depth = 0) {
 }
 const RULE_PLACES = [
   ["rulesSet", "Which PRs", "What Hever reviews by itself.", (r) => ["reviewer.ownPrs", "reviewer.manualOnly"].includes(r.key)],
-  ["rulesSet", "Posting", "What reviews do on GitHub.", (r) => ["reviewer.post", "reviewer.approve", "reviewer.approveOptional", "reviewer.requestChanges", "reviewer.requestChangesOn", "reviewer.withdrawOnPush"].includes(r.key)],
+  ["rulesSet", "Posting", "What reviews do on GitHub.", (r) => ["reviewer.post", "reviewer.approve", "reviewer.approveOptional", "reviewer.testsOptional", "reviewer.requestChanges", "reviewer.requestChangesOn", "reviewer.withdrawOnPush"].includes(r.key)],
   ["rulesSet", "PR sizes", "How PRs are sorted by size and risk.", (r) => secName(r) === "Reviewer lanes"],
   ["rulesSet", "Volume and time", "How much the reviewer runs, and for how long.", (r) => ["reviewer.maxParallel", "reviewer.together", "reviewer.keepAwake", "reviewer.logs.packDays", "reviewer.caps.quietDeadMinutes"].includes(r.key) || secName(r) === "Reviewer caps"],
   ["rulesSet", "Wait for a quiet PR", "A review starts only after the pushes stop.", (r) => r.key.startsWith("reviewer.cooldown.")],

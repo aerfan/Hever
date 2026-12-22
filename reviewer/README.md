@@ -38,6 +38,7 @@ Reviews are written for the PR author's coding agent (Claude Code or Codex), so 
 - **The author's answers are read in full** from `answers.md`, as claims to check. Other people's comments stay shortened.
 - **A point can wait on another PR** with the line `Waits on: #1445`. It is never a change request and does not hold the approval. The review still names the PR it waits on.
 - **Only optional points approve the PR**, unless `approveOptional` is off. What was not read is still listed under Not checked.
+- **A missing test is optional** when the rule or the code is already right. The reviewer marks such a point with `Tests only: yes`, and Hever makes it optional, unless `testsOptional` is off. A test that is wrong still holds the merge.
 - **You can approve a PR yourself** from Hever: open it under Reviewed, or use Approve on a waiting PR. It approves the exact commit shown, and refuses when a newer one was pushed. A new push withdraws it, like any Hever approval.
 
 ## Safety

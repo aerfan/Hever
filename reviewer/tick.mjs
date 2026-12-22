@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { ANSWERS_RULE, OTHERS_RULE, readOthers } from "./others.mjs";
 import { codeCopy, codePlan } from "./code.mjs";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, resetOf, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, claudeSecond, codexDecision, composeReview, earlierTasks, finalVerdict, waitsIn, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseReview, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
+import { backoffMin, claudeSecond, codexDecision, composeReview, earlierTasks, finalVerdict, waitsIn, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseReview, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, settleTests, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
@@ -122,7 +122,9 @@ function finish(j, done) {
   const primary = done.primary ?? done.claude;
   const ok = primary?.reason === "ok" && parsed.result && !parsed.error;
   if (ok) {
-    const { verdict: first, body } = splitVerdict(parsed.result);
+    const answer = splitVerdict(parsed.result), testsOptional = { optional: cfg.testsOptional !== false };
+    const { text: body, ids: testIds } = settleTests(answer.body, testsOptional);
+    const first = answer.verdict === "BLOCKERS" && testIds.length && !secondBlocks(body) ? "CONCERNS" : answer.verdict;
     let second = null;
     const backups = Number(j.backups) || 0, sname = done.second?.name ?? j.secondName ?? j.second;
     if (done.codex?.reason === "ok") { const t = readText(join(j.runDir, "codex.md")).trim(); if (t && !/^nothing further\.?$/i.test(t)) second = t; }
@@ -144,6 +146,8 @@ function finish(j, done) {
         if (q) log(`${x.name} ${limitWords(pauseProvider(x.provider, q), x.provider)}`);
       }
     }
+    if (second) { const s = settleTests(second, testsOptional); second = s.text; testIds.push(...s.ids); }
+    if (testIds.length) log(`${key}: ${testIds.length} point${testIds.length === 1 ? " asks" : "s ask"} only for a missing test, so ${testIds.length === 1 ? "it is" : "they are"} optional`);
     const secondBy = done.codex?.reason === "ok" ? "Codex" : done.second?.reason === "ok" ? sname : j.codex ? "Codex" : sname ?? "Codex";
     const soft = onlyNotBlocking(first, body, { optional: cfg.approveOptional !== false });
     if (soft) log(`${key}: the review found only points that need not hold the merge, so it counts as LOOKS_GOOD`);

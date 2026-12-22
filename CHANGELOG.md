@@ -4,6 +4,8 @@ What changed in each release. Installers for every version are on the [Releases]
 
 ## Unreleased
 
+- New setting, **Missing tests are optional** (on by default, under Posting). A point that only asks for a missing test, where the rule or the code is already right, no longer holds the merge. A wrong test still does.
+
 - Reviews are written for the author's coding agent. A short opening line that names the author, then one task list: `F` must fix and `S` should fix, each with the file and line, the exact Now and New text or a Do action, the rule it breaks and a Done when check. A pattern lists every place it occurs in one task. The second look uses the same shape and is merged into the same list instead of its own section, so the two no longer repeat or disagree on severity. A looks-good review is one sentence, and a re-review opens with `Replaces <commit>: F1 fixed, S2 still open.`
 
 - New setting, **Review only PRs I queue** (off by default, at the top of Settings › Reviews). Automatic reviews stop and only the PRs you add with **Queue a PR** are reviewed; the others show why they wait in Up next. Pause and Stop still win. Review cards and Done now show who opened each PR, as `@username`.
