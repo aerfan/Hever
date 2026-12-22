@@ -228,10 +228,10 @@ export function secondBlocks(t) {
 }
 export const waitsOf = (t) => [...new Set((t?.lines ?? []).filter((l) => WAITS.test(l)).flatMap((l) => [...l.matchAll(/#(\d+)/g)].map((m) => Number(m[1]))))];
 export const waitsIn = (text) => [...new Set(parseReview(text).tasks.flatMap(waitsOf))];
-export function onlyNotBlocking(verdict, body, { optional = true, partial = false } = {}) {
+export function onlyNotBlocking(verdict, body, { optional = true } = {}) {
   if (verdict !== "CONCERNS" || secondBlocks(body)) return false;
   const r = parseReview(body), oldNc = /^\s*(\*\*|#+\s*)?Not checked\b/im.test(String(body ?? ""));
-  if (r.tasks.length) return optional && !r.tasks.some((t) => waitsOf(t).length) && !(partial && (r.notChecked.length || oldNc)) && !r.extra.length;
+  if (r.tasks.length) return optional && !r.extra.length;
   return !oldNc && /^\s*(\*\*|#+\s*)?Worth a look\b/im.test(String(body ?? ""));
 }
 
@@ -438,11 +438,11 @@ export function mergeReview({ body, second = "", base = "", verdict = "", author
   return out.join("\n\n");
 }
 
-export function finalVerdict({ base, body, second }) {
+export function finalVerdict({ base, body, second, optional = true }) {
   if (secondBlocks(second)) return base === "LOOKS_GOOD" ? "CONCERNS" : base;
   const one = parseReview(body), waits = [...waitsIn(body), ...waitsIn(second)];
   if (!waits.length) return base;
-  return base === "LOOKS_GOOD" || (base === "BLOCKERS" && one.tasks.length && !secondBlocks(body) && !one.extra.length) ? "CONCERNS" : base;
+  return (base === "LOOKS_GOOD" && !optional) || (base === "BLOCKERS" && one.tasks.length && !secondBlocks(body) && !one.extra.length) ? "CONCERNS" : base;
 }
 
 export const MARK = "<!-- pitwall-reviewer -->";
@@ -490,9 +490,10 @@ export function composeReview({ head, mode, lane, model, body, second, run = "",
     const { charts } = liftDiagrams(t.lines);
     out.push(`**${label}${t.num}.** ${plainOf(t)}`, ...charts);
   };
+  if (good) for (const t of waits) show(t, `Waits on ${waitNames([t])}: `);
   if (!good) { for (const t of must) show(t); for (const t of waits) show(t, `Waits on ${waitNames([t])}: `); for (const t of nice) show(t, "Optional: "); }
   const edits = p.tasks.map((t) => {
-    if (good) return renderTask(t);
+    if (good && !waitsOf(t).length) return renderTask(t);
     const span = problemAt(t), lines = span ? t.lines.filter((_, i) => i < span[0] || i >= span[1]) : t.lines;
     return renderTask({ ...t, lines: liftDiagrams(lines).kept });
   });
@@ -503,7 +504,7 @@ export function composeReview({ head, mode, lane, model, body, second, run = "",
   const from = /[0-9a-f]{7,40}\b/.exec(p.replaces)?.[0] ?? String(replaces);
   out.push(`<sub>Automated review of ${String(head).slice(0, 7)}, ${mode === "delta" ? "changes since the last review" : "the whole PR"}, ${lane} lane, ${model}.${from ? ` Replaces the review of ${from.slice(0, 7)}.` : ""}</sub>`);
   const marks = [...(run ? [runMark(run)] : []), MARK].join("\n");
-  const title = good && nice.length ? `${count(nice.length, "optional point")}, with exact edits for your agent` : edits.length ? EXACT : "Earlier points";
+  const title = good && nice.length + waits.length ? `${count(nice.length + waits.length, "optional point")}, with exact edits for your agent` : edits.length ? EXACT : "Earlier points";
   const inner = [...hidden, ...(edits.length ? [`\`F\` must be fixed before merge, \`S\` is optional.${waits.length ? " A point with `Waits on` needs no change here now." : ""}`, ...edits] : [])].join("\n\n");
   const build = (text) => `${out.filter(Boolean).map((x) => (x === "\u0000" ? fold(title, text) : x)).join("\n\n")}\n\n${marks}`;
   let text = build(inner);

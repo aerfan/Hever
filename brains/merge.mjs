@@ -1,4 +1,4 @@
-const ROUTES = { review: "reviewer", "review-stop": "reviewer", "pr-states": "reviewer", "alert-dismiss": "reviewer", "alert-retry": "reviewer" };
+const ROUTES = { review: "reviewer", "review-stop": "reviewer", approve: "reviewer", "pr-states": "reviewer", "alert-dismiss": "reviewer", "alert-retry": "reviewer" };
 const PART_NAMES = { reviews: "reviewer" };
 const ORDER_PARTS = { review: "reviewer" };
 const ORDER_LIST = /^(none|\d{1,6}(,\d{1,6}){0,49})$/;

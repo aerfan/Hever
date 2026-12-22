@@ -26,6 +26,7 @@ import { parseCodexStatus, parseCodexWeek } from "./codexmeter.mjs";
 import { mapPrompt } from "./prmap.mjs";
 import { manualApproval } from "./prstate.mjs";
 import { fakeGh, rmDir, run, tempDir } from "../core/testkit.mjs";
+import { approvePr, noteApproval } from "./approve.mjs";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname } from "node:path";
@@ -1060,7 +1061,7 @@ check("second look: a Fix before merge heading holds the approval", secondBlocks
 check("second look: an F task holds the approval in any common spelling, an S task or a Replaces line does not", ["F1  a.js:1\nDo: x", "**F2**  `a.js:3`\nDo: x", "- F3. a.md:4", "```\nF1  a.md:2\nDo: x\n```"].every(secondBlocks) && !secondBlocks("S1  a.js:1\nDo: x") && !secondBlocks("Replaces 1234567: F1 fixed, S2 still open.") && !secondBlocks("F1 fixed, S2 still open.") && !secondBlocks("Nothing further."), null);
 check("second look: an F task written as a numbered, heading, quote or table line still holds the approval", ["1. **F1** a.md:3", "### F1 a.md:3", "> F1 a.md:3", "| F1 | a.md:3 |", "+ F4 a.md:1"].every(secondBlocks) && !secondBlocks("1. S1 a.md:3") && !secondBlocks("- **F1** fixed"), null);
 check("only not-blocking findings count as looks good", onlyNotBlocking("CONCERNS", "**Impact.** x\n\n**Worth a look, not blocking.**\n\n1. **Q?** a.md:1") && !onlyNotBlocking("CONCERNS", "**Fix before merge.**\n\n1. x\n\n**Worth a look, not blocking.**\n\n1. y") && !onlyNotBlocking("BLOCKERS", "**Worth a look, not blocking.**\n\n1. y") && !onlyNotBlocking("CONCERNS", "**Not checked.** the tests\n\n**Worth a look, not blocking.**\n\n1. y") && !onlyNotBlocking("CONCERNS", "Something is off."), null);
-check("only S tasks count as looks good; an F task, or text left unparsed does not, and a Not checked box holds only a partly read PR", onlyNotBlocking("CONCERNS", "Small one.\n\nS1  a.md:1\nDo: x") && !onlyNotBlocking("CONCERNS", "Fix.\n\nF1  a.md:1\nDo: x\n\nS2  a.md:2\nDo: y") && onlyNotBlocking("CONCERNS", "Small.\n\nS1  a.md:1\nDo: x\n\n<details><summary>Not checked</summary>\n\nthe tests\n\n</details>") && !onlyNotBlocking("CONCERNS", "Small.\n\nS1  a.md:1\nDo: x\n\n<details><summary>Not checked</summary>\n\nthe tests\n\n</details>", { partial: true }) && !onlyNotBlocking("CONCERNS", "S1  a.md:1\nDo: x", { optional: false }) && !onlyNotBlocking("CONCERNS", "Small.\n\nS1  a.md:1\n\n<details><summary>Other</summary>x</details>"), null);
+check("only S tasks count as looks good; an F task, or text left unparsed does not, and a Not checked box never holds it", onlyNotBlocking("CONCERNS", "Small one.\n\nS1  a.md:1\nDo: x") && !onlyNotBlocking("CONCERNS", "Fix.\n\nF1  a.md:1\nDo: x\n\nS2  a.md:2\nDo: y") && onlyNotBlocking("CONCERNS", "Small.\n\nS1  a.md:1\nDo: x\n\n<details><summary>Not checked</summary>\n\nthe tests\n\n</details>") && !onlyNotBlocking("CONCERNS", "S1  a.md:1\nDo: x", { optional: false }) && !onlyNotBlocking("CONCERNS", "Small.\n\nS1  a.md:1\n\n<details><summary>Other</summary>x</details>"), null);
 {
   const one = "Could row 370 say six boxes?\n\nS1  d.md:1789, :1799\nNow: `one box`\nNew: `six boxes`\nWhy: row 370 says \"six\".\nDone when: rg returns nothing.\n\nS2  d.md:74\nDo: say the app has its own part.\nWhy: decisions.md:2841.\nDone when: line 74 names it.";
   const two = "F1  `d.md:74`, d.md:80\nDo: keep dTHTK for the web.\nWhy: decisions.md:2841: \"one box\".\nDone when: line 74 names a mobile part.\n\nF2  d.md:15\nDo: mark 21 frames behind.\nWhy: AGENTS.md:42.\nDone when: count is 21.\n\nS3  d.md:370\nDo: fix the Settings note.\nWhy: d.md:74.\nDone when: it says six.\n\n**Code differs**\n\n- d.md:74 vs app/x.ts:3";
@@ -1465,12 +1466,35 @@ let failed = 0;
   check("DUP7 a must-fix from either reviewer stays a must-fix after joining", up.find((t) => t.num === 9).kind === "F", up);
 }
 {
+  const head = "a".repeat(40), target = `o/r#7@${head}`, dir = tempDir("approve");
+  const go = ({ pr = {}, reviews = [], me = "owner", reply = { id: 1, state: "APPROVED", commit_id: head, submitted_at: "2026-12-23T10:00:00Z" }, at = target } = {}) => {
+    const calls = [];
+    const ghFn = (a) => { calls.push(a.join(" ")); return a[0] === "pr" ? JSON.stringify({ headRefOid: head, state: "OPEN", isDraft: false, author: { login: "bob" }, ...pr }) : a[1] === "user" ? `${me}\n` : a.includes("event=APPROVE") ? JSON.stringify(reply) : JSON.stringify([reviews]); };
+    let r; try { r = approvePr({ target: at, repos: ["o/r"], ghFn }); } catch (e) { r = { threw: e.message }; }
+    return { r, sent: calls.filter((c) => c.includes("event=APPROVE")) };
+  };
+  const yes = go();
+  check("APPROVE1 it approves the exact commit shown, marked so a push withdraws it", yes.r.ok && yes.sent.length === 1 && yes.sent[0].includes(`commit_id=${head}`) && yes.sent[0].includes(MARK), yes);
+  const no = [go({ pr: { headRefOid: "b".repeat(40) } }), go({ pr: { state: "MERGED" } }), go({ pr: { isDraft: true } }), go({ me: "Bob" }), go({ at: `x/y#7@${head}` }), go({ at: "o/r#7" })];
+  check("APPROVE2 a moved, merged, draft, own or unknown PR is refused and nothing is sent", no.every((x) => x.r.ok === false && !x.sent.length) && no[0].r.moved === "b".repeat(40), no);
+  const again = go({ reviews: [{ user: { login: "owner" }, state: "APPROVED", commit_id: head }] }), flip = go({ reviews: [{ user: { login: "owner" }, state: "APPROVED", commit_id: head }, { user: { login: "owner" }, state: "CHANGES_REQUESTED", commit_id: head }] });
+  check("APPROVE3 a standing approval is not sent twice, but a later change request is replaced", again.r.already && !again.sent.length && flip.r.ok && flip.sent.length === 1, { again, flip });
+  check("APPROVE4 an answer GitHub did not confirm is an error", /did not confirm/.test(go({ reply: { id: 1, state: "COMMENTED", commit_id: head } }).r.threw ?? ""));
+  const file = join(dir, "s.json");
+  writeFileSync(file, JSON.stringify({ at: "x", prs: { "o/r#7": { state: "OPEN", head, myApprovals: [] } } }));
+  noteApproval({ file, target, at: "2026-12-23T10:00:00Z" });
+  check("APPROVE5 the panel knows at once", JSON.parse(readFileSync(file, "utf8")).prs["o/r#7"].myApprovals.length === 1);
+  rmDir(dir);
+}
+{
   const w = "S1  a.md:3\nProblem: The rule lands with another PR.\nWaits on: #1445\nWhy: a.md:3 says so.", f = w.replace("S1", "F1");
   check("WAIT1 a point that waits on another PR never counts as a must-fix, however it is numbered", !secondBlocks(w) && !secondBlocks(f) && parseReview(f).tasks[0].kind === "S" && waitsIn(f).join() === "1445" && secondBlocks(`${f}\n\nF2  b.md:1\nDo: x`));
   check("WAIT1b a point with an exact edit to make now stays a must-fix, whatever it waits on", secondBlocks("F1  a.md:3\nProblem: x.\nWaits on: #1445\nNow: `old`\nNew: `new`") && waitsIn("F1  a.md:3\nWaits on: #1445\nNow: `old`\nNew: `new`").length === 0);
-  check("WAIT2 it never approves and never asks for changes by itself", !onlyNotBlocking("CONCERNS", w) && finalVerdict({ base: "LOOKS_GOOD", body: "Fine.", second: w }) === "CONCERNS" && finalVerdict({ base: "BLOCKERS", body: f, second: null }) === "CONCERNS" && finalVerdict({ base: "BLOCKERS", body: `${f}\n\nF2  b.md:1\nDo: x`, second: null }) === "BLOCKERS" && finalVerdict({ base: "LOOKS_GOOD", body: "Fine.", second: null }) === "LOOKS_GOOD");
+  check("WAIT2 it does not hold the approval unless optional points do, and never asks for changes by itself", onlyNotBlocking("CONCERNS", w) && !onlyNotBlocking("CONCERNS", w, { optional: false }) && finalVerdict({ base: "LOOKS_GOOD", body: "Fine.", second: w }) === "LOOKS_GOOD" && finalVerdict({ base: "LOOKS_GOOD", body: "Fine.", second: w, optional: false }) === "CONCERNS" && finalVerdict({ base: "LOOKS_GOOD", body: w, second: "F2  b.md:1\nDo: x" }) === "CONCERNS" && finalVerdict({ base: "BLOCKERS", body: f, second: null }) === "CONCERNS" && finalVerdict({ base: "BLOCKERS", body: `${f}\n\nF2  b.md:1\nDo: x`, second: null }) === "BLOCKERS" && finalVerdict({ base: "LOOKS_GOOD", body: "Fine.", second: null }) === "LOOKS_GOOD");
   const t = composeReview({ head: "a".repeat(40), mode: "delta", lane: "words", model: "m", body: f, verdict: "CONCERNS", author: "bob", me: "me" });
   check("WAIT3 the review says what it waits on and that nothing is to fix", t.startsWith("@bob **Nothing to fix here. It waits on #1445.**") && /\*\*Waits on #1445: 1\.\*\* The rule lands with another PR\./.test(t) && !/^F\d/m.test(t), t);
+  const g = composeReview({ head: "a".repeat(40), mode: "delta", lane: "words", model: "m", body: w, verdict: "LOOKS_GOOD", author: "bob", me: "me" });
+  check("WAIT5 an approval still names the PR a point waits on", /^\*\*Looks good to merge\.\*\*/.test(g) && /\*\*Waits on #1445: 1\.\*\* The rule lands with another PR\./.test(g) && /1 optional point, with exact edits/.test(g), g);
   const both = mergeTasks(parseReview(w).tasks, parseReview("F1  a.md:3\nDo: fix now.").tasks);
   check("WAIT4 when the other reviewer says it must change now, it is a must-fix", both.length === 1 && both[0].kind === "F" && !both[0].lines.some((l) => /Waits on/.test(l)), both);
 }

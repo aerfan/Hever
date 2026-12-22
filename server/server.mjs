@@ -240,7 +240,7 @@ async function build() {
     const own = ap.extra ?? {};
     ownActivityAll = Array.isArray(own.activityAll) ? own.activityAll.filter((r) => r && typeof r === "object" && Number.isFinite(Date.parse(r.t))).map((r) => ({ t: String(r.t), src: String(r.src ?? "").slice(0, 40), text: String(r.text ?? "").slice(0, 1000) })).sort((a, b) => Date.parse(b.t) - Date.parse(a.t)).slice(0, 5000) : null;
     const vs = own.verdicts ?? allVerdicts();
-    const extra = { verdicts: vs.slice(0, 500), prStatesAt: own.prStatesAt ?? null, quality: own.quality && typeof own.quality === "object" ? own.quality : null, stats: own.stats ?? stats(vs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? activity(), keeper: own.keeper ?? k,
+    const extra = { verdicts: vs.slice(0, 500), prStatesAt: own.prStatesAt ?? null, me: typeof own.me === "string" ? own.me : null, quality: own.quality && typeof own.quality === "object" ? own.quality : null, stats: own.stats ?? stats(vs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? activity(), keeper: own.keeper ?? k,
       at: new Date().toISOString(), port: PORT };
     cache = { at: Date.now(), data: { ...ap, needsYou: DEMO ? ap.needsYou : stampNeeds(ap.needsYou), extra }, error: null };
   }
@@ -272,7 +272,7 @@ function argsFor(verb, args) {
   if (verb === "pr-states") return a.length === 0 ? a : null;
   if (["pause", "resume"].includes(verb)) return a.length === 1 && ["reviews", "base", "docker", "all"].includes(a[0]) ? a : null;
   if (verb === "stop") return a.length === 1 && ["reviews", "base", "all"].includes(a[0]) ? a : null;
-  if (["review", "review-stop"].includes(verb) && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}@[a-f0-9]{40}$/.test(a[0])) return a;
+  if (["review", "review-stop", "approve"].includes(verb) && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}@[a-f0-9]{40}$/.test(a[0])) return a;
   if (verb === "review" && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}$/.test(a[0])) return a;
   if (["review", "review-stop"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
   if (verb === "alert-dismiss" || verb === "alert-retry") return a.length >= 1 && a.length <= 200 && a.every((k) => /^\w[\w.-]*\/\w[\w.-]*#[1-9]\d{0,8}-[a-f0-9]{7}$/.test(k)) ? a : null;

@@ -36,8 +36,9 @@ Reviews are written for the PR author's coding agent (Claude Code or Codex), so 
 - **Re-reviews read only the PR's own change.** When a push also merges the main branch, what came in with it is left out (`owndiff.mjs`). The panel shows how many files were left out. Without a local checkout, or when git fails, GitHub's compare is used.
 - **An earlier point keeps its ID.** A second look that repeats an earlier point joins it instead of adding a new one.
 - **The author's answers are read in full** from `answers.md`, as claims to check. Other people's comments stay shortened.
-- **A point can wait on another PR** with the line `Waits on: #1445`. It is never a change request, and it holds the approval. It clears on the next review, so use Review again when that PR merges.
-- **Only optional points approve the PR**, unless `approveOptional` is off or the PR was only partly read.
+- **A point can wait on another PR** with the line `Waits on: #1445`. It is never a change request and does not hold the approval. The review still names the PR it waits on.
+- **Only optional points approve the PR**, unless `approveOptional` is off. What was not read is still listed under Not checked.
+- **You can approve a PR yourself** from Hever: open it under Reviewed, or use Approve on a waiting PR. It approves the exact commit shown, and refuses when a newer one was pushed. A new push withdraws it, like any Hever approval.
 
 ## Safety
 

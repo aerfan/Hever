@@ -3176,7 +3176,7 @@ function doneGroups(rows) {
     if (!g) { g = { group: true, key: "g" + r.plain, plain: r.plain, agent: "Reviewer", repo: r.repo, iters: [], t: r.t, title: r.title, url: r.url, again: r.again, log: r.log }; by.set(r.plain, g); out.push(g); }
     g.iters.push(r);
   }
-  for (const g of by.values()) { g.iters.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)); g.t = g.iters[0].t; g.latest = g.iters[0]; g.prState = g.iters.find((r) => r.v?.prState)?.v.prState ?? null; g.youApproved = g.prState?.state === "MERGED" ? g.iters.find((r) => r.v?.youApproved)?.v.youApproved ?? null : null; if (g.prState && g.prState.state !== "OPEN") g.again = null; g.name = g.iters.find((r) => r.v?.title)?.v.title ?? ""; g.author = g.iters.find((r) => r.v?.author)?.v.author ?? null; }
+  for (const g of by.values()) { g.iters.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)); g.t = g.iters[0].t; g.latest = g.iters[0]; g.prState = g.iters.find((r) => r.v?.prState)?.v.prState ?? null; g.youApproved = ["MERGED", "OPEN"].includes(g.prState?.state) ? g.iters.find((r) => r.v?.youApproved)?.v.youApproved ?? null : null; if (g.prState && g.prState.state !== "OPEN") g.again = null; g.name = g.iters.find((r) => r.v?.title)?.v.title ?? ""; g.author = g.iters.find((r) => r.v?.author)?.v.author ?? null; }
   return out.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
 }
 function prStateBadge(st) {
@@ -3196,6 +3196,15 @@ function uTable({ cols, head = true, rows, empty = "", foot = "", cls = "" }) {
 }
 const TONE_CHIP = { ok: "ok", warn: "warn", info: "info", bad: "bad", mute: "mute" };
 const PR_BADGE = { OPEN: ["git-pull-request", "ok"], MERGED: ["git-merge", "info"], CLOSED: ["x", "bad"] };
+const notMine = (author) => !(S.extra?.me && author && String(author).toLowerCase() === String(S.extra.me).toLowerCase());
+const approveBtn = (target, n, note, cls = "") => S.monitoring || !/@[a-f0-9]{40}$/.test(target) ? "" : `<button type="button"${cls ? ` class="${cls}"` : ""} data-do="approve:${esc(target)}" data-confirm="${esc(`This approves PR #${n} on GitHub from your account, at commit ${target.split("@")[1].slice(0, 7)}. ${note}`)}" aria-label="Approve PR ${esc(n)}">Approve</button>`;
+function groupApprove(g) {
+  const st = g.prState, v = g.latest?.v ?? {}, n = +g.plain.split("#").pop();
+  if (st?.state !== "OPEN" || !st.head || !notMine(g.author)) return "";
+  const seen = Boolean(v.head) && st.head.startsWith(v.head), byYou = g.youApproved && Date.parse(g.youApproved) > Date.parse(g.t);
+  if (byYou || (seen && v.event === "APPROVE")) return "";
+  return approveBtn(`${g.plain}@${st.head}`, n, !seen ? "It has newer commits than the last review." : v.event === "REQUEST_CHANGES" ? "The last review asked for changes." : v.posted ? "The last review did not ask for changes." : "The last review was not posted.", "u-act");
+}
 function prDetails(g) {
   const n = g.iters.length;
   const rows = g.iters.map((r, i) => {
@@ -3208,7 +3217,7 @@ function prDetails(g) {
   const st = g.prState, at = st?.state === "MERGED" ? st.mergedAt : st?.state === "CLOSED" ? st.closedAt : null;
   const state = (st?.state ? `${PR_STATE[st.state][1]}${at ? ` ${esc(when(at))}` : ""}` : S.extra?.prStatesAt ? "Unknown" : "Checking") + (g.youApproved && Date.parse(g.youApproved) > Date.parse(g.t) ? `<span class="u-sep">·</span>You approved ${esc(when(g.youApproved))}` : "");
   const pinned = g.repo && isPinned(g.repo, +g.plain.split("#").pop());
-  const links = [g.repo ? `<button type="button" class="u-act" data-pin="${esc(g.plain)}" data-title="${esc(g.name ?? "")}">${pinned ? "Unpin" : "Pin"}</button>` : "", g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">Open on GitHub</a>` : "", g.log ? `<button type="button" class="u-act" data-log="${esc(g.log)}">Latest log</button>` : "", g.again ? `<button type="button" class="u-act" data-do="review:${esc(g.again)}">Review again</button>` : ""].filter(Boolean).join("");
+  const links = [groupApprove(g), g.repo ? `<button type="button" class="u-act" data-pin="${esc(g.plain)}" data-title="${esc(g.name ?? "")}">${pinned ? "Unpin" : "Pin"}</button>` : "", g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">Open on GitHub</a>` : "", g.log ? `<button type="button" class="u-act" data-log="${esc(g.log)}">Latest log</button>` : "", g.again ? `<button type="button" class="u-act" data-do="review:${esc(g.again)}">Review again</button>` : ""].filter(Boolean).join("");
   return `<div class="dt"><div class="dt-in">${rows}<div class="dt-f"><b>PR</b><span>${state}</span><span class="dt-links">${links}</span></div></div></div>`;
 }
 function doneTable(rows) {
@@ -3404,10 +3413,10 @@ function optimistic(verb, args) {
 }
 const sent = new Map(); // "verb:args" -> when it was pressed
 const who = (a) => (PART[a[0]] ?? a[0]).toLowerCase();
-const ACT_TEXT = { "alert-dismiss": (a) => a.length > 1 ? `Dismissing ${a.length} cards…` : "Dismissing the card…", "alert-retry": (a) => a.length > 1 ? `Queueing ${a.length} reviews again…` : "Queueing the review again…", handoff: (a) => a[0] === "copy" ? "Building the context pack…" : "Sending this card with its logs, code and settings…", defaults: () => "Putting every setting back to its default…", review: (a) => `Asking for a review of PR ${a[0]}…`, "review-stop": (a) => `Stopping the review of PR ${a[0]}…`, fix: (a) => `Starting the ${a[0]} repair…`, meter: () => "Reading the limits (1 to 3 minutes; the page keeps updating)…", pause: (a) => `Pausing ${who(a)}…`, resume: (a) => `Turning ${who(a)} on…`, stop: (a) => `Stopping ${who(a)}…` };
+const ACT_TEXT = { "alert-dismiss": (a) => a.length > 1 ? `Dismissing ${a.length} cards…` : "Dismissing the card…", "alert-retry": (a) => a.length > 1 ? `Queueing ${a.length} reviews again…` : "Queueing the review again…", handoff: (a) => a[0] === "copy" ? "Building the context pack…" : "Sending this card with its logs, code and settings…", defaults: () => "Putting every setting back to its default…", approve: (a) => `Approving PR ${a[0].split("@")[0].split("#").pop()}…`, review: (a) => `Asking for a review of PR ${a[0]}…`, "review-stop": (a) => `Stopping the review of PR ${a[0]}…`, fix: (a) => `Starting the ${a[0]} repair…`, meter: () => "Reading the limits (1 to 3 minutes; the page keeps updating)…", pause: (a) => `Pausing ${who(a)}…`, resume: (a) => `Turning ${who(a)} on…`, stop: (a) => `Stopping ${who(a)}…` };
 const UNDO = { pause: "resume", resume: "pause" };
 // What a finished action says when the controller sent no words (or only a raw prefix).
-const DONE = { "alert-dismiss": "Dismissed.", "alert-retry": "Queued.", defaults: "Every setting is back to its default.", pause: "Paused.", resume: "Turned on.", stop: "Stopped.", review: "Added to Up next.", "review-stop": "Review stopped or skipped for this version.", set: "Saved.", meter: "Limits read.", order: "Order saved.", sync: "Sync started." };
+const DONE = { "alert-dismiss": "Dismissed.", "alert-retry": "Queued.", defaults: "Every setting is back to its default.", pause: "Paused.", resume: "Turned on.", stop: "Stopped.", approve: "Approved.", review: "Added to Up next.", "review-stop": "Review stopped or skipped for this version.", set: "Saved.", meter: "Limits read.", order: "Order saved.", sync: "Sync started." };
 const doneText = (verb, out) => { const t = tidy(String(out ?? "")).replace(/^\s*(?:\[[^\]]*\]|(?:ok|done|success)\b[:\s-]*)\s*/i, "").trim(); return t || DONE[verb] || "Done."; };
 // One call to the panel server. Reading the limits takes minutes, everything else answers in seconds.
 async function callDo(verb, args) {
@@ -3511,7 +3520,7 @@ function upNext(kind) {
   }
   if (kind === "review" && L.some(u => u.target)) {
     put(box, manualNote() + L.map(u => `<div class="skrow"><span class="qn" style="min-width:20px;padding-top:2px"${u.place ? ` aria-label="Place ${u.place} in line"` : ""}>${u.place ?? ""}</span><div class="skmain"><div class="t">${prL(u.n,u.repo)} ${esc(u.repo)}${authorTag(u.author)} · ${esc(u.title)}</div>${u.place || u.why ? `<div class="skline">${esc(upWhy(u))}</div>` : ""}</div>
-      <div class="skact"><button data-do="review:${esc(u.target)}">Do next</button><button data-do="review-stop:${esc(u.target)}">Skip</button></div></div>`).join(""));
+      <div class="skact"><button data-do="review:${esc(u.target)}">Do next</button><button data-do="review-stop:${esc(u.target)}">Skip</button>${notMine(u.author) ? approveBtn(String(u.target ?? ""), +u.n, "This commit is not reviewed yet, and its waiting review is skipped.") : ""}</div></div>`).join(""));
     return;
   }
   put(box, manualNote() + (L.length ? L.map((u, i) => `<div class="skrow unrow" draggable="true" data-drag="${kind}:${u.n}"><span class="ungrip" aria-hidden="true" title="Drag to move">⠿</span><span class="qn">${i + 1}</span><div class="skmain"><div class="t" title="${esc(u.title ?? "")}">${prL(u.n, u.repo) + repoTag(u.repo) + authorTag(u.author)}${u.title ? " · " + esc(u.title) : ""}</div><div class="skline"${isStuck(u) ? ' style="color:var(--warn)"' : ""}>${esc(u.why ?? "")}</div></div>`

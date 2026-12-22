@@ -6,6 +6,7 @@
 //   node reviewer/brain.mjs pause|resume|stop reviews|all
 //   node reviewer/brain.mjs review <PR number>          put this PR first on the next tick
 //   node reviewer/brain.mjs review-stop <PR number>     end its running review, or skip it until its next push
+//   node reviewer/brain.mjs approve <owner/repo#N@commit>  approve this PR on GitHub at this commit
 //   node reviewer/brain.mjs set rule.reviewer.<key> <value>
 //   node reviewer/brain.mjs defaults                         every setting back to its default (settings.json is copied first)
 //
@@ -30,6 +31,7 @@ import { join } from "node:path";
 import { appendLog, DEFAULTS, gh, killTree, loadConfig, now, paths, pidUp, readJson, readText, resetOf, tailText, writeJsonAtomic } from "./common.mjs";
 import { manualApproval, prStates } from "./prstate.mjs";
 import { reviewQuality } from "./quality.mjs";
+import { approvePr, noteApproval, TARGET } from "./approve.mjs";
 
 const cfg = loadConfig();
 const P = paths(cfg);
@@ -73,7 +75,7 @@ const CATALOG = [
   { key: "reviewer.code.path", section: "Reviewer", label: "Code copy folder", help: "Your local copy of the code. The reviewer updates it and only reads it.", type: "text", readOnly: true, setIn: "the reviewer's config file, code.path", showWhen: { key: "reviewer.code.enabled", is: [true] }, default: DEFAULTS.code.path },
   { key: "reviewer.code.branch", section: "Reviewer", label: "Code branch", help: "The branch the copy follows.", type: "text", readOnly: true, setIn: "the reviewer's config file, code.branch", showWhen: { key: "reviewer.code.enabled", is: [true] }, default: DEFAULTS.code.branch },
   { key: "reviewer.approve", section: "Reviewer", label: "Approve when it looks good", help: "On: a review that finds nothing is posted as an approval. Your own PRs only get a comment.", type: "bool", default: false },
-  { key: "reviewer.approveOptional", section: "Reviewer", label: "Approve when only optional points remain", help: "On: a review with only optional (S) points approves the PR and lists them. Off: it is posted as a comment.", type: "bool", default: DEFAULTS.approveOptional, showWhen: { key: "reviewer.approve", is: [true] } },
+  { key: "reviewer.approveOptional", section: "Reviewer", label: "Approve when only optional points remain", help: "On: a review with nothing to fix before merge approves the PR and lists its optional points, also points that wait on another PR. Off: it is posted as a comment.", type: "bool", default: DEFAULTS.approveOptional, showWhen: { key: "reviewer.approve", is: [true] } },
   { key: "reviewer.requestChanges", section: "Reviewer", label: "Request changes when it finds problems", help: "On: a review that finds problems blocks merging until a newer one clears it. Your own PRs only get a comment.", type: "bool", default: false },
   { key: "reviewer.requestChangesOn", section: "Reviewer", label: "Request changes for", help: "Blockers only: must fix (F) points block merging, and should fix (S) points are a comment. Blockers and concerns: any point blocks.", type: "choice", choices: ["blockers", "concerns"], choiceLabels: { blockers: "Blockers only", concerns: "Blockers and concerns" }, showWhen: { key: "reviewer.requestChanges", is: [true] }, default: DEFAULTS.requestChangesOn },
   { key: "reviewer.withdrawOnPush", section: "Reviewer", label: "Withdraw old reviews on a new push", help: "On: new commits clear this reviewer's older approvals and change requests right away.", type: "bool", default: DEFAULTS.withdrawOnPush },
@@ -223,6 +225,20 @@ if (verb && verb !== "--json") {
     const live = stop ? (state.jobs ?? []).find((j) => `${j.repo}#${j.number}@${j.head}` === target && j.pid && pidUp(j.pid)) : null;
     if (live) { killTree(live.pid); appendLog(cfg, `panel: stopped the running review of ${live.repo}#${live.number}`); say(true, `${live.repo}#${live.number}: review stopped. It runs again on the next push.`); }
     say(true, `${String(target).split("@")[0]}: ${stop ? "skipped for this commit" : wakeTick() ? "starts now, ahead of the other waiting PRs" : "requested first on the next tick"}.`);
+  }
+  if (verb === "approve") {
+    const file = join(cfg.dataDir, "pr-states.json");
+    let r;
+    try { r = approvePr({ target: arg, repos: cfg.repos, ghFn: gh }); }
+    catch (e) { say(false, `Could not approve: ${String(e.stderr || e.message || e).trim().split("\n")[0].slice(0, 200)}`); }
+    noteApproval({ file, target: arg, at: r.at, moved: r.moved });
+    if (!r.ok) say(false, r.text);
+    appendLog(cfg, `panel: ${r.already ? "already approved" : "approved"} ${arg.split("@")[0]} at ${TARGET.exec(arg)[3].slice(0, 7)}`);
+    const live = (state.jobs ?? []).find((j) => `${j.repo}#${j.number}@${j.head}` === arg && j.pid && pidUp(j.pid));
+    const waits = (state.lastReport ?? []).some((x) => (x.ok || x.coolingUntil) && `${x.key}@${x.head}` === arg);
+    if (live || waits) saveControl({ ...control, stopPr: [...new Set([arg, ...(control.stopPr ?? [])])], reviewFirst: (control.reviewFirst ?? []).filter((x) => String(x).split("@")[0] !== arg.split("@")[0] && x !== numOfKey(arg.split("@")[0])) });
+    if (live) killTree(live.pid);
+    say(true, `${r.text}${live ? " Its running review was stopped." : waits ? " Its waiting review was skipped." : ""}`);
   }
   if (verb === "alert-dismiss" || verb === "alert-retry") {
     const keys = [...new Set(REST.slice(1))];
@@ -423,6 +439,7 @@ const out = {
   extra: {
     verdicts: history.map((h) => ({ t: h.at, repo: h.repo, n: h.number, title: h.title ?? null, author: h.author ?? null, head: h.head ?? /-([0-9a-f]{7})(?:-\d+)?[\\/][^\\/]*$/.exec(h.file ?? "")?.[1] ?? null, verdict: h.verdict, posted: h.posted === true, event: h.approved ? "APPROVE" : h.requested ? "REQUEST_CHANGES" : h.posted ? "COMMENT" : "SAVED", lane: h.lane ?? null, model: h.model ?? null, provider: h.provider ?? null, second: h.second ?? null, secondName: h.secondName ?? null, secondModel: h.secondModel ?? null, secondOk: h.secondOk ?? null, held: h.held ?? null, waitsOn: Array.isArray(h.waitsOn) ? h.waitsOn : [], leftOut: h.leftOut ?? null, minutes: h.minutes ?? null, prState: prStatesNow[`${h.repo}#${h.number}`] ?? null, youApproved: manualApproval(prStatesNow[`${h.repo}#${h.number}`], history, `${h.repo}#${h.number}`) })),
     prStatesAt: prStatesFile?.at ?? null,
+    me: state.me ?? null,
     quality: (() => { try { return reviewQuality({ history, prStates: prStatesNow, waiting: Object.values(state.prs ?? {}).filter((x) => x?.held?.reason === "no second look" && x.held.verdict === "LOOKS_GOOD").length }); } catch { return null; } })(),
     activity,
   },
