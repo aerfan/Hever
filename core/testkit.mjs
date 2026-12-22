@@ -18,7 +18,7 @@ export function fakeGh(root) {
   else { writeFileSync(join(bin, "gh"), `#!/bin/sh\nFAKE_GH_RUN=1 exec ${JSON.stringify(process.execPath)} ${JSON.stringify(join(HERE, "fakegh.cjs"))} "$@"\n`); chmodSync(join(bin, "gh"), 0o755); }
   const specFile = join(root, "fakegh.json"), callsFile = join(root, "gh-calls.txt");
   writeFileSync(callsFile, "");
-  const setReply = (spec) => writeFileSync(specFile, JSON.stringify({ calls: callsFile, ...spec }));
+  const setReply = (spec) => writeFileSync(specFile, JSON.stringify({ calls: callsFile, ...spec, reply: { "api user": "hever-selftest", ...spec.reply } }));
   setReply({});
   return {
     setReply,
