@@ -17,11 +17,14 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
   const until = new Date(Date.now() + 3600e3).toISOString();
   const ctx = { S: { reviews: { modelLimits: [{ model: "claude-fable-5-2", until, provider: "claude" }, { model: "old", until: new Date(Date.now() - 1000).toISOString(), provider: null }] } }, MP_IDS: false, MP_HINT: {}, hm: () => "1:00 AM", hmDay: () => "1:00 AM" };
   const f = runInNewContext(`${cut("function mpName(id)", "const mpHint")}\n${cut("function modelLimits()", "function slotsCutText")}\n({ modelLimitText, modelLimits })`, ctx);
-  assert.equal(f.modelLimitText(), "Fable 5.2 at its limit, back at 1:00 AM; its reviews wait until then.");
+  assert.equal(f.modelLimitText(), "Fable 5.2 at its limit, back 1:00 AM.");
+  assert.equal(f.modelLimitText(null, true), "", "a limit no PR waits for stays off the Running tab");
+  ctx.S.reviews.modelLimits[0].waiting = 2;
+  assert.equal(f.modelLimitText(null, true), "Fable 5.2 at its limit, back 1:00 AM. 2 PRs wait for it.");
   assert.equal(f.modelLimitText("claude"), f.modelLimitText());
   assert.equal(f.modelLimits().length, 1, "an ended model limit is not shown");
   ctx.S.reviews.modelLimits = [{ model: "fable", until, provider: "claude" }];
-  assert.equal(f.modelLimitText(), "Fable at its limit, back at 1:00 AM; its reviews wait until then.");
+  assert.equal(f.modelLimitText(), "Fable at its limit, back 1:00 AM.");
   const sent = new Map(), h = runInNewContext(`${cut("const handled =", "// A card that was handed")}\nhandled`, { sent });
   const card = { actions: [{ verb: "alert-retry", args: ["o/r#1-abc1234", "o/r#2-abc1234"], hides: true }, { url: "u", label: "#1" }, { verb: "alert-dismiss", args: ["o/r#1-abc1234", "o/r#2-abc1234"], hides: true }] };
   assert.equal(h(card), false);

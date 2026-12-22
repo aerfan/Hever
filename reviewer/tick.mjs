@@ -6,6 +6,8 @@
 //
 // By default it is a dry run: a finished review is written to <dataDir>/runs/<run>/review.md and nothing is posted.
 // Set "post": true in the config to post it as a plain PR comment.
+import { packOld } from "./archive.mjs";
+import { scheduleWake, wakeAt } from "./wake.mjs";
 import { hint, recordRun, recorded, runKey } from "../core/efficiency.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff } from "./diffparts.mjs";
@@ -337,7 +339,10 @@ for (const repo of cfg.repos) {
 }
 const picked = c => matches(first, c.repo, c.pr.number, c.pr.headRefOid);
 const queuedHead = (repo, pr) => { const s = state.prs[prKey(repo, pr.number)]; return matches(first, repo, pr.number, pr.headRefOid) || [s?.held, s?.retry].some((x) => x?.queued && x.head === pr.headRefOid); };
-candidates.sort((a, b) => (picked(b) ? 1 : 0) - (picked(a) ? 1 : 0) || Date.parse(a.pr.updatedAt) - Date.parse(b.pr.updatedAt));
+const pickRank = (c) => { if (!picked(c)) return Infinity; const i = first.findIndex((x) => matches([x], c.repo, c.pr.number, c.pr.headRefOid)); return i < 0 ? first.length : i; };
+const byPick = (a, b) => { const x = pickRank(a), y = pickRank(b); return x === y ? 0 : x - y; };
+candidates.sort((a, b) => byPick(a, b) || Date.parse(a.pr.updatedAt) - Date.parse(b.pr.updatedAt));
+candidates.forEach((c, i) => { const row = report.find((r) => r.key === prKey(c.repo, c.pr.number)); if (row) row.turn = i; });
 
 // ---- 3. prepare and start ---------------------------------------------------------------------------------------------
 // Everything a run needs, decided here: the diff (full, or only what changed since the last reviewed head), the lane,
@@ -523,7 +528,7 @@ function startJob(p) {
     writeFileSync(`${runDir}/second/prompt-noshell.md`, assemble(readFixed("second-look.md"), secondHeader + tip + "\n\nRead files only with your file-reading tools. Do not run terminal or shell commands: they are not allowed here and would end the review with no answer." + tail).text);
   }
   const secMin = cfg.caps.minutes[tri.lane] ?? cfg.codex.minutes ?? 20;
-  const job = { configFile: cfg.configFile, codexFast: codexFastOn(), repo, assisted: !!tip, advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, effort: p.route ? undefined : cfg.efforts?.[tri.lane] || cfg.effort, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", codeDir: cp.claudeDir, claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.models?.[tri.lane] || cfg.codex.model, effort: cfg.codex.efforts?.[tri.lane] || cfg.codex.effort, minutes: secMin } : null, second: p.second?.use ? { provider: p.second.provider, model: p.second.model, name: p.second.name, size: tri.lane, minutes: secMin, noShell: p.second.provider === "claude" || (cfg.fallback.noShell ?? []).includes(p.second.provider), code: p.second.provider === "claude" ? false : cp.second, ...(p.second.effort ? { effort: p.second.effort } : {}) } : null, backups: (p.backups ?? []).map((b, i) => ({ ...b, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(b.provider), code: cp.backups[i] })) };
+  const job = { configFile: cfg.configFile, together: cfg.together !== false, codexFast: codexFastOn(), repo, assisted: !!tip, advisor: p.codex.use ? null : p.route?.advisor ?? null, model: p.model, effort: p.route ? undefined : cfg.efforts?.[tri.lane] || cfg.effort, provider: p.route?.provider ?? null, builder: p.route?.builder ?? "claude", kind: "review", size: tri.lane, cwd: co || inputDir, addDir: co ? inputDir : "", codeDir: cp.claudeDir, claudeCommand: cfg.claudeCommand, minutes: cfg.caps.minutes[tri.lane] ?? 20, silenceMinutes: cfg.caps.silenceMinutes, codex: p.codex.use ? { command: cfg.codex.command, model: cfg.codex.models?.[tri.lane] || cfg.codex.model, effort: cfg.codex.efforts?.[tri.lane] || cfg.codex.effort, minutes: secMin } : null, second: p.second?.use ? { provider: p.second.provider, model: p.second.model, name: p.second.name, size: tri.lane, minutes: secMin, noShell: p.second.provider === "claude" || (cfg.fallback.noShell ?? []).includes(p.second.provider), code: p.second.provider === "claude" ? false : cp.second, ...(p.second.effort ? { effort: p.second.effort } : {}) } : null, backups: (p.backups ?? []).map((b, i) => ({ ...b, size: tri.lane, minutes: secMin, noShell: (cfg.fallback.noShell ?? []).includes(b.provider), code: cp.backups[i] })) };
   if (p.secondOnly) {
     job.secondOnly = true;
     writeFileSync(`${runDir}/run.log`, `${JSON.stringify({ type: "result", is_error: false, result: `VERDICT: ${p.secondOnly.verdict}\n\n${p.secondOnly.body}` })}\n`);
@@ -615,7 +620,10 @@ else for (const c of candidates) {
 
 {
   for (const [repo, numbers] of missing) startFetch({ dir: cfg.checkouts[repo], numbers: numbers.slice(0, 12), statusFile: fetchFile(repo), configFile: cfg.configFile, awake: cfg.keepAwake });
-  if (!PLAN && !paused && !cfg.manualOnly && report.some((r) => r.coolingUntil)) keepAwake({ on: cfg.keepAwake, seconds: 330 });
+  if (!PLAN && !paused && !cfg.manualOnly && report.some((r) => r.coolingUntil)) {
+    keepAwake({ on: cfg.keepAwake, seconds: 330 });
+    scheduleWake({ at: wakeAt(report), file: join(cfg.dataDir, "wake.json"), configFile: cfg.configFile });
+  }
   const live = Object.entries(state.providerPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
   const models = Object.entries(state.modelPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
   if (state.modelPauses) state.modelPauses = Object.fromEntries(models);
@@ -631,6 +639,12 @@ state.checkedAt = now();
 state.lastReport = report;
 save();
 if (!PLAN) { try { backfillEfficiency(); } catch {} }
+if (!PLAN && Number(cfg.logs?.packDays) > 0 && !(Date.now() - Date.parse(state.packedAt) < DAY_MS)) {
+  const packed = packOld({ runsDir: cfg.runsDir, days: Number(cfg.logs.packDays), keep: [...state.jobs.map((j) => j.runDir), ...Object.values(state.prs).map((s) => s?.held?.runDir)] });
+  if (!packed.more) state.packedAt = now();
+  if (packed.files || packed.failed) log(`compressed ${packed.files} review files older than ${cfg.logs.packDays} days, ${Math.round(packed.freed / 1048576)} MB freed${packed.failed ? `, ${packed.failed} could not be compressed` : ""}`);
+  save();
+}
 if (!PLAN && !activeLimit()) { try { const r = prStates({ history: state.history, file: join(cfg.dataDir, "pr-states.json"), ghFn: gh }); let dropped = false; for (const [k, s] of Object.entries(state.prs ?? {})) { const ps = r.states?.[k]?.state; if ((ps === "MERGED" || ps === "CLOSED") && (s.held || s.retry)) { delete s.held; delete s.retry; dropped = true; log(`${k}: the PR was ${ps.toLowerCase()}, so its kept review and retries are dropped`); } } if (dropped) save(); if (r.error) log(`could not read whether reviewed PRs are open, merged or closed: ${oneLine(r.error)}`); } catch {} }
 // Acknowledge only after persisting the skip and only for repositories we could read.
 if (!PLAN && (stops.length || first.length || dismissNow.length || againNow.length)) {

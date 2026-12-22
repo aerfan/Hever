@@ -28,6 +28,8 @@ export const DEFAULTS = {
   withdrawOnPush: true,
   manualOnly: false,
   keepAwake: true,
+  together: true,
+  logs: { packDays: 7 },
   post: false, // false = dry run: the review is written to a file in the run folder and nothing is posted
   maxParallel: 2,
   effort: "",
