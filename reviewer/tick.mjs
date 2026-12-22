@@ -145,15 +145,15 @@ function finish(j, done) {
       }
     }
     const secondBy = done.codex?.reason === "ok" ? "Codex" : done.second?.reason === "ok" ? sname : j.codex ? "Codex" : sname ?? "Codex";
-    const soft = onlyNotBlocking(first, body, { optional: cfg.approveOptional !== false, partial: Boolean(j.partial) });
+    const soft = onlyNotBlocking(first, body, { optional: cfg.approveOptional !== false });
     if (soft) log(`${key}: the review found only points that need not hold the merge, so it counts as LOOKS_GOOD`);
     const base = soft ? "LOOKS_GOOD" : first;
     if (j.codex && done.codex?.reason === "error") {
       const lim = codexLimit(tailText(join(j.runDir, "codex.log"), 100_000), readCodexStatus(), hitMs);
       if (lim) log(`Codex ${limitWords(pauseProvider("codex", lim), "codex")}`);
     }
-    const verdict = finalVerdict({ base, body, second }), waitsOn = [...new Set([...waitsIn(body), ...waitsIn(second)])];
-    if (waitsOn.length) log(`${key}: a point waits on ${waitsOn.map((n) => `#${n}`).join(", ")}, so the review is not an approval`);
+    const verdict = finalVerdict({ base, body, second, optional: cfg.approveOptional !== false }), waitsOn = [...new Set([...waitsIn(body), ...waitsIn(second)])];
+    if (waitsOn.length) log(`${key}: a point waits on ${waitsOn.map((n) => `#${n}`).join(", ")}${verdict === "LOOKS_GOOD" ? "; nothing here has to change, so it does not hold the approval" : ""}`);
     if (base === "LOOKS_GOOD" && secondBlocks(second)) log(`${key}: the ${secondBy} second look found something to fix before merge, so the review is posted as CONCERNS, not approved`);
     const run = String(j.runDir ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
     if (verdict === "CONCERNS" || verdict === "BLOCKERS") { try { me ??= gh(["api", "user", "--jq", ".login"]).trim() || null; } catch {} }
