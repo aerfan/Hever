@@ -43,9 +43,10 @@ Why: decisions.md:42 says "a refund settles within 7 days".
 Done when: `rg -n "refund waits 14 days" docs/payments.md` returns nothing.
 ```
 
-- **ID.** `F` must be fixed before the merge; `S` should be fixed but does not hold the merge. Number across both kinds: F1, F2, S3. In a re-review, reuse the earlier review's ID for a point that is still open.
+- **ID.** `F` must be fixed before the merge; `S` is optional: a review with only `S` tasks approves the PR, so use `F` for anything the author must change. Number across both kinds: F1, F2, S3. In a re-review, reuse the earlier review's ID for a point that is still open.
 - **Place.** The file and the line to edit. List every place with the same problem in this one task, as `path:line, :line` (rule 5).
 - **Problem.** What is wrong and what happens because of it, in one or two short plain sentences a person understands without opening a file. This line is what people read first. Prefer a small example over an abstract rule: "If Khalid withdraws while his check is still running, step 6 still finishes it, but the paragraph says nothing changes." No line numbers, no quoted rule, no search command; those go in Why and Done when.
+- **Waits on.** Only for a point that needs no change in this PR now and clears by itself when another open PR merges. Write it as an `S` task with the line `Waits on: #1445` under Problem, and leave out Now and New. If any text in this PR has to change now, it is a normal `F` or `S` task instead.
 - **Now and New.** For a text change: Now is the shortest exact span of the current text that is unique in that file, copied character for character in backticks; New is its exact replacement. When the fix is not a text change, write `Do:` with one concrete action instead of Now and New.
 - **Why.** One line: the rule it breaks, quoted with its file:line or section, or "none" for a plain bug.
 - **Done when.** A check an agent can run: a search that returns nothing, a count that matches, a test that passes.

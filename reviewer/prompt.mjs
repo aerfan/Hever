@@ -16,7 +16,7 @@ export function assemble(fixed, header) {
 export function runHeader(r) {
   const L = [
     `Review exactly one pull request: ${r.repo}#${r.number}, head ${String(r.head).slice(0, 12)}.`,
-    `Lane: ${r.lane}. Mode: ${r.mode === "delta" ? `re-review. Only the change since ${String(r.since).slice(0, 12)} is in the diff file; the rest was reviewed before.` : "first review of this head, the whole PR."}`,
+    `Lane: ${r.lane}. Mode: ${r.mode === "delta" ? `re-review. Only the change since ${String(r.since).slice(0, 12)} is in the diff file; the rest was reviewed before.${r.merged ? " This push also merged the main branch. What came in with it is other people's merged work: it is left out of the diff file, so do not review it. Do check that this PR still fits the files as they are now." : ""}` : "first review of this head, the whole PR."}`,
     r.diffBig && r.inputDir ? `Diff file: ${r.diffFile} (${r.diffLines} changed lines). It is too large to open in one read, so never open it whole: read the part files below instead.` : `Diff file: ${r.diffFile} (${r.diffLines} changed lines).`,
     r.inputDir ? `The same diff, one file at a time: ${r.inputDir}/files.txt lists a small part file in ${r.inputDir}/parts/ for each changed file. Read the part files whole; each fits in one read. Do not read the whole diff file at once.` : "",
     r.commitsFile ? `The PR's commits, newest last: ${r.commitsFile}.` : "",
@@ -25,6 +25,7 @@ export function runHeader(r) {
     r.checkout ? "Your working folder is a checkout of the PR head. You may read files in it for context." : "Your working folder is empty: you only have the diff file.",
     r.mapFile ? `A PR map may exist at ${r.mapFile}. Read it if the file is there when you start; never wait for it and never quote it.` : "",
     r.othersRule ?? "",
+    r.answersRule ?? "",
     r.codeRule ?? "",
     r.earlierRule ?? "",
     r.earlierRule ? "" : r.previousRule ?? "",

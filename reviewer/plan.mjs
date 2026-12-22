@@ -141,8 +141,9 @@ export const previousFor = ({ cfg, st, head, earlier, secondOnly }) => cfg.post 
 export const PREVIOUS_RULE = (file, head, second = false) => [
   `Your earlier review of commit ${String(head).slice(0, 7)} is in ${file}.`,
   "Do your own review of the current diff first. Then check each earlier task against the current code.",
-  second ? "Keep only the tasks that still hold, under their earlier IDs, in your own words." : `After the VERDICT line, start your review body with one line that names each earlier task ID as fixed or still open, like \`Replaces ${String(head).slice(0, 7)}: F1 fixed, S2 still open.\` If the earlier review has no task IDs, write \`Replaces ${String(head).slice(0, 7)}: N fixed, M still open.\` instead. Keep each point that still holds under its earlier ID, in your own words, and do not repeat the fixed ones.`,
+  second ? "Keep only the tasks that still hold, under their earlier IDs, in your own words: one task for each ID, never two IDs in one task. A new point gets a new number that the earlier review did not use." : `After the VERDICT line, start your review body with one line that names each earlier task ID as fixed or still open, like \`Replaces ${String(head).slice(0, 7)}: F1 fixed, S2 still open.\` If the earlier review has no task IDs, write \`Replaces ${String(head).slice(0, 7)}: N fixed, M still open.\` instead. Keep each point that still holds under its earlier ID, in your own words, and do not repeat the fixed ones.`,
   "A point on a line that has not changed since that review, which it did not raise, ends its Why line with \"(missed earlier)\".",
+  "When the earlier review holds two tasks about the same problem, keep the first ID and drop the other.",
   "The earlier review is not evidence on its own and never decides your verdict.",
 ].join(" ");
 
@@ -217,18 +218,28 @@ export function splitVerdict(text) {
 
 const OLD_FIX = /^\s*(\*\*|#+\s*)?Fix before merge\b/im;
 const LOOSE_F = /^\s*(?:>\s*|\|\s*|#+\s*|\d+[.)]\s+|[-*+]\s+)*[*_`]*F\d{1,3}\b(?![*_`]*\s+(?:fixed|still|missed)\b)/im;
-export const secondBlocks = (t) => OLD_FIX.test(String(t ?? "")) || LOOSE_F.test(String(t ?? "")) || parseReview(t).tasks.some((x) => x.kind === "F");
-export function onlyNotBlocking(verdict, body) {
+const LOOSE_ALL = new RegExp(LOOSE_F.source, "gim");
+export function secondBlocks(t) {
+  const text = String(t ?? "");
+  if (OLD_FIX.test(text)) return true;
+  const { tasks } = parseReview(text);
+  if (tasks.some((x) => x.kind === "F")) return true;
+  return (text.match(LOOSE_ALL)?.length ?? 0) > tasks.filter((x) => x.wasF).length;
+}
+export const waitsOf = (t) => [...new Set((t?.lines ?? []).filter((l) => WAITS.test(l)).flatMap((l) => [...l.matchAll(/#(\d+)/g)].map((m) => Number(m[1]))))];
+export const waitsIn = (text) => [...new Set(parseReview(text).tasks.flatMap(waitsOf))];
+export function onlyNotBlocking(verdict, body, { optional = true, partial = false } = {}) {
   if (verdict !== "CONCERNS" || secondBlocks(body)) return false;
   const r = parseReview(body), oldNc = /^\s*(\*\*|#+\s*)?Not checked\b/im.test(String(body ?? ""));
-  if (r.tasks.length) return !r.notChecked.length && !oldNc && !r.extra.length;
+  if (r.tasks.length) return optional && !r.tasks.some((t) => waitsOf(t).length) && !(partial && (r.notChecked.length || oldNc)) && !r.extra.length;
   return !oldNc && /^\s*(\*\*|#+\s*)?Worth a look\b/im.test(String(body ?? ""));
 }
 
 const TASK = /^\s*(?:[-*]\s+)?[*_`]*([FS])(\d{1,3})[*_`]*[.:)]?(?=\s|$)(?!\s+(?:fixed|still|missed|and|or)\b)\s*(.*)$/;
 const FENCE = /^\s*(```|~~~)/;
 const PLACE = /(?:[\w.-]+\/)*[\w.-]*\.[A-Za-z]\w*|:\d+/;
-const FIELD = /^\s*(?:Problem|Now|New|Do|Why|Done when|Story):/i;
+const FIELD = /^\s*(?:Problem|Waits on|Now|New|Do|Why|Done when|Story):/i;
+const WAITS = /^\s*Waits on:.*#\d+/i;
 const taskAt = (lines, i) => { const m = TASK.exec(lines[i]); if (!m) return null; const next = lines.slice(i + 1).find((l) => l.trim()) ?? ""; return !m[3].trim() || PLACE.test(m[3].replace(/[`*]/g, "").split(/\s+/)[0] ?? "") || FIELD.test(next) ? m : null; };
 const blankTrim = (a) => { const b = [...a]; while (b.length && !b[0].trim()) b.shift(); while (b.length && !b[b.length - 1].trim()) b.pop(); return b; };
 function unwrapFences(lines) {
@@ -267,7 +278,11 @@ export function parseReview(text) {
   r.lead = blankTrim(r.lead);
   const first = r.lead.findIndex((l) => l.trim());
   if (first >= 0 && REPLACES_LINE.test(r.lead[first])) { r.replaces = r.lead[first].trim(); r.lead = blankTrim(r.lead.slice(first + 1)); }
-  for (const x of r.tasks) x.lines = blankTrim(x.lines);
+  for (const x of r.tasks) {
+    x.lines = blankTrim(x.lines);
+    if (x.lines.some((l) => /^\s*(?:Now|New):/i.test(l))) x.lines = x.lines.filter((l) => !WAITS.test(l));
+    if (x.kind === "F" && waitsOf(x).length) { x.kind = "S"; x.wasF = true; }
+  }
   r.notChecked = blankTrim(r.notChecked); r.codeDiffers = blankTrim(r.codeDiffers);
   return r;
 }
@@ -308,19 +323,52 @@ function joinTask(a, b) {
   const w = lines.findIndex((l) => /^\s*Why:/i.test(l));
   if (w >= 0) { if (!lines[w].includes(BOTH)) lines[w] = `${lines[w].trimEnd()} ${BOTH}`; }
   else if (!head.includes(BOTH)) head = `${head} ${BOTH}`;
-  return { kind: a.kind === "F" || b.kind === "F" ? "F" : "S", num: a.num, head, lines };
+  const kind = a.kind === "F" || b.kind === "F" ? "F" : "S", wait = other.lines.find((l) => WAITS.test(l));
+  if (kind === "S" && wait && !waitsOf(keep).length) lines.splice(problemAt({ lines })?.[1] ?? 0, 0, wait);
+  return { kind, num: a.num, head, lines: kind === "F" ? lines.filter((l) => !WAITS.test(l)) : lines };
 }
-export function mergeTasks(firstTasks, secondTasks, renumber = false, used = 0) {
+const MORE_IDS = /^(?:\s*(?:\/|,|&|\+|and\b)\s*[FS]\d{1,3}\b)+\s*/;
+const idsIn = (text) => [...String(text).matchAll(/\b[FS](\d{1,3})\b/g)].map((m) => Number(m[1]));
+function foldEmpty(list) {
+  const out = []; let wait = [];
+  for (const t of list) {
+    if (!t.lines.length) { wait.push(t); continue; }
+    if (!wait.length) { out.push(t); continue; }
+    out.push({ ...t, kind: [t, ...wait].some((x) => x.kind === "F") && !waitsOf(t).length ? "F" : t.kind, head: [t.head, ...wait.map((x) => `${x.kind}${x.num}  ${x.head}`)].join("  "), lines: [...t.lines] });
+    wait = [];
+  }
+  return [...out, ...wait];
+}
+const pathsOf = (t) => new Set([...String(t.head).replace(/[`*"]/g, "").matchAll(/(?:[\w.-]+\/)*[\w.-]*\.[A-Za-z]\w*/g)].map((m) => m[0].split("/").pop()));
+const cleanHead = (head) => head.replace(MORE_IDS, "").replace(/\(also [^)]*\)/gi, "").replace(/\s+[FS]\d{1,3}\s+/g, ", ").trim();
+const markBoth = (t) => { const w = t.lines.findIndex((l) => /^\s*Why:/i.test(l)); if (w >= 0 && !t.lines[w].includes(BOTH)) t.lines[w] = `${t.lines[w].trimEnd()} ${BOTH}`; };
+export function earlierTasks(text) {
+  const plain = String(text ?? "").replace(/<summary>\s*Not checked[\s\S]*?<\/details>/gi, "").replace(/<summary>[\s\S]*?<\/summary>|<\/?details[^>]*>/gi, "");
+  return parseReview(plain).tasks;
+}
+export function mergeTasks(firstTasks, secondTasks, renumber = false, used = 0, earlier = []) {
   const tasks = firstTasks.map((t) => ({ ...t, lines: [...t.lines] })), joined = new Set();
-  let next = Math.max(used, 0, ...tasks.map((t) => t.num)) + 1;
+  const before = new Map((renumber ? [] : earlier).map((t) => [t.num, pathsOf(t)]));
+  let next = Math.max(used, 0, ...before.keys(), ...tasks.map((t) => t.num)) + 1;
   const added = [];
-  for (const s of secondTasks) {
+  for (const raw of foldEmpty(secondTasks)) {
+    const files = pathsOf(raw), known = [...new Set([raw.num, ...idsIn(raw.head)])].filter((n) => [...(before.get(n) ?? [])].some((p) => files.has(p)));
+    const s = { ...raw, head: before.size ? cleanHead(raw.head) : raw.head };
+    const same = tasks.map((t, i) => i).filter((i) => known.includes(tasks[i].num) && !joined.has(i));
+    if (same.length === 1) { tasks[same[0]] = joinTask(tasks[same[0]], s); joined.add(same[0]); continue; }
+    if (same.length > 1) {
+      if (s.kind === "F" && !same.some((i) => tasks[i].kind === "F")) { tasks[same[0]].kind = "F"; tasks[same[0]].lines = tasks[same[0]].lines.filter((l) => !WAITS.test(l)); }
+      for (const i of same) { markBoth(tasks[i]); joined.add(i); }
+      continue;
+    }
+    const free = known.find((n) => ![...tasks, ...added].some((t) => t.num === n));
+    if (free) { added.push({ ...s, num: free, lines: [...s.lines] }); continue; }
     const keys = taskKeys(s), now = nowOf(s);
     const hits = tasks.map((t, i) => i).filter((i) => [...taskKeys(firstTasks[i])].some((k) => keys.has(k)) || (now && nowOf(firstTasks[i]) === now));
     if (hits.length === 1 && !joined.has(hits[0])) { tasks[hits[0]] = joinTask(tasks[hits[0]], s); joined.add(hits[0]); continue; }
     added.push({ ...s, num: next++, lines: [...s.lines] });
   }
-  const all = [...tasks, ...added], sorted = [...all.filter((t) => t.kind === "F"), ...all.filter((t) => t.kind !== "F")];
+  const all = [...tasks, ...added], rank = (t) => (t.kind === "F" ? 0 : waitsOf(t).length ? 1 : 2), sorted = [0, 1, 2].flatMap((r) => all.filter((t) => rank(t) === r));
   return renumber ? sorted.map((t, i) => ({ ...t, num: i + 1 })) : sorted;
 }
 const renderTask = (t) => [`${t.kind}${t.num}  ${t.head}`.trimEnd(), ...t.lines].join("\n");
@@ -350,10 +398,10 @@ export function earlierPoints(line, tasks) {
   const live = new Set(tasks.map((t) => t.num));
   return say([...state].filter(([n, done]) => done && !live.has(n)).length, state.size, word);
 }
-function mergeParts({ body, second = "", base = "", renumber = false, notes = [] }) {
+function mergeParts({ body, second = "", base = "", renumber = false, notes = [], earlier = [] }) {
   const one = parseReview(body), sec = String(second ?? "").replace(/^\s*VERDICT:[^\n]*\n?/i, "").trim();
   const two = sec && !/^[`*\s]*Nothing further\.?[`*\s]*$/i.test(sec) ? parseReview(sec) : null;
-  let tasks = mergeTasks(one.tasks, two?.tasks ?? [], renumber, Math.max(0, ...earlierIds(one.replaces)));
+  let tasks = mergeTasks(one.tasks, two?.tasks ?? [], renumber, Math.max(0, ...earlierIds(one.replaces)), earlier);
   for (const n of notes) tasks = [...tasks, { ...n, num: Math.max(0, ...earlierIds(one.replaces), ...tasks.map((t) => t.num)) + 1 }];
   return {
     tasks, replaces: one.replaces, lead: base === "LOOKS_GOOD" && !one.tasks.length && tasks.some((t) => t.kind === "F") ? [] : one.lead,
@@ -390,6 +438,13 @@ export function mergeReview({ body, second = "", base = "", verdict = "", author
   return out.join("\n\n");
 }
 
+export function finalVerdict({ base, body, second }) {
+  if (secondBlocks(second)) return base === "LOOKS_GOOD" ? "CONCERNS" : base;
+  const one = parseReview(body), waits = [...waitsIn(body), ...waitsIn(second)];
+  if (!waits.length) return base;
+  return base === "LOOKS_GOOD" || (base === "BLOCKERS" && one.tasks.length && !secondBlocks(body) && !one.extra.length) ? "CONCERNS" : base;
+}
+
 export const MARK = "<!-- pitwall-reviewer -->";
 const MAX_POST = 60_000; // GitHub rejects a comment over 65 536 characters
 
@@ -409,11 +464,12 @@ function liftDiagrams(lines) {
 }
 const plainOf = (t) => problemOf(t) || t.lines.find((l) => /^\s*Why:/i.test(l))?.replace(/^\s*Why:\s*/i, "").replace(BOTH, "").trim() || t.lines.find((l) => /^\s*Do:/i.test(l))?.replace(/^\s*Do:\s*/i, "").trim() || t.head;
 const fold = (title, text) => `<details><summary>${title}</summary>\n\n${text.trim()}\n\n</details>`;
+const waitNames = (tasks) => { const a = [...new Set(tasks.flatMap(waitsOf))].map((n) => `#${n}`); return a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : a[0]; };
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function composeReview({ head, mode, lane, model, body, second, run = "", replaces = "", base = "", verdict = "", author = "", me = "", notes = [] }) {
-  const p = mergeParts({ body, second, base, notes, renumber: !replaces && !REPLACES_LINE.test(String(body ?? "")) });
-  const must = p.tasks.filter((t) => t.kind === "F"), nice = p.tasks.filter((t) => t.kind !== "F");
+export function composeReview({ head, mode, lane, model, body, second, run = "", replaces = "", base = "", verdict = "", author = "", me = "", notes = [], earlier = [] }) {
+  const p = mergeParts({ body, second, base, notes, earlier, renumber: !replaces && !REPLACES_LINE.test(String(body ?? "")) });
+  const must = p.tasks.filter((t) => t.kind === "F"), waits = p.tasks.filter((t) => t.kind !== "F" && waitsOf(t).length), nice = p.tasks.filter((t) => t.kind !== "F" && !waitsOf(t).length);
   const good = verdict === "LOOKS_GOOD" && !must.length, at = mentionFor({ author, me, verdict });
   const lead = p.lead.join("\n").replace(/^\s*(?:@[\w-]+[,:]?\s+)+/, "").trim();
   const shaped = p.tasks.length > 0 && p.tasks.every((t) => problemOf(t));
@@ -421,6 +477,7 @@ export function composeReview({ head, mode, lane, model, body, second, run = "",
   const said = good ? "**Looks good to merge.**"
     : must.length ? `**${count(must.length, "thing")} to fix before merge${nice.length ? `, ${nice.length} optional` : ""}.**`
     : verdict === "BLOCKERS" ? "**Please hold the merge.**"
+    : waits.length ? `**Nothing to fix here. It waits on ${waitNames(waits)}${nice.length ? `; ${count(nice.length, "optional point")}` : ""}.**`
     : nice.length ? `**Nothing has to change before merge. ${count(nice.length, "optional point")}.**` : "";
   const showLead = Boolean(lead) && (good || !shaped || !must.length);
   const openLead = good ? lead.replace(/^Okay,\s*(\w)/, (_, c) => c.toUpperCase()) : lead;
@@ -433,7 +490,7 @@ export function composeReview({ head, mode, lane, model, body, second, run = "",
     const { charts } = liftDiagrams(t.lines);
     out.push(`**${label}${t.num}.** ${plainOf(t)}`, ...charts);
   };
-  if (!good) { for (const t of must) show(t); for (const t of nice) show(t, "Optional: "); }
+  if (!good) { for (const t of must) show(t); for (const t of waits) show(t, `Waits on ${waitNames([t])}: `); for (const t of nice) show(t, "Optional: "); }
   const edits = p.tasks.map((t) => {
     if (good) return renderTask(t);
     const span = problemAt(t), lines = span ? t.lines.filter((_, i) => i < span[0] || i >= span[1]) : t.lines;
@@ -447,7 +504,7 @@ export function composeReview({ head, mode, lane, model, body, second, run = "",
   out.push(`<sub>Automated review of ${String(head).slice(0, 7)}, ${mode === "delta" ? "changes since the last review" : "the whole PR"}, ${lane} lane, ${model}.${from ? ` Replaces the review of ${from.slice(0, 7)}.` : ""}</sub>`);
   const marks = [...(run ? [runMark(run)] : []), MARK].join("\n");
   const title = good && nice.length ? `${count(nice.length, "optional point")}, with exact edits for your agent` : edits.length ? EXACT : "Earlier points";
-  const inner = [...hidden, ...(edits.length ? ["`F` must be fixed before merge, `S` is optional.", ...edits] : [])].join("\n\n");
+  const inner = [...hidden, ...(edits.length ? [`\`F\` must be fixed before merge, \`S\` is optional.${waits.length ? " A point with `Waits on` needs no change here now." : ""}`, ...edits] : [])].join("\n\n");
   const build = (text) => `${out.filter(Boolean).map((x) => (x === "\u0000" ? fold(title, text) : x)).join("\n\n")}\n\n${marks}`;
   let text = build(inner);
   if (text.length > MAX_POST && inner) text = build(`${inner.slice(0, Math.max(0, inner.length - (text.length - MAX_POST) - 80))}\n\n(cut at ${MAX_POST} characters)`);
@@ -496,9 +553,13 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, ru
   if (prior) return { posted: true, approved: prior.state === "APPROVED", requested: prior.state === "CHANGES_REQUESTED", why: `already posted for this commit${replace()}` };
   const send = (event) => JSON.parse(ghFn(["api", endpoint, "-f", `event=${event}`, "-f", `commit_id=${head}`, "-F", `body=@${file}`]));
   const want = cfg.approve === true && verdict === "LOOKS_GOOD";
-  let mustFix = false;
-  try { mustFix = /^F\d+\s/m.test(readFileSync(file, "utf8")); } catch {}
-  const ask = cfg.requestChanges === true && (verdict === "BLOCKERS" || (verdict === "CONCERNS" && (mustFix || cfg.requestChangesOn === "concerns")));
+  let mustFix = false, onlyWaits = false;
+  try {
+    const text = readFileSync(file, "utf8"), left = earlierTasks(text);
+    mustFix = /^F\d+\s/m.test(text);
+    onlyWaits = left.length > 0 && left.every((t) => waitsOf(t).length);
+  } catch {}
+  const ask = cfg.requestChanges === true && (verdict === "BLOCKERS" || (verdict === "CONCERNS" && (mustFix || (cfg.requestChangesOn === "concerns" && !onlyWaits))));
   const tryEvent = (event, state) => {
     let r = null;
     try { r = send(event); }

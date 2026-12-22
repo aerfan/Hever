@@ -33,6 +33,12 @@ To show it on the panel, set `"brain": ["node", "/path/to/pitwall/reviewer/brain
 
 Reviews are written for the PR author's coding agent (Claude Code or Codex), so each point can be fixed with no guessing. The first line is `VERDICT: LOOKS_GOOD|CONCERNS|BLOCKERS`. Each task gives a `Problem:` in plain words, the file and line, the exact `Now:` and `New:` text or a `Do:` action, a `Why:` that quotes the rule, and a `Done when:` check an agent can run. `F` tasks must be fixed before the merge, `S` tasks are optional. A pattern lists every place it occurs in the same task. The second look answers in the same shape and is merged into the one list: the same file and line becomes one task with the stricter severity and "(both reviewers)", new ones get the next numbers. The posted review shows people the author's name, the counts, how many earlier points are fixed, and each problem in plain words; the exact edits sit in a fold for the author's agent. An approval is one line, with optional points folded. A re-review keeps the earlier numbers. When an older open PR already takes the same document version, the newer PR gets an optional point about it. The whole review stays under about 40 lines.
 
+- **Re-reviews read only the PR's own change.** When a push also merges the main branch, what came in with it is left out (`owndiff.mjs`). The panel shows how many files were left out. Without a local checkout, or when git fails, GitHub's compare is used.
+- **An earlier point keeps its ID.** A second look that repeats an earlier point joins it instead of adding a new one.
+- **The author's answers are read in full** from `answers.md`, as claims to check. Other people's comments stay shortened.
+- **A point can wait on another PR** with the line `Waits on: #1445`. It is never a change request, and it holds the approval. It clears on the next review, so use Review again when that PR merges.
+- **Only optional points approve the PR**, unless `approveOptional` is off or the PR was only partly read.
+
 ## Safety
 
 - **Trusted authors only.** Only PRs opened by a login in `trustedAuthors` are reviewed. The list is empty by default, so nothing is reviewed until you fill it. A diff from a stranger is text that tries to steer a model.

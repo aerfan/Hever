@@ -7,6 +7,7 @@
 // By default it is a dry run: a finished review is written to <dataDir>/runs/<run>/review.md and nothing is posted.
 // Set "post": true in the config to post it as a plain PR comment.
 import { clashTask, versionClashes } from "./clash.mjs";
+import { ownDiff } from "./owndiff.mjs";
 import { packOld } from "./archive.mjs";
 import { scheduleWake, wakeAt } from "./wake.mjs";
 import { hint, recordRun, recorded, runKey } from "../core/efficiency.mjs";
@@ -19,10 +20,10 @@ import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "nod
 import { delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { OTHERS_RULE, readOthers } from "./others.mjs";
+import { ANSWERS_RULE, OTHERS_RULE, readOthers } from "./others.mjs";
 import { codeCopy, codePlan } from "./code.mjs";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, resetOf, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, claudeSecond, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseReview, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
+import { backoffMin, claudeSecond, codexDecision, composeReview, earlierTasks, finalVerdict, waitsIn, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseReview, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
@@ -137,15 +138,16 @@ function finish(j, done) {
       }
     }
     const secondBy = done.codex?.reason === "ok" ? "Codex" : done.second?.reason === "ok" ? sname : j.codex ? "Codex" : sname ?? "Codex";
-    const soft = onlyNotBlocking(first, body);
+    const soft = onlyNotBlocking(first, body, { optional: cfg.approveOptional !== false, partial: Boolean(j.partial) });
     if (soft) log(`${key}: the review found only points that need not hold the merge, so it counts as LOOKS_GOOD`);
     const base = soft ? "LOOKS_GOOD" : first;
     if (j.codex && done.codex?.reason === "error") {
       const lim = codexLimit(tailText(join(j.runDir, "codex.log"), 100_000), readCodexStatus(), hitMs);
       if (lim) log(`Codex ${limitWords(pauseProvider("codex", lim), "codex")}`);
     }
-    const verdict = base === "LOOKS_GOOD" && secondBlocks(second) ? "CONCERNS" : base;
-    if (verdict !== base) log(`${key}: the ${secondBy} second look found something to fix before merge, so the review is posted as CONCERNS, not approved`);
+    const verdict = finalVerdict({ base, body, second }), waitsOn = [...new Set([...waitsIn(body), ...waitsIn(second)])];
+    if (waitsOn.length) log(`${key}: a point waits on ${waitsOn.map((n) => `#${n}`).join(", ")}, so the review is not an approval`);
+    if (base === "LOOKS_GOOD" && secondBlocks(second)) log(`${key}: the ${secondBy} second look found something to fix before merge, so the review is posted as CONCERNS, not approved`);
     const run = String(j.runDir ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
     if (verdict === "CONCERNS" || verdict === "BLOCKERS") { try { me ??= gh(["api", "user", "--jq", ".login"]).trim() || null; } catch {} }
     const notes = [];
@@ -157,7 +159,7 @@ function finish(j, done) {
         if (t) { notes.push(t); log(`${key}: ${found.length} version number${found.length === 1 ? " is" : "s are"} also taken by an older open PR`); }
       } catch (e) { log(`${key}: could not check for taken version numbers: ${oneLine(e.message)}`); }
     }
-    const text = composeReview({ notes, head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second, run, replaces: cfg.post === true ? j.previous ?? "" : "", base, verdict, author: j.author ?? "", me: me ?? "" });
+    const text = composeReview({ notes, earlier: earlierTasks(readText(join(j.runDir, "input/previous.md"))), head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second, run, replaces: cfg.post === true ? j.previous ?? "" : "", base, verdict, author: j.author ?? "", me: me ?? "" });
     const file = join(j.runDir, "review.md");
     writeFileSync(file, text);
     const looked = done.codex?.reason === "ok" || done.second?.reason === "ok";
@@ -186,12 +188,12 @@ function finish(j, done) {
     }
     st.lastHead = j.head;
     delete st.held;
-    st.lastReview = { at: now(), verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", file, posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), second: Boolean(second), minutes };
+    st.lastReview = { at: now(), verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", file, posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), second: Boolean(second), minutes, ...(waitsOn.length ? { waitsOn } : {}) };
     delete st.retry;
     for (const k of Object.keys(state.alerts)) if (k.startsWith(`${key}-`)) delete state.alerts[k];
     const ran = readJson(join(j.runDir, "job.json"), null), codexOk = done.codex?.reason === "ok", secOk = done.second?.reason === "ok";
     const gaveBy = codexOk ? { provider: "codex", name: "Codex", model: ran?.codex?.model ?? null, ok: true } : done.second?.provider ? { provider: done.second.provider, name: sname, model: done.second.model ?? null, ok: secOk } : j.codex ? { provider: "codex", name: "Codex", model: ran?.codex?.model ?? null, ok: false } : j.second ? { provider: j.second, name: sname, model: ran?.second?.model ?? null, ok: secOk } : { provider: null, name: null, model: null, ok: null };
-    state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, author: j.author ?? null, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: gaveBy.provider, secondName: gaveBy.name, secondModel: gaveBy.model, secondOk: gaveBy.ok, tried: (done.second?.tried ?? []).map((x) => x.provider), posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), pair: looked ? pairOf({ first: base, firstTasks: parseReview(body).tasks, secondTasks: parseReview(second).tasks, secondBlocks: secondBlocks(second) }) : null, file, minutes }, ...state.history]);
+    state.history = keepRecent([{ at: now(), repo: j.repo, number: j.number, title: j.title, author: j.author ?? null, head: j.head, verdict, lane: j.lane, mode: j.mode, model: j.model, provider: j.provider ?? null, builder: j.builder ?? "claude", second: gaveBy.provider, secondName: gaveBy.name, secondModel: gaveBy.model, secondOk: gaveBy.ok, tried: (done.second?.tried ?? []).map((x) => x.provider), posted: pub.posted, approved: Boolean(pub.approved), requested: Boolean(pub.requested), ...(waitsOn.length ? { waitsOn } : {}), ...(j.merged ? { leftOut: j.leftOut ?? 0 } : {}), pair: looked ? pairOf({ first: base, firstTasks: parseReview(body).tasks, secondTasks: parseReview(second).tasks, secondBlocks: secondBlocks(second) }) : null, file, minutes }, ...state.history]);
     if (j.fallback && verdict === "LOOKS_GOOD" && cfg.approve && pub.posted) log(pub.approved ? `${key}: approved by a fallback review${codexOk || secOk ? ` with ${secondBy}'s finished second look` : ", with no second look (no provider had room)"}` : !cfg.fallback.approve ? `${key}: posted as a comment, not approved: fallback reviews cannot approve (Settings: Fallback reviews can approve)` : secondMissing ? `${key}: posted as a comment, not approved: a fallback review approves only when a second look finishes, and none did` : `${key}: posted as a comment, not approved`);
     log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.approved ? " [approved]" : pub.requested ? " [changes requested]" : pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${took(ms)}`);
     return;
@@ -426,10 +428,12 @@ function fallbackOptions() {
 async function prepare({ repo, pr, st }) {
   const files = ghJson(["pr", "view", String(pr.number), "-R", repo, "--json", "files"]).files.map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions }));
   let { mode, since } = reviewMode(st, pr.headRefOid, true);
-  let diff = "", deltaFiles = null;
+  let diff = "", deltaFiles = null, own = null;
   if (mode === "delta") {
-    try { diff = gh(["api", "-H", "Accept: application/vnd.github.diff", `repos/${repo}/compare/${since}...${pr.headRefOid}`]); } catch (e) { if (isLimitError(e)) throw e; ({ mode, since } = reviewMode(st, pr.headRefOid, false)); }
-    if (mode === "delta" && !diff.trim()) return { skip: "nothing changed since the last reviewed head", markReviewed: true };
+    own = ownDiff({ dir: cfg.checkouts[repo], since, head: pr.headRefOid });
+    if (own) diff = own.diff;
+    else try { diff = gh(["api", "-H", "Accept: application/vnd.github.diff", `repos/${repo}/compare/${since}...${pr.headRefOid}`]); } catch (e) { if (isLimitError(e)) throw e; ({ mode, since } = reviewMode(st, pr.headRefOid, false)); }
+    if (mode === "delta" && !diff.trim()) { own = null; ({ mode, since } = reviewMode(st, pr.headRefOid, false)); }
   }
   if (mode === "full") {
     try { diff = gh(["pr", "diff", String(pr.number), "-R", repo]); }
@@ -477,7 +481,7 @@ async function prepare({ repo, pr, st }) {
     if (!PLAN && held.tried?.length) held.tried = [];
     return { skip: "the first review is kept and waits for a second look with room", holdSecond: true };
   }
-  return { repo, pr, st, files, mode, since, tri: { ...t, riskyFiles: risky }, diff: useDiff, route, model, codex: cx, second, backups, map: act === "second" ? { use: false, why: "second look only" } : mp, secondOnly: act === "second" ? held : null, earlier: act === "carry" ? held : null };
+  return { repo, pr, st, files, mode, since, merged: Boolean(own?.merged), leftOut: own?.leftOut ?? 0, partial: Boolean(t.huge || useDiff.length > MAX_DIFF_CHARS), tri: { ...t, riskyFiles: risky }, diff: useDiff, route, model, codex: cx, second, backups, map: act === "second" ? { use: false, why: "second look only" } : mp, secondOnly: act === "second" ? held : null, earlier: act === "carry" ? held : null };
 }
 
 let codeNow;
@@ -502,20 +506,22 @@ function startJob(p) {
   mkdirSync(`${inputDir}/parts`, { recursive: true });
   for (const part of parts) writeFileSync(`${inputDir}/parts/${part.name}`, part.text);
   writeFileSync(`${inputDir}/files.txt`, partsIndex(parts));
-  let commits = "";
+  let commits = "", answersFile = null;
   try { commits = gh(["api", `repos/${repo}/pulls/${pr.number}/commits?per_page=100`, "--jq", '.[] | .sha[0:12] + " " + (.commit.message | split("\\n")[0])']).trim(); } catch {}
   if (commits) writeFileSync(`${inputDir}/commits.txt`, `${commits}\n`);
   let othersFile = null;
   if (cfg.others?.enabled) {
     try {
       me ??= gh(["api", "user", "--jq", ".login"]).trim();
-      const notes = readOthers({ ghJson, repo, number: pr.number, head: pr.headRefOid, me });
+      const { notes, answers } = readOthers({ ghJson, repo, number: pr.number, head: pr.headRefOid, me, author: pr.author?.login ?? "" });
+      if (answers) { answersFile = `${inputDir}/answers.md`; writeFileSync(answersFile, `${answers}\n`); }
       if (notes) { othersFile = `${inputDir}/others.md`; writeFileSync(othersFile, `${notes}\n`); }
     } catch (e) { log(`${key}: could not read the other reviewers' points: ${oneLine(e.message)}`); }
   }
   writeFileSync(`${runDir}/settings.json`, JSON.stringify({ disableAllHooks: true })); // headless runs never run your hooks
-  const hdrArgs = { repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffBig: p.diff.length > 80_000, diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), checkoutDir: co || null, mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files };
+  const hdrArgs = { repo, number: pr.number, head: pr.headRefOid, lane: tri.lane, mode: p.mode, since: p.since, merged: p.merged, diffFile: `${inputDir}/diff.patch`, inputDir, noShell: !p.route || (p.route.builder ?? "claude") === "claude", commitsFile: commits ? `${inputDir}/commits.txt` : "", diffBig: p.diff.length > 80_000, diffLines: tri.lines, huge: tri.huge, riskyFiles: tri.riskyFiles ?? [], fileCount: p.files.length, checkout: Boolean(co), checkoutDir: co || null, mapFile: p.map.use ? `${inputDir}/map.md` : "", title: pr.title, files: p.files };
   if (othersFile) hdrArgs.othersRule = OTHERS_RULE(othersFile);
+  if (answersFile) hdrArgs.answersRule = ANSWERS_RULE(answersFile);
   const code = codeFor();
   const cp = codePlan({ code, route: p.route, providers: code ? routeList() : [], second: p.second?.use ? p.second.provider : null, backups: (p.backups ?? []).map((b) => b.provider), noShell: cfg.fallback.noShell ?? [], secondOnly: Boolean(p.secondOnly) });
   const codeRule = cp.rule, primaryCode = cp.primary;
@@ -525,8 +531,9 @@ function startJob(p) {
     hdrArgs.earlierRule = EARLIER_RULE(f, e.head);
   }
   const last = state.prs[key], prevHead = previousFor({ cfg, st: last, head: pr.headRefOid, earlier: p.earlier, secondOnly: p.secondOnly });
-  const prevText = prevHead ? readText(last.lastReview.file).replace(/^\s*<!--.*?-->\s*$/gm, "").trim() : "";
-  const previous = prevText ? prevHead : p.secondOnly?.previous ?? null;
+  const again = !prevHead && p.secondOnly?.previous && last?.lastReview?.posted === true && last.lastHead === p.secondOnly.previous ? p.secondOnly.previous : null;
+  const prevText = prevHead || again ? readText(last.lastReview.file).replace(/^\s*<!--.*?-->\s*$/gm, "").trim() : "";
+  const previous = prevText ? prevHead ?? again : p.secondOnly?.previous ?? null;
   let secondArgs = hdrArgs;
   if (prevText) {
     const f = `${inputDir}/previous.md`;
@@ -569,8 +576,9 @@ function startJob(p) {
   const child = spawn(process.execPath, [join(HERE, "runner.mjs"), runDir], { detached: true, stdio: "ignore", windowsHide: true, env });
   child.unref();
   keepAwake({ on: cfg.keepAwake, pid: child.pid });
-  state.jobs.push({ repo, number: pr.number, title: pr.title, author: pr.author?.login ?? null, head: pr.headRefOid, fallback: Boolean(p.route?.fallback), lane: tri.lane, mode: p.mode, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), second: job.second?.provider ?? null, secondName: p.second?.use ? p.second.name : null, backups: (p.backups ?? []).length, secondMinutes: secMin, checkout: Boolean(co), checkoutDir: co || null, log: `${runDir}/run.log`, ...(previous ? { previous } : {}), ...(p.secondOnly ? { secondOnly: true } : {}), ...(queuedHead(repo, pr) ? { queued: true } : {}) });
+  state.jobs.push({ repo, number: pr.number, title: pr.title, author: pr.author?.login ?? null, head: pr.headRefOid, fallback: Boolean(p.route?.fallback), lane: tri.lane, mode: p.mode, ...(p.merged ? { merged: true, leftOut: p.leftOut } : {}), ...(p.partial ? { partial: true } : {}), model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, runDir, pid: child.pid, startedAt: now(), minutes: job.minutes, codex: Boolean(job.codex), second: job.second?.provider ?? null, secondName: p.second?.use ? p.second.name : null, backups: (p.backups ?? []).length, secondMinutes: secMin, checkout: Boolean(co), checkoutDir: co || null, log: `${runDir}/run.log`, ...(previous ? { previous } : {}), ...(p.secondOnly ? { secondOnly: true } : {}), ...(queuedHead(repo, pr) ? { queued: true } : {}) });
   state.starts.push(now());
+  if (p.merged) log(`${key}: the push also merged the main branch; ${p.leftOut} file${p.leftOut === 1 ? "" : "s"} changed only there ${p.leftOut === 1 ? "is" : "are"} left out of the review`);
   if (p.secondOnly) log(`${key}: the first review is kept; only the second look runs again`);
   log(`started review ${key} (${p.mode}, ${tri.lane} lane: ${tri.reasons.join("; ")}) with ${p.model}${p.route?.account ? ` on ${p.route.account}` : ""}; Codex: ${p.codex.why}${p.second?.use ? `; second look: ${p.second.name}` : ""}${p.backups?.length ? `, then ${p.backups.map((b) => b.name).join(", then ")} if it does not finish` : ""}; map: ${p.map.why}${code ? `; code check at ${code.sha}` : ""} -> ${runDir}`);
 }
@@ -624,7 +632,6 @@ else for (const c of candidates) {
   if (p.skip) {
     row.why = p.skip;
     if (p.holdSecond) row.wait = "First review done; waits for a second look from Codex, Fable or Antigravity";
-    if (p.markReviewed && !PLAN) (state.prs[prKey(c.repo, c.pr.number)] ??= {}).lastHead = c.pr.headRefOid;
     continue;
   }
   if (p.route?.hold && p.tri.lane === "critical" && cfg.fallback.strongCritical !== false) {

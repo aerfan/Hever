@@ -2656,7 +2656,7 @@ function mCardDeps(r, depth = 0) {
 }
 const RULE_PLACES = [
   ["rulesSet", "Manual mode", "Review only the PRs you queue.", (r) => r.key === "reviewer.manualOnly"],
-  ["rulesSet", "Posting", "What reviews do on GitHub.", (r) => ["reviewer.post", "reviewer.approve", "reviewer.requestChanges", "reviewer.requestChangesOn", "reviewer.withdrawOnPush"].includes(r.key)],
+  ["rulesSet", "Posting", "What reviews do on GitHub.", (r) => ["reviewer.post", "reviewer.approve", "reviewer.approveOptional", "reviewer.requestChanges", "reviewer.requestChangesOn", "reviewer.withdrawOnPush"].includes(r.key)],
   ["rulesSet", "PR sizes", "How PRs are sorted by size and risk.", (r) => secName(r) === "Reviewer lanes"],
   ["rulesSet", "Volume and time", "How much the reviewer runs, and for how long.", (r) => ["reviewer.maxParallel", "reviewer.together", "reviewer.keepAwake", "reviewer.logs.packDays", "reviewer.caps.quietDeadMinutes"].includes(r.key) || secName(r) === "Reviewer caps"],
   ["rulesSet", "Wait for a quiet PR", "A review starts only after the pushes stop.", (r) => r.key.startsWith("reviewer.cooldown.")],
@@ -3202,7 +3202,7 @@ function prDetails(g) {
     const v = r.v ?? {}, sec = v.secondModel ? mpName(v.secondModel) : v.second ? (v.secondName ?? ({ codex: "Codex", agy: "Antigravity", nvidia: "NVIDIA" })[v.second] ?? v.second) : "";
     const models = [v.model ? [mpName(v.model), v.model + " " + (v.provider ?? "")] : null, sec ? [sec + (v.secondOk === false ? " (did not finish)" : ""), (v.secondModel ?? "") + " " + (v.second ?? "")] : null].filter(Boolean);
     const sha = v.head ? `<a class="mono" href="${esc(r.url + "/commits/" + v.head)}" target="_blank" rel="noopener">${esc(String(v.head).slice(0, 7))}</a>` : "";
-    const meta = [sha, v.minutes != null ? esc(v.minutes + " min") : "", v.posted ? "Posted" : v.held === "carry" ? "Carried into the next review" : v.held === "second" ? "Kept, waits for a second look" : "Saved only"].filter(Boolean).join('<span class="u-sep">·</span>');
+    const meta = [sha, v.minutes != null ? esc(v.minutes + " min") : "", v.posted ? "Posted" : v.held === "carry" ? "Carried into the next review" : v.held === "second" ? "Kept, waits for a second look" : "Saved only", v.waitsOn?.length ? esc("Waits on " + v.waitsOn.map((x) => "#" + x).join(", ")) : "", v.leftOut ? `<span title="These files changed only on the main branch, so they were not reviewed">${esc(v.leftOut + (v.leftOut === 1 ? " file" : " files") + " from main left out")}</span>` : ""].filter(Boolean).join('<span class="u-sep">·</span>');
     return `<div class="dt-r"><div class="dt-k"><i class="ph ph-eye" aria-hidden="true"></i><span class="dt-kt"><span>Review ${n - i}</span><span class="u-lo">${esc(when(r.t))}</span></span></div><div class="dt-v"><span class="dt-m">${models.map(([m, raw], k) => `${k ? '<span class="u-lo">then</span>' : ""}<span class="dt-mm">${plogo(provOf(raw))}<span>${esc(m)}</span></span>`).join("") || '<span class="u-lo">Model not recorded</span>'}</span><span class="dt-x">${meta}</span>${uChip(TONE_CHIP[r.tone] ?? "mute", r.word)}</div></div>`;
   }).join("");
   const st = g.prState, at = st?.state === "MERGED" ? st.mergedAt : st?.state === "CLOSED" ? st.closedAt : null;
