@@ -12,7 +12,7 @@ import { scheduleWake, wakeAt } from "./wake.mjs";
 import { hint, recordRun, recorded, runKey } from "../core/efficiency.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff } from "./diffparts.mjs";
-import { familyName, limitInfo, limitedModel, modelPausedUntil, observeClaude, quotaPauseUntil } from '../core/auto.mjs';
+import { codexLimit, familyName, limitInfo, limitedModel, modelPausedUntil, observeClaude, quotaLimit } from '../core/auto.mjs';
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -21,7 +21,7 @@ import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { OTHERS_RULE, readOthers } from "./others.mjs";
 import { codeCopy, codePlan } from "./code.mjs";
-import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
+import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, resetOf, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
 import { backoffMin, claudeSecond, codexDecision, composeReview, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseReview, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
@@ -102,7 +102,7 @@ function finish(j, done) {
   const st = (state.prs[key] ??= {});
   const end = Date.parse(done?.endedAt ?? "");
   const ms = Math.max(0, (Number.isFinite(end) ? end : Date.now()) - Date.parse(j.startedAt)) || 0;
-  const minutes = Math.round(ms / 60_000);
+  const minutes = Math.round(ms / 60_000), hitMs = Number.isFinite(end) ? end : Date.now();
   const advice = readJson(join(j.runDir, "guidance.json"), null);
   if (advice && ["received","skipped","failed","timeout","oversize"].includes(advice.state))
     log("Guidance for " + (j.target ?? j.number) + " from " + oneLine(String(advice.provider)) + " " + oneLine(String(advice.model)) + " " + advice.state);
@@ -130,16 +130,20 @@ function finish(j, done) {
       for (const x of done.second?.tried ?? [{ provider: j.second, name: sname, reason: done.second?.reason }]) {
         if (x.reason !== "error" || !x.provider) continue;
         const logName = (done.second?.tried ?? []).indexOf(x) > 0 ? `second-${(done.second.tried.indexOf(x)) + 1}.log` : "second.log";
-        const slog = readText(join(j.runDir, logName)), mlim = limitInfo(slog);
-        if (mlim?.family) { const id = limitedModel(mlim, x.model ?? null); log(`${id} is at its usage limit until ${hhmm(pauseModel(id, mlim.until))}; its second looks wait until then`); continue; }
-        const until = quotaPauseUntil(slog);
-        if (until) log(`${x.name} is out of quota; it is not used again until ${pauseProvider(x.provider, until)}`);
+        const slog = readText(join(j.runDir, logName)), mlim = limitInfo(slog, hitMs);
+        if (mlim?.family) { const id = limitedModel(mlim, x.model ?? null); log(`${id} is at its usage limit until ${hhmm(pauseModel(id, mlim))}${resetWords(id)}; its second looks wait until then`); continue; }
+        const q = x.provider === "codex" ? codexLimit(slog, readCodexStatus(), hitMs) : mlim?.resetsAt ? mlim : quotaLimit(slog, hitMs);
+        if (q) log(`${x.name} ${limitWords(pauseProvider(x.provider, q), x.provider)}`);
       }
     }
     const secondBy = done.codex?.reason === "ok" ? "Codex" : done.second?.reason === "ok" ? sname : j.codex ? "Codex" : sname ?? "Codex";
     const soft = onlyNotBlocking(first, body);
     if (soft) log(`${key}: the review found only points that need not hold the merge, so it counts as LOOKS_GOOD`);
     const base = soft ? "LOOKS_GOOD" : first;
+    if (j.codex && done.codex?.reason === "error") {
+      const lim = codexLimit(tailText(join(j.runDir, "codex.log"), 100_000), readCodexStatus(), hitMs);
+      if (lim) log(`Codex ${limitWords(pauseProvider("codex", lim), "codex")}`);
+    }
     const verdict = base === "LOOKS_GOOD" && secondBlocks(second) ? "CONCERNS" : base;
     if (verdict !== base) log(`${key}: the ${secondBy} second look found something to fix before merge, so the review is posted as CONCERNS, not approved`);
     const run = String(j.runDir ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
@@ -192,29 +196,41 @@ function finish(j, done) {
     log(`review ${key} ended: ${verdict} (${j.lane} lane, ${j.mode}, ${j.model})${pub.approved ? " [approved]" : pub.requested ? " [changes requested]" : pub.posted ? "" : ` [not posted: ${pub.why}]`} after ${took(ms)}`);
     return;
   }
-  const lim = primary?.reason !== "stopped" ? limitInfo(output) : null;
+  const lim = primary?.reason !== "stopped" ? limitInfo(output, hitMs) : null;
   if (lim?.family) {
-    const id = limitedModel(lim, j.model), until = pauseModel(id, lim.until);
-    log(`${id} is at its usage limit until ${hhmm(until)}; its reviews wait until then`);
+    const id = limitedModel(lim, j.model), until = pauseModel(id, lim);
+    log(`${id} is at its usage limit until ${hhmm(until)}${resetWords(id)}; its reviews wait until then`);
     return;
   }
   const limitKey = j.provider || (cfg.router ? null : "claude");
-  const reset = limitKey && primary?.reason !== "stopped" && (lim?.until || (j.provider && primary?.reason === "error" ? quotaPauseUntil(output) : null));
+  const reset = limitKey && primary?.reason !== "stopped" && (lim || (j.provider && primary?.reason === "error" ? (limitKey === "codex" && codexLimit(output, readCodexStatus(), hitMs)) || quotaLimit(output, hitMs) : null));
   if (reset) {
     const until = pauseProvider(limitKey, reset);
-    log('Review ' + key + ' will reroute. ' + limitKey + ' limited until ' + until);
+    log(`Review ${key} starts again when there is room. ${limitKey} ${limitWords(until, limitKey)}`);
     return;
   }
   const why = primary?.reason === "timeout" ? "hard time limit" : primary?.reason === "silence" ? `silent for ${cfg.caps.silenceMinutes} minutes` : primary?.reason === "stopped" ? "stopped" : parsed.limit ? LIMIT_WHY : parsed.error ? "provider error" : "no review came back";
   failed(j, st, why, "", ms);
 }
-function pauseModel(id, until) {
-  const at = new Date(Math.max(Date.parse(state.modelPauses?.[id]) || 0, until)).toISOString();
+function noteReset(id, was, { until, resetsAt }) {
+  const old = Date.parse(was) || 0;
+  if (until > old) (state.limitResets ??= {})[id] = { resetsAt: resetsAt ? new Date(resetsAt).toISOString() : null, retryAt: new Date(until).toISOString(), hitAt: now() };
+  return new Date(Math.max(old, until)).toISOString();
+}
+function resetWords(id) {
+  const at = state.limitResets?.[id]?.resetsAt;
+  return at ? ` (it resets at ${hhmm(at)})` : "";
+}
+function limitWords(until, id) {
+  return `is at its usage limit${resetWords(id) || " (no reset time given)"}; it is tried again at ${hhmm(until)}`;
+}
+function pauseModel(id, lim) {
+  const at = noteReset(id, state.modelPauses?.[id], lim);
   (state.modelPauses ??= {})[id] = at;
   return at;
 }
-function pauseProvider(id, until) {
-  const at = new Date(Math.max(Date.parse(state.providerPauses?.[id]) || 0, until)).toISOString();
+function pauseProvider(id, lim) {
+  const at = noteReset(id, state.providerPauses?.[id], lim);
   (state.providerPauses ??= {})[id] = at;
   return at;
 }
@@ -630,15 +646,18 @@ else for (const c of candidates) {
 
 {
   for (const [repo, numbers] of missing) startFetch({ dir: cfg.checkouts[repo], numbers: numbers.slice(0, 12), statusFile: fetchFile(repo), configFile: cfg.configFile, awake: cfg.keepAwake });
-  if (!PLAN && !paused && !cfg.manualOnly && report.some((r) => r.coolingUntil)) {
-    keepAwake({ on: cfg.keepAwake, seconds: 330 });
-    scheduleWake({ at: wakeAt(report), file: join(cfg.dataDir, "wake.json"), configFile: cfg.configFile });
+  const retries = [...Object.values(state.providerPauses ?? {}), ...Object.values(state.modelPauses ?? {})].filter((t) => Date.parse(t) > Date.now()).map((t) => ({ coolingUntil: t }));
+  if (!PLAN && !paused) {
+    const cooling = cfg.manualOnly ? [] : report.filter((r) => r.coolingUntil);
+    if (cooling.length) keepAwake({ on: cfg.keepAwake, seconds: 330 });
+    scheduleWake({ at: wakeAt([...cooling, ...retries]), file: join(cfg.dataDir, "wake.json"), configFile: cfg.configFile });
   }
   const live = Object.entries(state.providerPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
   const models = Object.entries(state.modelPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
   if (state.modelPauses) state.modelPauses = Object.fromEntries(models);
+  if (state.limitResets) state.limitResets = Object.fromEntries(Object.entries(state.limitResets).filter(([, r]) => Date.parse(r.retryAt) > Date.now()));
   state.modelLimits = models.length ? models.map(([model, until]) => ({ model, until })) : null;
-  state.reviewCapacity = live.length ? { count: live.length, limited: live.map(([id, until]) => ({ id, until })), blocked: Boolean(heldBy) && (Boolean(claudePause) || /quota reset|usage limit/i.test(heldBy)), until: live[0][1], why: heldBy } : null;
+  state.reviewCapacity = live.length ? { count: live.length, limited: live.map(([id, until]) => ({ id, until, resetsAt: resetOf(state, id, until) })), blocked: Boolean(heldBy) && (Boolean(claudePause) || /quota reset|usage limit/i.test(heldBy)), until: live[0][1], why: heldBy } : null;
   const jobKeys = new Set(state.jobs.map((j) => prKey(j.repo, j.number)));
   const waitingRows = report.filter((r) => r.ok && r.key && !jobKeys.has(r.key) && !(cfg.manualOnly && r.wait === MANUAL_WAIT));
   if (state.waiting) for (const r of waitingRows) if (!r.wait) r.wait = `waits: ${state.waiting}`;

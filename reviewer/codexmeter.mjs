@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { AFTER_RESET_MS } from "../core/auto.mjs";
 import { tailText } from "../core/util.mjs";
 
 const findKey = (v, key) => {
@@ -14,6 +15,8 @@ const findKey = (v, key) => {
   return null;
 };
 
+const graceOf = (w) => (w.used_percent >= 100 ? AFTER_RESET_MS : 0);
+
 // Text of a session file (or its tail) in, { weekUsedPct, resetsAt } or null out. A week that already reset counts as 0.
 export function parseCodexWeek(text, nowMs = Date.now()) {
   const lines = String(text).split("\n").filter((l) => l.includes('"rate_limits"'));
@@ -22,7 +25,7 @@ export function parseCodexWeek(text, nowMs = Date.now()) {
     const week = [rl?.primary, rl?.secondary].find((w) => w && w.window_minutes === 10080);
     if (!week || typeof week.used_percent !== "number") continue;
     const resetsAt = week.resets_at ? week.resets_at * 1000 : null;
-    return { weekUsedPct: resetsAt && resetsAt <= nowMs ? 0 : week.used_percent, resetsAt };
+    return { weekUsedPct: resetsAt && resetsAt + graceOf(week) <= nowMs ? 0 : week.used_percent, resetsAt };
   }
   return null;
 }
@@ -33,11 +36,14 @@ export function parseCodexStatus(text, nowMs = Date.now()) {
     let row, rl; try { row = JSON.parse(lines[i]); rl = findKey(row, "rate_limits"); } catch { continue; }
     if (!rl || typeof rl !== "object") continue;
     const win = (m) => [rl.primary, rl.secondary].find((w) => w && w.window_minutes === m && typeof w.used_percent === "number");
-    const part = (w) => { if (!w) return { used: null, resets: null }; const resets = w.resets_at ? w.resets_at * 1000 : null; return { used: resets && resets <= nowMs ? 0 : w.used_percent / 100, resets }; };
+    const part = (w) => { if (!w) return { used: null, resets: null }; const resets = w.resets_at ? w.resets_at * 1000 : null; return { used: resets && resets + graceOf(w) <= nowMs ? 0 : w.used_percent / 100, resets }; };
     const five = part(win(300)), week = part(win(10080));
     const c = rl.credits && typeof rl.credits === "object" ? rl.credits : {};
-    const n = Number(c.balance);
-    return { at: typeof row.timestamp === "string" ? row.timestamp : null, five: five.used, fiveResets: five.resets, week: week.used, weekResets: week.resets, plan: typeof rl.plan_type === "string" ? rl.plan_type : null, blocked: typeof rl.rate_limit_reached_type === "string" ? rl.rate_limit_reached_type : null, credits: { hasCredits: typeof c.has_credits === "boolean" ? c.has_credits : null, unlimited: c.unlimited === true, balance: c.balance != null && Number.isFinite(n) ? n : null } };
+    const n = Number(c.balance), type = typeof rl.rate_limit_reached_type === "string" ? rl.rate_limit_reached_type : null;
+    const top = Math.max(...[win(300), win(10080)].map((w) => w?.used_percent ?? -1));
+    const ends = [win(300), win(10080)].filter((w) => w?.resets_at && (w.used_percent >= 100 || w.used_percent === top)).map((w) => w.resets_at * 1000 + AFTER_RESET_MS);
+    const over = type && !/credits/.test(type) && ends.length > 0 && Math.max(...ends) <= nowMs;
+    return { at: typeof row.timestamp === "string" ? row.timestamp : null, five: five.used, fiveResets: five.resets, week: week.used, weekResets: week.resets, plan: typeof rl.plan_type === "string" ? rl.plan_type : null, blocked: over ? null : type, credits: { hasCredits: typeof c.has_credits === "boolean" ? c.has_credits : null, unlimited: c.unlimited === true, balance: c.balance != null && Number.isFinite(n) ? n : null } };
   }
   return null;
 }

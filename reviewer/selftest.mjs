@@ -21,7 +21,7 @@ import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { OTHERS_RULE, othersNotes } from "./others.mjs";
 import { CODE_FETCH_MS, CODE_RULE, codeCopy, codePlan, readsCode } from "./code.mjs";
 import { MARK as OUR_MARK } from "./plan.mjs";
-import { parseCodexWeek } from "./codexmeter.mjs";
+import { parseCodexStatus, parseCodexWeek } from "./codexmeter.mjs";
 import { mapPrompt } from "./prmap.mjs";
 import { manualApproval } from "./prstate.mjs";
 import { fakeGh, rmDir, run, tempDir } from "../core/testkit.mjs";
@@ -182,6 +182,9 @@ const ghFn = (args) => {
 };
 check("a changed head cannot receive the old review", !publishReview({cfg:{post:true},repo:"o/r",number:7,head:"b".repeat(40),ghFn}).posted && calls.length===1);
 calls.length=0;
+{ let views = 0; const sent = [], lateGh = (a) => { if (a[0] === "pr") return JSON.stringify({ state: "OPEN", isDraft: false, headRefOid: ++views === 1 ? head : "b".repeat(40) }); if (a[1] === "user") return "me"; if (a.includes("--slurp")) return "[[]]"; sent.push(a); return "{}"; };
+  const pl = publishReview({ cfg: { post: true, approve: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn: lateGh, verdict: "LOOKS_GOOD" });
+  check("a commit that arrives while the review is being posted stops the post", !pl.posted && /moved/.test(pl.why) && views === 2 && sent.length === 0, { pl, views, sent }); }
 check("a previous post on this commit is reconciled", publishReview({cfg:{post:true},repo:"o/r",number:7,head,
   ghFn:args => args.includes("--slurp") ? JSON.stringify([[{user:{login:"owner"},commit_id:head,state:"COMMENTED",body:MARK}]]) : ghFn(args)
 }).posted && calls.length === 1);
@@ -193,7 +196,7 @@ check("46 dry run posts nothing and says so", !r.posted && calls.length === 0 &&
 r = publishReview({ cfg: { ...dflt, post: "yes" }, repo: "o/r", number: 7, file: "review.md", ghFn });
 check("47 only a real true turns posting on", !r.posted && calls.length === 0);
 r = publishReview({ cfg: { ...dflt, post: true }, repo: "o/r", number: 7, head, file: "review.md", ghFn });
-check("48 post: true posts a plain comment, never an approval or change request", r.posted && calls.length === 2 && calls[1].includes("event=COMMENT") && calls[1].includes("commit_id="+head) && !calls[1].some((x) => /approve|request-changes/.test(x)), calls);
+check("48 post: true posts a plain comment, never an approval or change request", r.posted && calls.length === 3 && calls[2].includes("event=COMMENT") && calls[2].includes("commit_id="+head) && !calls[2].some((x) => /approve|request-changes/.test(x)), calls);
 const approveGh = (ownPr = false) => (args) => {
   if (args.includes("--slurp")) return "[]";
   if (args[1] === "user") return "owner";
@@ -659,7 +662,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
     writeCtl({ state: "paused" });
     t = run(TICK, ["--config", cfgFile], env);
     const pause1 = readState().providerPauses?.claude;
-    check("M17 a Claude usage limit with no router holds the PR at Claude's reset instead of counting a failed try", t.code === 0 && Date.parse(pause1) === reset * 1000 + 60_000 && !readState().prs?.["o/r#23"]?.retry, { t, st: readState() });
+    check("M17 a Claude usage limit with no router holds the PR until 5 minutes after Claude's reset instead of counting a failed try", t.code === 0 && Date.parse(pause1) === reset * 1000 + 5 * 60_000 && Date.parse(readState().limitResets?.claude?.resetsAt) === reset * 1000 && !readState().prs?.["o/r#23"]?.retry, { t, st: readState() });
     limited(reset - 3600);
     writeFileSync(join(data, "state.json"), JSON.stringify({ ...readState(), jobs: [limJob] }));
     t = run(TICK, ["--config", cfgFile], env);
@@ -669,7 +672,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
     check("M19 while Claude is limited and fallback is off, new reviews hold and every waiting PR says why", p.t.code === 0 && (p.wouldStart ?? []).length === 0 && /^Claude is at its usage limit until /.test(p.waiting ?? "") && rowOf(21)?.wait?.startsWith("waits: Claude is at its usage limit"), p);
     t = run(TICK, ["--config", cfgFile], env);
     const bj = JSON.parse(run(BRAIN, ["--config", cfgFile, "--json"], env).out || "{}");
-    check("M20 the brain sends the hold with its resume time, and the reason fewer reviews run than the setting", t.code === 0 && bj.reviews?.capacity?.blocked === true && bj.reviews.capacity.until === pause1 && bj.reviews.capacity.limited?.[0]?.name === "Claude" && bj.reviews.slots?.set === 2 && bj.reviews.slots.now === 0 && /usage limit/.test(bj.reviews.slots.why ?? ""), { t, reviews: bj.reviews });
+    check("M20 the brain sends the hold with its resume time, and the reason fewer reviews run than the setting", t.code === 0 && bj.reviews?.capacity?.blocked === true && bj.reviews.capacity.until === pause1 && Date.parse(bj.reviews.capacity.limited?.[0]?.resetsAt) === reset * 1000 && bj.reviews.capacity.limited?.[0]?.name === "Claude" && bj.reviews.slots?.set === 2 && bj.reviews.slots.now === 0 && /usage limit/.test(bj.reviews.slots.why ?? ""), { t, reviews: bj.reviews });
     {
       const mlDir = join(root, "model-limited"), at = Date.now();
       mkdirSync(mlDir, { recursive: true });
@@ -685,7 +688,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
       t = run(TICK, ["--config", cfgFile], env);
       let ms = readState();
       const mp = ms.modelPauses?.["claude-fable-5-2"];
-      check("ML1 a model-only limit pauses only that model, counts no failed try, raises no alert, and pauses no provider", t.code === 0 && Math.abs(Date.parse(mp) - (at + 120 * 60_000)) < 30_000 && ms.prs?.["o/r#23"]?.retry?.n === 2 && !Object.keys(ms.alerts ?? {}).length && !ms.providerPauses?.claude && /claude-fable-5-2 is at its usage limit until/.test(readText(join(data, "reviewer.log"))), { t, ms });
+      check("ML1 a model-only limit pauses only that model, counts no failed try, raises no alert, and pauses no provider", t.code === 0 && Math.abs(Date.parse(mp) - (at + 125 * 60_000)) < 30_000 && ms.prs?.["o/r#23"]?.retry?.n === 2 && !Object.keys(ms.alerts ?? {}).length && !ms.providerPauses?.claude && /claude-fable-5-2 is at its usage limit until/.test(readText(join(data, "reviewer.log"))), { t, ms });
       writeFileSync(join(mlDir, "run.log"), fableLine(inMin(30)));
       writeFileSync(join(data, "state.json"), JSON.stringify({ ...ms, jobs: [mlJob] }));
       t = run(TICK, ["--config", cfgFile], env);
@@ -693,7 +696,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
       check("ML2 a later, shorter model reset never shortens the pause", t.code === 0 && ms.modelPauses?.["claude-fable-5-2"] === mp, ms.modelPauses);
       const files = { "pr view 21": { files: [{ path: "README.md", additions: 3, deletions: 1 }] }, "pr view": { files: [{ path: "a.js", additions: 3, deletions: 1 }] } };
       gh.setReply({ reply: { "pr list": listed, ...files, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
-      writeFileSync(join(data, "state.json"), JSON.stringify({ modelPauses: ms.modelPauses }));
+      writeFileSync(join(data, "state.json"), JSON.stringify({ modelPauses: ms.modelPauses, limitResets: ms.limitResets }));
       writeCtl({});
       setCfg({ models, maxParallel: 3 });
       p = planOf();
@@ -710,11 +713,11 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
       writeFileSync(join(data, "state.json"), JSON.stringify({ modelPauses: { "claude-fable-5-2": new Date(Date.now() - 1000).toISOString() }, prs: { "o/r#21": { lastHead: "abc21def" } } }));
       p = planOf();
       check("ML5 after the reset the waiting lanes start on their own model", p.t.code === 0 && JSON.stringify((p.wouldStart ?? []).map((r) => [r.key, r.model])) === '[["o/r#22","claude-fable-5-2"]]' && !/usage limit/.test(rowOf(23)?.wait ?? ""), p);
-      writeFileSync(join(data, "state.json"), JSON.stringify({ modelPauses: ms.modelPauses }));
+      writeFileSync(join(data, "state.json"), JSON.stringify({ modelPauses: ms.modelPauses, limitResets: ms.limitResets }));
       writeCtl({ state: "paused" });
       t = run(TICK, ["--config", cfgFile], env);
       const bm = JSON.parse(run(BRAIN, ["--config", cfgFile, "--json"], env).out || "{}");
-      check("ML6 the brain sends the model pause for the panel", t.code === 0 && bm.reviews?.modelLimits?.[0]?.model === "claude-fable-5-2" && bm.reviews.modelLimits[0].until === mp && bm.reviews.modelLimits[0].provider === "claude", bm.reviews?.modelLimits);
+      check("ML6 the brain sends the model pause for the panel", t.code === 0 && bm.reviews?.modelLimits?.[0]?.model === "claude-fable-5-2" && bm.reviews.modelLimits[0].until === mp && Date.parse(bm.reviews.modelLimits[0].resetsAt) === Date.parse(mp) - 5 * 60_000 && bm.reviews.modelLimits[0].provider === "claude", bm.reviews?.modelLimits);
       const okDir = join(root, "after-limit");
       mkdirSync(okDir, { recursive: true });
       writeFileSync(join(okDir, "run.log"), JSON.stringify({ type: "result", is_error: false, result: "VERDICT: LOOKS_GOOD\nFine." }) + "\n");
@@ -731,6 +734,25 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
       t = run(TICK, ["--config", cfgFile], env);
       const sp = readState();
       check("ML9 a second look that hits its model's own limit pauses that model, not the provider", t.code === 0 && Date.parse(sp.modelPauses?.["claude-fable-5-2"]) > Date.now() + 80 * 60_000 && !sp.providerPauses?.agy && /its second looks wait until then/.test(readText(join(data, "reviewer.log"))), sp);
+      writeFileSync(join(secDir, "codex.log"), "ERROR: You've hit your usage limit. Try again in 2 hours.\n");
+      writeFileSync(join(secDir, "done.json"), JSON.stringify({ primary: { code: 0, reason: "ok" }, codex: { code: 1, reason: "error" } }));
+      writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [{ ...mlJob, model: "claude-sonnet-5-5", runDir: secDir, log: join(secDir, "run.log"), codex: true }] }));
+      t = run(TICK, ["--config", cfgFile], { ...env, CODEX_HOME: join(root, "no-codex") });
+      const cl = readState();
+      check("LIM1 a Codex second look that hits its limit records the reset and is tried again 5 minutes after it", t.code === 0 && Math.abs(Date.parse(cl.limitResets?.codex?.resetsAt) - (Date.now() + 120 * 60_000)) < 30_000 && Date.parse(cl.providerPauses?.codex) === Date.parse(cl.limitResets.codex.resetsAt) + 5 * 60_000, { t, cl });
+      const ended = Date.now() - 4 * 60_000, clock = new Date(Math.ceil((ended + 30_000) / 60_000) * 60_000), says = clock.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase().replace(/\s/g, "");
+      writeFileSync(join(limDir, "run.log"), JSON.stringify({ type: "result", is_error: true, api_error: "usage_limit_reached", result: `You've hit your limit · resets ${says}` }) + "\n");
+      writeFileSync(join(limDir, "done.json"), JSON.stringify({ endedAt: new Date(ended).toISOString(), primary: { code: 1, reason: "error" } }));
+      writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [limJob] }));
+      t = run(TICK, ["--config", cfgFile], env);
+      check("LIM5 a reset time that passed before the check is read as today's, not tomorrow's", t.code === 0 && Date.parse(readState().providerPauses?.claude) === clock.getTime() + 5 * 60_000, { t, says, st: readState().providerPauses });
+      writeFileSync(join(data, "state.json"), JSON.stringify({ providerPauses: { claude: new Date(Date.now() + 60_000).toISOString() } }));
+      writeCtl({});
+      setCfg({ models });
+      t = run(TICK, ["--config", cfgFile], env);
+      const woke = JSON.parse(readText(join(data, "wake.json")) || "{}");
+      check("LIM2 a check is set for the moment a limit's wait ends", t.code === 0 && Math.abs(woke.at - (Date.now() + 60_000)) < 15_000, { t, woke });
+      if (woke.pid) try { process.kill(woke.pid); } catch {}
       gh.setReply({ reply: { "pr list": listed, "pr view": { files: [{ path: "a.js", additions: 3, deletions: 1 }] }, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
     }
     {
@@ -1119,7 +1141,7 @@ let failed = 0;
 {
   const t0 = Date.parse("2026-12-14T10:00:00Z");
   const agy = quotaPauseUntil('error: Individual quota reached. Resets in 4h3m18s.\nAGY_ERROR: {"status":"RESOURCE_EXHAUSTED","error_code":429}', t0);
-  check("Q1 a quota error with a reset time pauses the provider until then", agy === t0 + (4 * 3600 + 3 * 60 + 18) * 1000 + 60_000, new Date(agy).toISOString());
+  check("Q1 a quota error with a reset time pauses the provider until 5 minutes after it", agy === t0 + (4 * 3600 + 3 * 60 + 18) * 1000 + 5 * 60_000, new Date(agy).toISOString());
   check("Q2 a rate limit with no reset time pauses it for 30 minutes", quotaPauseUntil("HTTP 429 rate limited", t0) === t0 + 31 * 60_000);
   check("Q2b Codex out of workspace credits pauses it for 30 minutes", quotaPauseUntil('{"type":"error","message":"Your workspace is out of credits. Ask your workspace owner to refill in order to continue."}', t0) === t0 + 31 * 60_000);
   check("Q3 an ordinary error does not pause it", quotaPauseUntil("TypeError: cannot read file", t0) === null);
@@ -1393,6 +1415,9 @@ let failed = 0;
 {
   const root = tempDir("reviewer-line"), file = join(root, "wake.json"), t0 = Date.parse("2026-12-22T05:00:00Z"), ran = [];
   const cooling = [{ coolingUntil: "2026-12-22T05:09:00Z" }, { coolingUntil: "2026-12-22T05:03:00Z" }, {}];
+  const lim = (min, blocked, used = 100) => parseCodexStatus(JSON.stringify({ rate_limits: { primary: { window_minutes: 300, used_percent: used, resets_at: t0 / 1000 }, secondary: { window_minutes: 10080, used_percent: 40, resets_at: t0 / 1000 + 400_000 }, rate_limit_reached_type: blocked } }), t0 + min * 60_000);
+  check("LIM3 a full Codex window stays closed until 5 minutes after its reset, then opens on its own", lim(4, "rate_limit_reached").five === 1 && lim(4, "rate_limit_reached").blocked && lim(5, "rate_limit_reached").five === 0 && lim(5, "rate_limit_reached").blocked === null, [lim(4, "rate_limit_reached"), lim(5, "rate_limit_reached")]);
+  check("LIM4 a window that was not full opens at its reset, and used-up credits stay blocked", lim(0, null, 60).five === 0 && lim(9, "workspace_owner_credits_depleted").blocked === "workspace_owner_credits_depleted");
   check("WAKE1 the next check is set for the first quiet wait to end", wakeAt(cooling, t0) === Date.parse("2026-12-22T05:03:02Z") && wakeAt([cooling[0]], t0) === null && wakeAt([], t0) === null);
   const go = (at) => scheduleWake({ at, file, configFile: "c.json", nowMs: t0, up: () => true, run: (cmd, args) => { ran.push(args); return { pid: 7, on() {}, unref() {} }; } });
   check("WAKE2 one early check is set, a later one is not added, and a sooner one is", go(t0 + 60_000) === true && go(t0 + 90_000) === false && go(t0 + 30_000) === true && ran.length === 2 && ran[0].includes("c.json"), ran);

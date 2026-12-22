@@ -2268,8 +2268,11 @@ function reviewCapacity() {
 function modelLimits() {
   return (S.reviews?.modelLimits ?? []).filter((m) => Date.parse(m.until) > Date.now());
 }
+function resetText(x, plain) {
+  return x.resetsAt ? `resets ${hmDay(x.resetsAt)}, tries again ${hmDay(x.until)}` : `${plain}${hmDay(x.until)}`;
+}
 function modelLimitText(only, waitingOnly = false) {
-  return modelLimits().filter((m) => (!only || m.provider === only) && (!waitingOnly || m.waiting)).map((m) => `${mpName(m.model).replace(/ \(latest\)$/, "")} at its limit, back ${hmDay(m.until)}.${m.waiting ? ` ${m.waiting === 1 ? "1 PR waits" : `${m.waiting} PRs wait`} for it.` : ""}`).join(" ");
+  return modelLimits().filter((m) => (!only || m.provider === only) && (!waitingOnly || m.waiting)).map((m) => `${mpName(m.model).replace(/ \(latest\)$/, "")} at its limit, ${resetText(m, "back ")}.${m.waiting ? ` ${m.waiting === 1 ? "1 PR waits" : `${m.waiting} PRs wait`} for it.` : ""}`).join(" ");
 }
 function slotsCutText(sl, pre = "") {
   if (!sl || !Number.isFinite(sl.now) || !Number.isFinite(sl.set) || sl.now >= sl.set || !sl.why) return "";
@@ -2281,7 +2284,7 @@ function reviews(x) {
   V("revState").html = statePill(c.state) + (c.light && c.state === "on" ? ' <span class="pill warn">Some tasks limited</span>' : "");
   $("revHead").textContent = (S.reviews?.headline ?? "").split(" | Codex preferences:")[0] + (!S.reviewCatalog && S.reviews?.held ? `, ${S.reviews.held} waiting` : "") + slotsCutText(S.reviews?.slots, " · ");
   const cap = reviewCapacity(), capEl = $("revCapacity"), cut = slotsCutText(S.reviews?.slots);
-  const capWho = cap ? cap.limited.map((x) => `${x.name} until ${when(x.until)}`).join(", ") : "";
+  const capWho = cap ? cap.limited.map((x) => `${x.name} ${resetText(x, "until ")}`).join(", ") : "";
   const capText = cap ? (cap.blocked ? `On hold at a usage limit (${capWho}). Reviews resume on their own about ${when(cap.until)}; nothing failed.` : `At a usage limit: ${capWho}. Other reviewers with room take ${cap.limited.length === 1 ? "its" : "their"} reviews meanwhile.`) : "";
   const capLine = [modelLimitText(null, true), capText, cut ? cut[0].toUpperCase() + cut.slice(1) + "." : ""].filter(Boolean).join(" ");
   capEl.hidden = !capLine;
@@ -2349,7 +2352,7 @@ function provRest(sec, placed) {
   const mk = mpKeys(), rows = shownRules().filter((r) => secName(r) === sec && rulePlace(r, mk) === "caps" && !placed.includes(r.key));
   return rows.length ? `<div class="acaps">${rows.map((r) => mCardDeps(r)).join("")}</div>` : "";
 }
-const pausedPill = (p) => p && Date.parse(p) > Date.now() ? [`Paused until ${when(Date.parse(p))}`, "warn"] : null;
+const pausedPill = (p, r) => p && Date.parse(p) > Date.now() ? [r ? `At its limit, tries again ${hmDay(p)}` : `Paused until ${when(Date.parse(p))}`, "warn"] : null;
 function dailyCard(x, rest = "") {
   const logo = x.id === "nvidia" ? "nv" : x.id, nm = String(x.name ?? x.id).replace(/ \(free\)$/, ""), full = x.day >= x.dayCap;
   const cap = capRule(`reviewer.fallback.${x.id}DayCap`, null);
@@ -2366,8 +2369,9 @@ function accounts(x) {
     const wk = i === 0 ? capRule("reviewer.caps.weekPct", null) : null, fv = i === 0 ? capRule("reviewer.fallback.claudeFivePct", "fall back at", " ") : null;
     const wkR = !wk && route ? capRoute(`route.${a.key}.weekCap`, p.weekCap, 50, `Claude ${a.key} weekly cap`, null) : null, fvR = !fv && route ? capRoute(`route.${a.key}.fiveCap`, p.fiveCap, 50, `Claude ${a.key} 5 h cap`, null) : null;
     if (i === 0) capUsed.add("Claude limits");
+    const held = (S.reviews?.capacity?.limited ?? []).find((l) => l.id === "claude");
     const ml = i === 0 ? modelLimits().filter((m) => m.provider === "claude") : [];
-    const pill = bad ? ["Login expired", "bad"] : a.usageError ? ["Usage not read", "warn"] : ml.length ? [`${mpName(ml[0].model).replace(/ \(latest\)$/, "")} at its limit`, "warn"] : null;
+    const pill = bad ? ["Login expired", "bad"] : a.usageError ? ["Usage not read", "warn"] : ml.length ? [`${mpName(ml[0].model).replace(/ \(latest\)$/, "")} at its limit`, "warn"] : i === 0 ? pausedPill(held?.until, held?.resetsAt) : null;
     const err = a.usageError ? `<div class="pwn">Usage not readable: ${esc(a.usageError)}</div>` : "";
     const many = (S.accounts ?? []).length > 1;
     return provCard("claude", many ? `Claude ${a.key}` : "Claude", many ? "" : PROV_ROLE("claude"), pill,
@@ -2379,7 +2383,7 @@ function accounts(x) {
   const codexCard = (x) => {
     capUsed.add("Codex limits");
     const c = x.credits ?? {}, out = /credits_depleted/.test(x.blocked ?? ""), amt = c.unlimited ? "Unlimited" : c.balance != null ? c.balance.toLocaleString() : null;
-    const pill = out ? ["Out of credits", "bad"] : x.blocked ? ["Limit reached", "warn"] : pausedPill(x.pausedUntil);
+    const pill = out ? ["Out of credits", "bad"] : pausedPill(x.pausedUntil, x.pauseResets) ?? (x.blocked ? ["Limit reached", "warn"] : null);
     const sl = capRule("reviewer.codex.weekCap", "second looks"), fb = capRule("reviewer.fallback.codexWeekCap", "fallback"), f5 = capRule("reviewer.fallback.codexFivePct", "fallback");
     const foot = amt != null ? `<div class="pwn"><b>${esc(amt)}</b> extra credits</div>` : "";
     return provCard("codex", "Codex", PROV_ROLE("codex"), pill, [provWin("5 h", x.five, x.fiveResets, [f5]), provWin("Week", x.week, x.weekResets, [sl ?? cxRoute, fb])],
@@ -2388,7 +2392,7 @@ function accounts(x) {
   const agyCard = (x) => {
     capUsed.add("Antigravity limits");
     const wk = capRule("reviewer.fallback.agyWeekCap", null), f5 = capRule("reviewer.fallback.agyFivePct", null);
-    return provCard("agy", "Antigravity", PROV_ROLE("agy"), (x.blocked ? ["Limit reached", "warn"] : null) ?? pausedPill(x.pausedUntil), [provWin("5 h", x.five, x.fiveResets, [f5]), provWin("Week", x.week, x.weekResets, [wk])],
+    return provCard("agy", "Antigravity", PROV_ROLE("agy"), pausedPill(x.pausedUntil, x.pauseResets) ?? (x.blocked ? ["Limit reached", "warn"] : null), [provWin("5 h", x.five, x.fiveResets, [f5]), provWin("Week", x.week, x.weekResets, [wk])],
       provRest("Antigravity limits", ["reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct"]));
   };
   const accFocus = document.activeElement?.matches?.("input,select") && $("accts").contains(document.activeElement);
@@ -2778,7 +2782,7 @@ function provFoot(p) {
   const line = (lb, v, txt) => `<div class="pu"><span>${lb}</span>${bar(v)}<b>${txt ?? pc(v)}</b></div>`;
   let five = null, week = null, note = "", rows = "";
   if (pid === "claude") { const a = ac.find((x) => x.key === p.id) ?? ac[0]; if (a && !a.usageError) { five = a.fiveHour; week = a.week; note = a.fiveResets && typeof hm === "function" ? "5 h resets " + hm(a.fiveResets) : ""; } }
-  else if (pid === "codex" || pid === "agy") { const x = u[pid]; if (x) { five = x.five; week = x.week; note = x.pausedUntil ? "paused for quota, back " + when(Date.parse(x.pausedUntil)) : x.blocked ? (/credits/.test(x.blocked) ? "out of credits" : "blocked") : x.weekResets ? "week resets " + when(x.weekResets) : ""; } }
+  else if (pid === "codex" || pid === "agy") { const x = u[pid]; if (x) { five = x.five; week = x.week; note = x.pausedUntil ? (x.pauseResets ? "at its limit, tries again " : "paused for quota, back ") + when(Date.parse(x.pausedUntil)) : x.blocked ? (/credits/.test(x.blocked) ? "out of credits" : "blocked") : x.weekResets ? "week resets " + when(x.weekResets) : ""; } }
   if (!rows && (five != null || week != null)) rows = line("5 h", five) + line("Week", week);
   const pace = (String(p.room ?? "").match(/(fast|on|slow) pace|at its goal/) ?? [""])[0];
   if (!rows) return `<div class="provroom">${line("5 h", 0, "?")}${line("Week", 0, "?")}<div class="pnote">${esc(p.room ?? "No usage reading yet")}</div></div>`;

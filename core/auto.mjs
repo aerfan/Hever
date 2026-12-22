@@ -154,12 +154,26 @@ export function observeClaude(config, provider, log) {
 }
 
 // Use only structured provider errors, never quota keywords in a PR, tool output or assistant prose.
-export function quotaPauseUntil(text, now = Date.now()) {
+export const AFTER_RESET_MS = 5 * 60_000;
+
+export function quotaLimit(text, now = Date.now()) {
   const t = String(text ?? "");
   if (!/RESOURCE_EXHAUSTED|error_code"?\s*:\s*429|code 429|quota (reached|exceeded)|usage limit|out of credits|credits?[ _]depleted|rate[ -]?limit(ed)?\b/i.test(t)) return null;
   const m = /resets? in (?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?/i.exec(t);
-  const ms = m && (m[1] || m[2] || m[3]) ? ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000 : 30 * 60_000;
-  return now + ms + 60_000;
+  if (!m || !(m[1] || m[2] || m[3])) return { until: now + 31 * 60_000, resetsAt: null };
+  const resetsAt = now + ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000;
+  return { until: resetsAt + AFTER_RESET_MS, resetsAt };
+}
+
+export const quotaPauseUntil = (text, now = Date.now()) => quotaLimit(text, now)?.until ?? null;
+
+export function codexLimit(log, status = null, now = Date.now()) {
+  const line = String(log ?? '').split('\n').slice(-40).filter((l) => /^\s*(error\b|\{"type":"(error|turn\.failed)")/i.test(l)).reverse().find((l) => /usage limit|rate limit|out of credits/i.test(l));
+  if (!line) return null;
+  const credits = /out of credits/i.test(line);
+  const full = [[status?.five, status?.fiveResets], [status?.week, status?.weekResets]].filter(([used, at]) => used >= 1 && at > now).map(([, at]) => at);
+  const resetsAt = credits ? null : full.length ? Math.max(...full) : resetFromText(line, now);
+  return resetsAt ? { until: resetsAt + AFTER_RESET_MS, resetsAt } : { until: now + 31 * 60_000, resetsAt: null };
 }
 
 const LIMIT_CODES = ['usage_limit_reached', 'rate_limit_error'];
@@ -184,9 +198,9 @@ function wallToMs(y, mo, d, h, mi, zone) {
 
 export function resetFromText(text, now = Date.now()) {
   const t = String(text ?? '');
-  const rel = /resets? in (?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?\s*(?:(\d+)\s*s)?/i.exec(t);
-  if (rel && (rel[1] || rel[2] || rel[3])) return now + ((+rel[1] || 0) * 3600 + (+rel[2] || 0) * 60 + (+rel[3] || 0)) * 1000;
-  const m = /resets?\s+(?:at\s+)?(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b(?:\s*\(([\w+\-]+(?:\/[\w+\-]+)*)\))?/i.exec(t);
+  const rel = /(?:resets?|try again) in (?:(\d+)\s*d(?:ays?)?)?\s*(?:(\d+)\s*h(?:ours?)?)?\s*(?:(\d+)\s*m(?:in(?:ute)?s?)?)?\s*(?:(\d+)\s*s)?/i.exec(t);
+  if (rel && (rel[1] || rel[2] || rel[3] || rel[4])) return now + ((+rel[1] || 0) * 86400 + (+rel[2] || 0) * 3600 + (+rel[3] || 0) * 60 + (+rel[4] || 0)) * 1000;
+  const m = /(?:resets?|try again)\s+(?:at\s+)?(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(?:\d{4},?\s+)?(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b(?:\s*\(([\w+\-]+(?:\/[\w+\-]+)*)\))?/i.exec(t);
   if (!m) return null;
   try {
     const zone = m[6] || Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -225,11 +239,10 @@ export function limitInfo(log, now = Date.now()) {
     let ran = null;
     for (const l of lines) { try { const j = JSON.parse(l); if (j?.type === 'system' && typeof j.model === 'string') { ran = j.model; break; } } catch {} }
     const epoch = Number(err.resets_at ?? err.resetsAt ?? msg.resetsAt);
-    let until;
-    if (epoch > now / 1000 && epoch < 1e10) until = epoch * 1000 + 60000;
-    else if (/\bresets?\b/i.test(text)) until = resetFromText(text, now) ?? now + 30 * 60000;
-    else until = now + 5 * 60000;
-    return { until, family, ran };
+    const says = /\bresets?\b/i.test(text);
+    const resetsAt = epoch > now / 1000 && epoch < 1e10 ? epoch * 1000 : says ? resetFromText(text, now) : null;
+    const until = resetsAt ? resetsAt + AFTER_RESET_MS : now + (says ? 30 : 5) * 60000;
+    return { until, resetsAt, family, ran };
   }
   return null;
 }

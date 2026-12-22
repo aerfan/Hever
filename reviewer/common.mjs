@@ -117,3 +117,4 @@ export function appendLog(c, line, dry = false) {
 export const prKey = (repo, n) => `${repo}#${n}`;
 export const runName = (repo, n, head) => `${repo.replace("/", "-")}-${n}-${String(head).slice(0, 7)}`;
 export const readText = (p, d = "") => { try { return readFileSync(p, "utf8"); } catch { return d; } };
+export const resetOf = (state, id, until) => { const r = state.limitResets?.[id]; return r && r.retryAt === until ? r.resetsAt : null; };

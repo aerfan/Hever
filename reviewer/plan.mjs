@@ -472,10 +472,14 @@ export function withdrawStale({ repo, number, head, ghFn, me, isLimit = () => fa
 export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, run = "" }) {
   if (cfg.post !== true) return { posted: false, why: "post is off (dry run): the review is saved to a file only" };
   if (!/^[a-f0-9]{40}$/.test(head)) throw new Error("Missing reviewed commit");
-  const current = JSON.parse(ghFn(["pr", "view", String(number), "-R", repo, "--json", "headRefOid,state,isDraft"]));
-  if (current.state === "MERGED" || current.state === "CLOSED") return { posted: false, closed: true, why: current.state === "MERGED" ? "the PR was merged" : "the PR was closed" };
-  if (current.state !== "OPEN" || current.isDraft !== false || current.headRefOid !== head)
-    return { posted: false, why: "PR moved, closed or became a draft" };
+  const outdated = () => {
+    const current = JSON.parse(ghFn(["pr", "view", String(number), "-R", repo, "--json", "headRefOid,state,isDraft"]));
+    if (current.state === "MERGED" || current.state === "CLOSED") return { posted: false, closed: true, why: current.state === "MERGED" ? "the PR was merged" : "the PR was closed" };
+    if (current.state !== "OPEN" || current.isDraft !== false || current.headRefOid !== head) return { posted: false, why: "PR moved, closed or became a draft" };
+    return null;
+  };
+  const early = outdated();
+  if (early) return early;
   const endpoint = `repos/${repo}/pulls/${number}/reviews`;
   const me = ghFn(["api", "user", "--jq", ".login"]).trim();
   if (!me) throw new Error("Cannot verify the posting identity");
@@ -502,6 +506,8 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, ru
     if (r && (!r.id || r.commit_id !== head || r.state !== state)) throw new Error("Review delivery is unconfirmed");
     return r;
   };
+  const late = outdated();
+  if (late) return late;
   if (want && tryEvent("APPROVE", "APPROVED")) return { posted: true, approved: true, why: `posted as an approval${replace()}` };
   if (ask && tryEvent("REQUEST_CHANGES", "CHANGES_REQUESTED")) return { posted: true, requested: true, why: `posted as a change request${replace()}` };
   const posted = send("COMMENT");
