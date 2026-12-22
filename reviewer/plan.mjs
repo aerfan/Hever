@@ -280,6 +280,7 @@ export function parseReview(text) {
   if (first >= 0 && REPLACES_LINE.test(r.lead[first])) { r.replaces = r.lead[first].trim(); r.lead = blankTrim(r.lead.slice(first + 1)); }
   for (const x of r.tasks) {
     x.lines = blankTrim(x.lines);
+    if (x.lines.some((l) => /^\s*(?:Now|New):/i.test(l))) x.lines = x.lines.filter((l) => !WAITS.test(l));
     if (x.kind === "F" && waitsOf(x).length) { x.kind = "S"; x.wasF = true; }
   }
   r.notChecked = blankTrim(r.notChecked); r.codeDiffers = blankTrim(r.codeDiffers);

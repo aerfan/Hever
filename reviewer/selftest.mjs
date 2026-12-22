@@ -1455,6 +1455,7 @@ let failed = 0;
 {
   const w = "S1  a.md:3\nProblem: The rule lands with another PR.\nWaits on: #1445\nWhy: a.md:3 says so.", f = w.replace("S1", "F1");
   check("WAIT1 a point that waits on another PR never counts as a must-fix, however it is numbered", !secondBlocks(w) && !secondBlocks(f) && parseReview(f).tasks[0].kind === "S" && waitsIn(f).join() === "1445" && secondBlocks(`${f}\n\nF2  b.md:1\nDo: x`));
+  check("WAIT1b a point with an exact edit to make now stays a must-fix, whatever it waits on", secondBlocks("F1  a.md:3\nProblem: x.\nWaits on: #1445\nNow: `old`\nNew: `new`") && waitsIn("F1  a.md:3\nWaits on: #1445\nNow: `old`\nNew: `new`").length === 0);
   check("WAIT2 it never approves and never asks for changes by itself", !onlyNotBlocking("CONCERNS", w) && finalVerdict({ base: "LOOKS_GOOD", body: "Fine.", second: w }) === "CONCERNS" && finalVerdict({ base: "BLOCKERS", body: f, second: null }) === "CONCERNS" && finalVerdict({ base: "BLOCKERS", body: `${f}\n\nF2  b.md:1\nDo: x`, second: null }) === "BLOCKERS" && finalVerdict({ base: "LOOKS_GOOD", body: "Fine.", second: null }) === "LOOKS_GOOD");
   const t = composeReview({ head: "a".repeat(40), mode: "delta", lane: "words", model: "m", body: f, verdict: "CONCERNS", author: "bob", me: "me" });
   check("WAIT3 the review says what it waits on and that nothing is to fix", t.startsWith("@bob **Nothing to fix here. It waits on #1445.**") && /\*\*Waits on #1445: 1\.\*\* The rule lands with another PR\./.test(t) && !/^F\d/m.test(t), t);
