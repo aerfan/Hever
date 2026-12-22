@@ -1220,7 +1220,7 @@ button.tclose:hover{background:var(--raise);color:var(--fg)}
 @media (max-width:820px){.whd{display:none}.u-card .wlistd .wits,.u-card .wlistd .wlog{margin-left:16px}}
 
 .uslide{display:inline-flex;align-items:center;gap:14px;width:min(280px,100%)}
-.uslide output{min-width:20px;text-align:right;font:500 14px var(--mono);color:var(--dim);font-variant-numeric:tabular-nums}
+.uslide output{min-width:20px;white-space:nowrap;text-align:right;font:500 14px var(--mono);color:var(--dim);font-variant-numeric:tabular-nums}
 .uslide-t{position:relative;flex:1;height:30px;border-radius:10px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2);overflow:hidden}
 .uslide-t::before{content:"";position:absolute;inset:0 auto 0 0;width:calc(15px + (100% - 30px) * var(--pf));background:var(--accent);border-radius:10px 0 0 10px;transition:width .12s var(--ease)}
 .uslide-t i{position:absolute;top:50%;width:2px;height:10px;margin:-5px 0 0 -1px;border-radius:1px;background:var(--line);pointer-events:none}
@@ -2508,7 +2508,7 @@ const isAdv = (r) => !isDep(r) && (r.advanced ?? r.type === "num"); // only numb
 const isSlide = (r) => r.type === "num" && Number.isFinite(r.min) && Number.isFinite(r.max) && r.max - r.min >= 2 && r.max - r.min <= 10;
 function uSlider(r, v, id, k) {
   const lo = r.min, hi = r.max, pc = (x) => ((x - lo) / (hi - lo)).toFixed(4);
-  return `<span class="uslide" style="--pf:${pc(+v)}"><span class="uslide-t"><input id="${id}" type="range" min="${lo}" max="${hi}" step="1" value="${esc(v)}" data-rule="${k}" aria-label="${esc(r.label)}" aria-valuetext="${esc(v)}${r.unit ? " " + esc(r.unit) : ""}">${Array.from({ length: hi - lo - 1 }, (_, i) => `<i style="left:calc(15px + (100% - 30px) * ${pc(lo + i + 1)})"></i>`).join("")}</span><output for="${id}">${esc(v)}</output></span>`;
+  return `<span class="uslide" style="--pf:${pc(+v)}"><span class="uslide-t"><input id="${id}" type="range" min="${lo}" max="${hi}" step="1" value="${esc(v)}" data-rule="${k}" aria-label="${esc(r.label)}" aria-valuetext="${esc(v)}${r.unit ? " " + esc(r.unit) : ""}">${Array.from({ length: hi - lo - 1 }, (_, i) => `<i style="left:calc(15px + (100% - 30px) * ${pc(lo + i + 1)})"></i>`).join("")}</span><output for="${id}" data-u="${esc(r.unit ?? "")}">${esc(v)}${r.unit ? " " + esc(r.unit) : ""}</output></span>`;
 }
 function ruleRow(r) {
   const v = ruleVal(r), changed = ruleChanged(r), k = esc(r.key), id = "r-" + k.replace(/\./g, "-");
@@ -3835,7 +3835,7 @@ document.addEventListener("click", (ev) => {
 });
 lookBtn();
 // Enter in a number or note field presses its button.
-document.addEventListener("input", (ev) => { const t = ev.target; if (!t.matches?.(".uslide input")) return; const box = t.closest(".uslide"), f = (+t.value - +t.min) / (+t.max - +t.min); box.style.setProperty("--pf", f.toFixed(4)); box.querySelector("output").textContent = t.value; t.setAttribute("aria-valuetext", t.value); });
+document.addEventListener("input", (ev) => { const t = ev.target; if (!t.matches?.(".uslide input")) return; const box = t.closest(".uslide"), f = (+t.value - +t.min) / (+t.max - +t.min); box.style.setProperty("--pf", f.toFixed(4)); const o = box.querySelector("output"), say = t.value + (o.dataset.u ? " " + o.dataset.u : ""); o.textContent = say; t.setAttribute("aria-valuetext", say); });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.dataset?.rule) { ev.preventDefault(); ev.target.dispatchEvent(new Event("change", { bubbles: true })); return; } if (ev.key === "Enter" && ev.target.matches?.("form:not([data-skf]) input")) { ev.preventDefault(); ev.target.closest("form").querySelector("button[data-act]")?.click(); } });
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.set; if (k) { if (k.startsWith("route.roles.")) ev.target.blur(); act("set", [k, ev.target.value]); } const rk = ev.target.dataset?.rule; if (rk) ruleChange(ev.target, rk);
   // A dropdown choice: show the picked method's rows at once (the page does not redraw while the select has focus).
