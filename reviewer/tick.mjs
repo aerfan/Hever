@@ -6,6 +6,7 @@
 //
 // By default it is a dry run: a finished review is written to <dataDir>/runs/<run>/review.md and nothing is posted.
 // Set "post": true in the config to post it as a plain PR comment.
+import { clashTask, versionClashes } from "./clash.mjs";
 import { packOld } from "./archive.mjs";
 import { scheduleWake, wakeAt } from "./wake.mjs";
 import { hint, recordRun, recorded, runKey } from "../core/efficiency.mjs";
@@ -143,7 +144,16 @@ function finish(j, done) {
     if (verdict !== base) log(`${key}: the ${secondBy} second look found something to fix before merge, so the review is posted as CONCERNS, not approved`);
     const run = String(j.runDir ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
     if (verdict === "CONCERNS" || verdict === "BLOCKERS") { try { me ??= gh(["api", "user", "--jq", ".login"]).trim() || null; } catch {} }
-    const text = composeReview({ head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second, run, replaces: cfg.post === true ? j.previous ?? "" : "", base, verdict, author: j.author ?? "", me: me ?? "" });
+    const notes = [];
+    if (cfg.clashes !== false && cfg.checkouts[j.repo]) {
+      try {
+        const open = (state.lastReport ?? []).filter((r) => r.key?.startsWith(`${j.repo}#`)).map((r) => Number(r.key.split("#")[1]));
+        const found = versionClashes({ dir: cfg.checkouts[j.repo], number: j.number, head: j.head, open }).filter((c) => !new RegExp(`#${c.pr}\\b`).test(`${body}\n${second ?? ""}`));
+        const t = clashTask(found);
+        if (t) { notes.push(t); log(`${key}: ${found.length} version number${found.length === 1 ? " is" : "s are"} also taken by an older open PR`); }
+      } catch (e) { log(`${key}: could not check for taken version numbers: ${oneLine(e.message)}`); }
+    }
+    const text = composeReview({ notes, head: j.head, mode: j.mode, lane: j.lane, model: j.model, body, second, run, replaces: cfg.post === true ? j.previous ?? "" : "", base, verdict, author: j.author ?? "", me: me ?? "" });
     const file = join(j.runDir, "review.md");
     writeFileSync(file, text);
     const looked = done.codex?.reason === "ok" || done.second?.reason === "ok";

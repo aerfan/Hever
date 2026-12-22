@@ -228,7 +228,7 @@ export function onlyNotBlocking(verdict, body) {
 const TASK = /^\s*(?:[-*]\s+)?[*_`]*([FS])(\d{1,3})[*_`]*[.:)]?(?=\s|$)(?!\s+(?:fixed|still|missed|and|or)\b)\s*(.*)$/;
 const FENCE = /^\s*(```|~~~)/;
 const PLACE = /(?:[\w.-]+\/)*[\w.-]*\.[A-Za-z]\w*|:\d+/;
-const FIELD = /^\s*(?:Now|New|Do|Why|Done when):/i;
+const FIELD = /^\s*(?:Problem|Now|New|Do|Why|Done when|Story):/i;
 const taskAt = (lines, i) => { const m = TASK.exec(lines[i]); if (!m) return null; const next = lines.slice(i + 1).find((l) => l.trim()) ?? ""; return !m[3].trim() || PLACE.test(m[3].replace(/[`*]/g, "").split(/\s+/)[0] ?? "") || FIELD.test(next) ? m : null; };
 const blankTrim = (a) => { const b = [...a]; while (b.length && !b[0].trim()) b.shift(); while (b.length && !b[b.length - 1].trim()) b.pop(); return b; };
 function unwrapFences(lines) {
@@ -285,6 +285,14 @@ const locTokens = (head) => {
 const taskKeys = (t) => new Set(locTokens(t.head).flatMap((x) => x.keys));
 const nowOf = (t) => { const l = t.lines.find((x) => /^\s*Now:/i.test(x)); const v = l ? l.replace(/^\s*Now:\s*/i, "").replace(/^[`"\u201c]+|[`"\u201d]+$/g, "").trim() : ""; return v.length >= 8 ? v : ""; };
 const clarity = (t) => (t.lines.some((l) => /^\s*(New|Do):/i.test(l)) ? 2 : 0) + (t.lines.some((l) => /^\s*Done when:/i.test(l)) ? 1 : 0) + (t.lines.some((l) => /^\s*Now:/i.test(l)) ? 1 : 0) + (t.lines.some((l) => /^\s*Why:.*["\u201c]/i.test(l)) ? 1 : 0);
+const problemAt = (t) => {
+  const a = t.lines.findIndex((l) => /^\s*Problem:/i.test(l));
+  if (a < 0) return null;
+  let b = a + 1;
+  while (b < t.lines.length && t.lines[b].trim() && !FIELD.test(t.lines[b]) && !FENCE.test(t.lines[b])) b++;
+  return [a, b];
+};
+const problemOf = (t) => { const at = problemAt(t); return at ? t.lines.slice(...at).join(" ").replace(/^\s*Problem:\s*/i, "").replace(/\s+/g, " ").trim() : ""; };
 const BOTH = "(both reviewers)";
 function joinTask(a, b) {
   const ca = clarity(a), cb = clarity(b), keep = cb > ca || (cb === ca && b.kind === "F" && a.kind !== "F") ? b : a, other = keep === a ? b : a;
@@ -295,14 +303,16 @@ function joinTask(a, b) {
     head += x.path === last ? `, :${x.text}` : `, ${x.path}:${x.text}`;
     last = x.path; x.keys.forEach((k) => have.add(k));
   }
-  const lines = [...keep.lines], w = lines.findIndex((l) => /^\s*Why:/i.test(l));
+  const lines = [...keep.lines];
+  if (!problemOf(keep) && problemOf(other)) lines.unshift(`Problem: ${problemOf(other)}`);
+  const w = lines.findIndex((l) => /^\s*Why:/i.test(l));
   if (w >= 0) { if (!lines[w].includes(BOTH)) lines[w] = `${lines[w].trimEnd()} ${BOTH}`; }
   else if (!head.includes(BOTH)) head = `${head} ${BOTH}`;
   return { kind: a.kind === "F" || b.kind === "F" ? "F" : "S", num: a.num, head, lines };
 }
-export function mergeTasks(firstTasks, secondTasks, renumber = false) {
+export function mergeTasks(firstTasks, secondTasks, renumber = false, used = 0) {
   const tasks = firstTasks.map((t) => ({ ...t, lines: [...t.lines] })), joined = new Set();
-  let next = Math.max(0, ...tasks.map((t) => t.num)) + 1;
+  let next = Math.max(used, 0, ...tasks.map((t) => t.num)) + 1;
   const added = [];
   for (const s of secondTasks) {
     const keys = taskKeys(s), now = nowOf(s);
@@ -320,10 +330,42 @@ export const mentionFor = ({ author, me, verdict }) => {
   const a = String(author ?? "").trim(), m = String(me ?? "").trim();
   return (verdict === "CONCERNS" || verdict === "BLOCKERS") && LOGIN.test(a) && m && a.toLowerCase() !== m.toLowerCase() ? `@${a}` : "";
 };
+const earlierIds = (line) => [...String(line).matchAll(/\b[FS](\d{1,3})\b/g)].map((m) => Number(m[1]));
+export function earlierPoints(line, tasks) {
+  const text = String(line ?? "").replace(/\([^)]*\)/g, "");
+  if (!text.trim()) return "";
+  const say = (done, all, word) => (!all ? "" : done === all ? (all === 1 ? `The earlier point is ${word}.` : `All ${all} earlier points are ${word}.`) : `${done} of ${all} earlier points ${done === 1 ? "is" : "are"} ${word}.`);
+  const count = /(\d+) fixed, (\d+) still open/i.exec(text);
+  if (count) return say(Number(count[1]), Number(count[1]) + Number(count[2]), "fixed");
+  const state = new Map(); let run = [], word = "fixed";
+  for (const m of text.matchAll(/\b[FS](\d{1,3})\b|\b(still open|open|not fixed|partly fixed|fixed|withdrawn)\b/gi)) {
+    if (m[1]) { run.push(Number(m[1])); state.set(Number(m[1]), null); continue; }
+    if (!run.length) continue;
+    const s = m[2].toLowerCase(), done = s === "fixed" || s === "withdrawn";
+    if (s === "withdrawn") word = "settled";
+    for (const n of run) state.set(n, done);
+    run = [];
+  }
+  if (!state.size || [...state.values()].includes(null)) return "";
+  const live = new Set(tasks.map((t) => t.num));
+  return say([...state].filter(([n, done]) => done && !live.has(n)).length, state.size, word);
+}
+function mergeParts({ body, second = "", base = "", renumber = false, notes = [] }) {
+  const one = parseReview(body), sec = String(second ?? "").replace(/^\s*VERDICT:[^\n]*\n?/i, "").trim();
+  const two = sec && !/^[`*\s]*Nothing further\.?[`*\s]*$/i.test(sec) ? parseReview(sec) : null;
+  let tasks = mergeTasks(one.tasks, two?.tasks ?? [], renumber, Math.max(0, ...earlierIds(one.replaces)));
+  for (const n of notes) tasks = [...tasks, { ...n, num: Math.max(0, ...earlierIds(one.replaces), ...tasks.map((t) => t.num)) + 1 }];
+  return {
+    tasks, replaces: one.replaces, lead: base === "LOOKS_GOOD" && !one.tasks.length && tasks.some((t) => t.kind === "F") ? [] : one.lead,
+    extra: [...one.extra, ...(two?.lead ?? []), ...(two?.extra ?? [])].filter((l) => l.trim()),
+    notChecked: uniq([...one.notChecked, ...(two?.notChecked ?? [])]).filter((l) => l.trim()),
+    codeDiffers: blankTrim(uniq([...one.codeDiffers, ...(two?.codeDiffers ?? [])])),
+  };
+}
 export function mergeReview({ body, second = "", base = "", verdict = "", author = "", me = "", renumber = false }) {
   const one = parseReview(body), sec = String(second ?? "").replace(/^\s*VERDICT:[^\n]*\n?/i, "").trim();
   const two = sec && !/^[`*\s]*Nothing further\.?[`*\s]*$/i.test(sec) ? parseReview(sec) : null;
-  const tasks = mergeTasks(one.tasks, two?.tasks ?? [], renumber);
+  const tasks = mergeTasks(one.tasks, two?.tasks ?? [], renumber, Math.max(0, ...earlierIds(one.replaces)));
   let lead = [...one.lead];
   const fIds = tasks.filter((t) => t.kind === "F").map((t) => `F${t.num}`), and = (a) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0] ?? "");
   const said = fIds.length ? `Fix ${and(fIds)} before merge.` : tasks.length ? `Worth fixing: ${and(tasks.map((t) => `${t.kind}${t.num}`))}.` : "";
@@ -354,13 +396,62 @@ const MAX_POST = 60_000; // GitHub rejects a comment over 65 536 characters
 // The text of the file the review is saved as (and, when post is on, the comment).
 export const runMark = (run) => `<!-- pitwall-run: ${String(run).replace(/[^\w.-]/g, "").slice(0, 120)} -->`;
 
-export function composeReview({ head, mode, lane, model, body, second, run = "", replaces = "", base = "", verdict = "", author = "", me = "" }) {
-  const title = `Automated review of ${String(head).slice(0, 7)} (${mode === "delta" ? "changes since the last review" : "whole PR"}, ${lane} lane, ${model})`;
-  const text0 = mergeReview({ body, second, base, verdict, author, me, renumber: !replaces && !REPLACES_LINE.test(String(body ?? "")) }).trim();
-  const parts = [`**${title}**`, "", replaces && !REPLACES_LINE.test(text0) ? `Replaces ${String(replaces).slice(0, 7)}.\n\n${text0}` : text0];
-  parts.push("", ...(run ? [runMark(run)] : []), MARK);
-  let text = parts.join("\n");
-  if (text.length > MAX_POST) text = `${text.slice(0, MAX_POST - 80)}\n\n(cut at ${MAX_POST} characters)\n\n${MARK}`;
+const EXACT = "Exact edits for your agent";
+function liftDiagrams(lines) {
+  const kept = [], charts = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*```mermaid\s*$/i.test(lines[i])) { kept.push(lines[i]); continue; }
+    const end = lines.findIndex((l, k) => k > i && /^\s*```\s*$/.test(l));
+    if (end < 0) { kept.push(...lines.slice(i)); break; }
+    charts.push(lines.slice(i, end + 1).map((l) => l.trim()).join("\n")); i = end;
+  }
+  return { kept: blankTrim(kept), charts };
+}
+const plainOf = (t) => problemOf(t) || t.lines.find((l) => /^\s*Why:/i.test(l))?.replace(/^\s*Why:\s*/i, "").replace(BOTH, "").trim() || t.lines.find((l) => /^\s*Do:/i.test(l))?.replace(/^\s*Do:\s*/i, "").trim() || t.head;
+const fold = (title, text) => `<details><summary>${title}</summary>\n\n${text.trim()}\n\n</details>`;
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export function composeReview({ head, mode, lane, model, body, second, run = "", replaces = "", base = "", verdict = "", author = "", me = "", notes = [] }) {
+  const p = mergeParts({ body, second, base, notes, renumber: !replaces && !REPLACES_LINE.test(String(body ?? "")) });
+  const must = p.tasks.filter((t) => t.kind === "F"), nice = p.tasks.filter((t) => t.kind !== "F");
+  const good = verdict === "LOOKS_GOOD" && !must.length, at = mentionFor({ author, me, verdict });
+  const lead = p.lead.join("\n").replace(/^\s*(?:@[\w-]+[,:]?\s+)+/, "").trim();
+  const shaped = p.tasks.length > 0 && p.tasks.every((t) => problemOf(t));
+  const out = [], hidden = [];
+  const said = good ? "**Looks good to merge.**"
+    : must.length ? `**${count(must.length, "thing")} to fix before merge${nice.length ? `, ${nice.length} optional` : ""}.**`
+    : verdict === "BLOCKERS" ? "**Please hold the merge.**"
+    : nice.length ? `**Nothing has to change before merge. ${count(nice.length, "optional point")}.**` : "";
+  const showLead = Boolean(lead) && (good || !shaped || !must.length);
+  const openLead = good ? lead.replace(/^Okay,\s*(\w)/, (_, c) => c.toUpperCase()) : lead;
+  out.push([at, said, earlierPoints(p.replaces, p.tasks), ...(good && showLead ? [openLead] : [])].filter(Boolean).join(" "));
+  if (!good && showLead) out.push(openLead);
+  if (p.extra.length && (!must.length || !p.tasks.length)) out.push(p.extra.join("\n"));
+  else if (p.extra.length) hidden.push(p.extra.join("\n"));
+  if (lead && !showLead) hidden.unshift(lead);
+  const show = (t, label = "") => {
+    const { charts } = liftDiagrams(t.lines);
+    out.push(`**${label}${t.num}.** ${plainOf(t)}`, ...charts);
+  };
+  if (!good) { for (const t of must) show(t); for (const t of nice) show(t, "Optional: "); }
+  const edits = p.tasks.map((t) => {
+    if (good) return renderTask(t);
+    const span = problemAt(t), lines = span ? t.lines.filter((_, i) => i < span[0] || i >= span[1]) : t.lines;
+    return renderTask({ ...t, lines: liftDiagrams(lines).kept });
+  });
+  if (p.replaces) hidden.unshift(p.replaces);
+  if (edits.length || hidden.length) out.push("\u0000");
+  if (p.notChecked.length) out.push(fold("Not checked", p.notChecked.join("\n")));
+  if (p.codeDiffers.some((l) => l.trim())) out.push(fold("Where the code differs, for information", p.codeDiffers.join("\n")));
+  const from = /[0-9a-f]{7,40}\b/.exec(p.replaces)?.[0] ?? String(replaces);
+  out.push(`<sub>Automated review of ${String(head).slice(0, 7)}, ${mode === "delta" ? "changes since the last review" : "the whole PR"}, ${lane} lane, ${model}.${from ? ` Replaces the review of ${from.slice(0, 7)}.` : ""}</sub>`);
+  const marks = [...(run ? [runMark(run)] : []), MARK].join("\n");
+  const title = good && nice.length ? `${count(nice.length, "optional point")}, with exact edits for your agent` : edits.length ? EXACT : "Earlier points";
+  const inner = [...hidden, ...(edits.length ? ["`F` must be fixed before merge, `S` is optional.", ...edits] : [])].join("\n\n");
+  const build = (text) => `${out.filter(Boolean).map((x) => (x === "\u0000" ? fold(title, text) : x)).join("\n\n")}\n\n${marks}`;
+  let text = build(inner);
+  if (text.length > MAX_POST && inner) text = build(`${inner.slice(0, Math.max(0, inner.length - (text.length - MAX_POST) - 80))}\n\n(cut at ${MAX_POST} characters)`);
+  if (text.length > MAX_POST) text = `${text.slice(0, MAX_POST - 200)}\n\n(cut at ${MAX_POST} characters)\n\n${marks}`;
   return text;
 }
 
