@@ -62,6 +62,7 @@ const MAX_PICKS = 50;
 
 // ---- the settings the panel can change (Settings page, "rules") ------------------------------------------------------
 const CATALOG = [
+  { key: "reviewer.ownPrs", section: "Reviewer", label: "Review PRs I opened", help: "Off: your own PRs are skipped, unless you add one with Queue a PR.", type: "bool", default: DEFAULTS.ownPrs },
   { key: "reviewer.manualOnly", section: "Reviewer", label: "Review only PRs I queue", help: "On: automatic reviews stop, and only the PRs you add with Queue a PR are reviewed.", type: "bool", default: DEFAULTS.manualOnly },
   { key: "reviewer.post", section: "Reviewer", label: "Post reviews to GitHub", help: "Off: each review is saved to a file and nothing is posted. On: it is posted as a comment.", type: "bool", default: false },
   { key: "reviewer.codex.fast", section: "Reviewer", label: "Codex fast mode", help: "On: Codex runs about twice as fast. Turns itself off after 31 December 2026, when free fast mode ends.", type: "bool", default: false },
@@ -374,8 +375,8 @@ const pickRow = (n) => {
   if (q) return { n, repo: repoOfKey(q.key), title: q.title ?? "", why: q.wait ?? "Starts on the next tick.", stuck: false };
   const seen = (state.lastReport ?? []).find((r) => r.key && numOfKey(r.key) === n);
   if (!seen) return { n, title: "", why: "Shows its status at the next check.", stuck: false };
-  const retry = /retry|runs failed/.test(seen.why ?? "");
-  return { n, repo: repoOfKey(seen.key), title: seen.title ?? "", why: retry ? "Picked: it skips its retry wait and starts on the next tick." : `Won't start: ${seen.why ?? "not eligible"}.`, stuck: !retry };
+  const retry = /retry|runs failed/.test(seen.why ?? ""), mine = seen.why === "you opened this PR";
+  return { n, repo: repoOfKey(seen.key), title: seen.title ?? "", why: mine ? "Picked: it starts on the next tick." : retry ? "Picked: it skips its retry wait and starts on the next tick." : `Won't start: ${seen.why ?? "not eligible"}.`, stuck: !retry && !mine };
 };
 const upNextReview = [...picks.map(pickRow), ...queued.filter((r) => !picks.includes(numOfKey(r.key))).map((r) => ({ n: numOfKey(r.key), repo: repoOfKey(r.key), title: r.title ?? "", why: r.wait ?? "Starts on the next tick.", stuck: false }))].slice(0, Math.max(8, picks.length));
 const cooling = ctl === "on" && !cfg.manualOnly ? (state.lastReport ?? []).filter((r) => r.key && !r.ok && Date.parse(r.coolingUntil) > Date.now() && !jobKeys.has(r.key)).map((r) => ({ ...r, wait: `Waits for a quiet PR: starts about ${hhmm(r.coolingUntil)} if no new push comes` })) : [];

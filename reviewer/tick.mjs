@@ -96,7 +96,14 @@ if (!PLAN) {
 }
 
 // ---- 1. running jobs: still going, over the limit, or done ----------------------------------------------------------
-let me = null;
+let me = null, askedMe = false;
+function myLogin() {
+  if (state.me || askedMe) return state.me ?? me;
+  askedMe = true;
+  try { me ??= gh(["api", "user", "--jq", ".login"]).trim() || null; } catch {}
+  if (/^[A-Za-z0-9-]{1,39}$/.test(me ?? "") && !PLAN) state.me = me;
+  return me;
+}
 const took = (ms) => (ms < 60_000 ? "under 1 min" : `${Math.round(ms / 60_000)} min`);
 function finish(j, done) {
   const key = prKey(j.repo, j.number);
@@ -347,7 +354,9 @@ for (const repo of cfg.repos) {
     withdrawOnPush(repo, pr);
     if (state.jobs.some((j) => j.repo === repo && j.number === pr.number)) { report.push({ key, why: "a review is running" }); continue; }
     if (matches(stops, repo, pr.number, pr.headRefOid) && !PLAN) { (state.prs[key] ??= {}).skipHead = pr.headRefOid; report.push({ key, why: "skipped from the panel until the next push" }); continue; }
-    const e = eligibility(pr, state.prs[key] ?? st, cfg, Date.now(), { picked: matches(first, repo, pr.number, pr.headRefOid) }); // Do next beats a retry wait
+    let e = eligibility(pr, state.prs[key] ?? st, cfg, Date.now(), { picked: matches(first, repo, pr.number, pr.headRefOid) }); // Do next beats a retry wait
+    const asked = matches(first, repo, pr.number, pr.headRefOid) || [state.prs[key]?.held, state.prs[key]?.retry].some((x) => x?.queued && x.head === pr.headRefOid);
+    if ((e.ok || e.coolingUntil) && !asked && cfg.ownPrs !== true && String(pr.author?.login ?? "").toLowerCase() === String(myLogin() ?? "").toLowerCase()) e = { ok: false, why: "you opened this PR" };
     report.push({ key, head: pr.headRefOid, title: oneLine(pr.title), author: pr.author?.login ?? null, ok: e.ok, why: e.why, ...(e.coolingUntil ? { coolingUntil: e.coolingUntil } : {}) });
     if (e.ok && !PLAN && state.prs[key]?.skipHead === pr.headRefOid) delete state.prs[key].skipHead;
     if (e.ok) candidates.push({ repo, pr, st });
