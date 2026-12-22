@@ -339,7 +339,7 @@ export function earlierPoints(line, tasks) {
   if (count) return say(Number(count[1]), Number(count[1]) + Number(count[2]), "fixed");
   const state = new Map(); let run = [], word = "fixed";
   for (const m of text.matchAll(/\b[FS](\d{1,3})\b|\b(still open|open|not fixed|partly fixed|fixed|withdrawn)\b/gi)) {
-    if (m[1]) { run.push(Number(m[1])); state.set(Number(m[1]), null); continue; }
+    if (m[1]) { run.push(Number(m[1])); if (!state.has(Number(m[1]))) state.set(Number(m[1]), null); continue; }
     if (!run.length) continue;
     const s = m[2].toLowerCase(), done = s === "fixed" || s === "withdrawn";
     if (s === "withdrawn") word = "settled";
