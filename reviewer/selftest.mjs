@@ -14,7 +14,8 @@ import { gunzipSync } from "node:zlib";
 import { hasCommit, runFetch, startFetch, waitText } from "./prfetch.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
-import { backoffMin, codexDecision, composeReview, mergeReview, mergeTasks, parseReview, mentionFor, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, withdrawStale, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
+import { clashTask, versionClashes } from "./clash.mjs";
+import { backoffMin, codexDecision, composeReview, earlierPoints, mergeReview, mergeTasks, parseReview, mentionFor, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, withdrawStale, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { OTHERS_RULE, othersNotes } from "./others.mjs";
@@ -299,16 +300,16 @@ check("50 the saved review names the head, mode and lane, has no Second look sec
 check("51 an over-long review is cut under GitHub's limit and keeps the marker", composeReview({ head: "a", mode: "full", lane: "light", model: "m", body: "x".repeat(70000) }).length < 65000);
 {
   const rp = composeReview({ head: "abcdef1234", mode: "delta", lane: "light", model: "m", body: "1. A point", replaces: "1234567890" });
-  check("51a a review that replaces an earlier one says so on its first body line when the model left it out", rp.split("\n")[2] === "Replaces 1234567." && rp.includes("1. A point"), rp);
+  check("51a a review that replaces an earlier one says so in its last line when the model left it out", rp.includes("Replaces the review of 1234567.</sub>") && rp.includes("1. A point"), rp);
   const rk = composeReview({ head: "abcdef1234", mode: "delta", lane: "light", model: "m", body: "Replaces 1234567: F1 fixed, S2 still open.\n\nS2 is still there.\n\nS2  a.md:4\nDo: x", replaces: "1234567890" });
-  check("51b the model's own Replaces line with task IDs is kept first, not doubled, and the still-open task keeps its ID", rk.split("\n")[2] === "Replaces 1234567: F1 fixed, S2 still open." && rk.match(/Replaces /g).length === 1 && /\nS2  a\.md:4\nDo: x/.test(rk) && rk.split("\n")[4] === "S2 is still there." && parseReview("S2 is still there.\n\nS2  a.md:4\nDo: x").tasks.length === 1, rk);
+  check("51b the model's own Replaces line with task IDs is kept first, not doubled, and the still-open task keeps its ID", rk.match(/Replaces 1234567: F1 fixed, S2 still open\./g).length === 1 && /1 of 2 earlier points is fixed\./.test(rk.split("\n")[0]) && /\nS2  a\.md:4\nDo: x/.test(rk) && rk.includes("S2 is still there.") && parseReview("S2 is still there.\n\nS2  a.md:4\nDo: x").tasks.length === 1, rk);
   const rold = composeReview({ head: "abcdef1234", mode: "delta", lane: "light", model: "m", body: "Replaces the review of 1234567: 2 fixed, 1 still open.\n\n1. A point", replaces: "1234567890" });
-  check("51b1 the older Replaces wording is still recognised and not doubled", rold.split("\n")[2] === "Replaces the review of 1234567: 2 fixed, 1 still open." && rold.match(/Replaces /g).length === 1, rold);
+  check("51b1 the older Replaces wording is still recognised and not doubled", rold.match(/Replaces the review of 1234567: 2 fixed, 1 still open\./g).length === 1 && /^2 of 3 earlier points are fixed\./.test(rold), rold);
   const svn = splitVerdict("Replaces 1234567: F1 fixed.\nVERDICT: CONCERNS\n\nS2  a.md:1\nDo: x");
   check("51b4 a new-style Replaces line above the VERDICT line keeps the verdict", svn.verdict === "CONCERNS" && svn.body.startsWith("Replaces 1234567: F1 fixed.\n\nS2"), svn);
   const sv = splitVerdict("Replaces the review of 1234567: 1 fixed, 2 still open.\nVERDICT: BLOCKERS\n\n1. Bad");
   const svc = composeReview({ head: "abcdef1234", mode: "delta", lane: "light", model: "m", body: sv.body, replaces: "1234567890" });
-  check("51b2 a Replaces line written above the VERDICT line keeps the verdict and lands once at the top of the body", sv.verdict === "BLOCKERS" && sv.body.startsWith("Replaces the review of 1234567: 1 fixed, 2 still open.\n\n1. Bad") && svc.match(/Replaces the review of/g).length === 1, { sv, svc });
+  check("51b2 a Replaces line written above the VERDICT line keeps the verdict and lands once at the top of the body", sv.verdict === "BLOCKERS" && sv.body.startsWith("Replaces the review of 1234567: 1 fixed, 2 still open.\n\n1. Bad") && svc.match(/Replaces the review of 1234567: /g).length === 1, { sv, svc });
   check("51b3 the usual VERDICT-first answer is split as before", JSON.stringify(splitVerdict("VERDICT: CONCERNS\nReplaces the review of 1234567: 0 fixed, 1 still open.\n\n1. X")) === JSON.stringify({ verdict: "CONCERNS", body: "Replaces the review of 1234567: 0 fixed, 1 still open.\n\n1. X" }) && splitVerdict("no verdict here").verdict === "UNKNOWN");
   check("51c no Replaces line without an earlier posted review", !/Replaces /.test(composeReview({ head: "abcdef1234", mode: "full", lane: "light", model: "m", body: "Body" })));
   const pr0 = PREVIOUS_RULE("/r/input/previous.md", "1234567890abcdef"), pr2 = PREVIOUS_RULE("/r/input/previous.md", "1234567890abcdef", true);
@@ -1052,7 +1053,7 @@ check("only S tasks count as looks good; an F task, a Not checked box or text le
   const keepNc = mergeReview({ body: "Okay, this reads right to me.\n\n<details><summary>Not checked</summary>\n\nThe pen file.\n\n</details>", base: "LOOKS_GOOD", verdict: "LOOKS_GOOD" });
   check("MRG9 a LOOKS_GOOD review stays one sentence, with only a Not checked box allowed under it", keepNc.split("\n")[0] === "Okay, this reads right to me." && /<details><summary>Not checked<\/summary>\n\nThe pen file\.\n\n<\/details>$/.test(keepNc) && mergeReview({ body: "Okay, this reads right to me.", base: "LOOKS_GOOD", verdict: "LOOKS_GOOD" }) === "Okay, this reads right to me.", keepNc);
   const c = (o) => composeReview({ head: "abcdef1234", mode: "full", lane: "light", model: "m", body: "Could row 370 say six?\n\nS1  a.md:1\nDo: x", ...o });
-  check("MRG10 a review that asks for changes opens with @author, once, and strips a mention the model wrote", c({ verdict: "CONCERNS", author: "ilias", me: "aerfan" }).split("\n")[2] === "@ilias Could row 370 say six?" && composeReview({ head: "a", mode: "full", lane: "l", model: "m", body: "@someone Fix this?\n\nF1  a.md:1\nDo: x", verdict: "BLOCKERS", author: "ilias", me: "aerfan" }).split("\n")[2] === "@ilias Fix this?", c({ verdict: "CONCERNS", author: "ilias", me: "aerfan" }));
+  check("MRG10 a review that asks for changes opens with @author, once, and strips a mention the model wrote", c({ verdict: "CONCERNS", author: "ilias", me: "aerfan" }).startsWith("@ilias **Nothing has to change before merge. 1 optional point.**\n\nCould row 370 say six?") && composeReview({ head: "a", mode: "full", lane: "l", model: "m", body: "@someone Fix this?\n\nF1  a.md:1\nDo: x", verdict: "BLOCKERS", author: "ilias", me: "aerfan" }).startsWith("@ilias **1 thing to fix before merge.**") && !/^@someone/m.test(composeReview({ head: "a", mode: "full", lane: "l", model: "m", body: "@someone Fix this?\n\nF1  a.md:1\nDo: x", verdict: "BLOCKERS", author: "ilias", me: "aerfan" })), c({ verdict: "CONCERNS", author: "ilias", me: "aerfan" }));
   check("MRG11 no @author on LOOKS_GOOD, on your own PR (any case), with an unknown poster, or for a bot login", !/@ilias/.test(c({ verdict: "LOOKS_GOOD", author: "ilias", me: "aerfan" })) && !/@AErfan/.test(c({ verdict: "BLOCKERS", author: "AErfan", me: "aerfan" })) && !/@ilias/.test(c({ verdict: "CONCERNS", author: "ilias", me: "" })) && mentionFor({ author: "dependabot[bot]", me: "x", verdict: "BLOCKERS" }) === "", null);
   const sv2 = splitVerdict("VERDICT: BLOCKERS\nFix the route?\n\nF1  a.ts:3\nDo: x");
   check("MRG12 splitVerdict still finds the verdict before the task list", sv2.verdict === "BLOCKERS" && sv2.body.startsWith("Fix the route?") && splitVerdict("VERDICT: LOOKS_GOOD\nOkay, this reads right to me.").body === "Okay, this reads right to me.", sv2);
@@ -1406,6 +1407,28 @@ let failed = 0;
   check("PACK1 logs and diffs older than the limit are compressed and read back the same", packed.files === 2 && packed.freed > 0 && !existsSync(join(old, "run.log")) && gunzipSync(readFileSync(join(old, "run.log.gz"))).toString() === text && existsSync(join(old, "input", "diff.patch.gz")), packed);
   check("PACK2 reviews, newer runs and kept runs stay as they are", existsSync(join(old, "review.md")) && existsSync(join(fresh, "run.log")) && existsSync(join(held, "run.log")));
   rmDir(root);
+}
+{
+  const mk = (o) => composeReview({ head: "abcdef1234", mode: "delta", lane: "words", model: "m", run: "r1", author: "bob", me: "me", ...o });
+  const body = "Replaces 1234567: F1, S2 fixed; F3 still open.\n\nF3  a.md:4\nProblem: The page says 14 days, but refunds take 7.\nNow: `14 days`\nNew: `7 days`\nWhy: decisions.md:42 says 7.\n```mermaid\nflowchart LR\n  A --> B\n```\nDone when: `rg 14 a.md` returns nothing.";
+  const t = mk({ body, second: "S1  b.md:9\nProblem: The total is off by one.\nDo: count again.\nWhy: none.", base: "CONCERNS", verdict: "CONCERNS" }), top = t.split("<details>")[0], under = t.split("<details>")[1];
+  check("FMT1 a change request opens with the author, the counts and the progress, then each problem in plain words", top.startsWith("@bob **1 thing to fix before merge, 1 optional.** 2 of 3 earlier points are fixed.\n\n**3.** The page says 14 days, but refunds take 7.") && /\*\*Optional: 4\.\*\* The total is off by one\./.test(top), t);
+  check("FMT2 the exact edits sit in the fold with their IDs, and the problem is not said twice", /^F3  a\.md:4\nNow: `14 days`\nNew: `7 days`/m.test(under) && /^S4  b\.md:9\nDo: count again\./m.test(under) && !/Problem:/.test(under) && !/Now:|a\.md:4/.test(top), t);
+  check("FMT3 a diagram moves up beside its problem", /```mermaid\nflowchart LR/.test(top) && !/mermaid/.test(under), t);
+  const ok = mk({ body: "The refund rule reads the same everywhere.\n\nS1  a.md:1\nProblem: One old link is left.\nDo: fix it.", base: "LOOKS_GOOD", verdict: "LOOKS_GOOD" });
+  check("FMT4 an approval is one line, with optional points folded", ok.split("\n")[0] === "**Looks good to merge.** The refund rule reads the same everywhere." && ok.split("<details>")[0].trim().split("\n").length === 1 && /<summary>1 optional point, with exact edits for your agent<\/summary>/.test(ok) && /Problem: One old link is left\./.test(ok), ok);
+  const plain = mk({ body: "All reads right.", base: "LOOKS_GOOD", verdict: "LOOKS_GOOD" });
+  check("FMT5 a clean approval has no fold at all", !/<details>/.test(plain) && plain.startsWith("**Looks good to merge.** All reads right."), plain);
+  const old = mk({ body: "Fix it.\n\nF1  a.md:3\nDo: say 7.\nWhy: decisions.md:4 says 7. (both reviewers)", base: "BLOCKERS", verdict: "BLOCKERS" });
+  check("FMT6 a task with no Problem line falls back to its reason", /\*\*1\.\*\* decisions\.md:4 says 7\.\n/.test(old), old);
+  check("FMT7 progress counts withdrawn points as settled, and stays out when a point has no status", earlierPoints("Replaces 1234567: S8 fixed; S9 withdrawn.", []) === "All 2 earlier points are settled." && earlierPoints("Replaces 1234567: F1 fixed, F2 moved.", []) === "" && earlierPoints("Replaces 1234567: F1 fixed.", [{ num: 1 }]) === "0 of 1 earlier points are fixed.");
+  const long = mk({ body: `F1  a.md:3\nProblem: Too long.\nDo: ${"x".repeat(80_000)}`, base: "BLOCKERS", verdict: "BLOCKERS" });
+  check("FMT8 a very long fold is cut inside the fold, so the box and the markers stay whole", long.length <= 60_000 && /\(cut at 60000 characters\)\n\n<\/details>/.test(long) && long.endsWith(MARK) && long.includes("**1.** Too long."), long.length);
+  const v = { "refs/hever/base:a.md": "1.1", "H:a.md": "1.2", "refs/hever/pr/5:a.md": "1.2", "refs/hever/pr/6:a.md": "1.3", "refs/hever/pr/9:a.md": "1.2" }, run = (_, a) => (a[0] === "diff" ? "a.md\n" : `Title\n**Version:** ${v[a[1]]}\n`);
+  const found = versionClashes({ dir: ".", number: 8, head: "H", open: [5, 6, 8, 9], run });
+  check("CLASH1 only the newer PR hears that an older open PR takes its version", found.length === 1 && found[0].pr === 5 && found[0].version === "1.2" && found[0].line === 2 && versionClashes({ dir: ".", number: 5, head: "H", open: [5, 6, 9], run }).length === 0, found);
+  const cl = mk({ body: "Reads right.", base: "LOOKS_GOOD", verdict: "LOOKS_GOOD", notes: [clashTask(found)] });
+  check("CLASH2 a taken version is an optional point and does not stop an approval", cl.startsWith("**Looks good to merge.**") && /^S1  a\.md:2\nProblem: PR #5 already takes the same version number: a 1\.2\./m.test(cl) && !/^F\d+\s/m.test(cl) && clashTask([]) === null, cl);
 }
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);

@@ -18,6 +18,7 @@ Tasks only, most serious first, at most 25 lines. No opening line, no headings, 
 
 ```
 F1  docs/payments.md:120, :188
+Problem: The page promises refunds in 14 days, but the decision says 7. A buyer who waits past day 7 would be told that is normal.
 Now: `the refund waits 14 days`
 New: `the refund waits 7 days`
 Why: decisions.md:42 says "a refund settles within 7 days".
@@ -26,6 +27,7 @@ Done when: `rg -n "refund waits 14 days" docs/payments.md` returns nothing.
 
 - `F` must be fixed before the merge; `S` should be fixed but does not hold the merge. Number across both kinds: F1, F2, S3.
 - The place is the file and the line to edit, with every other place of the same problem in the same task.
+- Problem says what is wrong and what happens because of it, in one or two short plain sentences a person understands without opening a file, with a small example where it helps. No line numbers, no quoted rule. This line is what people read first.
 - Now is the shortest exact span of the current text that is unique in that file, in backticks, and New is its exact replacement. When the fix is not a text change, write `Do:` with one concrete action instead.
 - Why quotes the rule it breaks with its file:line or section, or says "none" for a plain bug. At most three numbered story steps under it, only when the failure path is not obvious.
 - Done when is a check an agent can run.

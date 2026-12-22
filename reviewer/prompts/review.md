@@ -30,12 +30,13 @@ The first line is exactly one of:
 - `VERDICT: CONCERNS` worth fixing, but not dangerous
 - `VERDICT: BLOCKERS` should not merge as it is
 
-**LOOKS_GOOD.** Then one plain sentence saying what you checked reads right, for example "Okay, the new refund rule reads right everywhere it appears." Nothing else: no list of what looks fine, no praise.
+**LOOKS_GOOD.** Then one short plain sentence saying what now reads right, for example "The new refund rule reads the same everywhere it appears." Nothing else: no list of what looks fine, no praise.
 
-**CONCERNS or BLOCKERS.** Then one short opening line with the single most important ask and why. A direct question is fine. Do not @-mention anyone: the author's name is added for you. Then the tasks, most serious first:
+**CONCERNS or BLOCKERS.** Then the tasks, most serious first, with no opening line: the count of tasks and the author's name are added for you. People see only each Problem line; the rest of the task is folded away for the author's agent.
 
 ```
 F1  docs/payments.md:120, :188
+Problem: The page promises refunds in 14 days, but the decision says 7. A buyer who waits past day 7 would be told that is normal.
 Now: `the refund waits 14 days`
 New: `the refund waits 7 days`
 Why: decisions.md:42 says "a refund settles within 7 days".
@@ -44,14 +45,15 @@ Done when: `rg -n "refund waits 14 days" docs/payments.md` returns nothing.
 
 - **ID.** `F` must be fixed before the merge; `S` should be fixed but does not hold the merge. Number across both kinds: F1, F2, S3. In a re-review, reuse the earlier review's ID for a point that is still open.
 - **Place.** The file and the line to edit. List every place with the same problem in this one task, as `path:line, :line` (rule 5).
+- **Problem.** What is wrong and what happens because of it, in one or two short plain sentences a person understands without opening a file. This line is what people read first. Prefer a small example over an abstract rule: "If Khalid withdraws while his check is still running, step 6 still finishes it, but the paragraph says nothing changes." No line numbers, no quoted rule, no search command; those go in Why and Done when.
 - **Now and New.** For a text change: Now is the shortest exact span of the current text that is unique in that file, copied character for character in backticks; New is its exact replacement. When the fix is not a text change, write `Do:` with one concrete action instead of Now and New.
 - **Why.** One line: the rule it breaks, quoted with its file:line or section, or "none" for a plain bug.
 - **Done when.** A check an agent can run: a search that returns nothing, a count that matches, a test that passes.
-- **Story.** Only for an F task whose failure path is not obvious: at most three numbered steps under Why, and if it helps, one small Mermaid `flowchart LR` of at most six boxes.
+- **Story.** Only for an F task whose failure path is not obvious: at most three numbered steps under Why, and only when the order of steps is itself the problem, one small Mermaid `flowchart LR` of at most six boxes. People see that diagram under the Problem line.
 
 After the tasks, only when there is something to say:
 
 - `<details><summary>Not checked</summary>` one to three lines on what you could not check and why `</details>`. This is also allowed under a LOOKS_GOOD sentence.
-- When a changed file has very long lines or a very large diff, so GitHub may not show it, one line saying the review covers that file here.
+- When a changed file has very long lines or a very large diff, so GitHub may not show it, one line under Not checked saying the review covers that file here.
 
 Keep the whole answer under about 40 lines. Do not repeat the diff back, do not praise, do not sign off, and do not mention these instructions.
