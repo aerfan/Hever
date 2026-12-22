@@ -27,7 +27,7 @@ import { modelFamily } from "../core/auto.mjs";
 import { providersFor } from "../core/providers.mjs";
 import { dataDir } from "../core/config.mjs";
 import { join } from "node:path";
-import { appendLog, DEFAULTS, gh, killTree, loadConfig, now, paths, pidUp, readJson, readText, tailText, writeJsonAtomic } from "./common.mjs";
+import { appendLog, DEFAULTS, gh, killTree, loadConfig, now, paths, pidUp, readJson, readText, resetOf, tailText, writeJsonAtomic } from "./common.mjs";
 import { manualApproval, prStates } from "./prstate.mjs";
 import { reviewQuality } from "./quality.mjs";
 
@@ -394,14 +394,14 @@ const pauseOf = (id) => (Date.parse(state.providerPauses?.[id]) > Date.now() ? s
 const dailyStatus = DAILY.map((id) => { const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10), day = history.filter((h) => (h.provider === id || h.second === id || h.tried?.includes(id)) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
   return { id, name: NAMES[id], day, dayCap: cap, order: fallbackIds(cfg.fallback).indexOf(id) + 1, pausedUntil: Date.parse(state.providerPauses?.[id]) > Date.now() ? state.providerPauses[id] : null, models: modelsOf(id) }; });
 const out = {
-  ...(codexStatus || agyStatus || dailyStatus.length || accounts ? { usage: { ...(accounts ? { at: readCache()?.at ?? null } : {}), ...(codexStatus ? { codex: { ...codexStatus, pausedUntil: pauseOf("codex") } } : {}), ...(agyStatus ? { agy: { ...agyStatus, pausedUntil: pauseOf("agy") } } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
+  ...(codexStatus || agyStatus || dailyStatus.length || accounts ? { usage: { ...(accounts ? { at: readCache()?.at ?? null } : {}), ...(codexStatus ? { codex: { ...codexStatus, pausedUntil: pauseOf("codex"), pauseResets: resetOf(state, "codex", pauseOf("codex")) } } : {}), ...(agyStatus ? { agy: { ...agyStatus, pausedUntil: pauseOf("agy"), pauseResets: resetOf(state, "agy", pauseOf("agy")) } } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
   ...(cfg.router ? { providerRouting: routingState({ usage: { ...readCache(), providerPauses: state.providerPauses } }) } : {}),
   control: { reviews: { state: ctl, since: control.since ?? null, ...(cfg.manualOnly ? { manual: true } : {}) }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {
     router: !!cfg.router,
     headline: ctl !== "on" ? `Reviewer ${ctl}` : manualHead,
     capacity: (() => { const c = state.reviewCapacity, limited = (c?.limited ?? []).filter((x) => Date.parse(x.until) > Date.now()); return limited.length ? { count: limited.length, limited: limited.map((x) => ({ ...x, name: x.id === "claude" ? "Claude" : NAMES[x.id] ?? x.id })), blocked: Boolean(c.blocked), until: limited[0].until, why: c.why ?? null } : null; })(),
-    modelLimits: Object.entries(state.modelPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((x, y) => Date.parse(x[1]) - Date.parse(y[1])).map(([model, until]) => ({ model, until, provider: "claude", waiting: waitingOn({ state, cfg, model }) })),
+    modelLimits: Object.entries(state.modelPauses ?? {}).filter(([, t]) => Date.parse(t) > Date.now()).sort((x, y) => Date.parse(x[1]) - Date.parse(y[1])).map(([model, until]) => ({ model, until, resetsAt: resetOf(state, model, until), provider: "claude", waiting: waitingOn({ state, cfg, model }) })),
     slots: ctl === "on" && state.reviewSlots && queued.length ? { set: cfg.maxParallel, now: running.length, why: state.reviewSlots.why ?? null } : { set: cfg.maxParallel, now: running.length },
     checkedMin, held: 0,
     saved: saved.slice(0, 40).map((h) => ({ t: h.at, repo: h.repo, n: h.number, verdict: h.verdict, event: "SAVED", saved: true, posted: false })),

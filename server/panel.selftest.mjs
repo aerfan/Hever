@@ -25,6 +25,8 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
   assert.equal(f.modelLimits().length, 1, "an ended model limit is not shown");
   ctx.S.reviews.modelLimits = [{ model: "fable", until, provider: "claude" }];
   assert.equal(f.modelLimitText(), "Fable at its limit, back 1:00 AM.");
+  ctx.S.reviews.modelLimits[0].resetsAt = until;
+  assert.equal(f.modelLimitText(), "Fable at its limit, resets 1:00 AM, tries again 1:00 AM.");
   const sent = new Map(), h = runInNewContext(`${cut("const handled =", "// A card that was handed")}\nhandled`, { sent });
   const card = { actions: [{ verb: "alert-retry", args: ["o/r#1-abc1234", "o/r#2-abc1234"], hides: true }, { url: "u", label: "#1" }, { verb: "alert-dismiss", args: ["o/r#1-abc1234", "o/r#2-abc1234"], hides: true }] };
   assert.equal(h(card), false);
