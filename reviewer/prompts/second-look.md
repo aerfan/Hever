@@ -25,9 +25,10 @@ Why: decisions.md:42 says "a refund settles within 7 days".
 Done when: `rg -n "refund waits 14 days" docs/payments.md` returns nothing.
 ```
 
-- `F` must be fixed before the merge; `S` should be fixed but does not hold the merge. Number across both kinds: F1, F2, S3.
+- `F` must be fixed before the merge; `S` is optional and does not stop an approval, so use `F` for anything the author must change. Number across both kinds: F1, F2, S3.
 - The place is the file and the line to edit, with every other place of the same problem in the same task.
 - Problem says what is wrong and what happens because of it, in one or two short plain sentences a person understands without opening a file, with a small example where it helps. No line numbers, no quoted rule. This line is what people read first.
+- Waits on is only for a point that needs no change in this PR now and clears by itself when another open PR merges. Write it as an `S` task with the line `Waits on: #1445` under Problem, and leave out Now and New. If any text in this PR has to change now, it is a normal `F` or `S` task instead.
 - Now is the shortest exact span of the current text that is unique in that file, in backticks, and New is its exact replacement. When the fix is not a text change, write `Do:` with one concrete action instead.
 - Why quotes the rule it breaks with its file:line or section, or says "none" for a plain bug. At most three numbered story steps under it, only when the failure path is not obvious.
 - Done when is a check an agent can run.

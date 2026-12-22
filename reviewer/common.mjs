@@ -23,6 +23,7 @@ export const DEFAULTS = {
   skipLabels: ["no-review"],
   checkouts: {}, // { "owner/name": "~/path/to/a/throwaway/clone" }. Without one the reviewer sees only the diff.
   approve: false,
+  approveOptional: true,
   requestChanges: false,
   requestChangesOn: "blockers",
   withdrawOnPush: true,
@@ -87,6 +88,7 @@ export function loadConfig(file) {
   c.trustedAuthors = (Array.isArray(c.trustedAuthors) ? c.trustedAuthors : []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
   c.repos = (Array.isArray(c.repos) ? c.repos : []).map(String).filter((r) => /^[\w.-]+\/[\w.-]+$/.test(r));
   c.approve = c.approve === true;
+  c.approveOptional = c.approveOptional !== false;
   c.requestChanges = c.requestChanges === true;
   c.requestChangesOn = c.requestChangesOn === "concerns" ? "concerns" : "blockers";
   c.withdrawOnPush = c.withdrawOnPush !== false;

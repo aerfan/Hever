@@ -15,10 +15,11 @@ import { hasCommit, runFetch, startFetch, waitText } from "./prfetch.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
 import { clashTask, versionClashes } from "./clash.mjs";
-import { backoffMin, codexDecision, composeReview, earlierPoints, mergeReview, mergeTasks, parseReview, mentionFor, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, withdrawStale, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
+import { backoffMin, codexDecision, composeReview, earlierPoints, earlierTasks, finalVerdict, waitsIn, mergeReview, mergeTasks, parseReview, mentionFor, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, withdrawStale, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
 import { filesFromDiff, filterDiff, globToRegExp, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
-import { OTHERS_RULE, othersNotes } from "./others.mjs";
+import { ANSWERS_RULE, OTHERS_RULE, authorAnswers, othersNotes } from "./others.mjs";
+import { ownDiff } from "./owndiff.mjs";
 import { CODE_FETCH_MS, CODE_RULE, codeCopy, codePlan, readsCode } from "./code.mjs";
 import { MARK as OUR_MARK } from "./plan.mjs";
 import { parseCodexStatus, parseCodexWeek } from "./codexmeter.mjs";
@@ -1047,7 +1048,7 @@ check("second look: a Fix before merge heading holds the approval", secondBlocks
 check("second look: an F task holds the approval in any common spelling, an S task or a Replaces line does not", ["F1  a.js:1\nDo: x", "**F2**  `a.js:3`\nDo: x", "- F3. a.md:4", "```\nF1  a.md:2\nDo: x\n```"].every(secondBlocks) && !secondBlocks("S1  a.js:1\nDo: x") && !secondBlocks("Replaces 1234567: F1 fixed, S2 still open.") && !secondBlocks("F1 fixed, S2 still open.") && !secondBlocks("Nothing further."), null);
 check("second look: an F task written as a numbered, heading, quote or table line still holds the approval", ["1. **F1** a.md:3", "### F1 a.md:3", "> F1 a.md:3", "| F1 | a.md:3 |", "+ F4 a.md:1"].every(secondBlocks) && !secondBlocks("1. S1 a.md:3") && !secondBlocks("- **F1** fixed"), null);
 check("only not-blocking findings count as looks good", onlyNotBlocking("CONCERNS", "**Impact.** x\n\n**Worth a look, not blocking.**\n\n1. **Q?** a.md:1") && !onlyNotBlocking("CONCERNS", "**Fix before merge.**\n\n1. x\n\n**Worth a look, not blocking.**\n\n1. y") && !onlyNotBlocking("BLOCKERS", "**Worth a look, not blocking.**\n\n1. y") && !onlyNotBlocking("CONCERNS", "**Not checked.** the tests\n\n**Worth a look, not blocking.**\n\n1. y") && !onlyNotBlocking("CONCERNS", "Something is off."), null);
-check("only S tasks count as looks good; an F task, a Not checked box or text left unparsed does not", onlyNotBlocking("CONCERNS", "Small one.\n\nS1  a.md:1\nDo: x") && !onlyNotBlocking("CONCERNS", "Fix.\n\nF1  a.md:1\nDo: x\n\nS2  a.md:2\nDo: y") && !onlyNotBlocking("CONCERNS", "Small.\n\nS1  a.md:1\nDo: x\n\n<details><summary>Not checked</summary>\n\nthe tests\n\n</details>") && !onlyNotBlocking("CONCERNS", "Small.\n\nS1  a.md:1\n\n<details><summary>Other</summary>x</details>"), null);
+check("only S tasks count as looks good; an F task, or text left unparsed does not, and a Not checked box holds only a partly read PR", onlyNotBlocking("CONCERNS", "Small one.\n\nS1  a.md:1\nDo: x") && !onlyNotBlocking("CONCERNS", "Fix.\n\nF1  a.md:1\nDo: x\n\nS2  a.md:2\nDo: y") && onlyNotBlocking("CONCERNS", "Small.\n\nS1  a.md:1\nDo: x\n\n<details><summary>Not checked</summary>\n\nthe tests\n\n</details>") && !onlyNotBlocking("CONCERNS", "Small.\n\nS1  a.md:1\nDo: x\n\n<details><summary>Not checked</summary>\n\nthe tests\n\n</details>", { partial: true }) && !onlyNotBlocking("CONCERNS", "S1  a.md:1\nDo: x", { optional: false }) && !onlyNotBlocking("CONCERNS", "Small.\n\nS1  a.md:1\n\n<details><summary>Other</summary>x</details>"), null);
 {
   const one = "Could row 370 say six boxes?\n\nS1  d.md:1789, :1799\nNow: `one box`\nNew: `six boxes`\nWhy: row 370 says \"six\".\nDone when: rg returns nothing.\n\nS2  d.md:74\nDo: say the app has its own part.\nWhy: decisions.md:2841.\nDone when: line 74 names it.";
   const two = "F1  `d.md:74`, d.md:80\nDo: keep dTHTK for the web.\nWhy: decisions.md:2841: \"one box\".\nDone when: line 74 names a mobile part.\n\nF2  d.md:15\nDo: mark 21 frames behind.\nWhy: AGENTS.md:42.\nDone when: count is 21.\n\nS3  d.md:370\nDo: fix the Settings note.\nWhy: d.md:74.\nDone when: it says six.\n\n**Code differs**\n\n- d.md:74 vs app/x.ts:3";
@@ -1432,6 +1433,53 @@ let failed = 0;
   check("PACK1 logs and diffs older than the limit are compressed and read back the same", packed.files === 2 && packed.freed > 0 && !existsSync(join(old, "run.log")) && gunzipSync(readFileSync(join(old, "run.log.gz"))).toString() === text && existsSync(join(old, "input", "diff.patch.gz")), packed);
   check("PACK2 reviews, newer runs and kept runs stay as they are", existsSync(join(old, "review.md")) && existsSync(join(fresh, "run.log")) && existsSync(join(held, "run.log")));
   rmDir(root);
+}
+{
+  const prev = "**1.** x\n\n<details><summary>Exact edits for your agent</summary>\n\nF1  a/one.md:5\nDo: a\n\nF2  a/one.md:9\nDo: b\n\nF5  a/two.md:3\nDo: c\n\nS9  a/three.md:1\nDo: d\n\n</details>\n\n<details><summary>Not checked</summary>\n\nF7  z.md:1\nDo: no\n\n</details>";
+  const earlier = earlierTasks(prev), first = parseReview("F1  a/one.md:5\nDo: a\nWhy: r.\n\nF2  a/one.md:9\nDo: b\nWhy: r.\n\nS9  a/three.md:1\nDo: d\nWhy: r.").tasks;
+  const ids = (l) => l.map((t) => `${t.kind}${t.num}`).join(",");
+  check("DUP1 earlier points are read back from the posted review, without its Not checked box", ids(earlier) === "F1,F2,F5,S9", ids(earlier));
+  const m = mergeTasks(first, parseReview("F1  one.md:77\nProblem: same.\nDo: a.\nWhy: r.\n\nS9  a/three.md:40\nDo: d\nWhy: r.").tasks, false, 9, earlier);
+  check("DUP2 a second look that keeps an earlier ID joins that point, even on other lines", ids(m) === "F1,F2,S9" && m.filter((t) => /both reviewers/.test(t.lines.join())).length === 2, m);
+  const c = mergeTasks(first, parseReview("F1 / F2  a/one.md:6\nDo: both.\nWhy: r.").tasks, false, 9, earlier);
+  check("DUP3 one task for two earlier IDs marks both and adds nothing", ids(c) === "F1,F2,S9" && c.slice(0, 2).every((t) => /both reviewers/.test(t.lines.join())), c);
+  const e = mergeTasks(first, parseReview("F1  a/one.md:5\nF2  a/one.md:9\nDo: b\nWhy: r.").tasks, false, 9, earlier);
+  check("DUP4 an ID line with no text folds into the next task", ids(e) === "F1,F2,S9", e);
+  const o = mergeTasks(first, parseReview("F5  a/two.md:3\nDo: still open.").tasks, false, 9, earlier);
+  check("DUP5 an earlier point only the second look keeps stays, under its own ID", ids(o) === "F1,F2,F5,S9", o);
+  const n = mergeTasks(first, parseReview("F1  b/new.md:3\nDo: new problem.").tasks, false, 9, earlier);
+  check("DUP6 a new point that reuses a number for another file gets a new ID and is kept", ids(n) === "F1,F2,F10,S9", n);
+  const up = mergeTasks(first, parseReview("F9  a/three.md:1\nDo: d").tasks, false, 9, earlier);
+  check("DUP7 a must-fix from either reviewer stays a must-fix after joining", up.find((t) => t.num === 9).kind === "F", up);
+}
+{
+  const w = "S1  a.md:3\nProblem: The rule lands with another PR.\nWaits on: #1445\nWhy: a.md:3 says so.", f = w.replace("S1", "F1");
+  check("WAIT1 a point that waits on another PR never counts as a must-fix, however it is numbered", !secondBlocks(w) && !secondBlocks(f) && parseReview(f).tasks[0].kind === "S" && waitsIn(f).join() === "1445" && secondBlocks(`${f}\n\nF2  b.md:1\nDo: x`));
+  check("WAIT2 it never approves and never asks for changes by itself", !onlyNotBlocking("CONCERNS", w) && finalVerdict({ base: "LOOKS_GOOD", body: "Fine.", second: w }) === "CONCERNS" && finalVerdict({ base: "BLOCKERS", body: f, second: null }) === "CONCERNS" && finalVerdict({ base: "BLOCKERS", body: `${f}\n\nF2  b.md:1\nDo: x`, second: null }) === "BLOCKERS" && finalVerdict({ base: "LOOKS_GOOD", body: "Fine.", second: null }) === "LOOKS_GOOD");
+  const t = composeReview({ head: "a".repeat(40), mode: "delta", lane: "words", model: "m", body: f, verdict: "CONCERNS", author: "bob", me: "me" });
+  check("WAIT3 the review says what it waits on and that nothing is to fix", t.startsWith("@bob **Nothing to fix here. It waits on #1445.**") && /\*\*Waits on #1445: 1\.\*\* The rule lands with another PR\./.test(t) && !/^F\d/m.test(t), t);
+  const both = mergeTasks(parseReview(w).tasks, parseReview("F1  a.md:3\nDo: fix now.").tasks);
+  check("WAIT4 when the other reviewer says it must change now, it is a must-fix", both.length === 1 && both[0].kind === "F" && !both[0].lines.some((l) => /Waits on/.test(l)), both);
+}
+{
+  const long = "z".repeat(9000), base = { head: "h", reviews: [], inline: [], talk: [{ user: { login: "Bob" }, body: `F2 is right as is. ${long} END`, created_at: "2026-12-20T01:00:00Z" }, { user: { login: "ann" }, body: `${long} END`, created_at: "2026-12-20T02:00:00Z" }, { user: { login: "bob" }, body: `ours ${MARK}`, created_at: "2026-12-20T03:00:00Z" }] };
+  const a = authorAnswers({ ...base, author: "bob" }), o = othersNotes({ ...base, author: "bob", me: "me" });
+  check("ANS1 the author's answers arrive whole, on their own", /F2 is right as is/.test(a) && /END/.test(a) && !/ann/.test(a) && !/ours/.test(a), a.length);
+  check("ANS2 other people's notes stay short and leave the author out", /Comment by ann/.test(o) && !/END/.test(o) && !/bob/i.test(o), o.length);
+  check("ANS3 an answer is a claim to check, never an approval", /claim to check/.test(ANSWERS_RULE("/x/a.md")) && /Never approve because the author says so/.test(ANSWERS_RULE("/x/a.md")));
+}
+{
+  const dir = mkdtempSync(join(tmpdir(), "own-")), g = (...a) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(), put = (f, t) => writeFileSync(join(dir, f), t), save = (m) => { g("add", "-A"); g("commit", "-qm", m); return g("rev-parse", "HEAD"); };
+  g("init", "-q", "-b", "main"); put("a.md", "1\n2\n3\n4\n5\n6\n7\n8\n9\n"); put("v.md", "v1\n"); save("start");
+  g("checkout", "-qb", "pr"); put("a.md", "one\n2\n3\n4\n5\n6\n7\n8\n9\n"); put("v.md", "v2 pr\n"); const since = save("pr work");
+  g("checkout", "-q", "main"); put("other.md", "theirs\n"); put("v.md", "v2 main\n"); save("other people's work"); g("update-ref", "refs/hever/base", "HEAD");
+  g("checkout", "-q", "pr"); try { g("merge", "-q", "main"); } catch {} put("v.md", "v3 pr\n"); const merged = save("merge main");
+  const m = ownDiff({ dir, since, head: merged });
+  check("OWN1 after a merge of main, only the PR's own change and its conflict fix are reviewed", m?.merged === true && m.leftOut === 1 && /\+v3 pr/.test(m.diff) && !/other\.md|theirs|a\.md/.test(m.diff), m);
+  put("a.md", "one\n2\n3\n4\n5\n6\n7\n8\nnine\n"); const next = save("more"), p = ownDiff({ dir, since: merged, head: next });
+  check("OWN2 a normal push gives the plain change", p?.merged === false && p.leftOut === 0 && p.diff.trim() === g("diff", merged, next), p);
+  check("OWN3 a commit that is not here falls back to GitHub's diff", ownDiff({ dir, since: "f".repeat(40), head: next }) === null && ownDiff({ dir: "", since, head: next }) === null);
+  rmSync(dir, { recursive: true, force: true });
 }
 {
   const mk = (o) => composeReview({ head: "abcdef1234", mode: "delta", lane: "words", model: "m", run: "r1", author: "bob", me: "me", ...o });

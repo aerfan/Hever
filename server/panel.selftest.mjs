@@ -42,8 +42,9 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
   const activity = runInNewContext(`${cut("function collapseRepeats(rows)", "let setView")}\nactivity`, ctx);
   const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();
   const long = "a long line " + "x".repeat(240);
-  const x = { activity: [{ t: ago(0.1), src: "reviews", text: "recent line" }, { t: ago(0.2), src: "autopilot", text: long.slice(0, 200) }] };
-  const older = [{ t: ago(0.2), src: "autopilot", text: long }, { t: ago(4), src: "autopilot", text: "older line" }];
+  const cutAt = ago(0.2);
+  const x = { activity: [{ t: ago(0.1), src: "reviews", text: "recent line" }, { t: cutAt, src: "autopilot", text: long.slice(0, 200) }] };
+  const older = [{ t: cutAt, src: "autopilot", text: long }, { t: ago(4), src: "autopilot", text: "older line" }];
   const draw = (days, rows, f = "all") => { ctx.actDays = days; ctx.olderRows = rows; ctx.filter = f; activity(x); return { act: el("act").html, more: el("actMore").html }; };
   const count = (h, re) => (h.match(re) ?? []).length;
   let r = draw(7, []);
