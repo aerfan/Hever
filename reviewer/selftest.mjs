@@ -369,7 +369,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   writeFileSync(cfgFile, JSON.stringify({ ...base, post: false }));
   fresh(); gh.clearCalls();
   t = run(TICK, ["--config", cfgFile], env);
-  check("WP4 post off: nothing is read or dismissed", t.code === 0 && puts().length === 0 && reads().length === 0 && !gh.calls().some((x) => x.startsWith("api user")), gh.calls());
+  check("WP4 post off: nothing is read or dismissed", t.code === 0 && puts().length === 0 && reads().length === 0, gh.calls());
   writeFileSync(cfgFile, JSON.stringify({ ...base, withdrawOnPush: false }));
   fresh(); gh.clearCalls();
   t = run(TICK, ["--config", cfgFile], env);
@@ -589,6 +589,18 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   setCfg({});
   p = planOf();
   check("M4 manual mode off reviews as before", p.t.code === 0 && JSON.stringify((p.wouldStart ?? []).map((r) => r.key)) === '["o/r#21"]' && !(p.report ?? []).some((r) => r.wait === MW), p);
+  gh.setReply({ reply: { "pr list": listed, "api user": "Alice", "pr view": { files: [{ path: "a.js", additions: 3, deletions: 1 }] }, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
+  p = planOf();
+  check("OWNPR1 PRs you opened are skipped, and other people's are not", (p.wouldStart ?? []).map((r) => r.key).join() === "o/r#22" && rowOf(21)?.why === "you opened this PR" && rowOf(23)?.ok === false, p);
+  writeCtl({ reviewFirst: [23] });
+  p = planOf();
+  check("OWNPR2 one you queue yourself is still reviewed", (p.wouldStart ?? [])[0]?.key === "o/r#23" && rowOf(21)?.ok === false, p);
+  setCfg({ ownPrs: true });
+  writeCtl({});
+  p = planOf();
+  check("OWNPR3 the setting brings them back", (p.wouldStart ?? [])[0]?.key === "o/r#21", p);
+  setCfg({});
+  gh.setReply({ reply: { "pr list": listed, "pr view": { files: [{ path: "a.js", additions: 3, deletions: 1 }] }, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
   writeCtl({ reviewFirst: [23] });
   p = planOf();
   check("M5 manual mode off still puts a queued PR first", p.t.code === 0 && (p.wouldStart ?? [])[0]?.key === "o/r#23", p);

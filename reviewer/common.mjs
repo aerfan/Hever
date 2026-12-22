@@ -28,6 +28,7 @@ export const DEFAULTS = {
   requestChangesOn: "blockers",
   withdrawOnPush: true,
   manualOnly: false,
+  ownPrs: false,
   keepAwake: true,
   together: true,
   clashes: true,
@@ -88,6 +89,7 @@ export function loadConfig(file) {
   c.trustedAuthors = (Array.isArray(c.trustedAuthors) ? c.trustedAuthors : []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
   c.repos = (Array.isArray(c.repos) ? c.repos : []).map(String).filter((r) => /^[\w.-]+\/[\w.-]+$/.test(r));
   c.approve = c.approve === true;
+  c.ownPrs = c.ownPrs === true;
   c.approveOptional = c.approveOptional !== false;
   c.requestChanges = c.requestChanges === true;
   c.requestChangesOn = c.requestChangesOn === "concerns" ? "concerns" : "blockers";

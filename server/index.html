@@ -2655,7 +2655,7 @@ function mCardDeps(r, depth = 0) {
   return mCard(r) + deps.map((d) => mCardDeps(d, depth + 1)).join("");
 }
 const RULE_PLACES = [
-  ["rulesSet", "Manual mode", "Review only the PRs you queue.", (r) => r.key === "reviewer.manualOnly"],
+  ["rulesSet", "Which PRs", "What Hever reviews by itself.", (r) => ["reviewer.ownPrs", "reviewer.manualOnly"].includes(r.key)],
   ["rulesSet", "Posting", "What reviews do on GitHub.", (r) => ["reviewer.post", "reviewer.approve", "reviewer.approveOptional", "reviewer.requestChanges", "reviewer.requestChangesOn", "reviewer.withdrawOnPush"].includes(r.key)],
   ["rulesSet", "PR sizes", "How PRs are sorted by size and risk.", (r) => secName(r) === "Reviewer lanes"],
   ["rulesSet", "Volume and time", "How much the reviewer runs, and for how long.", (r) => ["reviewer.maxParallel", "reviewer.together", "reviewer.keepAwake", "reviewer.logs.packDays", "reviewer.caps.quietDeadMinutes"].includes(r.key) || secName(r) === "Reviewer caps"],
