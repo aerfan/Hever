@@ -169,6 +169,14 @@ export function mapDecision({ cfg }) {
 
 // The model for a lane without the router: the config's table. With the router the caller asks core/route.mjs instead.
 export const modelFor = (cfg, lane) => cfg.models[lane] ?? cfg.models.light;
+export function waitingFor({ state, cfg, model }) {
+  const open = new Map((state.lastReport ?? []).filter((r) => r.ok && r.key).map((r) => [r.key, r.head]));
+  const jobs = new Set((state.jobs ?? []).map((j) => `${j.repo}#${j.number}`));
+  return Object.entries(state.prs ?? {}).filter(([key, st]) => {
+    const w = st?.modelWait;
+    return w?.model === model && w.lane && open.get(key) === w.head && !jobs.has(key) && (cfg.router || modelFor(cfg, w.lane) === model);
+  }).length;
+}
 
 // Reads the final answer from a stream-json log. The review is the text of the last "result" event.
 export function readsIn(text) {
@@ -411,4 +419,18 @@ export function publishReview({ cfg, repo, number, head, file, ghFn, verdict, ru
   if (want) return { posted: true, why: `posted as a comment: GitHub does not let you approve your own pull request${pulled}` };
   if (ask) return { posted: true, why: `posted as a comment: GitHub does not let you request changes on your own pull request${pulled}` };
   return { posted: true, why: `posted as a comment${pulled}` };
+}
+
+const middle = (list) => { const a = list.filter((n) => Number.isFinite(n) && n > 0).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
+export function queueTimes({ rows, running, history, slots, nowMs = Date.now() }) {
+  const recent = history.slice(0, 60), all = middle(recent.map((h) => h.minutes)) ?? 5;
+  const usual = (lane) => { const own = recent.filter((h) => h.lane === lane).map((h) => h.minutes); return own.length >= 3 ? middle(own) ?? all : all; };
+  const free = running.map((r) => Math.max(nowMs + 60_000, Date.parse(r.startedAt) + usual(r.lane) * 60_000)).sort((a, b) => a - b);
+  while (free.length < slots) free.unshift(nowMs);
+  while (free.length > Math.max(1, slots)) free.shift();
+  return rows.map((_, i) => {
+    const at = free.shift();
+    free.push(at + all * 60_000); free.sort((a, b) => a - b);
+    return { place: i + 1, startsAt: new Date(at).toISOString() };
+  });
 }

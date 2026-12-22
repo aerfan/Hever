@@ -1,5 +1,5 @@
 // node runner.mjs <run folder>
-// Started detached by tick.mjs. Reads <run folder>/job.json and runs, in order:
+// Started detached by tick.mjs. Reads <run folder>/job.json and runs, at the same time when job.together is on, else in order:
 //   1. the selected local provider's review, log in run.log
 //   2. optionally one `codex exec` second look (read-only sandbox), answer in codex.md, log in codex.log
 // Each step has a hard time limit and is killed after `silenceMinutes` without any output. A heartbeat file is
@@ -47,12 +47,15 @@ function launch(command, args, opts, cli = false) {
 }
 
 // One step: stdin text in, output appended to logFile. Resolves { code, reason } where reason is ok, timeout, silence or error.
-function step({ name, command, args, stdin, logFile, minutes, silenceMinutes, cli = false, env = process.env, onOutput }) {
+let secondStop = null, secondCancelled = false;
+function step({ name, command, args, stdin, logFile, minutes, silenceMinutes, cli = false, env = process.env, onOutput, side = false }) {
   return new Promise((resolve) => {
+    if (side && secondCancelled) return resolve({ code: null, reason: "stopped" });
     let reason = null, child, last = Date.now();
     try { child = launch(command, args, { cwd: job.cwd, windowsHide: true, env, shell: false }, cli); }
     catch (e) { note(logFile, { type: "runner_error", step: name, message: String(e.message) }); return resolve({ code: 127, reason: "error" }); }
     const stop = (why) => { if (reason) return; reason = why; note(logFile, { type: "runner_kill", step: name, reason: why }); if (child.pid) killCommandTree(child.pid); };
+    if (side) secondStop = () => stop("stopped");
     const limit = setTimeout(() => stop("timeout"), minutes * 60_000);
     const watch = setInterval(() => { if (Date.now() - last > silenceMinutes * 60_000) stop("silence"); }, 30_000);
     const out = (d) => { last = Date.now(); try { appendFileSync(logFile, d); } catch {} };
@@ -115,15 +118,20 @@ async function primaryReview() {
   }
 }
 const fastArgs = (provider, args) => (job.codexFast && provider === "codex" && args[0] === "exec" ? ["exec", "-c", 'service_tier="fast"', ...args.slice(1)] : args);
+const together = Boolean(job.together) && !job.secondOnly && Boolean(job.codex || job.second || job.backups?.length);
+async function firstLook() {
 const primary = job.secondOnly ? { code: 0, reason: "ok" } : await primaryReview();
 if (!job.secondOnly) recordRun({repo:job.repo,kind:"review",model:job.model,logFile,ok:primary.code===0,assisted:!!job.assisted});
 result.primary = primary;
-enter({ firstEnd: new Date().toISOString(), firstOk: primary.reason === "ok", ...(primary.reason === "ok" && (job.codex || job.second) ? { stage: "second", secondAt: new Date().toISOString() } : { stage: "done" }) });
+enter({ firstEnd: new Date().toISOString(), firstOk: primary.reason === "ok", ...(primary.reason === "ok" && (job.codex || job.second) ? { stage: "second", ...(together ? {} : { secondAt: new Date().toISOString() }) } : { stage: "done" }) });
 if (!cli) result.claude = primary;
-if (primary.reason === "ok" && job.codex) {
+if (together && primary.reason !== "ok") { secondCancelled = true; secondStop?.(); }
+return primary;
+}
+async function codexLook() {
   const c = job.codex;
   const args = ["exec", ...(c.model ? ["-m", c.model] : []), ...(c.effort ? ["-c", `model_reasoning_effort=${c.effort}`] : []), "-s", "read-only", "-C", job.cwd, "--skip-git-repo-check", "-o", join(runDir, "codex.md"), "-"];
-  result.codex = await step({ name: "codex", command: c.command, args: fastArgs("codex", args), logFile: join(runDir, "codex.log"), minutes: c.minutes, silenceMinutes: job.silenceMinutes, stdin: readFileSync(join(runDir, "codex-prompt.md"), "utf8") });
+  result.codex = await step({ name: "codex", command: c.command, args: fastArgs("codex", args), logFile: join(runDir, "codex.log"), minutes: c.minutes, silenceMinutes: job.silenceMinutes, side: true, stdin: readFileSync(join(runDir, "codex-prompt.md"), "utf8") });
   recordRun({ repo: job.repo, kind: "review", model: c.model || "codex", logFile: join(runDir, "codex.log"), ok: result.codex.code === 0, assisted: false });
 }
 async function secondLook(s, secondLog) {
@@ -133,7 +141,7 @@ async function secondLook(s, secondLog) {
     if (s.provider === "claude") {
       let output = "";
       const from = size();
-      const run = await step({ name: "claude", command: job.claudeCommand, logFile: secondLog, minutes: s.minutes ?? job.minutes, silenceMinutes: job.silenceMinutes, stdin: readFileSync(promptFile, "utf8"), onOutput: (d) => { output = (output + d.toString()).slice(-400_000); },
+      const run = await step({ name: "claude", side: true, command: job.claudeCommand, logFile: secondLog, minutes: s.minutes ?? job.minutes, silenceMinutes: job.silenceMinutes, stdin: readFileSync(promptFile, "utf8"), onOutput: (d) => { output = (output + d.toString()).slice(-400_000); },
         args: ["-p", "--model", s.model, ...(/^(low|medium|high|xhigh|max)$/.test(s.effort ?? "") ? ["--effort", s.effort] : []), "--output-format", "stream-json", "--verbose", "--settings", join(runDir, "settings.json"), "--strict-mcp-config", "--no-session-persistence", ...(job.addDir ? ["--add-dir", job.addDir] : []), "--tools", "Read,Grep,Glob", "--allowedTools", "Read,Grep,Glob"] });
       let answer = "", reads = null;
       if (run.reason === "ok") {
@@ -147,7 +155,7 @@ async function secondLook(s, secondLog) {
     const invocation = providerInvocation(config, { kind: "review", size: s.size, provider: s.provider, account: s.provider, model: s.model, builder: "cli" }, { promptFile, runDir: dir, cwd: job.cwd });
     let output = "";
     const from = size();
-    const run = await step({ name: s.provider, command: invocation.file, args: fastArgs(s.provider, invocation.args), stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: secondLog, minutes: s.minutes ?? invocation.timeoutMs / 60_000, silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
+    const run = await step({ name: s.provider, side: true, command: invocation.file, args: fastArgs(s.provider, invocation.args), stdin: invocation.stdin ? readFileSync(promptFile, "utf8") : undefined, logFile: secondLog, minutes: s.minutes ?? invocation.timeoutMs / 60_000, silenceMinutes: job.silenceMinutes, cli: true, onOutput: (d) => { output = (output + d.toString()).slice(-400_000); } });
     let answer = "", reads = null;
     if (run.reason === "ok") {
       try { const f = join(dir, "primary.md"); if (statSync(f).size <= 400_000) answer = readFileSync(f, "utf8").trim(); } catch {}
@@ -173,10 +181,11 @@ async function secondLook(s, secondLog) {
   return got;
 }
 const looks = [...(job.second && !job.codex ? [job.second] : []), ...(job.backups ?? [])];
-if (primary.reason === "ok" && looks.length && result.codex?.reason !== "ok") {
+async function otherLooks() {
   const tried = [];
   for (const [i, s] of looks.entries()) {
     const secondLog = join(runDir, i ? `second-${i + 1}.log` : "second.log");
+    if (secondCancelled) break;
     if (i || job.codex) { enter({ secondProvider: s.provider, secondModel: s.model, secondName: s.name ?? s.provider, retry: 0, secondAt: new Date().toISOString(), secondLog: secondLog.split(/[\\/]/).pop() }); note(join(runDir, "second.log"), { type: "runner_note", step: "second", reason: `trying ${s.name ?? s.provider} for the second look` }); }
     let got;
     try { got = await secondLook(s, secondLog); }
@@ -186,8 +195,22 @@ if (primary.reason === "ok" && looks.length && result.codex?.reason !== "ok") {
     if (got.run.reason === "ok") { writeFileSync(join(runDir, "second.md"), got.answer); break; }
   }
 }
+async function lookTwo() {
+  if (job.codex) await codexLook();
+  if (looks.length && result.codex?.reason !== "ok" && !secondCancelled) await otherLooks();
+  if (together && !secondCancelled) enter({ secondEnd: new Date().toISOString(), secondReason: (result.second ?? result.codex)?.reason ?? null });
+}
+let primary;
+if (together) {
+  enter({ together: true, secondAt: new Date().toISOString() });
+  [primary] = await Promise.all([firstLook(), lookTwo().catch((e) => note(join(runDir, "second.log"), { type: "runner_error", step: "second", message: String(e.message) }))]);
+  if (primary.reason !== "ok") { delete result.codex; delete result.second; }
+} else {
+  primary = await firstLook();
+  if (primary.reason === "ok") await lookTwo();
+}
 clearInterval(hb);
-if (stage.secondAt) enter({ stage: "done", secondEnd: new Date().toISOString() });
+if (stage.secondAt) enter({ stage: "done", secondEnd: stage.secondEnd ?? new Date().toISOString() });
 Object.assign(result, { firstEnd: stage.firstEnd, secondAt: stage.secondAt, secondEnd: stage.secondEnd });
 result.endedAt = new Date().toISOString();
 note(join(runDir, "run.log"), { type: "runner_exit", code: primary.code });

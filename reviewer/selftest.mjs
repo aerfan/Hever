@@ -6,8 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../core/util.mjs";
-import { orderDecision, claudeSecond } from "./plan.mjs";
+import { orderDecision, claudeSecond, queueTimes, waitingFor } from "./plan.mjs";
 import { keepAwake } from "./awake.mjs";
+import { packOld } from "./archive.mjs";
+import { scheduleWake, wakeAt } from "./wake.mjs";
+import { gunzipSync } from "node:zlib";
 import { hasCommit, runFetch, startFetch, waitText } from "./prfetch.mjs";
 import { runMark } from "./plan.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
@@ -1135,10 +1138,12 @@ let failed = 0;
     23: mk(23, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "done", firstAt: at(300_000), firstEnd: at(10_000), firstOk: false } }),
     24: mk(24, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(100_000), firstOk: true, secondAt: at(100_000), retry: 1 }, "second.log": "x" }),
     25: mk(25, { "run.log": "", "job.json": {} }),
+    27: mk(27, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "first", together: true, firstAt: at(300_000), secondAt: at(300_000) }, "second.log": "x" }),
+    28: mk(28, { "run.log": "", "job.json": { second }, "heartbeat.json": { at: at(0), stage: "first", together: true, firstAt: at(300_000), secondAt: at(300_000), secondEnd: at(60_000), secondReason: "ok" }, "second.log": "x" }),
     26: mk(26, { "run.log": "", "job.json": { second, backups: [{ provider: "agy", model: "gemini-x", minutes: 20 }] }, "heartbeat.json": { at: at(0), stage: "second", firstAt: at(300_000), firstEnd: at(200_000), firstOk: true, secondAt: at(30_000), secondProvider: "agy", secondModel: "gemini-x", secondName: "Antigravity", secondLog: "second-2.log" }, "second-2.log": "x" }),
   };
   const job = (n, up) => ({ repo: "o/r", number: n, title: "pr " + n, head: "h" + n, lane: "critical", model: "sonnet", runDir: dirs[n], pid: up ? process.pid : 999999, startedAt: at(600_000), minutes: 45, secondName: n === 22 ? null : "NVIDIA", log: join(dirs[n], "run.log") });
-  writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [job(21, true), job(22, true), job(23, true), job(24, true), job(25, true), job(26, true)] }));
+  writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [job(21, true), job(22, true), job(23, true), job(24, true), job(25, true), job(26, true), job(27, true), job(28, true)] }));
   const r = run(BRAIN, ["--config", cfgFile, "--json"], {});
   let s = {}; try { s = JSON.parse(r.out); } catch {}
   const st = (n) => (s.watcher?.prs ?? []).find((p) => p.n === n)?.stages ?? [];
@@ -1148,6 +1153,7 @@ let failed = 0;
   check("B8c a failed first review skips the second look", pair(23) === "failed,skipped", st(23));
   check("B8d a second look asked to read again shows it is retrying", pair(24) === "done,running" && st(24)[1].retry === true && /read the files again/.test((s.watcher?.prs ?? []).find((p) => p.n === 24)?.step), st(24));
   check("B8f the step of a running second look counts its reads", (s.watcher?.prs ?? []).find((p) => p.n === 21)?.step === "2 files read", s.watcher?.prs);
+  check("B8h both looks show as running when they run together, and the second can end first", pair(27) === "running,running" && pair(28) === "running,done", [st(27), st(28)]);
   check("B8e a review with no second look says so", pair(25) === "running,none", st(25));
   check("B8g after a backup takes over, the card shows the backup's model and its own start time", pair(26) === "done,running" && st(26)[1].model === "gemini-x" && Date.now() - Date.parse(st(26)[1].startedAt) < 60_000, st(26));
   rmDir(root);
@@ -1355,6 +1361,51 @@ let failed = 0;
   check("AWAKE2 nothing runs when it is off, on another system, or with nothing to wait for", !keepAwake({ on: false, pid: 42, platform: "darwin", run }) && !keepAwake({ pid: 42, platform: "linux", run }) && !keepAwake({ platform: "darwin", run }) && ran.length === 2, ran);
   const cool = eligibility({ number: 1, author: { login: "a" }, headRefOid: "h1", labels: [], isDraft: false }, { seen: { head: "h1", at: "2026-12-15T10:00:00Z" } }, { trustedAuthors: ["a"], cooldown: { enabled: true, minutes: 10 } }, Date.parse("2026-12-15T10:04:00Z"));
   check("COOL1 a PR in its quiet wait says when it ends", cool.ok === false && cool.coolingUntil === "2026-12-15T10:10:00.000Z", cool);
+}
+{
+  const root = tempDir("reviewer-together"), runner = join(dirname(fileURLToPath(import.meta.url)), "runner.mjs"), routeFile = join(root, "route.json");
+  const read = 'console.log(JSON.stringify({type:"item.completed",item:{type:"command_execution",exit_code:0,status:"completed"}}));console.log(JSON.stringify({type:"turn.completed",usage:{}}));';
+  const wait = (ms, then) => `setTimeout(()=>{${then}},${ms})`;
+  const cli = (id, code) => ({ id, kind: "cli", models: [{ id: id + "-m", tier: 2 }], tools: [], command: [process.execPath, "-e", code], input: "stdin", timeoutSeconds: 20 });
+  const go = (name, lead, seconds, extra = {}) => {
+    const runDir = join(root, name); mkdirSync(join(runDir, "second"), { recursive: true });
+    writeFileSync(join(runDir, "prompt.md"), "Review."); writeFileSync(join(runDir, "second", "prompt.md"), "Second."); writeFileSync(join(runDir, "settings.json"), "{}");
+    const look = (id) => ({ provider: id, model: id + "-m", name: id, size: "light", minutes: 1 });
+    writeFileSync(join(runDir, "job.json"), JSON.stringify({ together: true, provider: "lead", builder: "cli", kind: "review", size: "light", model: "lead-m", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", second: look(seconds[0].id), backups: seconds.slice(1).map((s) => look(s.id)), ...extra }));
+    writeFileSync(routeFile, JSON.stringify({ providers: [cli("lead", lead), ...seconds] }));
+    const t = Date.now();
+    run(runner, [runDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall") }, 30000);
+    const file = (f) => { try { return readFileSync(join(runDir, f), "utf8"); } catch { return ""; } };
+    return { ms: Date.now() - t, done: JSON.parse(file("done.json") || "{}"), md: file("second.md"), log: file("second.log") };
+  };
+  const good = read + 'console.log(JSON.stringify({type:"result",result:"VERDICT: LOOKS_GOOD\\nFine."}))', small = 'console.log("1. A small thing.")';
+  const both = go("both", wait(1500, good), [cli("two", wait(1500, small))]);
+  check("TOG1 the second look starts before the first review ends, and both answers are kept", both.done.primary?.reason === "ok" && both.done.second?.reason === "ok" && Date.parse(both.done.secondAt) < Date.parse(both.done.firstEnd) && /small thing/.test(both.md), both);
+  const failed = go("failed", "process.exit(1)", [cli("slow", wait(15000, small)), cli("spare", small)]);
+  check("TOG2 when the first review fails, the second look is stopped and no backup starts", failed.done.primary?.reason === "error" && !failed.done.second && !failed.md && failed.ms < 10000, failed);
+  const backup = go("backup", wait(1500, good), [cli("bad", "process.exit(1)"), cli("spare", small)]);
+  check("TOG3 a second look that fails still passes to its backup", backup.done.second?.provider === "spare" && backup.done.second.tried?.length === 2, backup);
+  const apart = go("apart", wait(500, good), [cli("two", small)], { together: false });
+  check("TOG4 with the switch off, the second look waits for the first review", Date.parse(apart.done.secondAt) >= Date.parse(apart.done.firstEnd) && apart.done.second?.reason === "ok", apart);
+  rmDir(root);
+}
+{
+  const root = tempDir("reviewer-line"), file = join(root, "wake.json"), t0 = Date.parse("2026-12-22T05:00:00Z"), ran = [];
+  const cooling = [{ coolingUntil: "2026-12-22T05:09:00Z" }, { coolingUntil: "2026-12-22T05:03:00Z" }, {}];
+  check("WAKE1 the next check is set for the first quiet wait to end", wakeAt(cooling, t0) === Date.parse("2026-12-22T05:03:02Z") && wakeAt([cooling[0]], t0) === null && wakeAt([], t0) === null);
+  const go = (at) => scheduleWake({ at, file, configFile: "c.json", nowMs: t0, up: () => true, run: (cmd, args) => { ran.push(args); return { pid: 7, on() {}, unref() {} }; } });
+  check("WAKE2 one early check is set, a later one is not added, and a sooner one is", go(t0 + 60_000) === true && go(t0 + 90_000) === false && go(t0 + 30_000) === true && ran.length === 2 && ran[0].includes("c.json"), ran);
+  const st = { lastReport: [{ key: "o/r#1", head: "a", ok: true }, { key: "o/r#2", head: "b", ok: true }, { key: "o/r#3", head: "new", ok: true }], prs: { "o/r#1": { modelWait: { model: "fable", lane: "critical", head: "a" } }, "o/r#2": { modelWait: { model: "fable", lane: "words", head: "b" } }, "o/r#3": { modelWait: { model: "fable", lane: "critical", head: "old" } } } };
+  check("WAIT1 only open PRs whose type still uses the model count as waiting for it", waitingFor({ state: st, cfg: { models: { critical: "fable", words: "opus" } }, model: "fable" }) === 1 && waitingFor({ state: st, cfg: { models: { critical: "opus", words: "opus" } }, model: "fable" }) === 0);
+  const hist = Array.from({ length: 5 }, () => ({ lane: "words", minutes: 4 }));
+  const q = queueTimes({ rows: [1, 2, 3], running: [{ lane: "words", startedAt: "2026-12-22T04:58:00Z" }, { lane: "words", startedAt: "2026-12-22T04:59:00Z" }], history: hist, slots: 2, nowMs: t0 });
+  check("LINE1 each waiting PR gets its place and a start time from the running reviews", q.map((x) => x.place).join() === "1,2,3" && q.map((x) => x.startsAt.slice(14, 16)).join() === "02,03,06", q);
+  const runs = join(root, "runs"), old = join(runs, "old"), fresh = join(runs, "fresh"), held = join(runs, "held"), text = "line of a log\n".repeat(5000), then = new Date(t0 - 8 * 864e5);
+  for (const d of [old, fresh, held]) { mkdirSync(join(d, "input"), { recursive: true }); for (const f of ["run.log", "input/diff.patch", "review.md"]) { writeFileSync(join(d, f), text); utimesSync(join(d, f), d === fresh ? new Date(t0) : then, d === fresh ? new Date(t0) : then); } }
+  const packed = packOld({ runsDir: runs, days: 7, keep: [held], nowMs: t0 });
+  check("PACK1 logs and diffs older than the limit are compressed and read back the same", packed.files === 2 && packed.freed > 0 && !existsSync(join(old, "run.log")) && gunzipSync(readFileSync(join(old, "run.log.gz"))).toString() === text && existsSync(join(old, "input", "diff.patch.gz")), packed);
+  check("PACK2 reviews, newer runs and kept runs stay as they are", existsSync(join(old, "review.md")) && existsSync(join(fresh, "run.log")) && existsSync(join(held, "run.log")));
+  rmDir(root);
 }
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);

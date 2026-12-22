@@ -1408,8 +1408,7 @@ summary.btn.primary,:root:not([data-theme=light]) summary.btn.primary{background
 .msec>.mr>.mcard.flash{box-shadow:inset 0 0 0 2px var(--accent)}
 .msec>.mr>.mcard:first-child{border-top-left-radius:12px;border-top-right-radius:12px}.msec>.mr>.mcard:last-child{border-bottom-left-radius:12px;border-bottom-right-radius:12px}
 .msec>.ml h3{font-size:14px}
-.mcard .msub{font-size:12.5px;margin-top:2px}
-@media (hover:hover) and (min-width:821px){.mcard .msub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mcard:hover .msub,.mcard:focus-within .msub{white-space:normal;overflow:visible}}
+.mcard .msub{font-size:12.5px;margin-top:2px;text-wrap:pretty}
 .mreset,:root:not([data-theme=light]) .mreset{color:var(--dim)}.mreset:hover,.mreset:focus-visible{color:var(--accent)}
 .mgrp .card .sh h2[title],.usec-h h2[title],.msec>.ml h3[title]{cursor:help}
 nav .scard{margin-top:auto;margin-bottom:6px;display:flex;flex-direction:column;gap:10px;padding:12px 10px 10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--panel)}
@@ -2269,8 +2268,8 @@ function reviewCapacity() {
 function modelLimits() {
   return (S.reviews?.modelLimits ?? []).filter((m) => Date.parse(m.until) > Date.now());
 }
-function modelLimitText(only) {
-  return modelLimits().filter((m) => !only || m.provider === only).map((m) => `${mpName(m.model).replace(/ \(latest\)$/, "")} at its limit, back at ${hmDay(m.until)}; its reviews wait until then.`).join(" ");
+function modelLimitText(only, waitingOnly = false) {
+  return modelLimits().filter((m) => (!only || m.provider === only) && (!waitingOnly || m.waiting)).map((m) => `${mpName(m.model).replace(/ \(latest\)$/, "")} at its limit, back ${hmDay(m.until)}.${m.waiting ? ` ${m.waiting === 1 ? "1 PR waits" : `${m.waiting} PRs wait`} for it.` : ""}`).join(" ");
 }
 function slotsCutText(sl, pre = "") {
   if (!sl || !Number.isFinite(sl.now) || !Number.isFinite(sl.set) || sl.now >= sl.set || !sl.why) return "";
@@ -2284,7 +2283,7 @@ function reviews(x) {
   const cap = reviewCapacity(), capEl = $("revCapacity"), cut = slotsCutText(S.reviews?.slots);
   const capWho = cap ? cap.limited.map((x) => `${x.name} until ${when(x.until)}`).join(", ") : "";
   const capText = cap ? (cap.blocked ? `On hold at a usage limit (${capWho}). Reviews resume on their own about ${when(cap.until)}; nothing failed.` : `At a usage limit: ${capWho}. Other reviewers with room take ${cap.limited.length === 1 ? "its" : "their"} reviews meanwhile.`) : "";
-  const capLine = [modelLimitText(), capText, cut ? cut[0].toUpperCase() + cut.slice(1) + "." : ""].filter(Boolean).join(" ");
+  const capLine = [modelLimitText(null, true), capText, cut ? cut[0].toUpperCase() + cut.slice(1) + "." : ""].filter(Boolean).join(" ");
   capEl.hidden = !capLine;
   if (capEl.textContent !== capLine) capEl.textContent = capLine;
   const prefs=(S.reviews?.headline??"").split(" | Codex preferences: ")[1];
@@ -2566,7 +2565,7 @@ function useOf(key) {
   return typeof v === "number" ? Math.round(v * 100) : null;
 }
 const NFP = new Map();
-const NF_UNIT = { min: "min", "%": "%", lines: "lines", USD: "" };
+const NF_UNIT = { min: "min", days: "days", "%": "%", lines: "lines", USD: "" };
 function nfMark(inp) {
   const key = inp.dataset.nf, row = inp.closest(".mrow"), same = inp.value === inp.dataset.orig;
   if (same) NFP.delete(key); else NFP.set(key, inp.value);
@@ -2655,7 +2654,7 @@ const RULE_PLACES = [
   ["rulesSet", "Manual mode", "Review only the PRs you queue.", (r) => r.key === "reviewer.manualOnly"],
   ["rulesSet", "Posting", "What reviews do on GitHub.", (r) => ["reviewer.post", "reviewer.approve", "reviewer.requestChanges", "reviewer.requestChangesOn", "reviewer.withdrawOnPush"].includes(r.key)],
   ["rulesSet", "PR sizes", "How PRs are sorted by size and risk.", (r) => secName(r) === "Reviewer lanes"],
-  ["rulesSet", "Volume and time", "How much the reviewer runs, and for how long.", (r) => ["reviewer.maxParallel", "reviewer.keepAwake", "reviewer.caps.quietDeadMinutes"].includes(r.key) || secName(r) === "Reviewer caps"],
+  ["rulesSet", "Volume and time", "How much the reviewer runs, and for how long.", (r) => ["reviewer.maxParallel", "reviewer.together", "reviewer.keepAwake", "reviewer.logs.packDays", "reviewer.caps.quietDeadMinutes"].includes(r.key) || secName(r) === "Reviewer caps"],
   ["rulesSet", "Wait for a quiet PR", "A review starts only after the pushes stop.", (r) => r.key.startsWith("reviewer.cooldown.")],
   ["rulesSet", "Features", "Extra steps in each review.", (r) => ["reviewer.others.enabled", "reviewer.code.enabled"].includes(r.key) || secName(r) === "Reviewer PR map"],
   ["rulesOrder", "When Claude is full", "Who reviews when Claude has no room.", (r) => secName(r) === "Reviewer fallback" && !/SecondModel$/.test(r.key)],
@@ -3489,6 +3488,11 @@ function doNextBtn(kind, p) {
   if (unList(kind)[0]?.n === n && repoOf(unList(kind)[0].repo) === repoOf(p.repo)) return `<span class="small dim">first up</span>`;
   return `<button class="small go" data-dn="${kind}:${n}" title="Put PR ${n} first in Up next">Do next</button>`;
 }
+function upWhy(u) {
+  if (!u.place) return u.why ?? "";
+  const soon = !(Date.parse(u.startsAt) - Date.now() > 60_000);
+  return `${u.why === "waits for a free slot" ? "Waits for a free slot, starts" : "Starts"} ${soon ? "in a few minutes" : `about ${hm(u.startsAt)}`}`;
+}
 function upNext(kind) {
   const typing = document.activeElement?.matches?.(".unpos") && $("revUp")?.contains(document.activeElement);
   if (typing) return; // the 5-second refresh would wipe the number being typed
@@ -3502,7 +3506,7 @@ function upNext(kind) {
     return;
   }
   if (kind === "review" && L.some(u => u.target)) {
-    put(box, manualNote() + L.map(u => `<div class="skrow"><div class="skmain"><div class="t">${prL(u.n,u.repo)} ${esc(u.repo)}${authorTag(u.author)} · ${esc(u.title)}</div>${u.why ? `<div class="skline">${esc(u.why)}</div>` : ""}</div>
+    put(box, manualNote() + L.map(u => `<div class="skrow"><span class="qn" style="min-width:20px;padding-top:2px"${u.place ? ` aria-label="Place ${u.place} in line"` : ""}>${u.place ?? ""}</span><div class="skmain"><div class="t">${prL(u.n,u.repo)} ${esc(u.repo)}${authorTag(u.author)} · ${esc(u.title)}</div>${u.place || u.why ? `<div class="skline">${esc(upWhy(u))}</div>` : ""}</div>
       <div class="skact"><button data-do="review:${esc(u.target)}">Do next</button><button data-do="review-stop:${esc(u.target)}">Skip</button></div></div>`).join(""));
     return;
   }
