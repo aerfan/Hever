@@ -2,7 +2,7 @@
 // No live server. All network requests terminate in this harness.
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
-const { chromium } = require(process.env.PITWALL_PLAYWRIGHT || "playwright");
+const { chromium } = require(process.env.HEVER_PLAYWRIGHT || "playwright");
 
 async function check(browser, width) {
   const demo = await import("../server/demo.mjs");
@@ -75,7 +75,7 @@ async function check(browser, width) {
   await choose(true); await idle();
   assert.equal(posts.length, 3);
   assert.match(await page.innerText("#tstack"), /review changed/);
-  for (const action of [stop, "restart:now", "proc-stop:4321", "stop:base", "stop:all"]) {
+  for (const action of [stop, "stop:reviews", "stop:all"]) {
     const count = posts.length;
     await dispatch("do", action); await choose(false);
     await dispatch("do", action); await page.keyboard.press("Escape"); await idle();
@@ -85,19 +85,6 @@ async function check(browser, width) {
     assert.deepEqual(posts.slice(count), [{ verb, args: [arg] }]);
   }
   const count = posts.length;
-  state.issueSync = { items: [{ repo: "docs", issue: 24, comment: "Ready" }] };
-  for (let i = 0; i < 5 && !(await dialog.isVisible()); i++) {
-    await page.evaluate(() => {
-      lastOk = Date.now();
-      S.issueSync = { items: [{ repo: "docs", issue: 24, comment: "Ready" }] };
-    });
-    await dispatch("sync", "apply:docs:24");
-    await dialog.waitFor({ timeout: 1500 }).catch(() => {});
-  }
-  state.issueSync.items[0].comment = "Changed";
-  await page.evaluate(() => { S.issueSync.items[0].comment = "Changed"; });
-  await choose(true); await idle();
-  assert.equal(posts.length, count);
   await page.evaluate(() => { offline = true; });
   await dispatch("do", stop);
   assert.equal(await dialog.isVisible(), false);

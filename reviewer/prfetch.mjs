@@ -66,7 +66,7 @@ export function fetchRef(dir, ref, tries = 3) {
 }
 
 function wake(configFile) {
-  if (!configFile || process.env.PITWALL_NO_WAKE) return;
+  if (!configFile || process.env.HEVER_NO_WAKE) return;
   try { spawn(process.execPath, [join(dirname(SELF), "tick.mjs"), "--config", configFile], { detached: true, stdio: "ignore", env: process.env, windowsHide: true }).unref(); } catch {}
 }
 

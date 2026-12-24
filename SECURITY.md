@@ -1,20 +1,17 @@
 # Security policy
 
-## Supported versions
+Only the newest version on `main` gets security fixes.
 
-Only the latest release gets security fixes. Update to it before reporting.
+## Report a problem
 
-## Reporting a vulnerability
+Please don't open a public issue. Use GitHub's [private report form](https://github.com/aerfan/Hever/security/advisories/new) (Security tab, "Report a vulnerability"). Say what an attacker can do, how to reproduce it, and which commit you used.
 
-Please **don't open a public issue**. Report it privately instead:
+## What Hever protects against
 
-- Use GitHub's [private vulnerability reporting](https://github.com/suv0/pitwall/security/advisories/new) (Security tab, "Report a vulnerability"), or
-- email me@suvo.me with "Hever security" in the subject.
+- **Other computers.** The dashboard listens only on `127.0.0.1` and refuses any other host name.
+- **Other websites.** It refuses requests from another origin and can't be put in a frame.
+- **Unwanted commands.** The page can send only a fixed list of actions. Each one is checked, and nothing runs through a shell.
+- **Changed tools.** AI commands, folders and logins can be set only in your local files, never from the page.
+- **Strangers' pull requests.** Only authors in `trustedAuthors` are reviewed, and the AI tools get read-only access.
 
-Include what an attacker can do, the steps to reproduce, and the version or commit. You'll get a reply within 7 days. Once a fix is out, the advisory is published and you're credited unless you'd rather not be.
-
-## What's in scope
-
-The panel is designed to run on `127.0.0.1` and, optionally, on the owner's Tailscale address. The [Security model](README.md#security-model) in the README lists what it defends against: other hosts and origins, framing, any command outside the whitelisted verbs, and phone callers who aren't the owner. A way around any of those is in scope.
-
-Out of scope: problems that need an attacker who already runs code as you on your PC, and anything in a brain command you wrote yourself.
+A way around any of these is in scope. An attacker who already runs programs as you on your computer is not.

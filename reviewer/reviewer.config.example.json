@@ -1,44 +1,27 @@
 {
-  "repos": ["your-org/your-repo"],
-  "trustedAuthors": ["your-github-login", "a-teammate"],
-  "skipLabels": ["no-review"],
-  "checkouts": { "your-org/your-repo": "~/work/your-repo-review" },
+  "repos": [
+    "your-org/your-repo"
+  ],
+  "trustedAuthors": [
+    "a-teammate"
+  ],
+  "checkouts": {},
+  "skipLabels": [
+    "no-review"
+  ],
   "post": false,
+  "approve": false,
+  "requestChanges": false,
+  "ownPrs": false,
+  "bothLooks": false,
   "maxParallel": 2,
-  "dataDir": "~/.pitwall-reviewer",
-  "claudeCommand": "claude",
-  "router": false,
-  "models": { "words": "sonnet", "light": "sonnet", "screens": "opus", "critical": "opus" },
-  "triage": {
-    "wordsPaths": ["**/*.md", "**/*.txt", "docs/**"],
-    "screensPaths": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.css", "**/*.html"],
-    "criticalPaths": ["**/auth/**", "**/migrations/**", "**/payments/**", ".github/workflows/**", "**/Dockerfile"],
-    "ignorePaths": ["**/package-lock.json", "**/pnpm-lock.yaml", "**/*.snap"],
-    "criticalMinLines": 800,
-    "hugeLines": 2000,
-    "hugeFiles": 15
-  },
-  "caps": {
-    "minutes": { "words": 10, "light": 20, "screens": 30, "critical": 45 },
-    "silenceMinutes": 15,
-    "quietDeadMinutes": 10,
-    "startsPer24h": 40
+  "models": {
+    "words": "sonnet",
+    "light": "sonnet",
+    "screens": "opus",
+    "critical": "opus"
   },
   "codex": {
-    "enabled": false,
-    "command": "codex",
-    "model": "",
-    "effort": "high",
-    "weekCap": 60,
-    "lanes": ["light", "screens"],
-    "alwaysLanes": ["critical"],
-    "minutes": 20
-  },
-  "prmap": {
-    "enabled": false,
-    "via": "opencode",
-    "command": "opencode",
-    "model": "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
-    "maxDiffChars": 60000
+    "enabled": false
   }
 }

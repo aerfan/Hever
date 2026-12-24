@@ -2,7 +2,6 @@
 // Everything here is fake (repo, people, numbers). Times are relative to when the server started, so the
 // page always looks "live". Actions change only this in-memory state; nothing is written to disk.
 
-import { syncInit, syncView, syncAct } from "./demo-sync.mjs";
 import { decisionBrief, route, routingState } from "../core/route.mjs";
 import { validateRoleSetting } from "../core/provider-settings.mjs";
 import { reviewQuality } from "../reviewer/quality.mjs";
@@ -42,16 +41,15 @@ for (let d = 29; d >= 0; d--) {
     history.push({ t: iso(t - 24 * MIN), src: "reviews", text: `PR ${n}: review started (${pick(["light", "standard", "critical"])} lane, ${pick(["opus", "sonnet"])})` });
     history.push({ t: iso(t), src: "reviews", text: `PR ${n}: posted ${event === "APPROVE" ? "an approval" : event === "REQUEST_CHANGES" ? "changes asked" : "a comment"}` });
   }
-  if (rnd() < 0.5) history.push({ t: iso(day - Math.floor(rnd() * 20 * H)), src: "autopilot", text: pick(["meter: read limits, primary week 41%, review week 28%", "base: refreshed in 3 min", "docker: engine answered again after a restart", "watcher: back-off retry worked on the second try"]) });
+  if (rnd() < 0.5) history.push({ t: iso(day - Math.floor(rnd() * 20 * H)), src: "reviews", text: pick(["limits read: main week 41%, review week 28%", "retry worked on the second try"]) });
 }
 // A recent, visible stretch so "today" never looks empty.
 history.push(
-  { t: iso(T0 - 31 * MIN), src: "autopilot", text: "base: refresh failed (network), retrying with a clean copy" },
   { t: iso(T0 - 14 * MIN), src: "reviews", text: "PR 1203: review started (standard lane, opus)" },
   { t: iso(T0 - 6 * MIN), src: "reviews", text: "PR 1207: review started (critical lane, fable)" },
 );
 // The same line every 10 minutes: the Activity page folds these into one row ("×11 · from time to time").
-for (let k = 0; k < 11; k++) history.push({ t: iso(T0 - 80 * MIN - k * 10 * MIN), src: "autopilot", text: "blockers not read: Command failed: gh api graphql (network timeout)" });
+for (let k = 0; k < 11; k++) history.push({ t: iso(T0 - 80 * MIN - k * 10 * MIN), src: "reviews", text: "comments not read: Command failed: gh api graphql (network timeout)" });
 verdicts.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
 
 const QUALITY = (() => {
@@ -85,7 +83,7 @@ for (let t = T0 - 7 * D; t <= T0; t += 30 * MIN) {
 // ---- live state ----------------------------------------------------------------------------------
 const W = { rules: { "review.finishPopup": false },
   providerRoles: {},
-  control: { reviews: "on", base: "on", docker: "on" },
+  control: { reviews: "on" },
   settings: { "review.slots": 2, "review.model": "opus", "review.criticalModel": "fable" },
   prefs: { primary: { mode: "auto", weekCap: 100, fiveCap: 100 }, review: { mode: "auto", weekCap: 100, fiveCap: 100 }, codex: { weekCap: 60 } },
   reviews: [
@@ -94,20 +92,16 @@ const W = { rules: { "review.finishPopup": false },
   ],
   waiting: [{ n: 1211, repo: "docs", author: "carol", title: "Explain the new refund states" }, { n: 1215, repo: "storefront", author: "sifat-amin", title: "Cart: show saved-for-later items" }, { n: 1219, repo: "storefront", author: "alice", title: "Search: keep the filters in the address bar" }],
   reviewFirst: [1219, 1211],
-  sync: syncInit(),
   needs: [
     { key: "repeat-check", severity: "medium", owner: "you", text: "Repeating: reviews failed 4 times in 2 hours (check failed: GitHub request timed out).", status: "The same failure keeps coming back; retrying alone won't help.", since: T0 - 70 * MIN,
-      handoffKey: "5e1f0c2a9b7d", actions: [{ label: "Show in Activity", go: "activity", filter: "reviews" }] }, // the Fix buttons are added when the state is sent
-    { key: "base", severity: "high", owner: "auto", text: "The review base failed to refresh.", status: "Fixing itself: retrying with a clean copy (try 2 of 3). Reviews use the last good base meanwhile.", since: T0 - 31 * MIN,
-      actions: [{ label: "Show log", log: "fix:base-refresh.log" }] },
+      actions: [{ label: "Show in Activity", go: "activity", filter: "reviews" }] },
   ],
   usageAt: T0 - 12 * MIN,
-  baseStatus: "building",
   mine: [], // the visitor's own clicks, shown under "Your actions"
 };
-// `--limits normal` (or PITWALL_DEMO_LIMITS=normal): the review account has room and every job runs on step 1.
+// `--limits normal` (or HEVER_DEMO_LIMITS=normal): the review account has room and every job runs on step 1.
 // Default: the review account's 5 hours is nearly full, so some jobs move down the fallback steps.
-const LIMITS_NORMAL = (process.argv.includes("--limits") && process.argv[process.argv.indexOf("--limits") + 1] === "normal") || process.env.PITWALL_DEMO_LIMITS === "normal";
+const LIMITS_NORMAL = (process.argv.includes("--limits") && process.argv[process.argv.indexOf("--limits") + 1] === "normal") || process.env.HEVER_DEMO_LIMITS === "normal";
 const REVIEW_FIVE = LIMITS_NORMAL ? 0.44 : 0.97;
 const ENDS = { primary: T0 + 2.7 * D, review: T0 + 2.7 * D, codex: T0 + 4.1 * D, five: T0 + 2.4 * H };
 
@@ -121,10 +115,6 @@ const RULES = [
   ["usage.lightAt", "Usage and accounts", "", "Usage that turns light mode on", "Account usage that turns light mode on (fewer jobs).", "num", 80, { min: 50, max: 100, unit: "%", advanced: false }],
   ["usage.pauseAt", "Usage and accounts", "", "Usage that pauses the part", "Account usage that pauses reviews.", "num", 95, { min: 50, max: 100, unit: "%", advanced: false }],
   ["usage.fallback", "Usage and accounts", "", "Step down when limits run low", "Before each job, check the 5-hour window and pick a cheaper step if needed.", "bool", true, { on: "Jobs keep going on a smaller model or fewer at once.", off: "Jobs wait until the account has room again." }],
-  ["pc.guard", "PC and upkeep", "", "Watch for runaway programs", "Every 5 minutes, checks which programs keep the CPU busy.", "bool", true, { on: "A card tells you when a program hogs the CPU.", off: "Nothing watches the CPU." }],
-  ["handoff.default", "Hand-offs", "", "Fix button uses", "Every Needs you card gets a Fix button for each agent the brain offers, plus Copy context. This one comes first and is the main button.", "choice", "claude", { choices: ["claude", "codex", "gemini"], choiceLabels: { claude: "Claude", codex: "Codex", gemini: "Gemini CLI" } }],
-  ["pc.restartCard", "PC and upkeep", "", "Suggest a restart when needed", "Shows a card when Windows or Docker needs a restart.", "bool", true, { on: "You get a card with a Restart when idle button.", off: "No restart suggestions." }],
-  ["pc.restartWaitMin", "PC and upkeep", "", "Most minutes to wait for running jobs", "After Restart when idle, running jobs may finish for this long.", "num", 30, { min: 5, max: 240, unit: "min" }],
 ].map(([key, group, section, label, help, type, dflt, o = {}]) => ({ id: key.replace(/./g, "-"), key, group, section: section || group, label, help, type, default: dflt, ...o }));
 const AUTHORS = { me: "you", pr: { 1203: "alice", 1207: "bob", 1211: "carol" }, issue: {} };
 
@@ -137,8 +127,7 @@ export function state() {
   const acc = (key, email, role, week, five, doing) => ({ key, dir: `~/.claude-${key}`, email, role, doingNow: doing, login: "ok", loginExpires: "2027-06-30", fiveHour: five, week, fiveResets: ENDS.five, weekResets: ENDS[key], readAt: iso(W.usageAt) });
   const st = (p) => ({ state: W.control[p], since: iso(T0 - 3 * H) });
   return {
-    control: { reviews: st("reviews"), base: st("base"), docker: st("docker"), reviewFirst: W.reviewFirst },
-    issueSync: syncView(W.sync, hhmm),
+    control: { reviews: st("reviews"), reviewFirst: W.reviewFirst },
     // Up next: what you put first, in your order, with what happens to each (the brain's upNext).
     upNext: {
       // A PR from another repository carries its repo; a pick that cannot start as things are carries status "stuck".
@@ -148,11 +137,11 @@ export function state() {
       capacity: { count: 1, limited: [{ id: "agy", name: "Antigravity", until: iso(now + 95 * MIN) }], blocked: false, until: iso(now + 95 * MIN), why: null },
       slots: { set: W.reviews.length + 1, now: W.reviews.length, why: "Claude is already reviewing 2 PRs" } },
     watcher: { state: W.control.reviews, prs },
-    base: { status: W.baseStatus, at: hhmm(T0 - 31 * MIN) + " UTC" },
-    docker: "up",
-    stack: { missing: [], unhealthy: [] },
-    watch: { alive: true, lastRunMin: 1 },
-    ci: { label: "CI", color: "g", text: "main green", blocked: false },
+    health: [
+      { name: "Reviewer tick", color: "g", text: "1 min ago" },
+      { name: "Posting", color: "g", text: "on: comments are posted" },
+      { name: "Reviews started (24 h)", color: "g", text: "9 of 40" },
+    ],
     usage: { at: iso(W.usageAt), codex: { week: last.codex, weekResets: ENDS.codex } },
     providerRouting: (() => {
       const usage = { at: iso(W.usageAt), providers: {
@@ -180,21 +169,12 @@ export function state() {
     rules: { reset: true, catalog: RULES, values: W.rules },
     authors: AUTHORS,
     modelChoices: ["fable", "opus", "sonnet", "haiku"],
-    phone: { state: "ok", url: "http://my-pc", port: 80 },
-    places: [
-      { group: "Dev mode", name: "Web app", port: 3000, what: "reloads on save", url: "http://localhost:3000", up: true, note: "branch feat/weekly-chart" },
-      { group: "Dev mode", name: "API", port: 4000, what: "health check", url: "http://localhost:4000/health", up: true },
-      { group: "Dev mode", name: "Admin", port: 3002, what: "admin portal", url: "http://localhost:3002", up: false },
-      { group: "Production build of main", name: "Web app", port: 8000, what: "what users will get", url: "http://localhost:8000", up: true, note: "commit 4f2a9c1" },
-      { group: "Production build of main", name: "API", port: 8400, what: "health check", url: "http://localhost:8400/health", up: true },
-    ],
-    needsYou: W.needs.map(({ key, since, handoffKey, ...n }) => ({ ...n, since: iso(since), ...(handoffKey ? { actions: [...n.actions, ...handoffButtons(handoffKey)] } : {}) })),
+    needsYou: W.needs.map(({ key, since, ...n }) => ({ ...n, since: iso(since) })),
     extra: {
       verdicts,
       quality: QUALITY,
       usageHistory: usageHistory.filter((r) => Date.parse(r.at) > now - 8 * D),
       activity: activity(2),
-      keeper: { state: "Ready", lastResult: "0", lastRun: hhmm(now - 3 * MIN), nextRun: hhmm(now + 2 * MIN) },
     },
   };
 }
@@ -204,26 +184,13 @@ export function activity(days) {
   return [...history, ...W.mine].filter((r) => Date.parse(r.t) >= since).sort((a, b) => Date.parse(b.t) - Date.parse(a.t)).slice(0, 3000);
 }
 
-// The three hand-off buttons the brain adds to a "Needs you" card, and the pack it would send (made up here).
-// The brain decides which agents it offers: any command-line agent can be one (here Claude Code, Codex and Gemini CLI).
-const DEMO_AGENTS = [["claude", "Claude", "Opens a session on this PC you can follow and steer."], ["codex", "Codex", "Works in the background and leaves a report on the card."], ["gemini", "Gemini CLI", "Opens a terminal on this PC with the agent working on it."]];
-function handoffButtons(key) {
-  const first = W?.rules?.["handoff.default"] ?? "claude";
-  const order = [...DEMO_AGENTS].sort((x, y) => (y[0] === first) - (x[0] === first));
-  return [...order.map(([id, name, how]) => ({ label: `Fix with ${name}`, verb: "handoff", args: [id, key], ...(id === first ? { primary: true } : {}),
-    confirm: `${name} gets the card, its logs, the code it comes from and the related settings. ${how} It may change files on this PC (with backups first) and never posts anywhere without you.` })),
-    { label: "Copy context", verb: "handoff", args: ["copy", key], copy: true }];
-}
-const DEMO_PACK = (n) => ["# Hever hand-off (demo)", "", "## The card", "", `- Text: ${n.text}`, "", "## Ground rules", "", "1. Back up every file before you change it.", "2. Never post anywhere without asking first.", "3. Log what you changed.", "", "## Files this code lives in", "", "- reviewer/tick.mjs", "- reviewer/runner.mjs", "", "## Activity events (last 4)", "", "12:01 reviews info check failed: GitHub request timed out", "12:31 reviews info check failed: GitHub request timed out", "", "## Related settings", "", "- Look for new PRs every (review.checkEveryMin = 5)"].join("\n");
 const note = (text) => W.mine.push({ t: iso(Date.now()), src: "actions", text });
 export function act(verb, args) {
   const [a, b] = args;
-  if (verb === "sync" || verb === "sync-apply") return syncAct(W.sync, verb, args);
   if (["pause", "resume", "stop"].includes(verb)) {
-    if (!["all", "reviews", "base", "docker"].includes(a) || (verb === "stop" && a === "docker")) return { ok: false, output: `${verb} needs reviews, base, docker or all` };
-    const parts = a === "all" ? ["reviews", "base", "docker"] : [a];
-    for (const p of parts) W.control[p] = verb === "resume" ? "on" : verb === "stop" && p !== "docker" ? "stopped" : "paused";
-    if (verb === "stop" && (a === "all" || a === "reviews")) W.reviews = [];
+    if (!["all", "reviews"].includes(a)) return { ok: false, output: `${verb} needs reviews or all` };
+    W.control.reviews = verb === "resume" ? "on" : verb === "stop" ? "stopped" : "paused";
+    if (verb === "stop") W.reviews = [];
     note(`${verb} ${a}`);
     return { ok: true, output: `${a === "all" ? "Everything" : a[0].toUpperCase() + a.slice(1)} is now ${verb === "resume" ? "on" : verb === "pause" ? "paused" : "stopped"}. (demo)` };
   }
@@ -259,16 +226,6 @@ export function act(verb, args) {
     W.reviews = W.reviews.filter((r) => r.n !== n); W.waiting = W.waiting.filter((r) => r.n !== n); note(`review-stop ${a}`);
     return { ok: true, output: `${was ? "Stopped" : "Skipped"} the review of PR ${a} until its next push. (demo)` };
   }
-  if (verb === "handoff") { // hand a card to a model: the demo only records it on the card
-    const n = W.needs.find((x) => x.handoffKey === b);
-    if (!n) return { ok: false, output: "That card is gone. Reload and try again. (demo)" };
-    if (a === "copy") { note("copied a card's context"); return { ok: true, output: DEMO_PACK(n) }; }
-    const who = DEMO_AGENTS.find(([id]) => id === a)?.[1];
-    if (!who) return { ok: false, output: `No agent called ${a}. (demo)` };
-    n.handoff = { to: a, at: iso(Date.now()), text: `Sent to ${who} at ${hhmm(Date.now())}${a === "claude" ? " (opus, primary account)" : `. ${who} is working on it.`}`, log: "handoff:demo.md", logLabel: "Open the pack", ...(a === "claude" ? { url: "https://claude.ai/code", urlLabel: "Open the session" } : {}) };
-    note(`sent "${n.text.slice(0, 50)}" to ${who}`);
-    return { ok: true, output: `Sent to ${who} at ${hhmm(Date.now())}. (demo: nothing started)` };
-  }
   if (verb === "set") {
     if (/^route\.roles(?:\.|$)/.test(a)) {
       try {
@@ -291,7 +248,6 @@ export function act(verb, args) {
     return { ok: true, output: `${a} = ${b} (demo)` };
   }
   if (verb === "meter") { W.usageAt = Date.now(); note("meter"); return { ok: true, output: "Limits read just now. (demo)" }; }
-  if (verb === "fix") { note(`fix ${a}`); return { ok: true, output: "Docker is already up; nothing to fix. (demo)" }; }
   return { ok: false, output: "not allowed in the demo" };
 }
 
@@ -312,7 +268,6 @@ export function routeConfig() {
 
 export function log(kind, id) {
   const ago = (m) => hhmm(Date.now() - m * MIN);
-  if (kind === "handoff") return { name: "handoffs/demo.md", lines: DEMO_PACK(W.needs[0] ?? { text: "a card" }).split("\n") };
   if (kind === "review") {
     return { name: `review-${id}.log`, lines: [
       "▶ started (fable)",
@@ -330,8 +285,6 @@ export function log(kind, id) {
       "» 14 passing. Running the typecheck next.",
     ] };
   }
-  if (kind === "fix") return { name: id, lines: [`${ago(31)} base refresh: fetch failed (connection reset)`, `${ago(30)} retry 1: same error`, `${ago(26)} removing the cached copy and cloning again`, `${ago(3)} clone 64% (1.2 GB of 1.9 GB)`] };
-  if (kind === "watcher") return { name: "watcher.log", lines: activity(2).filter((r) => r.src === "reviews").reverse().map((r) => `${r.t} ${r.text}`) };
   return { error: "no such log" };
 }
 

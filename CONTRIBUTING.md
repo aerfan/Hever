@@ -1,39 +1,31 @@
 # Contributing to Hever
 
-Thanks for taking a look. Hever is a small, one-maintainer project, so the process is short.
+- **Found a bug?** Open an issue with the bug template.
+- **Have an idea?** Open an issue first, so we can agree on it before you write code.
+- **Found a security problem?** Don't open an issue. Follow [SECURITY.md](SECURITY.md).
 
-## Before you start
+## Make a change
 
-- **Bugs:** open an issue with the bug template. Say what you did, what you expected and what happened. Demo mode (`node server/server.mjs --demo`) is the easiest place to reproduce.
-- **Ideas and bigger changes:** open an issue first so we can agree on the shape before you write code. Read [PRODUCT.md](PRODUCT.md): the panel decides nothing, shows text on every state, and works one-handed on a phone.
-- **Security problems:** don't open an issue. Follow [SECURITY.md](SECURITY.md).
+1. Fork the repo and make a branch.
+2. Make your change. Run the demo to see it: `node server/server.mjs --demo`, then open http://127.0.0.1:47810.
+3. Run the tests for the part you changed:
 
-## How changes land
+   ```bash
+   node reviewer/selftest.mjs
+   node server/panel.selftest.mjs
+   node core/route.selftest.mjs
+   ```
 
-`main` is protected. Nobody pushes to it directly, the maintainer included:
+   [check.yml](.github/workflows/check.yml) lists all of them. GitHub runs them on your pull request.
+4. Open a pull request against `main`. Nobody pushes to `main` directly.
 
-1. Fork the repo and make a branch (`fix/...`, `feat/...`, `docs/...`, `chore/...`).
-2. Open a pull request against `main` and fill in the template.
-3. The **Check** workflow must pass (`server` and `app` jobs). For a first-time contributor, a maintainer approves the workflow run first.
-4. Review threads must be resolved. The maintainer squash-merges, so the PR title becomes the commit message: write it as one plain sentence about what changes.
+## Rules
 
-## Running it locally
-
-```sh
-node server/server.mjs --demo        # panel with made-up data on http://127.0.0.1:47810
-node scripts/contrast.mjs            # colour contrast, both themes
-node reviewer/selftest.mjs && node brains/selftest.mjs
-```
-
-The server and page use no packages: Node 20.11+ is enough. The desktop app in `app/` needs Rust and the Tauri 2 prerequisites; see [app/README.md](app/README.md).
-
-## Style
-
-- Plain JavaScript modules (`.mjs`), no build step, no new dependencies without a reason in the PR.
-- Interface text is short, plain English and says what happens next. Every state has text, not colour alone.
-- Check the panel in both themes (Dark and Light) at a desktop width and at 390 px before you open the PR.
-- Never commit personal settings or runtime data (`config.json`, `reviewer.config.json`, `*/data/`); they are git-ignored.
-
-## License
+- Plain JavaScript (`.mjs`). No packages and no build step.
+- Write short, plain English in the page and the docs.
+- Every state shows text, not only a colour. Check the page in both dark and light.
+- Add a test for new behaviour, and a line in [CHANGELOG.md](CHANGELOG.md) for anything a user would notice.
+- Never commit your own settings or data. They belong in `~/.hever`.
+- Never rename the `pitwall-reviewer` and `pitwall-run` markers in `reviewer/plan.mjs`. Reviews already on GitHub carry them, and Hever finds its own reviews by them.
 
 By contributing you agree that your work is released under the [MIT License](LICENSE).

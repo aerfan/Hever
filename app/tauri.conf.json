@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Hever",
   "version": "2.23.0",
-  "identifier": "me.suvo.pitwall",
+  "identifier": "com.hever.app",
   "build": {
     "frontendDist": "dist"
   },
@@ -27,15 +27,13 @@
       "../core/*.mjs": "core/",
       "../reviewer/*.mjs": "reviewer/",
       "../reviewer/prompts/*.md": "reviewer/prompts/",
-      "../brains/*.mjs": "brains/",
-      "../examples/minimal-brain.mjs": "examples/minimal-brain.mjs",
       "../server/*.mjs": "server/",
       "../server/index.html": "server/index.html",
       "../docs/how-it-works.md": "docs/how-it-works.md",
       "../server/static/*": "server/static/"
     },
     "category": "DeveloperTool",
-    "shortDescription": "Watch and steer background AI coding agents",
+    "shortDescription": "Watch and steer AI pull request reviews",
     "windows": {
       "nsis": {
         "installMode": "currentUser"

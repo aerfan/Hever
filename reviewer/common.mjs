@@ -4,6 +4,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { gh, ghJson, killTree, pidUp, readJson, slash, tailText, writeJsonAtomic } from "../core/util.mjs";
+import { dataDir } from "../core/paths.mjs";
 
 export { gh, ghJson, killTree, pidUp, readJson, slash, tailText, writeJsonAtomic };
 export const HERE = dirname(fileURLToPath(import.meta.url));
@@ -72,23 +73,21 @@ const merge = (a, b) => {
   return o;
 };
 
-// Config file: --config <file>, else $REVIEWER_CONFIG, else reviewer.config.json next to this file.
+// Config file: --config <file>, else $REVIEWER_CONFIG, else reviewer.config.json in the data folder ($HEVER_DATA, else ~/.hever).
 // Settings changed on the panel are saved in <dataDir>/settings.json and win over the file.
 export function loadConfig(file) {
-  const f = resolve(file || flag("config") || process.env.REVIEWER_CONFIG || join(HERE, "reviewer.config.json"));
+  const named = file || flag("config") || process.env.REVIEWER_CONFIG;
+  if (named && !process.env.HEVER_DATA) process.env.HEVER_DATA = dirname(resolve(named));
+  const f = resolve(named || join(dataDir(), "reviewer.config.json")), ownData = slash(join(dataDir(), "reviewer"));
   const base = merge(DEFAULTS, readJson(f, {}));
-  const c = merge(base, readJson(join(home(base.dataDir, dirname(f)) || slash(join(HERE, "data")), "settings.json"), {}));
+  const c = merge(base, readJson(join(home(base.dataDir, dirname(f)) || ownData, "settings.json"), {}));
   const dir = dirname(f);
   c.configFile = f;
-  if (c.router && c.setupRoute) {
-    process.env.PITWALL_ROUTE_CONFIG = resolve(dir, c.setupRoute);
-    process.env.PITWALL_DATA = dir;
-  }
-  c.dataDir = home(c.dataDir, dir) || slash(join(HERE, "data"));
+  c.dataDir = home(c.dataDir, dir) || ownData;
   c.runsDir = `${c.dataDir}/runs`;
   c.checkouts = Object.fromEntries(Object.entries(c.checkouts ?? {}).map(([k, v]) => [k, home(v, dir)]));
   c.trustedAuthors = (Array.isArray(c.trustedAuthors) ? c.trustedAuthors : []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
-  c.repos = (Array.isArray(c.repos) ? c.repos : []).map(String).filter((r) => /^[\w.-]+\/[\w.-]+$/.test(r));
+  c.repos = (Array.isArray(c.repos) ? c.repos : []).map(String).filter((r) => /^[\w.-]+\/[\w.-]+$/.test(r) && r !== "your-org/your-repo");
   c.approve = c.approve === true;
   c.ownPrs = c.ownPrs === true;
   c.approveOptional = c.approveOptional !== false;

@@ -1,11 +1,10 @@
 // The only panel-writable routing values. Never merge arbitrary saved JSON into local config.
 import { readFileSync, mkdirSync, writeFileSync, renameSync, copyFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { homedir } from 'node:os';
+import { dataDir } from './paths.mjs';
 import { providersFor, rolePick, ROLES } from './providers.mjs';
 
-const folder = () => process.env.PITWALL_DATA || join(homedir(), '.claude', 'control-panel');
-export const roleSettingsFile = () => join(folder(), 'route-settings.json');
+export const roleSettingsFile = () => join(dataDir(), 'route-settings.json');
 export function validateRoleSetting(config, key, raw) {
   const m = /^route\.roles\.(reviewer|quick|live)\.(pick|fallbackToAuto)$/.exec(key);
   if (!m || typeof raw !== 'string') throw new Error('only configured role picks and fallback switches can be changed');
@@ -44,7 +43,7 @@ export function setRoleSetting(config, key, raw) {
     roles[role] = { provider: current.provider, model: current.model, fallbackToAuto: value };
   }
   const saved = Object.fromEntries(ROLES.filter((r) => roles[r] !== undefined).map((r) => [r, { pick: roles[r] === 'auto' ? 'auto' : `${roles[r].provider}/${roles[r].model}`, fallbackToAuto: roles[r]?.fallbackToAuto === true }]));
-  mkdirSync(folder(), { recursive: true });
+  mkdirSync(dataDir(), { recursive: true });
   const file = roleSettingsFile(), tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify(saved, null, 2)); renameSync(tmp, file);
   return `${role}: ${field === 'pick' ? raw : `fallback ${raw}`}`;

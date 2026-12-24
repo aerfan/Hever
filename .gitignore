@@ -2,8 +2,10 @@
 app/target/
 app/node_modules/
 *.log
+.DS_Store
 # personal settings and runtime data never go in the repo
 config.json
+route.config.json
 app/gen/
 
 # local backups

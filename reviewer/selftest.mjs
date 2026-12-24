@@ -1,7 +1,7 @@
 import { parseAgyUsage } from "./agymeter.mjs";
 import { shrinkLongLines } from "./diffshrink.mjs";
 import { partsIndex, splitDiff, wrapLongLines } from "./diffparts.mjs";
-import { chmodSync, existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync, utimesSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
@@ -13,6 +13,7 @@ import { scheduleWake, wakeAt } from "./wake.mjs";
 import { gunzipSync } from "node:zlib";
 import { hasCommit, runFetch, startFetch, waitText } from "./prfetch.mjs";
 import { runMark } from "./plan.mjs";
+import { isReviewRun, newestReviewRun } from "./runlog.mjs";
 import { quotaPauseUntil } from "../core/auto.mjs";
 import { clashTask, versionClashes } from "./clash.mjs";
 import { backoffMin, codexDecision, composeReview, earlierPoints, earlierTasks, finalVerdict, waitsIn, mergeReview, mergeTasks, parseReview, mentionFor, eligibility, fallbackDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, withdrawStale, mapDecision, MARK, MAX_RETRIES, modelFor, parseRun, publishReview, readsIn, REREAD, onlyNotBlocking, settleTests, reviewMode, splitVerdict, secondBlocks } from "./plan.mjs";
@@ -348,7 +349,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   writeFileSync(cfgFile, JSON.stringify(base));
   const gh = fakeGh(root);
   const TICK = join(dirname(fileURLToPath(import.meta.url)), "tick.mjs");
-  const env = gh.env({ PITWALL_DATA: join(root, "pitwall") });
+  const env = gh.env({ HEVER_DATA: join(root, "hever") });
   const oldHead = "1".repeat(40), newHead = "2".repeat(40);
   const pr = { number: 3, title: "t", author: { login: "alice" }, isDraft: false, headRefOid: newHead, updatedAt: "2026-01-01T00:00:00Z", labels: [], url: "u" };
   const reviews = [[{ id: 61, user: { login: "owner" }, commit_id: oldHead, state: "CHANGES_REQUESTED", body: "x " + MARK }, { id: 62, user: { login: "someone" }, commit_id: oldHead, state: "APPROVED", body: "human" }, { id: 63, user: { login: "owner" }, commit_id: oldHead, state: "APPROVED", body: "not ours" }]];
@@ -380,7 +381,7 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   gh.setReply({ reply, limit: ["api repos/o/r/pulls/3/reviews"] });
   t = run(TICK, ["--config", cfgFile], env);
   st = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
-  check("WP6 a used-up GitHub limit stops the tick and the withdrawal is tried again later", t.code === 0 && puts().length === 0 && !st.prs["o/r#3"].withdrawnFor && existsSync(join(root, "pitwall", "gh-limit.json")), { t, calls: gh.calls() });
+  check("WP6 a used-up GitHub limit stops the tick and the withdrawal is tried again later", t.code === 0 && puts().length === 0 && !st.prs["o/r#3"].withdrawnFor && existsSync(join(root, "hever", "gh-limit.json")), { t, calls: gh.calls() });
   rmDir(root);
 }
 
@@ -393,10 +394,10 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, bothLooks: false, dataDir: data, post: true }));
   const gh = fakeGh(root);
   const TICK = join(dirname(fileURLToPath(import.meta.url)), "tick.mjs");
-  const env = gh.env({ PITWALL_DATA: join(root, "pitwall") });
+  const env = gh.env({ HEVER_DATA: join(root, "hever") });
   const pr = { number: 3, title: "t", author: { login: "alice" }, isDraft: false, headRefOid: "abc1234def", updatedAt: "2026-01-01T00:00:00Z", labels: [], url: "u" };
   const rate = { "api rate_limit": { resources: { graphql: { remaining: 0, reset: Math.floor(Date.now() / 1000) + 600 } } } };
-  const limitOf = () => { try { return JSON.parse(readFileSync(join(root, "pitwall", "gh-limit.json"), "utf8")); } catch { return null; } };
+  const limitOf = () => { try { return JSON.parse(readFileSync(join(root, "hever", "gh-limit.json"), "utf8")); } catch { return null; } };
   gh.setReply({ limit: ["pr diff"], reply: { "pr list": [pr], "pr view": { files: [{ path: "a.js", additions: 3, deletions: 1 }] }, ...rate } });
   let t = run(TICK, ["--config", cfgFile], env);
   check("52 a limit on the diff read pauses the tick; it is not a skip", t.code === 0 && limitOf()?.who === "reviewer" && gh.calls().filter((x) => x.startsWith("pr diff")).length === 1, { t, calls: gh.calls() });
@@ -407,8 +408,8 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   check("54 while paused the next tick makes no GitHub call", t.code === 0 && gh.calls().length === 0, gh.calls());
   const pin = "o/r#3@" + head;
   writeFileSync(join(data,"control.json"), JSON.stringify({state:"paused",stopPr:[pin]}));
-  mkdirSync(join(root, "pitwall"), { recursive: true });
-  writeFileSync(join(root,"pitwall","gh-limit.json"),"{}");
+  mkdirSync(join(root, "hever"), { recursive: true });
+  writeFileSync(join(root,"hever","gh-limit.json"),"{}");
   gh.setReply({reply:{"pr list":[{...pr,headRefOid:head}]}});
   const skip = run(TICK, ["--config",cfgFile],env);
   check("queued skip persists on this commit", JSON.parse(readFileSync(join(data,"state.json"))).prs["o/r#3"]?.skipHead === head,skip);
@@ -434,8 +435,8 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   writeFileSync(join(runDir, "run.log"), JSON.stringify({ type: "result", is_error: false, result: "VERDICT: LOOKS_GOOD\nFine." }) + "\n");
   writeFileSync(join(runDir, "done.json"), JSON.stringify({ claude: { code: 0, reason: "ok" } }));
   writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [{ repo: "o/r", number: 3, title: "t", head, lane: "light", mode: "full", model: "sonnet", runDir, pid: 1, startedAt: "2026-01-01T00:00:00Z", minutes: 20, log: join(runDir, "run.log") }] }));
-  mkdirSync(join(root, "pitwall"), { recursive: true });
-  writeFileSync(join(root, "pitwall", "gh-limit.json"), JSON.stringify({ bucket: "core", until: new Date(Date.now() - 60_000).toISOString(), since: new Date().toISOString(), who: "reviewer" })); // over
+  mkdirSync(join(root, "hever"), { recursive: true });
+  writeFileSync(join(root, "hever", "gh-limit.json"), JSON.stringify({ bucket: "core", until: new Date(Date.now() - 60_000).toISOString(), since: new Date().toISOString(), who: "reviewer" })); // over
   gh.clearCalls();
   gh.setReply({ limit: ["api repos/o/r/pulls/3/reviews -f"], reply: { "api user":"owner", "api repos/o/r/pulls/3/reviews?":[], "pr view": {headRefOid:head,state:"OPEN",isDraft:false}, "pr list": [], ...rate } });
   t = run(TICK, ["--config", cfgFile], env);
@@ -453,8 +454,8 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const here = dirname(fileURLToPath(import.meta.url));
   const BRAIN = join(here, "brain.mjs"), TICK = join(here, "tick.mjs");
   const gh = fakeGh(root);
-  const env = gh.env({ PITWALL_DATA: join(root, "pitwall") });
-  const brain = (...args) => run(BRAIN, ["--config", cfgFile, ...args], { ...env, PITWALL_NO_WAKE: "1" });
+  const env = gh.env({ HEVER_DATA: join(root, "hever") });
+  const brain = (...args) => run(BRAIN, ["--config", cfgFile, ...args], { ...env, HEVER_NO_WAKE: "1" });
   const brainJson = () => { const r = brain("--json"); try { return JSON.parse(r.out); } catch { return { failed: r }; } };
   const readCtl = () => { try { return JSON.parse(readFileSync(join(data, "control.json"), "utf8")); } catch { return {}; } };
   const writeCtl = (c) => writeFileSync(join(data, "control.json"), JSON.stringify(c));
@@ -509,15 +510,15 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
     const set = (n, extra = {}) => run(BRAIN, ["--config", wcfg, "set", "rule.reviewer.maxParallel", String(n)], { ...env, ...extra });
     let w = set(1);
     check("B6w lowering the parallel limit starts no tick", w.code === 0 && !/start now/.test(w.out) && !existsSync(join(wdata, "tick.lock")), w);
-    w = set(3, { PITWALL_NO_WAKE: "1" });
+    w = set(3, { HEVER_NO_WAKE: "1" });
     check("B6x raising it with waking turned off only saves it", w.code === 0 && !/start now/.test(w.out) && !existsSync(join(wdata, "tick.lock")), w);
     w = set(4);
     let woke = false;
     for (let i = 0; i < 100 && !woke; i++) { woke = existsSync(join(wdata, "tick.lock")); if (!woke) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }
     for (let i = 0; i < 150; i++) { try { if (readFileSync(join(wdata, "tick.lock"), "utf8").trim() === "{}") break; } catch {} Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }
     check("B6y raising the parallel limit starts a tick at once", w.code === 0 && /start now/.test(w.out) && woke, w);
-    const e1 = run(BRAIN, ["--config", wcfg, "set", "rule.reviewer.claudeEffort.words", "high"], { ...env, PITWALL_NO_WAKE: "1" });
-    const e2 = run(BRAIN, ["--config", wcfg, "set", "rule.reviewer.claudeEffort.words", "huge"], { ...env, PITWALL_NO_WAKE: "1" });
+    const e1 = run(BRAIN, ["--config", wcfg, "set", "rule.reviewer.claudeEffort.words", "high"], { ...env, HEVER_NO_WAKE: "1" });
+    const e2 = run(BRAIN, ["--config", wcfg, "set", "rule.reviewer.claudeEffort.words", "huge"], { ...env, HEVER_NO_WAKE: "1" });
     const saved = JSON.parse(readFileSync(join(wdata, "settings.json"), "utf8"));
     check("B6z Claude effort is set for one PR type, and an unknown level is refused", e1.code === 0 && e2.code !== 0 && saved.efforts?.words === "high" && !saved.efforts?.light, saved);
   }
@@ -565,11 +566,11 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const data = join(root, "data");
   mkdirSync(data, { recursive: true });
   const cfgFile = join(root, "reviewer.config.json");
-  const base = { repos: ["o/r"], trustedAuthors: ["alice", "bob"], cooldown: { enabled: false }, others: { enabled: false }, dataDir: data, post: false, maxParallel: 2, claudeCommand: "pitwall-no-claude-selftest" };
+  const base = { repos: ["o/r"], trustedAuthors: ["alice", "bob"], cooldown: { enabled: false }, others: { enabled: false }, dataDir: data, post: false, maxParallel: 2, claudeCommand: "hever-no-claude-selftest" };
   const here = dirname(fileURLToPath(import.meta.url));
   const TICK = join(here, "tick.mjs"), BRAIN = join(here, "brain.mjs");
   const gh = fakeGh(root);
-  const env = gh.env({ PITWALL_DATA: join(root, "pitwall"), PITWALL_NO_WAKE: "1" });
+  const env = gh.env({ HEVER_DATA: join(root, "hever"), HEVER_NO_WAKE: "1" });
   const readCtl = () => { try { return JSON.parse(readFileSync(join(data, "control.json"), "utf8")); } catch { return {}; } };
   const writeCtl = (c) => writeFileSync(join(data, "control.json"), JSON.stringify(c));
   const readState = () => { try { return JSON.parse(readFileSync(join(data, "state.json"), "utf8")); } catch { return {}; } };
@@ -836,12 +837,12 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const cfgFile = join(root, "reviewer.config.json");
   writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false, maxParallel: 2 }));
   const BRAIN = join(dirname(fileURLToPath(import.meta.url)), "brain.mjs");
-  const env = { ...process.env, PITWALL_DATA: join(root, "pitwall") };
+  const env = { ...process.env, HEVER_DATA: join(root, "hever") };
   const brainJson = () => { const r = run(BRAIN, ["--config", cfgFile, "--json"], env); try { return JSON.parse(r.out); } catch { return { failed: r }; } };
   {
     const rf = join(root, "route-daily.json");
     writeFileSync(rf, JSON.stringify({ providers: [{ id: "claude-x", kind: "claude", models: [{ id: "sonnet", tier: 3 }] }, { id: "codex", kind: "cli", models: [{ id: "gpt-x", tier: 3, kinds: ["review"] }], command: ["codex", "exec", "-"], input: "stdin" }, { id: "nvidia", kind: "cli", daily: true, models: [{ id: "nvidia/moonshotai/kimi-k3.1-pro", tier: 4, kinds: ["review"] }, { id: "nvidia/z-ai/glm-5.3-flash", tier: 3, kinds: ["review"] }], command: ["opencode", "run", "-m", "{model}", "-f", "{promptFile}", "x"], input: "file" }] }));
-    const r = run(BRAIN, ["--config", cfgFile, "--json"], { ...env, PITWALL_ROUTE_CONFIG: rf });
+    const r = run(BRAIN, ["--config", cfgFile, "--json"], { ...env, HEVER_ROUTE_CONFIG: rf });
     let j = {}; try { j = JSON.parse(r.out); } catch {}
     const cat = j.rules?.catalog ?? [], order = cat.find((x) => x.key === "reviewer.fallback.order");
     check("F1 a daily-capped provider gets a model picker per lane, a daily cap, and a place in the fallback order", cat.some((x) => x.key === "reviewer.fallback.nvidiaDayCap" && x.default === 10) && cat.some((x) => x.key === "reviewer.fallback.nvidiaModel.critical" && x.choices.includes("nvidia/z-ai/glm-5.3-flash")) && order?.items?.includes("nvidia") && order.items[0] === "claude" && order.itemLabels?.nvidia === "NVIDIA (free)", { r: r.err.slice(0, 300), keys: cat.map((x) => x.key).filter((k) => /fallback/.test(k)) });
@@ -867,8 +868,8 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
   const stopEnded = run(BRAIN, ["--config", cfgFile, "review-stop", "31"], env);
   writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [job(32, runDirOf("finished", "ok"))] }));
   writeFileSync(join(data, "settings.json"), JSON.stringify({ post: true }));
-  mkdirSync(join(root, "pitwall"), { recursive: true });
-  writeFileSync(join(root, "pitwall", "gh-limit.json"), JSON.stringify({ bucket: "core", until: new Date(Date.now() + 30 * 60_000).toISOString(), since: new Date().toISOString(), who: "reviewer" }));
+  mkdirSync(join(root, "hever"), { recursive: true });
+  writeFileSync(join(root, "hever", "gh-limit.json"), JSON.stringify({ bucket: "core", until: new Date(Date.now() + 30 * 60_000).toISOString(), since: new Date().toISOString(), who: "reviewer" }));
   s = brainJson();
   rmDir(root);
 }
@@ -888,9 +889,9 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
     writeFileSync(join(runDir, "prompt.md"), "Review this exact change.");
     writeFileSync(join(runDir, "codex-prompt.md"), "Second look.");
     writeFileSync(join(runDir, "settings.json"), "{}");
-    writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: peer.id, builder: "cli", kind: "review", size: "light", model: "peer-model", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", ...changes }));
+    writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: peer.id, builder: "cli", kind: "review", size: "light", model: "peer-model", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "hever-no-claude-selftest", ...changes }));
     writeFileSync(routeFile, JSON.stringify({ providers: [{ ...peer, ...providerChanges }] }));
-    const res = run(runner, [runDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall") }, 10000);
+    const res = run(runner, [runDir], { ...process.env, HEVER_ROUTE_CONFIG: routeFile, HEVER_DATA: join(root, "hever") }, 10000);
     const read = (file) => { try { return readFileSync(join(runDir, file), "utf8"); } catch { return ""; } };
     return { runDir, res, done: JSON.parse(read("done.json") || "{}"), received: JSON.parse(read("received.json") || "{}"), log: read("run.log"), childPid: Number(read("child.pid")) };
   };
@@ -900,7 +901,7 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
   }
   for (const [name, changes, providerChanges] of [["unknown provider", { provider: "absent" }, {}], ["unknown model", { model: "absent" }, {}], ["wrong execution kind", { builder: "claude" }, {}], ["batch shim", {}, { command: ["tool.cmd"] }], ["missing required tools", { size: "screens" }, {}]]) {
     const r = runPeer(name.replaceAll(" ", "-"), changes, providerChanges);
-    check(`P2 reviewer refuses ${name} without running Claude`, r.done.primary?.reason === "error" && !r.received.model && /runner_error/.test(r.log) && !/pitwall-no-claude-selftest/.test(r.log), r);
+    check(`P2 reviewer refuses ${name} without running Claude`, r.done.primary?.reason === "error" && !r.received.model && /runner_error/.test(r.log) && !/hever-no-claude-selftest/.test(r.log), r);
   }
   const timeout = runPeer("timeout", { minutes: 1 / 60 }, { command: [process.execPath, "-e", "setInterval(()=>{},1000)"], timeoutSeconds: 600 });
   check("P3 the time cap set in the app stops the review, even when the provider allows longer", timeout.done.primary?.reason === "timeout", timeout);
@@ -934,9 +935,9 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
     const chain = (name, seconds, extra = {}) => {
       const runDir = join(root, name); mkdirSync(join(runDir, "second"), { recursive: true });
       writeFileSync(join(runDir, "prompt.md"), "Review this exact change."); writeFileSync(join(runDir, "second", "prompt.md"), "Second look."); writeFileSync(join(runDir, "second", "prompt-noshell.md"), "Second look, no shell."); writeFileSync(join(runDir, "second", "prompt-code.md"), "Second look, code copy."); writeFileSync(join(runDir, "settings.json"), "{}");
-      writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: "lead", builder: "cli", kind: "review", size: "light", model: "lead-m", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", second: { provider: seconds[0].id, model: seconds[0].id + "-m", name: seconds[0].id, size: "light", minutes: 1, noShell: !!seconds[0].noShell, code: !!seconds[0].code }, backups: seconds.slice(1).map((x) => ({ provider: x.id, model: x.id + "-m", name: x.id, size: "light", minutes: 1, noShell: !!x.noShell, code: !!x.code })), ...extra }));
+      writeFileSync(join(runDir, "job.json"), JSON.stringify({ provider: "lead", builder: "cli", kind: "review", size: "light", model: "lead-m", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "hever-no-claude-selftest", second: { provider: seconds[0].id, model: seconds[0].id + "-m", name: seconds[0].id, size: "light", minutes: 1, noShell: !!seconds[0].noShell, code: !!seconds[0].code }, backups: seconds.slice(1).map((x) => ({ provider: x.id, model: x.id + "-m", name: x.id, size: "light", minutes: 1, noShell: !!x.noShell, code: !!x.code })), ...extra }));
       writeFileSync(routeFile, JSON.stringify({ providers: [looker("lead", goodRead), ...seconds] }));
-      run(runner, [runDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall") }, 20000);
+      run(runner, [runDir], { ...process.env, HEVER_ROUTE_CONFIG: routeFile, HEVER_DATA: join(root, "hever") }, 20000);
       const read = (f) => { try { return readFileSync(join(runDir, f), "utf8"); } catch { return ""; } };
       return { done: JSON.parse(read("done.json") || "{}"), md: read("second.md"), hb: JSON.parse(read("heartbeat.json") || "{}") };
     };
@@ -959,27 +960,27 @@ console.log('VERDICT: CONCERNS\\nThe selected CLI reviewed this change.');`);
   }
   const preload = join(root, "fake-claude.cjs"), claudeDir = join(root, "claude"); mkdirSync(claudeDir);
   writeFileSync(preload, `const cp=require('node:child_process'),fs=require('node:fs'),E=require('node:events'); const spawn=cp.spawn;
-cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,args,opts); const child=new E(); child.stdout=new E(); child.stderr=new E(); child.stdin=new E(); child.stdin.end=(prompt)=>{ fs.writeFileSync(process.env.PITWALL_FAKE_RECORD,JSON.stringify({args,prompt,configDir:opts.env.CLAUDE_CONFIG_DIR,token:opts.env.CLAUDE_CODE_OAUTH_TOKEN})); queueMicrotask(()=>{child.stdout.emit('data',Buffer.from(JSON.stringify({type:'result',is_error:false,result:'VERDICT: LOOKS_GOOD\\nClaude reviewed.'})+'\\n')); child.emit('close',0);}); }; return child; }; require('node:module').syncBuiltinESMExports();`);
-  writeFileSync(routeFile, JSON.stringify({ providers: [{ id: "claude-test", kind: "claude", models: [{ id: "opus", tier: 4 }], configDir: root, tokenEnv: "PITWALL_TEST_TOKEN" }] }));
+cp.spawn=(file,args,opts)=>{ if(file!=='hever-fake-claude') return spawn(file,args,opts); const child=new E(); child.stdout=new E(); child.stderr=new E(); child.stdin=new E(); child.stdin.end=(prompt)=>{ fs.writeFileSync(process.env.HEVER_FAKE_RECORD,JSON.stringify({args,prompt,configDir:opts.env.CLAUDE_CONFIG_DIR,token:opts.env.CLAUDE_CODE_OAUTH_TOKEN})); queueMicrotask(()=>{child.stdout.emit('data',Buffer.from(JSON.stringify({type:'result',is_error:false,result:'VERDICT: LOOKS_GOOD\\nClaude reviewed.'})+'\\n')); child.emit('close',0);}); }; return child; }; require('node:module').syncBuiltinESMExports();`);
+  writeFileSync(routeFile, JSON.stringify({ providers: [{ id: "claude-test", kind: "claude", models: [{ id: "opus", tier: 4 }], configDir: root, tokenEnv: "HEVER_TEST_TOKEN" }] }));
   writeFileSync(join(claudeDir, "prompt.md"), "Claude review prompt");
-  writeFileSync(join(claudeDir, "job.json"), JSON.stringify({ builder: "claude", provider: "claude-test", model: "opus", cwd: root, addDir: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-fake-claude" }));
-  const claudeRun = run(runner, [claudeDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall"), NODE_OPTIONS: `--require=${preload}`, PITWALL_FAKE_RECORD: join(claudeDir, "record.json"), PITWALL_TEST_TOKEN: "selftest-token" });
+  writeFileSync(join(claudeDir, "job.json"), JSON.stringify({ builder: "claude", provider: "claude-test", model: "opus", cwd: root, addDir: root, minutes: 1, silenceMinutes: 1, claudeCommand: "hever-fake-claude" }));
+  const claudeRun = run(runner, [claudeDir], { ...process.env, HEVER_ROUTE_CONFIG: routeFile, HEVER_DATA: join(root, "hever"), NODE_OPTIONS: `--require=${preload}`, HEVER_FAKE_RECORD: join(claudeDir, "record.json"), HEVER_TEST_TOKEN: "selftest-token" });
   const claudeRecord = JSON.parse(readFileSync(join(claudeDir, "record.json"), "utf8")), claudeDone = JSON.parse(readFileSync(join(claudeDir, "done.json"), "utf8"));
   check("P3d Claude keeps the selected model, account token and read-only review arguments", claudeRun.code === 0 && claudeDone.primary?.reason === "ok" && claudeDone.claude?.reason === "ok" && claudeRecord.args.includes("opus") && claudeRecord.args.includes("Read,Grep,Glob") && claudeRecord.args.includes("--strict-mcp-config") && claudeRecord.args.includes("--no-session-persistence") && claudeRecord.prompt === "Claude review prompt" && claudeRecord.configDir.replaceAll("\\", "/") === root.replaceAll("\\", "/") && claudeRecord.token === "selftest-token", { claudeRun, claudeRecord, claudeDone });
   const addDirs = (args) => args.filter((a) => a === "--add-dir").length;
   check("CODE8 Claude gets no extra folder when the code check is off", addDirs(claudeRecord.args) === 1 && !claudeRecord.args.includes("/code/copy"), claudeRecord.args);
-  writeFileSync(join(claudeDir, "job.json"), JSON.stringify({ builder: "claude", provider: "claude-test", model: "opus", cwd: root, addDir: root, codeDir: "/code/copy", minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-fake-claude" }));
-  run(runner, [claudeDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall"), NODE_OPTIONS: `--require=${preload}`, PITWALL_FAKE_RECORD: join(claudeDir, "record.json"), PITWALL_TEST_TOKEN: "selftest-token" });
+  writeFileSync(join(claudeDir, "job.json"), JSON.stringify({ builder: "claude", provider: "claude-test", model: "opus", cwd: root, addDir: root, codeDir: "/code/copy", minutes: 1, silenceMinutes: 1, claudeCommand: "hever-fake-claude" }));
+  run(runner, [claudeDir], { ...process.env, HEVER_ROUTE_CONFIG: routeFile, HEVER_DATA: join(root, "hever"), NODE_OPTIONS: `--require=${preload}`, HEVER_FAKE_RECORD: join(claudeDir, "record.json"), HEVER_TEST_TOKEN: "selftest-token" });
   const codeRecord = JSON.parse(readFileSync(join(claudeDir, "record.json"), "utf8"));
   const at = codeRecord.args.lastIndexOf("--add-dir");
   check("CODE9 Claude reads the code copy through one more --add-dir and still only Read, Grep and Glob", addDirs(codeRecord.args) === 2 && codeRecord.args[at + 1] === "/code/copy" && codeRecord.args.includes("Read,Grep,Glob") && !codeRecord.args.some((a) => /Write|Edit|Bash/.test(a)), codeRecord.args);
   writeFileSync(routeFile, JSON.stringify({ providers: [{ id: "claude-test", kind: "claude", models: [{ id: "opus", tier: 4 }], tools: ["pen"], reviewAllowedTools: ["mcp__design__read"], reviewMcpConfig: join(root, "mcp.json") }] }));
-  writeFileSync(join(claudeDir, "job.json"), JSON.stringify({ builder: "claude", provider: "claude-test", kind: "review", size: "screens", model: "opus", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-fake-claude" }));
-  run(runner, [claudeDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall"), NODE_OPTIONS: `--require=${preload}`, PITWALL_FAKE_RECORD: join(claudeDir, "record.json") });
+  writeFileSync(join(claudeDir, "job.json"), JSON.stringify({ builder: "claude", provider: "claude-test", kind: "review", size: "screens", model: "opus", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "hever-fake-claude" }));
+  run(runner, [claudeDir], { ...process.env, HEVER_ROUTE_CONFIG: routeFile, HEVER_DATA: join(root, "hever"), NODE_OPTIONS: `--require=${preload}`, HEVER_FAKE_RECORD: join(claudeDir, "record.json") });
   const mcpRecord = JSON.parse(readFileSync(join(claudeDir, "record.json"), "utf8"));
   check("P3e an explicit Claude reviewer uses locally configured MCP tools and config", mcpRecord.args.includes("Read,Grep,Glob,mcp__design__read") && mcpRecord.args.includes("--mcp-config") && mcpRecord.args.some((a) => a.replaceAll("\\", "/") === join(root, "mcp.json").replaceAll("\\", "/")), mcpRecord);
   writeFileSync(routeFile, JSON.stringify({ providers: [{ id: "claude-test", kind: "claude", models: [{ id: "opus", tier: 4 }], tools: ["pen"] }] }));
-  run(runner, [claudeDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall"), NODE_OPTIONS: `--require=${preload}`, PITWALL_FAKE_RECORD: join(claudeDir, "record.json") });
+  run(runner, [claudeDir], { ...process.env, HEVER_ROUTE_CONFIG: routeFile, HEVER_DATA: join(root, "hever"), NODE_OPTIONS: `--require=${preload}`, HEVER_FAKE_RECORD: join(claudeDir, "record.json") });
   const noMcpDone = JSON.parse(readFileSync(join(claudeDir, "done.json"), "utf8"));
   check("P3f a Claude capability without local review tool bindings is refused", noMcpDone.primary?.reason === "error", noMcpDone);
   const gh = fakeGh(root), data = join(root, "review-data"), cfgFile = join(root, "reviewer.json"); mkdirSync(data);
@@ -987,17 +988,17 @@ cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,
   writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false }));
   writeFileSync(join(data, "state.json"), JSON.stringify({ jobs: [{ repo: "o/r", number: 8, head: "abc1234", lane: "light", mode: "full", provider: "test-cli", builder: "cli", model: "peer-model", runDir: ready.runDir, startedAt: new Date().toISOString(), minutes: 1 }] }));
   gh.setReply({ reply: { "pr list": [] } });
-  const tick = run(join(dirname(runner), "tick.mjs"), ["--config", cfgFile], gh.env({ PITWALL_DATA: join(root, "pitwall") }));
+  const tick = run(join(dirname(runner), "tick.mjs"), ["--config", cfgFile], gh.env({ HEVER_DATA: join(root, "hever") }));
   const finished = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
   check("P4 tick consumes the selected provider's primary review and retains provenance", tick.code === 0 && finished.jobs.length === 0 && finished.history?.[0]?.verdict === "CONCERNS" && finished.history[0].provider === "test-cli" && !gh.calls().some((x) => x.startsWith("pr review")), { tick, finished });
-  const tickView = run(join(dirname(runner), "brain.mjs"), ["--json", "--config", cfgFile], gh.env({ PITWALL_DATA: join(root, "pitwall") }));
+  const tickView = run(join(dirname(runner), "brain.mjs"), ["--json", "--config", cfgFile], gh.env({ HEVER_DATA: join(root, "hever") }));
   const saved = JSON.parse(tickView.out).extra.verdicts[0];
   check("P4b a saved verdict is not a posted GitHub event", saved?.posted === false && saved.event === "SAVED" && saved.verdict === "CONCERNS", saved);
-  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false, router: true, claudeCommand: "pitwall-no-claude-selftest" }));
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, dataDir: data, post: false, router: true, claudeCommand: "hever-no-claude-selftest" }));
   writeFileSync(routeFile, JSON.stringify({ providers: [peer], roles: { reviewer: { provider: "test-cli", model: "peer-model" } } }));
   const pipelinePr = { number: 9, title: "Small change", author: { login: "alice" }, isDraft: false, headRefOid: "abc2345", updatedAt: "2026-01-01T00:00:00Z", labels: [] };
   gh.setReply({ reply: { "pr list": [pipelinePr], "pr view": { files: [{ path: "a.js", additions: 1, deletions: 1 }] }, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
-  const pipelineEnv = gh.env({ PITWALL_DATA: join(root, "pitwall"), PITWALL_ROUTE_CONFIG: routeFile });
+  const pipelineEnv = gh.env({ HEVER_DATA: join(root, "hever"), HEVER_ROUTE_CONFIG: routeFile });
   const pipelineStart = run(join(dirname(runner), "tick.mjs"), ["--config", cfgFile], pipelineEnv);
   const started = JSON.parse(readFileSync(join(data, "state.json"), "utf8")), pipelineJob = started.jobs[0];
   let pipelineDone = {};
@@ -1030,9 +1031,9 @@ cp.spawn=(file,args,opts)=>{ if(file!=='pitwall-fake-claude') return spawn(file,
     writeFileSync(codeRoute, JSON.stringify({ providers: [{ id: "claude-x", kind: "claude", models: [{ id: "sonnet", tier: 3 }] }] }));
     const tickWith = (name, code, number) => {
       const d = join(root, name), f = join(root, `${name}.json`); mkdirSync(d);
-      writeFileSync(f, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, others: { enabled: false }, dataDir: d, post: false, claudeCommand: "pitwall-no-claude-selftest", code }));
+      writeFileSync(f, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["alice"], cooldown: { enabled: false }, others: { enabled: false }, dataDir: d, post: false, claudeCommand: "hever-no-claude-selftest", code }));
       gh.setReply({ reply: { "pr list": [{ ...pipelinePr, number, headRefOid: `cafe00${number}` }], "pr view": { files: [{ path: "a.md", additions: 1, deletions: 1 }] }, "pr diff": "diff --git a/a.md b/a.md\n-old\n+new\n" } });
-      const r = run(join(dirname(runner), "tick.mjs"), ["--config", f], gh.env({ PITWALL_DATA: join(root, "pitwall"), PITWALL_ROUTE_CONFIG: codeRoute, PITWALL_NO_WAKE: "1" }));
+      const r = run(join(dirname(runner), "tick.mjs"), ["--config", f], gh.env({ HEVER_DATA: join(root, "hever"), HEVER_ROUTE_CONFIG: codeRoute, HEVER_NO_WAKE: "1" }));
       const st = JSON.parse(readFileSync(join(d, "state.json"), "utf8")), runDir = st.jobs?.[0]?.runDir ?? "";
       const read = (x) => { try { return readFileSync(join(runDir, x), "utf8"); } catch { return ""; } };
       return { r, runDir, prompt: read("prompt.md"), job: JSON.parse(read("job.json") || "{}"), receipt: JSON.parse(read("receipt.json") || "{}"), log: readText(join(d, "reviewer.log")) };
@@ -1317,7 +1318,7 @@ let failed = 0;
   const onCodex = codePlan({ code: copy, route: { provider: "codex", builder: "cli" }, providers });
   const onlySecond = codePlan({ code: copy, route: null, providers, secondOnly: true });
   check("CODE6 an Antigravity review gets no rule, a Codex review gets it without a Claude folder, and a second-look-only run gives the first review nothing", !onAgy.primary && onAgy.claudeDir === "" && onCodex.primary && onCodex.claudeDir === "" && !onlySecond.primary && onlySecond.claudeDir === "", { onAgy, onCodex, onlySecond });
-  const root = tempDir("pitwall-code");
+  const root = tempDir("hever-code");
   const logs = [], calls = [];
   const git = (fail) => (args) => { calls.push(args.slice(2).join(" ")); if (fail && args[2] === "fetch") throw new Error("could not resolve host"); return args[2] === "rev-parse" ? "1a2b3c4\n" : ""; };
   const t0 = Date.parse("2026-12-16T10:00:00Z");
@@ -1408,10 +1409,10 @@ let failed = 0;
     const runDir = join(root, name); mkdirSync(join(runDir, "second"), { recursive: true });
     writeFileSync(join(runDir, "prompt.md"), "Review."); writeFileSync(join(runDir, "second", "prompt.md"), "Second."); writeFileSync(join(runDir, "settings.json"), "{}");
     const look = (id) => ({ provider: id, model: id + "-m", name: id, size: "light", minutes: 1 });
-    writeFileSync(join(runDir, "job.json"), JSON.stringify({ together: true, provider: "lead", builder: "cli", kind: "review", size: "light", model: "lead-m", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "pitwall-no-claude-selftest", second: look(seconds[0].id), backups: seconds.slice(1).map((s) => look(s.id)), ...extra }));
+    writeFileSync(join(runDir, "job.json"), JSON.stringify({ together: true, provider: "lead", builder: "cli", kind: "review", size: "light", model: "lead-m", cwd: root, minutes: 1, silenceMinutes: 1, claudeCommand: "hever-no-claude-selftest", second: look(seconds[0].id), backups: seconds.slice(1).map((s) => look(s.id)), ...extra }));
     writeFileSync(routeFile, JSON.stringify({ providers: [cli("lead", lead), ...seconds] }));
     const t = Date.now();
-    run(runner, [runDir], { ...process.env, PITWALL_ROUTE_CONFIG: routeFile, PITWALL_DATA: join(root, "pitwall") }, 30000);
+    run(runner, [runDir], { ...process.env, HEVER_ROUTE_CONFIG: routeFile, HEVER_DATA: join(root, "hever") }, 30000);
     const file = (f) => { try { return readFileSync(join(runDir, f), "utf8"); } catch { return ""; } };
     return { ms: Date.now() - t, done: JSON.parse(file("done.json") || "{}"), md: file("second.md"), log: file("second.log") };
   };
@@ -1545,6 +1546,31 @@ let failed = 0;
   check("CLASH1 only the newer PR hears that an older open PR takes its version", found.length === 1 && found[0].pr === 5 && found[0].version === "1.2" && found[0].line === 2 && versionClashes({ dir: ".", number: 5, head: "H", open: [5, 6, 9], run }).length === 0, found);
   const cl = mk({ body: "Reads right.", base: "LOOKS_GOOD", verdict: "LOOKS_GOOD", notes: [clashTask(found)] });
   check("CLASH2 a taken version is an optional point and does not stop an approval", cl.startsWith("**Looks good to merge.**") && /^S1  a\.md:2\nProblem: PR #5 already takes the same version number: a 1\.2\./m.test(cl) && !/^F\d+\s/m.test(cl) && clashTask([]) === null, cl);
+}
+{
+  const LOG_BRAIN = join(dirname(fileURLToPath(import.meta.url)), "brain.mjs"), root = tempDir("runlog"), data = join(root, "data"), runs = join(data, "runs"), cfgFile = join(root, "reviewer.json");
+  mkdirSync(runs, { recursive: true });
+  writeFileSync(cfgFile, JSON.stringify({ repos: ["o/r"], trustedAuthors: ["me"], dataDir: data }));
+  const env = { ...process.env, HEVER_DATA: root, HEVER_NO_WAKE: "1" };
+  const log = (...args) => run(LOG_BRAIN, ["--config", cfgFile, "log", ...args], env);
+  const mk = (name, text, secs) => { const d = join(runs, name); mkdirSync(d, { recursive: true }); if (text != null) { writeFileSync(join(d, "run.log"), text); utimesSync(join(d, "run.log"), secs, secs); } };
+  check("LOG1 a run folder matches only its own PR number", isReviewRun("o-r-34-abcdef1", "34") && isReviewRun("my-org-my.repo-34-0123456-10", "34") && !isReviewRun("o-r-134-abcdef1", "34") && !isReviewRun("o-r-34-abcdef1", "4") && !isReviewRun("o-34-x-9-abcdef1", "34"));
+  check("LOG2 the newest run wins by time, not by name", newestReviewRun([{ name: "o-r-34-aaaaaaa", t: 1 }, { name: "o-r-34-aaaaaaa-10", t: 2 }, { name: "o-r-34-aaaaaaa-2", t: 3 }, { name: "o-r-134-bbbbbbb", t: 9 }], "34") === "o-r-34-aaaaaaa-2" && newestReviewRun([], "34") === null);
+  mk("o-r-34-abcdef1", "old line\n", 1_700_000_000); mk("o-r-34-abcdef1-2", "first\nnew line\n", 1_700_000_200); mk("o-r-34-abcdef1-3", null); mk("o-r-134-abcdef1", "other PR\n", 1_700_000_900);
+  let r = log("review", "34"), got = null; try { got = JSON.parse(r.out); } catch {}
+  check("LOG3 log review prints the newest run log of that PR", r.code === 0 && got?.name === "o-r-34-abcdef1-2/run.log" && got.lines.join() === "first,new line", r);
+  mk("o-r-77-abcdef1", Array.from({ length: 450 }, (_, i) => `line ${i} ${"x".repeat(300)}`).join("\n"), 1_700_000_000);
+  r = log("review", "77"); got = null; try { got = JSON.parse(r.out); } catch {}
+  check("LOG4 a log bigger than a pipe buffer comes out whole", r.code === 0 && got?.lines?.length === 400 && got.lines[399].startsWith("line 449 "), r.out.length);
+  const refused = [["review", "35"], ["review", "../34"], ["review", "34x"], ["review"], ["review", "1234567"], ["watcher", "x"], []].map((a) => log(...a));
+  check("LOG5 an unknown PR and every bad call answer one plain line", refused.every((x) => x.code === 1 && x.out.trim().split("\n").length === 1 && !x.out.startsWith("{")), refused);
+  let linked = false;
+  try { writeFileSync(join(root, "secret.txt"), "secret\n"); mk("o-r-34-abcdef1-4", null); symlinkSync(join(root, "secret.txt"), join(runs, "o-r-34-abcdef1-4", "run.log")); linked = true; } catch {}
+  r = log("review", "34");
+  check("LOG6 a linked log file is never read", !linked || (r.code === 0 && !/secret/.test(r.out)), r);
+  const bare = run(LOG_BRAIN, ["--json"], env); let s = {}; try { s = JSON.parse(bare.out); } catch {}
+  check("HOME1 with no config file the brain still answers and says what to set", bare.code === 0 && s.needsYou?.some((n) => n.text.includes("reviewer.config.json")), bare);
+  rmDir(root);
 }
 for (const c of checks) { if (!c.ok) failed++; console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : `\n     got ${JSON.stringify(c.got)}`}`); }
 console.log(failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`);

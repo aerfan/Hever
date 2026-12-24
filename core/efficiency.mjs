@@ -1,10 +1,9 @@
 // Local, bounded telemetry. Never persist a tool argument, free-form lesson or model output.
 import { createHash, randomUUID } from "node:crypto";
-import { homedir } from "node:os";
+import { dataDir } from "./paths.mjs";
 import { join } from "node:path";
 import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 
-const home = () => process.env.PITWALL_DATA || join(homedir(), ".claude", "control-panel");
 const modes = ["assist", "observe", "off"];
 const kinds = ["review"];
 const optional = ["NotebookEdit", "WebSearch", "WebFetch", "Monitor", "TodoWrite"];
@@ -32,19 +31,19 @@ function atomic(file, data) {
     renameSync(tmp,file);
   } finally { try { unlinkSync(tmp); } catch {} }
 }
-export function mode(dir=home()) {
+export function mode(dir=dataDir()) {
   try {
     const value = JSON.parse(readFileSync(settings(dir),"utf8"));
     return modes.includes(value) ? value : "off";
   } catch (e) { return e.code === "ENOENT" ? "assist" : "off"; }
 }
 const toolsResetFile = dir => join(dir, "efficiency-tools-reset.json");
-export function toolsSince(dir=home()) { try { const n = Number(JSON.parse(readFileSync(toolsResetFile(dir),"utf8"))); return Number.isFinite(n) && n > 0 ? n : null; } catch { return null; } }
-export function resetTools(dir=home(),demo=false,at=Date.now()) {
+export function toolsSince(dir=dataDir()) { try { const n = Number(JSON.parse(readFileSync(toolsResetFile(dir),"utf8"))); return Number.isFinite(n) && n > 0 ? n : null; } catch { return null; } }
+export function resetTools(dir=dataDir(),demo=false,at=Date.now()) {
   if (!demo) { mkdirSync(dir,{recursive:true}); atomic(toolsResetFile(dir),at); }
   return true;
 }
-export function setMode(body,dir=home(),demo=false) {
+export function setMode(body,dir=dataDir(),demo=false) {
   if (!body || Object.keys(body).length !== 1 || !modes.includes(body.mode)) return false;
   if (!demo) { mkdirSync(dir,{recursive:true}); atomic(settings(dir),body.mode); }
   return true;
@@ -136,7 +135,7 @@ function history(dir,prune=false) {
   });
 }
 
-export function withPrice(r, model, dir=home()) {
+export function withPrice(r, model, dir=dataDir()) {
   const { split, ...rest } = r;
   if (Number.isFinite(rest.cost) || !split) return rest;
   const p = priceOf(rest.model === "unknown" ? clean(model) : rest.model, dir);
@@ -144,9 +143,9 @@ export function withPrice(r, model, dir=home()) {
 }
 
 export const isFree = (m) => /^nvidia\//.test(String(m ?? ""));
-export function recorded(dir=home()) { try { return new Set(readdirSync(join(dir,"efficiency-runs")).map((f)=>f.slice(14,38))); } catch { return new Set(); } }
+export function recorded(dir=dataDir()) { try { return new Set(readdirSync(join(dir,"efficiency-runs")).map((f)=>f.slice(14,38))); } catch { return new Set(); } }
 export const runKey = (logFile) => hash(logFile);
-export function recordRun({repo,kind,model,logFile,ok=true,assisted=false,dir=home()}) {
+export function recordRun({repo,kind,model,logFile,ok=true,assisted=false,dir=dataDir()}) {
   try {
     if(!repoOK(repo)||!kinds.includes(kind)||mode(dir)==="off")return false;
     const stat=statSync(logFile);
@@ -172,7 +171,7 @@ function learn(rows) {
     !rows.some(r=>r.used.includes(t)));
   return {facts,unused};
 }
-export function hint(repo,kind,dir=home()) {
+export function hint(repo,kind,dir=dataDir()) {
   if(!repoOK(repo)||!kinds.includes(kind)||mode(dir)!=="assist")return "";
   let facts=[], unused=[], stalled=false;
   try {
@@ -188,7 +187,7 @@ export function hint(repo,kind,dir=home()) {
   return "\n\nEfficiency (advisory only)."+tip+tools+loop+" Keep every required check.";
 }
 
-export function summary(dir=home()) {
+export function summary(dir=dataDir()) {
   let rows=[];
   try { rows=history(dir); } catch {}
   const cutTools=toolsSince(dir), toolRows=rs=>cutTools?rs.filter(r=>r.at>=cutTools):rs;

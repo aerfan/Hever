@@ -2,50 +2,159 @@
   "providers": [
     {
       "id": "claude-main",
-      "label": "Claude account",
+      "label": "Claude",
       "kind": "claude",
       "configDir": "~/.claude",
-      "tokenEnv": "",
-      "models": [
-        { "id": "haiku", "tier": 1 },
-        { "id": "sonnet", "tier": 3 },
-        { "id": "opus", "tier": 4 },
-        { "id": "fable", "tier": 4 }
-      ],
       "meter": "claude",
-      "tools": ["read", "edit", "shell", "pen"],
-      "reviewAllowedTools": ["mcp__pencil__batch_get", "mcp__pencil__get_screenshot"]
+      "tools": [
+        "read"
+      ],
+      "models": [
+        {
+          "id": "haiku",
+          "tier": 1
+        },
+        {
+          "id": "sonnet",
+          "tier": 3
+        },
+        {
+          "id": "opus",
+          "tier": 4
+        }
+      ]
     },
     {
       "id": "codex",
       "label": "Codex",
       "kind": "cli",
-      "models": [
-        { "id": "gpt-6-sol", "tier": 3 },
-        { "id": "gpt-6.1-sol", "tier": 4 },
-        { "id": "gpt-6-astra", "tier": 4 }
-      ],
       "meter": "unknown",
-      "tools": ["read", "edit", "shell"],
-      "command": ["node", "/path/to/codex/bin/codex.js", "-a", "never", "exec", "--model", "{model}", "--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", "--add-dir", "{runDir}", "-"],
+      "tools": [
+        "read"
+      ],
+      "models": [
+        {
+          "id": "gpt-6.2-sol",
+          "tier": 3,
+          "kinds": [
+            "review"
+          ]
+        },
+        {
+          "id": "gpt-6.3-astra",
+          "tier": 4,
+          "kinds": [
+            "review"
+          ]
+        }
+      ],
+      "command": [
+        "codex",
+        "exec",
+        "--json",
+        "-m",
+        "{model}",
+        "-c",
+        "model_reasoning_effort=high",
+        "-s",
+        "read-only",
+        "-C",
+        "{cwd}",
+        "--skip-git-repo-check",
+        "-o",
+        "{outFile}",
+        "-"
+      ],
       "input": "stdin",
-      "timeoutSeconds": 5400
+      "timeoutSeconds": 2700
+    },
+    {
+      "id": "agy",
+      "label": "Antigravity",
+      "kind": "cli",
+      "meter": "unknown",
+      "tools": [
+        "read"
+      ],
+      "models": [
+        {
+          "id": "gemini-4-hydrogen-high",
+          "tier": 3,
+          "kinds": [
+            "review"
+          ]
+        },
+        {
+          "id": "gemini-4-hydrogen-xhigh",
+          "tier": 4,
+          "kinds": [
+            "review"
+          ]
+        }
+      ],
+      "command": [
+        "node",
+        "/path/to/hever/reviewer/quiet-run.mjs",
+        "agy",
+        "--model",
+        "{model}",
+        "--mode",
+        "plan",
+        "--sandbox",
+        "--add-dir",
+        "{cwd}",
+        "--print-timeout",
+        "25m",
+        "-p",
+        "{prompt}"
+      ],
+      "input": "file",
+      "timeoutSeconds": 2700
+    },
+    {
+      "id": "nvidia",
+      "label": "NVIDIA (free)",
+      "kind": "cli",
+      "daily": true,
+      "tools": [
+        "read"
+      ],
+      "models": [
+        {
+          "id": "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
+          "tier": 3,
+          "kinds": [
+            "review"
+          ]
+        }
+      ],
+      "command": [
+        "node",
+        "/path/to/hever/reviewer/opencode-run.mjs",
+        "opencode",
+        "run",
+        "--agent",
+        "plan",
+        "--archived",
+        "-m",
+        "{model}",
+        "-f",
+        "{promptFile}",
+        "Follow the attached review instructions. Reply with the review only, starting with VERDICT:."
+      ],
+      "input": "file",
+      "timeoutSeconds": 2700
     }
   ],
-  "roles": { "reviewer": "auto", "quick": "auto", "live": "auto" },
-  "requirements": {
-    "review": {
-      "words": { "tier": 2, "floor": 2, "needs": [] },
-      "screens": { "tier": 4, "floor": 4, "needs": ["pen"] },
-      "critical": { "tier": 4, "floor": 4, "needs": [] },
-      "*": { "tier": 3, "floor": 3, "needs": [] }
-    },
-    "quick": { "*": { "tier": 1, "floor": 1, "needs": [] } },
-    "live": { "*": { "tier": 4, "floor": 4, "needs": [] } },
-    "*": { "*": { "tier": 3, "floor": 3, "needs": [] } }
+  "roles": {
+    "reviewer": "auto",
+    "quick": "auto",
+    "live": "auto"
   },
-  "caps": { "fiveHour": 90, "week": 95 },
-  "reserve": { "account": "claude-main", "fiveHour": 60, "week": 60 },
+  "caps": {
+    "fiveHour": 90,
+    "week": 95
+  },
   "staleMinutes": 70,
   "waitIfResetWithinMinutes": 15
 }

@@ -1,17 +1,17 @@
 # core: provider routing and usage
 
-The shared router picks a provider and model for a job, using its required tools, model tier and available capacity. Claude accounts and capable local CLIs such as Codex compete per job. A provider marked legwork only is restricted to [short, non-sensitive tasks](#short-tasks-and-local-decisions).
+The shared router picks a provider and model for a job, using its required tools, model tier and available capacity. Claude accounts and capable local CLIs such as Codex compete per job.
 
 - `providers.mjs` reads local provider definitions and prepares safe runner arguments.
 - `meter.mjs` reads Claude subscription usage; other providers can use a local meter file or report unknown room.
 - `route.mjs` chooses a provider and model, or explains why the job must wait.
 - `provider-settings.mjs` validates the role choices saved from the panel.
 
-Any brain can use these modules. Set `"router": true` in the starter reviewer to use them.
+Set `"router": true` in the reviewer settings to let the router pick for every review.
 
 ## Configure providers locally
 
-Copy [`route.config.example.json`](route.config.example.json) to `route.config.json`, or set `PITWALL_ROUTE_CONFIG` to your own file. The example's model names, tiers, tools and commands are configuration examples, not a claim that those models are available on your account. Keep only providers you have installed and signed in to; replace the CLI paths and check their permissions before enabling routing.
+The installer creates `~/.hever/route.config.json` from [`route.config.example.json`](route.config.example.json). The model names in it are examples: use the ones your account has, and remove the tools you don't use. `HEVER_ROUTE_CONFIG` points to another file.
 
 Each entry in `providers` has:
 
@@ -48,26 +48,9 @@ You can instead fix a role to a locally configured pair:
 }
 ```
 
-A fixed role uses the model you chose regardless of Auto's tier table, but waits if it lacks room, required tools or kind/size eligibility. `fallbackToAuto` is off by default; turn it on only if you want Auto to choose another eligible pair when the fixed pick cannot run. Settings > Who does what offers the same choices, with the fallback switch visible only for a fixed pick. Overview summarizes the roles. A role applies only to jobs the brain routes; choosing Live does not start an interactive session.
+A fixed role uses the model you chose regardless of Auto's tier table, but waits if it lacks room, required tools or kind/size eligibility. `fallbackToAuto` is off by default; turn it on only if you want Auto to choose another eligible pair when the fixed pick cannot run. Settings > Who does what offers the same choices, with the fallback switch visible only for a fixed pick. A role applies only to jobs the brain routes; choosing Live does not start an interactive session.
 
 The panel selects from locally defined pairs. It cannot add providers, models, tools, executable paths, meter paths or commands. Role overrides are kept separately in `route-settings.json` in the Hever data folder and validated again when read.
-
-## Short tasks and local decisions
-
-The Quick preview uses synthetic check counts. Approval, merge readiness and folding a branch are local decisions, not model roles.
-
-A provider with `"legworkOnly": true` is for bounded legwork only. Its tools must be empty, and it cannot perform or require a pre-push check. Even a fixed role cannot give it a PR review.
-
-A trusted brain may preflight one task:
-
-```js
-import { quickPrompt } from "./providers.mjs";
-const job = { kind: "quick", task: "summarize-counts", source: "synthetic",
-  counts: { passed: 4, failed: 2, pending: 1 } };
-const prompt = quickPrompt(job);
-```
-
-The brain, not the model, must establish that the source is public or synthetic. The helper returns a single text prompt or `null`. It accepts only those three integer counts (0–9999 each), no extra fields, free text, identifiers or paths. The starter does not send it anywhere. The ordinary CLI runner refuses legwork-only providers: use only the validated string in a separately isolated read-only adapter with no checkout, tools or ambient credentials. Do not pass the original job, a diff or a prompt file. A summary is not a verdict or authorization.
 
 ## Requirements and Auto
 
@@ -108,18 +91,18 @@ The job's category is its lane (`words`, `light`, `screens`, `design`, `critical
 
 ## Checked providers
 
-A provider with `checkedBy` (for example a CLI whose work you want a Claude account to look over) is chosen only when one of the named providers has room for the check after it. Its route carries `checkBy` with the checker's provider and model (its strongest model that fits). A brain that routes such a provider runs that check itself; the starter reviewer does not configure one.
+A provider with `checkedBy` (for example a CLI whose work you want a Claude account to look over) is chosen only when one of the named providers has room for the check after it. Its route carries `checkBy` with the checker's provider and model (its strongest model that fits). A brain that routes such a provider runs that check itself; the reviewer does not configure one.
 
 The `rung` field remains for existing brain displays: a normal choice, pacing advice, a step down or a wait. Providers compete in the same selection; there is no separate draft-only provider rung.
 
 ## Usage and pacing
 
 ```sh
-node core/meter.mjs --json [--force] [--config core/route.config.json]
+node core/meter.mjs --json [--force] [--config ~/.hever/route.config.json]
 node core/meter.mjs --show
 ```
 
-For Claude subscription accounts the meter makes a small headless Haiku call with no tools or MCP servers, using the account's `CLAUDE_CONFIG_DIR`. Its rate-limit windows are cached in `usage.json` in the Hever data folder (`PITWALL_DATA`, otherwise the panel default) for 30 minutes. API-key logins do not provide subscription windows. Failed reads carry an error; expired logins also carry `loginExpired`.
+For Claude subscription accounts the meter makes a small headless Haiku call with no tools or MCP servers, using the account's `CLAUDE_CONFIG_DIR`. Its rate-limit windows are cached in `usage.json` in the Hever data folder for 30 minutes. API-key logins do not provide subscription windows. Failed reads carry an error; expired logins also carry `loginExpired`.
 
 A local file meter contains one reading:
 
@@ -164,14 +147,6 @@ if (selected.hold) {
 ```
 
 `routingState()` returns a safe provider inventory and role choices for the panel, including representative Auto routes. See [the brain contract](../docs/state-schema.md) for the public state. `providerInvocation(config, route, { promptFile, runDir, cwd })` prepares `{ file, args, stdin, timeoutMs }` for a CLI runner. Commands, login folders and meter paths are never part of the public inventory.
-
-## Existing configurations
-
-Old `accounts`, string `models`, `first`, `ceiling`, `floor` and `noStepDown` remain readable. A Claude-only configuration with no new provider or role choices keeps its existing routing outcomes; you do not need to migrate just to update Hever. Its legacy no-reading behavior also remains: use the configured model and first account with rung 0. This exception is distinct from the unavailable configured-meter rule for peer routing.
-
-An old `otherBuilder` entry is ignored: declare that runner in `providers` with its models, tiers and tools, and use model `kinds` plus job `requirements` for eligibility. A `builder` entry in `roles` is ignored too.
-
-The starter reviewer still supports its own model settings with `router: false`. With routing enabled, it passes the chosen provider to the runner and retains its normal logs and results. A provider choice does not change the reviewer's posting policy.
 
 ## Check
 

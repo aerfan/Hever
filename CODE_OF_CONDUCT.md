@@ -6,4 +6,4 @@ In short: be kind and patient, assume good intent, give and take feedback on the
 
 ## Reporting
 
-If someone's behaviour here makes you uncomfortable, email the maintainer at me@suvo.me. Reports are read only by the maintainer and kept private. The maintainer may remove comments, lock threads or block accounts that break this code.
+If someone's behaviour here makes you uncomfortable, contact the maintainer, [@aerfan](https://github.com/aerfan), on GitHub. Reports are read only by the maintainer and kept private. The maintainer may remove comments, lock threads or block accounts that break this code.

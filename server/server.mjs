@@ -1,33 +1,31 @@
-// Hever server. Plain node, no npm. 127.0.0.1 only (plus an optional Tailscale door).
+// Hever server. Plain node, no npm. 127.0.0.1 only.
 // A "brain" command is the one source of truth: this server reads `<brain> --json` and runs whitelisted
 // `<brain> <verb> ...` calls (contract: docs/state-schema.md). It never writes the brain's own files.
-// `--demo` (or PITWALL_DEMO=1) serves a made-up state instead, writes no files and starts no door.
+// `--demo` (or HEVER_DEMO=1) serves a made-up state instead, and writes no files.
 import http from "node:http";
-import { reviewHistory } from "./review-history.mjs";
 import { execFile } from "node:child_process";
-import { readFileSync, writeFileSync as writeFileSyncReal, appendFileSync as appendFileSyncReal, existsSync, readdirSync, statSync, utimesSync, unlinkSync, openSync, readSync, closeSync, mkdirSync } from "node:fs";
-import { join, basename, dirname, isAbsolute } from "node:path";
-import { pathToFileURL, fileURLToPath } from "node:url";
-import { homedir, tmpdir } from "node:os";
-import { startDoor } from "./door.mjs";
-import { reviewFile } from "./projects.mjs";
+import { readFileSync, writeFileSync as writeFileSyncReal, appendFileSync as appendFileSyncReal, existsSync, statSync, utimesSync, unlinkSync, openSync, readSync, closeSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
 import { loadRouteConfig } from "../core/config.mjs";
+import { dataDir } from "../core/paths.mjs";
 import { validateRoleSetting } from "../core/provider-settings.mjs";
 
-const DEMO = process.argv.includes("--demo") || process.env.PITWALL_DEMO === "1";
+const DEMO = process.argv.includes("--demo") || process.env.HEVER_DEMO === "1";
 const wakeTimers = {};
 function wakeAfterSet(ms = 10_000) {
   if (DEMO || process.platform !== "darwin") return;
   clearTimeout(wakeTimers.reviewer);
-  wakeTimers.reviewer = setTimeout(() => execFile("launchctl", ["kickstart", `gui/${process.getuid()}/com.pitwall.reviewer`], () => {}), ms);
+  wakeTimers.reviewer = setTimeout(() => execFile("launchctl", ["kickstart", `gui/${process.getuid()}/com.hever.reviewer`], () => {}), ms);
 }
 // The demo never touches disk: these stand-ins make every write below a no-op.
 const writeFileSync = DEMO ? () => {} : writeFileSyncReal;
 const appendFileSync = DEMO ? () => {} : appendFileSyncReal;
 
-// Code lives in this repo; runtime data (port.txt, door.json, history) and config.json live in DATA.
+// Code lives in this repo; runtime data (port.txt, history) and config.json live in DATA.
 const CODE = dirname(fileURLToPath(import.meta.url)); // import.meta.dirname needs Node 20.11, this works on every 20.x
-const DATA = process.env.PITWALL_DATA || (DEMO ? join(tmpdir(), "pitwall-demo") : join(homedir(), ".claude", "control-panel"));
+const DATA = process.env.HEVER_DATA || (DEMO ? join(tmpdir(), "hever-demo") : dataDir());
 if (!DEMO) try { mkdirSync(DATA, { recursive: true }); } catch {} // first run: the folder does not exist yet
 const readConfig = () => { try { return JSON.parse(readFileSync(join(DATA, "config.json"), "utf8")); } catch { return {}; } };
 const CFG = readConfig();
@@ -40,33 +38,12 @@ function efficiencyState() {
     efficiencyCache={time:Date.now(),value:efficiency(DATA)};
   return efficiencyCache.value;
 }
-const C = join(homedir(), ".claude");
-const P = CFG.paths ?? {};
-// Log folders come from config.json "paths". Without them these point at an empty folder in DATA, so the log
-// readers find nothing. One exception: no "brain" in config.json and the author's ~/.claude/autopilot/ap.mjs exists
-// (the author's own setup), then its sibling folders are used as before.
-const OWN_AP = join(C, "autopilot");
-const LEGACY = !CFG.brain && existsSync(join(OWN_AP, "ap.mjs"));
-const NONE = join(DATA, "no-logs");
-const AP = P.autopilot ?? (LEGACY ? OWN_AP : join(NONE, "autopilot"));
-const WATCHER = P.watcher ?? (LEGACY ? join(C, "pr-autoreview") : join(NONE, "watcher"));
-const REVIEW_RUNS = P.reviewRuns ?? (LEGACY ? join(homedir(), "work", "autoreview-runs") : join(NONE, "review-runs"));
-// Review run folders look like <repo>-<number>; group 1 is the repo name, group 2 the PR number.
-const REVIEW_RUN_RE = (() => { try { return new RegExp(P.reviewRunPattern || "^(.+)-([0-9]+)$"); } catch { return /^(.+)-([0-9]+)$/; } })();
-// Optional preload module (the author's helper that hides console windows of child processes on Windows).
-// config.json "preload" can name another absolute path; it is imported only when the file exists.
-const PRELOAD = typeof CFG.preload === "string" && isAbsolute(CFG.preload) ? CFG.preload : join(C, "bin", "hide-windows.mjs");
-if (!DEMO && existsSync(PRELOAD)) await import(pathToFileURL(PRELOAD).href);
-const node = process.execPath;
 const argPort = (() => { const i = process.argv.indexOf("--port"); return i > 0 ? Number(process.argv[i + 1]) || null : null; })();
 const BASE_PORT = argPort ?? (DEMO ? 47810 : CFG.port ?? 47800);
 // The brain: a command that prints the state JSON with --json and accepts the whitelisted verbs.
-let BRAIN = null, BRAIN_DEFAULT = true;
+let BRAIN = null;
 function setBrain(b) {
-  const own = join(AP, "ap.mjs");
-  BRAIN_DEFAULT = !(Array.isArray(b) && b.length);
-  BRAIN = !BRAIN_DEFAULT ? b.map(String) : existsSync(own) ? [node, own] : null;
-  CFG.brain = BRAIN_DEFAULT ? undefined : BRAIN;
+  BRAIN = Array.isArray(b) && b.length ? b.map(String) : [process.execPath, join(CODE, "..", "reviewer", "brain.mjs")];
   brainFail = null; cache = { at: 0, data: null, error: null }; ownActivityAll = null;
 }
 let brainFail = null; // why the brain could not start, while it has never given data
@@ -81,7 +58,6 @@ const UI = {
 UI.links = { pr: null, issue: null, defaultRepo: "", ...(CFG.ui?.links ?? {}) };
 const demo = DEMO ? await import("./demo.mjs") : null;
 if (DEMO) Object.assign(UI, demo.UI, CFG.ui ?? {});
-const KEEPER_TASK = DEMO ? null : CFG.keeperTask ?? null; // Windows scheduled task whose health shows as a chip
 const fill = (tpl, v) => tpl ? tpl.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? "").replace(/[^\w.\/-]/g, "")) : null;
 
 const readJson = (f, d) => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return d; } };
@@ -97,7 +73,7 @@ const tailLines = (f, n, maxBytes = 400_000) => {
   } catch { return []; } finally { if (fd !== undefined) closeSync(fd); }
 };
 
-// ---- state: ap.mjs --json plus extras, refreshed in the background ---------------------------
+// ---- state: the brain's --json plus extras, refreshed in the background ---------------------------
 let cache = { at: 0, data: null, error: null };
 let ownActivityAll = null;
 setBrain(CFG.brain);
@@ -114,7 +90,7 @@ function runAp(args, timeout = 90_000) {
     const WIN = process.platform === "win32";
     const finish = (r) => { if (done) return; done = true; clearTimeout(timer); clearTimeout(grace); resolve(r); };
     const slow = () => ({ ok: false, cantStart: false, timedOut: true, output: `the brain took longer than ${Math.round(timeout / 1000)} s and was stopped` });
-    const child = execFile(BRAIN[0], [...BRAIN.slice(1), ...args], { encoding: "utf8", windowsHide: true, detached: !WIN, env: { ...process.env, AP_FROM: "panel" }, maxBuffer: 20_000_000 }, (err, stdout, stderr) => {
+    const child = execFile(BRAIN[0], [...BRAIN.slice(1), ...args], { encoding: "utf8", windowsHide: true, detached: !WIN, env: { ...process.env, HEVER_DATA: DATA }, maxBuffer: 20_000_000 }, (err, stdout, stderr) => {
       // Killed by our own timer (taskkill exits the child with code 1): that is a slow brain, never "it can't start".
       if (timedOut) return finish(slow());
       finish({ ok: !err, cantStart: err?.code === "ENOENT" || (err && !err.killed && typeof err.code === "number"), output: String(stdout || "").trim() || String(stderr || "").trim() || (err ? String(err.message) : "") });
@@ -132,64 +108,9 @@ function runAp(args, timeout = 90_000) {
 
 let ladderCache = { at: 0, v: null };
 let usageCache = { at: 0, v: null, none: null, busy: false };
-// The watch keeper is a scheduled task; its last run and result say whether it is alive.
-let keeperCache = { at: 0, v: null };
-function keeper() {
-  return new Promise((resolve) => {
-    if (!KEEPER_TASK || process.platform !== "win32") return resolve(null);
-    if (Date.now() - keeperCache.at < 60_000) return resolve(keeperCache.v);
-    execFile("schtasks", ["/query", "/tn", KEEPER_TASK, "/fo", "csv", "/v"], { encoding: "utf8", timeout: 15_000, windowsHide: true }, (err, out) => {
-      let v = { state: "unknown", note: "could not read the task" };
-      if (!err) {
-        const rows = out.trim().split(/\r?\n/).map((l) => l.match(/("([^"]|"")*"|[^,]*)(,|$)/g)?.map((x) => x.replace(/,$/, "").replace(/^"|"$/g, "").replace(/""/g, '"')));
-        const h = rows[0] ?? [], r = rows[1] ?? [];
-        const col = (name) => r[h.indexOf(name)];
-        const last = Date.parse(String(col("Last Run Time") ?? "").replace(/(\d+)\/(\d+)\/(\d+),?/, "$3-$1-$2")) || null; // locale dependent, best effort
-        v = { state: col("Status") ?? "?", lastResult: col("Last Result") ?? "?", lastRun: col("Last Run Time") ?? "?", lastMs: last, nextRun: col("Next Run Time") ?? "?" };
-      }
-      keeperCache = { at: Date.now(), v };
-      resolve(v);
-    });
-  });
-}
-
-// days: how far back; the live payload carries 2 days, the Show older button asks /api/activity for more.
-function activity(days = 2, max = 250) {
-  const rows = [], big = days > 2 ? 10 : 1, since = Date.now() - days * 864e5;
-  for (const l of tailLines(join(AP, "events.jsonl"), 400 * big * 4, 400_000 * big)) {
-    try { const e = JSON.parse(l); if (["alert", "action", "set", "meter", "fail"].includes(e.kind)) rows.push({ t: e.t, src: ["action", "set"].includes(e.kind) ? "actions" : "autopilot", text: `${e.part}: ${e.msg}` }); } catch {}
-  }
-  for (const l of tailLines(join(WATCHER, "watcher.log"), 500 * big * 4, 400_000 * big)) {
-    const m = /^(\S+Z) (.*)$/.exec(l);
-    if (!m || /^base: fresh|^triage for/.test(m[2])) continue;
-    rows.push({ t: m[1], src: "reviews", text: m[2].slice(0, 260) });
-  }
-  return rows.filter((r) => Date.parse(r.t) >= since).sort((a, b) => Date.parse(b.t) - Date.parse(a.t)).slice(0, max);
-}
-
-
 // ---- v2 extras: daily stats, usage history, first-seen times for Needs you --------------------
 const HIST = join(DATA, "usage-history.jsonl");
 const localDay = (ms) => new Date(ms + UI.tzOffsetHours * 3600e3).toISOString().slice(0, 10); // a day in the panel's time zone
-let verdictCache = { at: 0, v: [] };
-function allVerdicts() {
-  if (Date.now() - verdictCache.at < 60_000) return verdictCache.v;
-  const out = [];
-  try {
-    for (const d of readdirSync(REVIEW_RUNS)) {
-      const m = REVIEW_RUN_RE.exec(d);
-      if (!m) continue;
-      const f = join(REVIEW_RUNS, d, `send-${m[2]}.json`);
-      if (!existsSync(f)) continue;
-      // A send payload is written before the GitHub request; it is not a posting receipt.
-      const request = readJson(f, {}) ?? {};
-      out.push({ repo: m[1], n: Number(m[2]), head: request.commit_id, event: "SAVED", verdict: request.event ?? "?", posted: false, publication: "unverified", t: new Date(statSync(f).mtimeMs).toISOString(), url: fill(UI.links.pr, { repo: m[1], n: m[2] }) });
-    }
-  } catch {}
-  const receipts = tailLines(join(WATCHER, "review-receipts.jsonl"), 10000, 3000000);
-  verdictCache = { at: Date.now(), v: reviewHistory(out, receipts, (repo,n)=>fill(UI.links.pr,{repo,n})) };
-  return verdictCache.v;
-}
 function stats(vs) {
   const days = [];
   for (let i = 13; i >= 0; i--) days.push(localDay(Date.now() - i * 864e5));
@@ -235,12 +156,11 @@ async function build() {
     else if (brainFail === "none") brainFail = { reason: "none" };
   }
   if (ap) {
-    const k = DEMO ? null : await keeper();
     if (!DEMO) recordUsage(ap);
     const own = ap.extra ?? {};
     ownActivityAll = Array.isArray(own.activityAll) ? own.activityAll.filter((r) => r && typeof r === "object" && Number.isFinite(Date.parse(r.t))).map((r) => ({ t: String(r.t), src: String(r.src ?? "").slice(0, 40), text: String(r.text ?? "").slice(0, 1000) })).sort((a, b) => Date.parse(b.t) - Date.parse(a.t)).slice(0, 5000) : null;
-    const vs = own.verdicts ?? allVerdicts();
-    const extra = { verdicts: vs.slice(0, 500), prStatesAt: own.prStatesAt ?? null, me: typeof own.me === "string" ? own.me : null, quality: own.quality && typeof own.quality === "object" ? own.quality : null, stats: own.stats ?? stats(vs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? activity(), keeper: own.keeper ?? k,
+    const vs = own.verdicts ?? [];
+    const extra = { verdicts: vs.slice(0, 500), prStatesAt: own.prStatesAt ?? null, me: typeof own.me === "string" ? own.me : null, quality: own.quality && typeof own.quality === "object" ? own.quality : null, stats: own.stats ?? stats(vs), usageHistory: own.usageHistory ?? usageHistory(), activity: own.activity ?? [],
       at: new Date().toISOString(), port: PORT };
     cache = { at: Date.now(), data: { ...ap, needsYou: DEMO ? ap.needsYou : stampNeeds(ap.needsYou), extra }, error: null };
   }
@@ -258,7 +178,7 @@ function push() {
   const msg = `data: ${body}\n\n`;
   for (const res of sub) { try { res.write(msg); } catch {} }
 }
-const payload = () => ({ ...(cache.data ?? {}), ui: UI, demo: DEMO, setup: DEMO ? null : brainFail, phone: DEMO ? (cache.data?.phone ?? phoneDoor) : phoneDoor, stale: cache.error, servedAt: new Date().toISOString() });
+const payload = () => ({ ...(cache.data ?? {}), ui: UI, demo: DEMO, setup: DEMO ? null : brainFail, stale: cache.error, servedAt: new Date().toISOString() });
 function refresh(force = false) { if (force) forcePush = true; return (inflight ??= build().finally(() => { inflight = null; })); }
 async function loop() { for (;;) { await refresh().catch(() => {}); await new Promise((r) => setTimeout(r, POLL_MS)); } } // actions still refresh at once
 const POLL_MS = 10_000; // how often the brain's --json is read (docs/state-schema.md says the same)
@@ -270,31 +190,21 @@ const SET_KEYS = new Set(["review.slots", "review.model", "review.criticalModel"
 function argsFor(verb, args) {
   const a = (Array.isArray(args) ? args : []).map(String);
   if (verb === "pr-states") return a.length === 0 ? a : null;
-  if (["pause", "resume"].includes(verb)) return a.length === 1 && ["reviews", "base", "docker", "all"].includes(a[0]) ? a : null;
-  if (verb === "stop") return a.length === 1 && ["reviews", "base", "all"].includes(a[0]) ? a : null;
+  if (["pause", "resume"].includes(verb)) return a.length === 1 && ["reviews", "all"].includes(a[0]) ? a : null;
+  if (verb === "stop") return a.length === 1 && ["reviews", "all"].includes(a[0]) ? a : null;
   if (["review", "review-stop", "approve"].includes(verb) && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}@[a-f0-9]{40}$/.test(a[0])) return a;
   if (verb === "review" && a.length === 1 && /^[\w.-]+\/[\w.-]+#[1-9]\d{0,8}$/.test(a[0])) return a;
   if (["review", "review-stop"].includes(verb)) return a.length === 1 && /^\d{1,6}$/.test(a[0]) ? a : null;
   if (verb === "alert-dismiss" || verb === "alert-retry") return a.length >= 1 && a.length <= 200 && a.every((k) => /^\w[\w.-]*\/\w[\w.-]*#[1-9]\d{0,8}-[a-f0-9]{7}$/.test(k)) ? a : null;
   if (verb === "order") return a.length === 2 && a[0] === "review" && /^(none|\d{1,6}(,\d{1,6}){0,49})$/.test(a[1]) ? a : null;
-  // PC guard and restart (2026-12-08): proc-stop and proc-ignore take one "<pid>-<startMs>" id from a runaway card (the brain checks it
-  // against its own list and the start time before it kills anything); restart takes one word.
-  if (verb === "proc-stop" || verb === "proc-ignore") return a.length === 1 && /^\d{1,9}-\d{10,14}$/.test(a[0]) ? a : null;
-  if (verb === "restart") return a.length === 1 && ["idle", "2h", "tomorrow", "snooze", "now", "later", "cancel"].includes(a[0]) ? a : null;
-  if (verb === "handoff") return a.length === 2 && /^[a-z][a-z0-9-]{0,19}$/.test(a[0]) && /^[a-f0-9]{12}$/.test(a[1]) ? a : null; // a target name the brain defines (any agent; "copy" copies) and a card key only: the brain derives the card, the pack and every path
-  if (verb === "fix") return a.length === 1 && a[0] === "docker" ? a : null; // ap.mjs refuses while one runs
   if (verb === "defaults") return a.length === 0 ? a : null;
-  if (verb === "meter") return a.length === 0 ? a : null; // ap.mjs refuses a second read within 5 minutes
-  // Issue sync (2026-12-07): sync starts the check of your open issues now (the brain refuses a second one while it
-  // runs); sync-apply does one proposed comment, after the Okay step in the page.
-  if (verb === "sync") return a.length === 0 ? a : null;
-  if (verb === "sync-apply") return a.length === 1 && /^[\w.][\w.-]{0,39}:\d{1,6}$/.test(a[0]) ? a : null;
+  if (verb === "meter") return a.length === 0 ? a : null;
   // rule.* keys are the brain's rules catalog (Hever Settings > Rules); the brain checks each against its catalog.
   // A brain's own rule.* setting may hold a comment ("/check", "jenkins rebuild") or a web address with {placeholders}
   // (2026-12-10, CI trigger): one line, no leading "-", up to 400 characters. The brain checks it against its catalog;
   // execFile passes it as one argument with no shell, so spaces and & are safe.
-  // A setting that runs something on this PC (a command line) is never set from the panel, which is reachable over
-  // Tailscale: refuse any rule key the brain marks readOnly, and any whose last part names a command, whatever the
+  // A setting that runs something on this PC (a command line) is never set from the panel:
+  // refuse any rule key the brain marks readOnly, and any whose last part names a command, whatever the
   // brain says (2026-12-10, CI trigger "Run a command"; the brain refuses it too).
   if (verb === "set" && a.length === 2 && /^route\.roles(?:\.|$)/.test(a[0])) {
     try {
@@ -310,85 +220,12 @@ function argsFor(verb, args) {
   return null;
 }
 
-// ---- logs: only from known folders ------------------------------------------------------------
-function logFile(kind, id) {
-  if (kind === "review" && reviewFile(cache.data?.watcher?.prs ?? [], id)) return join(WATCHER, "runs", id);
-  let f = null;
-  try { f = logPath(kind, id); } catch {}
-  return f && existsSync(f) ? f : null;
-}
-function logPath(kind, id) {
-  if (kind === "watcher") return join(WATCHER, "watcher.log");
-  if (kind === "events") return join(AP, "events.jsonl");
-  if (kind === "handoff" && /^[\w-]{1,40}(\.[a-z][a-z0-9-]{0,19})?\.(md|log)$/.test(id)) return join(AP, "handoffs", id);
-  if (kind === "fix" && /^[\w.-]+\.log$/.test(id) && !id.includes("..")) return join(AP, "fixes", id);
-  if (kind === "review" && /^\d{1,6}$/.test(id)) {
-    const dir = join(WATCHER, "runs");
-    const files = readdirSync(dir).filter((f) => new RegExp(`-[\\w.-]{1,40}-${id}\\.log$`).test(f)).sort();
-    return files.length ? join(dir, files.at(-1)) : null;
-  }
-  return null;
-}
-
-function readableLog(lines) {
-  const out = [];
-  for (const l of lines) {
-    let e; try { e = JSON.parse(l); } catch { out.push(l); continue; }
-    if (e.type === "system") { if (e.subtype === "init") out.push(`▶ started (${e.model ?? "model ?"})`); continue; }
-    if (e.type === "result") { out.push(`■ finished: ${e.subtype ?? ""}${e.duration_ms ? " after " + Math.round(e.duration_ms / 60000) + " min" : ""}`); if (e.result) out.push("  " + String(e.result).replace(/\s+/g, " ")); continue; }
-    for (const c of e.message?.content ?? []) {
-      if (c.type === "text" && c.text?.trim()) out.push((e.type === "assistant" ? "» " : "  ") + c.text.trim().replace(/\s+/g, " "));
-      else if (c.type === "tool_use") { const i = c.input ?? {}; out.push(`  → ${c.name}: ${String(i.description ?? i.command ?? i.file_path ?? i.pattern ?? i.prompt ?? JSON.stringify(i)).replace(/\s+/g, " ").slice(0, 200)}`); }
-      else if (c.type === "tool_result" && c.is_error) out.push(`  ✗ ${String(typeof c.content === "string" ? c.content : JSON.stringify(c.content)).replace(/\s+/g, " ").slice(0, 240)}`);
-    }
-  }
-  return out;
-}
-
 // ---- http -------------------------------------------------------------------------------------
 let PORT = BASE_PORT;
 const PAGE = join(CODE, "index.html");
 const HELP = join(CODE, "..", "docs", "how-it-works.md"); // the How it works page shows this file (the desktop app bundles it next to server/)
-// Phone access (optional, config.json "phone"): the panel also listens on this PC's Tailscale address and
-// asks `tailscale whois` who the caller is. Only the owner's own (untagged) devices get in; anyone else on
-// the tailnet gets 403. Traffic on the tailnet is already encrypted by WireGuard.
-const PH = CFG.phone ?? {};
-const TS_IP = DEMO ? null : PH.tailscaleIp ?? null; // no phone door without it, and never in the demo
-const TS_NAMES = new Set([TS_IP, ...(PH.hostNames ?? [])].filter(Boolean));
-const OWNER = String(PH.ownerLogin ?? "").toLowerCase();
-// The tailscale command: the Windows install path there, plain "tailscale" on PATH elsewhere (on a Mac without the
-// command line tool set phone.tailscaleExe to /Applications/Tailscale.app/Contents/MacOS/Tailscale).
-const TS_EXE = PH.tailscaleExe ?? (process.platform === "win32" ? "C:\\Program Files\\Tailscale\\tailscale.exe" : "tailscale");
-const whoCache = new Map(); // ip -> { ok, at }
-const whoBusy = new Map(); // ip -> promise, so a burst of requests asks tailscale once
-// Asks tailscale who the caller is without blocking the event loop. A yes is remembered 10 minutes,
-// a no or a failure only 15 seconds (so a slow or restarting tailscale does not lock the phone out for long).
-function ownerDevice(ip) {
-  const hit = whoCache.get(ip);
-  if (hit && Date.now() - hit.at < (hit.ok ? 10 * 60_000 : 15_000)) return Promise.resolve(hit.ok);
-  if (whoBusy.has(ip)) return whoBusy.get(ip);
-  const p = new Promise((resolve) => {
-    execFile(TS_EXE, ["whois", "--json", ip], { encoding: "utf8", timeout: 5000, windowsHide: true }, (err, out) => {
-      let ok = false;
-      if (!err) try { const w = JSON.parse(out); ok = String(w?.UserProfile?.LoginName ?? "").toLowerCase() === OWNER && !(w?.Node?.Tags?.length); } catch {}
-      whoCache.set(ip, { ok, at: Date.now() });
-      whoBusy.delete(ip);
-      resolve(ok);
-    });
-  });
-  whoBusy.set(ip, p);
-  return p;
-}
-const viaTailnet = (req) => req.socket.localAddress === TS_IP;
-const hostOnly = (h) => String(h ?? "").replace(/:\d+$/, "");
-// HTTPS through `tailscale serve` (scripts/phone-https.mjs): serve proxies from 127.0.0.1, so the socket looks local. Such a request
-// has a Host ending in .ts.net or a Tailscale-User-Login header, and is let in only when that login is the owner's (else 403).
-const viaServe = (req) => !viaTailnet(req) && (/\.ts\.net$/i.test(hostOnly(req.headers.host)) || req.headers["tailscale-user-login"] !== undefined);
-const serveOwner = (req) => OWNER !== "" && String(req.headers["tailscale-user-login"] ?? "").toLowerCase() === OWNER && /\.ts\.net$/i.test(hostOnly(req.headers.host));
-const hostOk = async (req) => viaTailnet(req)
-  ? TS_NAMES.has(hostOnly(req.headers.host)) && await ownerDevice(String(req.socket.remoteAddress ?? "").replace(/^::ffff:/, ""))
-  : viaServe(req) ? serveOwner(req) : req.headers.host === `127.0.0.1:${PORT}`;
-const originOk = (req) => viaTailnet(req) ? req.headers.origin === `http://${req.headers.host}` : viaServe(req) ? req.headers.origin === `https://${req.headers.host}` : req.headers.origin === `http://127.0.0.1:${PORT}`;
+const hostOk = (req) => req.headers.host === `127.0.0.1:${PORT}`;
+const originOk = (req) => req.headers.origin === `http://127.0.0.1:${PORT}`;
 // Nobody may put the panel in a frame (clickjacking): both headers go on every response, the page and the API.
 // No script-src: the page has inline script.
 const SECURITY = { "x-frame-options": "DENY", "content-security-policy": "frame-ancestors 'none'" };
@@ -414,7 +251,7 @@ const sendAsset = (res, type, body) => { res.writeHead(200, { ...SECURITY, "cont
 
 const server = http.createServer(async (req, res) => {
   try {
-    if (!(await hostOk(req))) return send(res, 403, { error: "bad host" });
+    if (!hostOk(req)) return send(res, 403, { error: "bad host" });
     const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
     if (req.method === "GET" && url.pathname === "/") return send(res, 200, cachedFile(PAGE, "utf8"), "text/html");
     if (req.method === "GET" && url.pathname === "/manifest.webmanifest") return sendAsset(res, "application/manifest+json; charset=utf-8", MANIFEST);
@@ -452,7 +289,7 @@ const server = http.createServer(async (req, res) => {
       const days = Math.min(30, Math.max(1, Number(url.searchParams.get("days")) || 7));
       if (DEMO) return send(res, 200, { days, rows: demo.activity(days) });
       const own = ownActivityAll;
-      return send(res, 200, { days, rows: own ? own.filter((r) => Date.parse(r.t) >= Date.now() - days * 864e5).slice(0, 3000) : activity(days, 3000) });
+      return send(res, 200, { days, rows: own ? own.filter((r) => Date.parse(r.t) >= Date.now() - days * 864e5).slice(0, 3000) : [] });
     }
     // Fallback ladder (2026-12-03): what the router would pick for each kind of job now. The brain's `ladder --json`, cached 30 s.
     if (req.method === "GET" && url.pathname === "/api/ladder") {
@@ -482,16 +319,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/log") {
       const kind = url.searchParams.get("kind") ?? "", id = url.searchParams.get("id") ?? "";
       if (DEMO) return send(res, 200, demo.log(kind, id));
-      if (id.includes("..")) return send(res, 404, { error: "No log yet." });
-      const f = logFile(kind, id);
-      if (!f && !BRAIN_DEFAULT && /^[a-z][\w-]{0,19}$/i.test(kind) && /^[\w.-]{0,80}$/.test(id)) { // a custom brain may print its own logs
-        const r = await runAp(["log", kind, id], 30_000);
-        try { const j = JSON.parse(r.output); return send(res, 200, { name: String(j.name ?? kind), lines: (j.lines ?? []).map(String).slice(-400) }); } catch {}
-      }
-      if (!f) return send(res, 404, { error: "No log yet." });
-      const raw = tailLines(f, kind === "review" || kind === "handoff" ? 600 : 200, 3_000_000);
-      const lines = (kind === "review" ? readableLog(raw).slice(-250) : raw).map((l) => (l.length > 700 ? l.slice(0, 700) + " ..." : l));
-      return send(res, 200, { name: basename(f), lines });
+      if (!BRAIN || id.includes("..") || !/^[a-z][\w-]{0,19}$/i.test(kind) || !/^[\w.-]{0,80}$/.test(id)) return send(res, 404, { error: "No log yet." });
+      const r = await runAp(["log", kind, id], 30_000);
+      try { const j = JSON.parse(r.output); return send(res, 200, { name: String(j.name ?? kind), lines: (j.lines ?? []).map(String).slice(-400) }); } catch {}
+      return send(res, 404, { error: "No log yet." });
     }
     if (req.method === "POST" && url.pathname === "/api/do") {
       if (!originOk(req)) return send(res, 403, { error: "bad origin" });
@@ -538,7 +369,7 @@ function takeLock() {
   process.on("exit", () => { try { if (readFileSync(LOCK, "utf8").trim() === String(process.pid)) unlinkSync(LOCK); } catch {} });
 }
 // "yes" a Hever answered, "busy" the port took the connection but gave no answer in time, "no" anything else.
-async function pitwallAt(p, tries = 3, timeoutMs = 6000) {
+async function heverAt(p, tries = 3, timeoutMs = 6000) {
   let busy = false;
   for (let i = 0; i < tries; i++) {
     try { const r = await fetch(`http://127.0.0.1:${p}/api/ping`, { signal: AbortSignal.timeout(timeoutMs) }); if ((await r.json()).ok === true) return "yes"; busy = false; }
@@ -547,17 +378,17 @@ async function pitwallAt(p, tries = 3, timeoutMs = 6000) {
   }
   return busy ? "busy" : "no";
 }
-const isPitwall = async (p, tries, timeoutMs) => (await pitwallAt(p, tries, timeoutMs)) !== "no";
+const isHever = async (p, tries, timeoutMs) => (await heverAt(p, tries, timeoutMs)) !== "no";
 const savedPort = () => { try { return Number(readFileSync(join(DATA, "port.txt"), "utf8").trim()) || null; } catch { return null; } };
 takeLock();
-{ const p = !DEMO && savedPort(); if (p && await isPitwall(p)) process.exit(0); } // the port in port.txt already answers (or is just slow): nothing to do
+{ const p = !DEMO && savedPort(); if (p && await isHever(p)) process.exit(0); } // the port in port.txt already answers (or is just slow): nothing to do
 
 function listen(port) {
   PORT = port;
   server.once("error", async (e) => {
     if (e.code !== "EADDRINUSE" || port >= BASE_PORT + 20) { console.error(e); process.exit(1); }
     // The configured port is taken: if that is a Hever (maybe just slow), this copy is a duplicate and exits.
-    if (!DEMO && port === BASE_PORT && await isPitwall(port)) process.exit(0);
+    if (!DEMO && port === BASE_PORT && await isHever(port)) process.exit(0);
     listen(port + 1);
   });
   server.listen(port, "127.0.0.1", async () => {
@@ -565,20 +396,10 @@ function listen(port) {
     else {
       // Never overwrite port.txt while another live Hever is named in it.
       const other = savedPort();
-      if (other && other !== port && await isPitwall(other, 2)) console.error(`another Hever answers on port ${other}: leaving port.txt alone`);
+      if (other && other !== port && await isHever(other, 2)) console.error(`another Hever answers on port ${other}: leaving port.txt alone`);
       else writeFileSync(join(DATA, "port.txt"), String(port));
     }
-    loop(); if (!DEMO) listenTailnet();
+    loop();
   });
 }
 listen(BASE_PORT);
-
-// Phone door: same handler on the Tailscale address (door.mjs): port 80 (http://<name>), else 47800, back to 80 when it frees.
-// The state goes into the payload, and into door.json so ap.mjs --json can raise a needsYou entry.
-let phoneDoor = { state: TS_IP && !DEMO ? "starting" : "off", url: null, port: null, holder: null, why: TS_IP ? null : "no phone settings in config.json", at: new Date().toISOString() };
-function saveDoor(d) { phoneDoor = d; try { writeFileSync(join(DATA, "door.json"), JSON.stringify(d)); } catch {} }
-function listenTailnet() {
-  if (!TS_IP || !OWNER) return saveDoor(phoneDoor);
-  startDoor({ ip: TS_IP, name: PH.name ?? [...TS_NAMES].find((n) => !/^\d/.test(n)) ?? TS_IP, handler: server.listeners("request")[0], onChange: saveDoor });
-  setInterval(() => saveDoor({ ...phoneDoor, at: new Date().toISOString() }), 5 * 60_000); // heartbeat: ap.mjs ignores an old file
-}

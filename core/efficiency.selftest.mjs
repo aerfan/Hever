@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { analyze, hint, mode, noMatch, recordRun, setMode, summary, withPrice } from "./efficiency.mjs";
 
-const dir=mkdtempSync(join(tmpdir(),"pitwall-eff-"));
+const dir=mkdtempSync(join(tmpdir(),"hever-eff-"));
 const ctx={dir,repo:"org/shop",kind:"review"};
 const dump=rows=>rows.map(x=>JSON.stringify(x)).join("\n");
 const init={type:"system",subtype:"init",model:"opus",tools:["Read","Bash","NotebookEdit","WebFetch","hidden-SECRET"]};

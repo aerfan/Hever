@@ -108,7 +108,7 @@ export function readCodexStatus({ codexHome = process.env.CODEX_HOME || join(hom
 }
 
 export function probeCodex({ command = "codex", model, timeoutMs = 120_000 } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "pitwall-codex-"));
+  const dir = mkdtempSync(join(tmpdir(), "hever-codex-"));
   try {
     const args = ["exec", ...(model ? ["-m", model] : []), "-c", "model_reasoning_effort=low", "-s", "read-only", "-C", dir, "--skip-git-repo-check", "Reply with OK"];
     const r = spawnSync(command, args, { encoding: "utf8", timeout: timeoutMs, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });

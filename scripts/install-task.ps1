@@ -1,6 +1,6 @@
 param(
-  [string]$TaskName = "Pitwall panel",
-  [string]$ReviewerTaskName = "Pitwall reviewer",
+  [string]$TaskName = "Hever panel",
+  [string]$ReviewerTaskName = "Hever reviewer",
   [switch]$PanelOnly,
   [switch]$Remove,
   [switch]$DryRun
@@ -10,11 +10,10 @@ $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $server = Join-Path $root "server\server.mjs"
 $tick = Join-Path $root "reviewer\tick.mjs"
-$brain = Join-Path $root "reviewer\brain.mjs"
-$data = Join-Path $HOME ".claude\control-panel"
+$data = if ($env:HEVER_DATA) { $env:HEVER_DATA } else { Join-Path $HOME ".hever" }
 $reviewerConfig = Join-Path $data "reviewer.config.json"
 $panelConfig = Join-Path $data "config.json"
-$routeConfig = Join-Path $root "core\route.config.json"
+$routeConfig = Join-Path $data "route.config.json"
 
 if ($DryRun) { "Dry run: nothing is written and no task is registered." }
 
@@ -25,11 +24,13 @@ function Test-Ok {
   try { & $Exe @Arguments *> $null; return ($LASTEXITCODE -eq 0) } catch { return $false } finally { $ErrorActionPreference = $old }
 }
 
-function Write-Json {
-  param([string]$Path, $Value)
-  $json = $Value | ConvertTo-Json -Depth 20
-  if ($DryRun) { "would create: $Path"; return }
-  [System.IO.File]::WriteAllText($Path, $json + "`n")
+function New-Config {
+  param([string]$Example, [string]$Path)
+  if (Test-Path $Path) { "  kept     $Path (already there, not changed)"; return }
+  if ($DryRun) { "  would create  $Path"; return }
+  $text = (Get-Content -Raw (Join-Path $root $Example)).Replace("/path/to/hever", $root.Replace("\", "/"))
+  [System.IO.File]::WriteAllText($Path, $text)
+  "  created  $Path"
 }
 
 if ($Remove) {
@@ -75,40 +76,12 @@ if ($missing) { ""; Write-Error "Install the missing tools above, then run this 
 
 if (-not $PanelOnly) {
   ""
-  "Config files:"
-  if (Test-Path $data) { "  kept     $data (already there, not changed)" }
-  elseif ($DryRun) { "would create: $data" }
-  else { New-Item -ItemType Directory -Force -Path $data | Out-Null; "  created  $data" }
-
-  if (Test-Path $reviewerConfig) { "  kept     $reviewerConfig (already there, not changed)" }
-  else {
-    $example = Get-Content -Raw (Join-Path $root "reviewer\reviewer.config.example.json") | ConvertFrom-Json
-    $example.dataDir = "~/.claude/control-panel/reviewer"
-    Write-Json $reviewerConfig $example
-    if (-not $DryRun) { "  created  $reviewerConfig" }
-  }
-
-  if (Test-Path $routeConfig) { "  kept     $routeConfig (already there, not changed)" }
-  elseif ($DryRun) { "would create: $routeConfig" }
-  else { Copy-Item (Join-Path $root "core\route.config.example.json") $routeConfig; "  created  $routeConfig" }
-
-  if (Test-Path $panelConfig) {
-    "  kept     $panelConfig (already there, not changed)"
-    $brainLine = ""
-    try { $brainLine = ((Get-Content -Raw $panelConfig | ConvertFrom-Json).brain -join " ").Replace("\", "/") } catch { $brainLine = "" }
-    if ($brainLine -notmatch "reviewer/brain\.mjs|brains/both\.mjs") {
-      "  note     $panelConfig does not point at the reviewer brain. To show the reviewer, set brain to:"
-      "           node, $brain, --config, $reviewerConfig"
-    }
-  } else {
-    $panel = [ordered]@{
-      brain = @($node, $brain, "--config", $reviewerConfig)
-      port = 47800
-      ui = [ordered]@{ title = "Hever"; links = [ordered]@{ pr = "https://github.com/{repo}/pull/{n}"; issue = "https://github.com/{repo}/issues/{n}" } }
-    }
-    Write-Json $panelConfig $panel
-    if (-not $DryRun) { "  created  $panelConfig" }
-  }
+  "Settings files:"
+  if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $data | Out-Null }
+  New-Config "reviewer\reviewer.config.example.json" $reviewerConfig
+  New-Config "core\route.config.example.json" $routeConfig
+  New-Config "config.example.json" $panelConfig
+  if ($env:HEVER_DATA -and -not $DryRun) { [Environment]::SetEnvironmentVariable("HEVER_DATA", $data, "User") }
 }
 
 function Register-Keeper {
@@ -127,12 +100,10 @@ Register-Keeper $TaskName "`"$server`""
 if (-not $PanelOnly) {
   Register-Keeper $ReviewerTaskName "`"$tick`" --config `"$reviewerConfig`""
   ""
-  "What you still need to do:"
-  "  1. Edit ${reviewerConfig}: set repos, trustedAuthors and checkouts (a throwaway clone for each repo). Keep `"post`": false until you like the reviews."
-  "  2. Edit $routeConfig if you use Codex, Antigravity or NVIDIA models: set each provider's command and models. The Codex command in the example is a placeholder."
-  "  3. Sign in to gh and to each AI CLI you want to use (see the checks above)."
-  "  4. Try  node `"$tick`" --config `"$reviewerConfig`" --plan  to see what it would review."
-  "  5. Open http://127.0.0.1:47800"
-  "The full guide is docs/setup.md."
+  "Next:"
+  "  1. Open $reviewerConfig and set `"repos`" and `"trustedAuthors`"."
+  "  2. See what it would review:  node `"$tick`" --config `"$reviewerConfig`" --plan"
+  "  3. Open http://127.0.0.1:47800"
+  "Nothing is posted to GitHub until you turn posting on. The guide is docs/setup.md."
 }
 "If a task shows nothing and the panel never starts, your Windows may not support conhost --headless. Then edit the task to run node directly."

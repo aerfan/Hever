@@ -1,6 +1,6 @@
 // Hever desktop app (Tauri, 2026-11-28). A window and a tray icon around the panel page served
-// by ../server.mjs on 127.0.0.1. The server stays the one source (the phone uses it too); this app never
-// writes config. Actions go through the server's /api/do, which only runs whitelisted ap.mjs verbs.
+// by ../server.mjs on 127.0.0.1. The server stays the one source; this app never
+// writes config. Actions go through the server's /api/do, which only runs whitelisted verbs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde_json::Value;
@@ -32,11 +32,11 @@ fn home_dir() -> PathBuf {
     let key = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     PathBuf::from(std::env::var(key).unwrap_or_default())
 }
-// The data folder the server uses: PITWALL_DATA (same name the server reads), else ~/.claude/control-panel.
+// The data folder the server uses: HEVER_DATA (same name the server reads), else ~/.hever.
 fn panel_dir() -> PathBuf {
-    match std::env::var("PITWALL_DATA") {
+    match std::env::var("HEVER_DATA") {
         Ok(d) if !d.trim().is_empty() => PathBuf::from(d),
-        _ => home_dir().join(".claude").join("control-panel"),
+        _ => home_dir().join(".hever"),
     }
 }
 fn base() -> String {
@@ -53,7 +53,7 @@ fn post(verb: &str, args: &[&str]) -> String {
             Ok(v) if v["ok"] == true && !outdated(&v["state"]) && v["state"]["control"].is_object() => {
                 let expected = if verb == "pause" { "paused" } else { "on" };
                 let parts = &v["state"]["control"];
-                let mismatches = ["reviews","base","docker"].iter().any(|k| parts[*k].is_object() && parts[*k]["state"] != expected);
+                let mismatches = ["reviews"].iter().any(|k| parts[*k].is_object() && parts[*k]["state"] != expected);
                 if mismatches { "Some switches did not change. Check Hever for details.".into() }
                 else { format!("Switches confirmed: {expected}.") }
             }
@@ -86,12 +86,12 @@ fn find_node() -> Option<PathBuf> {
     }
     None
 }
-// Where server.mjs lives: PITWALL_SERVER (a file, or a folder holding server.mjs), then server-path.txt in the
+// Where server.mjs lives: HEVER_SERVER (a file, or a folder holding server.mjs), then server-path.txt in the
 // data folder (same content), then the copy bundled in the app's resources.
 fn find_server(app: &AppHandle) -> Option<PathBuf> {
     let norm = |p: PathBuf| if p.is_dir() { p.join("server.mjs") } else { p };
     let mut cands: Vec<PathBuf> = vec![];
-    if let Ok(v) = std::env::var("PITWALL_SERVER") { if !v.trim().is_empty() { cands.push(norm(PathBuf::from(v.trim()))); } }
+    if let Ok(v) = std::env::var("HEVER_SERVER") { if !v.trim().is_empty() { cands.push(norm(PathBuf::from(v.trim()))); } }
     if let Ok(t) = std::fs::read_to_string(panel_dir().join("server-path.txt")) { let t = t.trim(); if !t.is_empty() { cands.push(norm(PathBuf::from(t))); } }
     if let Ok(r) = app.path().resource_dir() {
         let r = PathBuf::from(r.to_string_lossy().trim_start_matches(r"\\?\").to_string());
@@ -113,7 +113,7 @@ fn ensure_server(app: &AppHandle) {
     STATE.lock().unwrap().node_missing = false;
     let Some(script) = find_server(app) else { return };
     // server.mjs exits on its own if another copy already answers, so a spare start is harmless.
-    let _ = quiet(node.as_os_str()).arg(&script).current_dir(script.parent().unwrap_or(&panel_dir())).env("PITWALL_DATA", panel_dir()).spawn();
+    let _ = quiet(node.as_os_str()).arg(&script).current_dir(script.parent().unwrap_or(&panel_dir())).env("HEVER_DATA", panel_dir()).spawn();
     for _ in 0..20 { std::thread::sleep(Duration::from_secs(1)); if get("/api/ping").is_ok() { return; } }
 }
 
@@ -211,7 +211,7 @@ fn build_menu(app: &AppHandle, v: Option<&Value>) -> tauri::Result<Menu<tauri::W
     m.append(&PredefinedMenuItem::separator(app)?)?;
     let can_change = |resume: bool| v.is_some_and(|state| {
         !outdated(state) && state["control"].as_object().is_some_and(|parts| {
-            ["reviews", "base", "docker"].iter().filter_map(|key| parts.get(*key)).any(|c| {
+            ["reviews"].iter().filter_map(|key| parts.get(*key)).any(|c| {
                 if resume { c["state"] == "stopped" || (c["state"] == "paused" && c["by"] != "meter") }
                 else { c["state"] == "on" }
             })

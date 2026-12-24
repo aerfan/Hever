@@ -215,5 +215,5 @@ Object.assign(result, { firstEnd: stage.firstEnd, secondAt: stage.secondAt, seco
 result.endedAt = new Date().toISOString();
 note(join(runDir, "run.log"), { type: "runner_exit", code: primary.code });
 writeFileSync(join(runDir, "done.json"), JSON.stringify(result));
-if (job.configFile && !process.env.PITWALL_NO_WAKE) { try { spawn(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "tick.mjs"), "--config", job.configFile], { detached: true, stdio: "ignore", env: process.env, windowsHide: true }).unref(); } catch {} }
+if (job.configFile && !process.env.HEVER_NO_WAKE) { try { spawn(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "tick.mjs"), "--config", job.configFile], { detached: true, stdio: "ignore", env: process.env, windowsHide: true }).unref(); } catch {} }
 setTimeout(() => process.exit(0), 300);

@@ -30,7 +30,7 @@ body:
     attributes:
       label: Where
       multiple: true
-      options: [Browser on a computer, Phone, Desktop app on Windows, Desktop app on macOS, Desktop app on Linux, Server or brain]
+      options: [Browser on a computer, Desktop app on Windows, Desktop app on macOS, Desktop app on Linux, Reviewer or server]
   - type: textarea
     id: logs
     attributes:

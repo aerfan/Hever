@@ -10,8 +10,8 @@ import { route, routingState } from './route.mjs';
 import { readProviderUsage } from './provider-meter.mjs';
 import { readUsage } from './meter.mjs';
 
-const tmp = mkdtempSync(join(tmpdir(), 'pitwall-provider-settings-'));
-const previous = process.env.PITWALL_DATA; process.env.PITWALL_DATA = tmp;
+const tmp = mkdtempSync(join(tmpdir(), 'hever-provider-settings-'));
+const previous = process.env.HEVER_DATA; process.env.HEVER_DATA = tmp;
 const raw = { providers: [{ id: 'cli', label: 'CLI', kind: 'cli', tools: [], models: [{ id: 'vendor/model:free', tier: 4 }], command: ['node', 'cli.mjs', '-m', '{model}', '{cwd}', '{promptFile}'], timeoutSeconds: 12 }], roles: { reviewer: 'auto' } };
 const file = join(tmp, 'route.json'); writeFileSync(file, JSON.stringify(raw));
 try {
@@ -59,8 +59,8 @@ try {
   writeFileSync(file, JSON.stringify(raw));
   const reviewerFile = join(tmp, 'reviewer.json');
   writeFileSync(reviewerFile, JSON.stringify({ repos: ['example/project'], router: true, dataDir: join(tmp, 'reviewer') }));
-  const env = { ...process.env, PITWALL_ROUTE_CONFIG: file, REVIEWER_CONFIG: reviewerFile };
-  for (const brain of ['reviewer/brain.mjs', 'brains/both.mjs']) {
+  const env = { ...process.env, HEVER_ROUTE_CONFIG: file, REVIEWER_CONFIG: reviewerFile };
+  for (const brain of ['reviewer/brain.mjs']) {
     const run = (...args) => spawnSync(process.execPath, [brain, ...args], { env, encoding: 'utf8', windowsHide: true, timeout: 20000 });
     const valid = run('set', 'route.roles.live.pick', 'cli/vendor/model:free'); assert.equal(valid.status, 0, valid.stdout + valid.stderr);
     for (const args of [['route.roles.reviewer.command', 'node'], ['route.roles.reviewer.pick', 'cli/missing'], ['route.providers.path', '/tmp'], ['route.engine.minCapability', '0'], ['route.providers.cli.checkedBy', 'main'], ['route.jobCost', '0']]) assert.notEqual(run('set', ...args).status, 0);
@@ -68,4 +68,4 @@ try {
     const json = JSON.parse(state.stdout); assert.equal(json.providerRouting.providers.length, 1); assert.equal(json.providerRouting.roles.live.pick, 'cli/vendor/model:free');
   }
   console.log('all provider settings, meter and brain refusals passed');
-} finally { if (previous === undefined) delete process.env.PITWALL_DATA; else process.env.PITWALL_DATA = previous; rmSync(tmp, { recursive: true, force: true }); }
+} finally { if (previous === undefined) delete process.env.HEVER_DATA; else process.env.HEVER_DATA = previous; rmSync(tmp, { recursive: true, force: true }); }

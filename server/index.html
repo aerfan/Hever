@@ -137,7 +137,6 @@ h2{font:600 15px var(--sans);color:var(--fg);margin:0}
 .need b{font-weight:600}.need p{margin:4px 0 0;color:var(--dim);font-size:13px}
 .need .since{font-size:13px;color:var(--dim);white-space:nowrap;text-align:right;padding-top:2px}
 .need .row{margin-top:10px}
-.need p.ho{color:var(--fg)}.need p.ho .lnk{margin-left:4px}
 .allgood{display:flex;align-items:center;gap:10px;padding:13px 16px;border-radius:var(--r);background:var(--ok-bg);border:1px solid oklch(0.76 0.14 155 / .25)}
 .allgood.stale{background:var(--warn-bg);border-color:oklch(0.81 0.13 75 / .3)}
 .allgood svg{width:18px;height:18px;stroke:var(--ok);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -184,17 +183,6 @@ details.hz[open] .chips{margin-top:8px}
 .lstep:not(.on) h3{color:var(--dim);font-weight:600}
 .lgrp{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:13.5px;margin-top:6px}
 .lgrp b{font-weight:600}.lgrp .d{color:var(--dim);font-size:13px}
-/* places: Local and remote links */
-.pgrp+.pgrp{margin-top:14px}
-.pgrp .gh{display:flex;align-items:baseline;gap:8px;margin-bottom:7px;font-size:13px;color:var(--dim)}
-.pgrp .gh b{color:var(--fg);font-weight:600;font-size:13.5px}
-.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px}
-.ptile{display:flex;flex-direction:column;gap:2px;padding:9px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--raise);color:var(--fg);min-width:0}
-a.ptile:hover{border-color:var(--accent);text-decoration:none}
-.ptile .n{display:flex;align-items:center;gap:7px;font-weight:600;font-size:13px}
-.ptile .n .port{margin-left:auto;font:500 12px var(--mono);color:var(--dim)}
-.ptile .w{font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ptile.off{opacity:.55;background:transparent}
 .who{font-weight:600;color:var(--fg)}
 .qn{font:600 12px var(--mono);color:var(--dim);text-align:center}
 .skcount{color:var(--dim);font-size:13px;margin-left:6px}
@@ -218,10 +206,6 @@ a.ptile:hover{border-color:var(--accent);text-decoration:none}
 .skact{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:0 1 auto}
 .sktf{flex-basis:100%;display:flex;gap:6px}.sktf input{flex:1;min-width:0}
 .skempty{color:var(--dim);font-size:13.5px;padding:8px 0}
-/* Issue sync (2026-12-07) */
-.synctop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.synctop button{margin-left:auto}
-.sy-comment{margin:6px 0 2px;padding:8px 10px;border:1px solid var(--line2);border-radius:6px;background:var(--bg);font-size:13.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
-.sy-ok{color:var(--ok)}.sy-warn{color:var(--warn)}.sy-bad{color:var(--bad)}
 .unrow .qn{min-width:20px;padding-top:2px}.unrow:first-child{border-top:0}
 .bqtag{font-size:12.5px;padding:1px 7px;border-radius:9px;margin:0 7px 0 0;vertical-align:1px;border:1px solid var(--line2);color:var(--dim);white-space:nowrap}.bqtag.you{color:var(--info);border-color:var(--info)}.bqwhen{font-weight:600}.bqrun .qn{color:var(--ok)}
 .unrow{flex-wrap:nowrap}.unrow .skmain{flex:1 1 0}.unrow .skact{flex:none;flex-wrap:nowrap;align-items:center}
@@ -300,7 +284,7 @@ pre.cmd{background:var(--nav);border:1px solid var(--line);border-radius:6px;pad
 .filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .fchip{border-radius:16px;padding:4px 13px;font-size:13.5px}.fchip.sel{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
 .src{font:600 12px var(--mono)}
-.src.reviews{color:var(--ok)}.src.autopilot{color:var(--warn)}.src.actions{color:var(--accent)}
+.src.reviews{color:var(--ok)}.src.actions{color:var(--accent)}
 
 /* rules as settings rows */
 .set .rnum{width:84px;text-align:right}.set .rtext{width:230px}.rerr{color:var(--bad);font-size:13px;margin-top:3px}input.bad-in{border-color:var(--bad)}
@@ -1563,7 +1547,6 @@ button.capd,:root:not([data-theme=light]) button.capd{background:none;border:0;b
       <div class="card"><div class="sh"><h2>Activity</h2></div>      <div class="filters" id="filters"></div>
       <div class="tablewrap"><table id="actTable"><colgroup><col class="c1"><col class="c2"><col></colgroup><tbody id="act"></tbody></table></div><div class="row addf" id="actMore"></div></div>
       </div>
-      <div class="card" id="placesCard" hidden><div class="sh"><h2>Open the apps</h2><span class="note">Local and remote links</span></div><div id="places"></div></div>
     </section>
 
     <section class="page" id="p-models">
@@ -1625,11 +1608,11 @@ button.capd,:root:not([data-theme=light]) button.capd{background:none;border:0;b
       <div class="card">
         <div class="sh"><h2>How the dashboard connects</h2></div>
         <p class="dim" style="margin:0;max-width:64ch">Use the dashboard to monitor jobs and send commands to Hever on your PC.</p>
-        <div class="talk" aria-label="You, the panel, the brain and GitHub, in a line">
-          <div><b>You</b><span>On the PC or your phone. You press buttons.</span></div><div class="wire" aria-hidden="true"><i></i></div>
+        <div class="talk" aria-label="You, the panel, the reviewer and GitHub, in a line">
+          <div><b>You</b><span>You press the buttons.</span></div><div class="wire" aria-hidden="true"><i></i></div>
           <div><b>Hever panel</b><span>This page. Shows the state every 10 seconds.</span></div><div class="wire" aria-hidden="true"><i></i></div>
-          <div><b>Controller</b><span>Runs tasks and checks permissions.</span></div><div class="wire" aria-hidden="true"><i></i></div>
-          <div><b>GitHub</b><span>Issues, pull requests, reviews and checks.</span></div>
+          <div><b>Reviewer</b><span>Reviews PRs with your AI tools.</span></div><div class="wire" aria-hidden="true"><i></i></div>
+          <div><b>GitHub</b><span>Pull requests, reviews and checks.</span></div>
         </div>
       </div>
 
@@ -1672,7 +1655,7 @@ button.capd,:root:not([data-theme=light]) button.capd{background:none;border:0;b
             <div class="mrowx"><button class="small" tabindex="-1">Pause reviews</button><span class="co">1</span><button class="small stop" tabindex="-1">Stop reviews</button><span class="co">2</span></div>
             <div class="mrowx dim">Paused. <button class="small" tabindex="-1">Undo</button><span class="co">3</span></div>
           </div>
-          <dl class="wwh"><dt>What</dt><dd>Pause <span class="co">1</span> lets a running review finish and starts nothing new. Stop <span class="co">2</span> ends it now.</dd><dt>When</dt><dd>Pause to finish the current review. Stop to end it now.</dd><dt>Switch</dt><dd>Resume reviews turns reviews back on. Quota pauses and accounts turned off in Models stay separate. Review base and Docker have their own switches under Settings › Upkeep. Undo <span class="co">3</span> in the message reverses a pause.</dd></dl>
+          <dl class="wwh"><dt>What</dt><dd>Pause <span class="co">1</span> lets a running review finish and starts nothing new. Stop <span class="co">2</span> ends it now.</dd><dt>When</dt><dd>Pause to finish the current review. Stop to end it now.</dd><dt>Switch</dt><dd>Resume reviews turns reviews back on. Quota pauses and accounts turned off in Models stay separate.<span class="co">3</span> in the message reverses a pause.</dd></dl>
           <a class="more" href="#help/full-pause-reviews-stop-reviews-and-undo">Full details</a></div>
 
         <div class="pcard" id="hv-settings"><h2>Settings</h2>
@@ -1706,19 +1689,6 @@ button.capd,:root:not([data-theme=light]) button.capd{background:none;border:0;b
           <div data-sp="reviews" class="mstack">
       <div class="card part"><div class="parthd"><h2>Auto reviews</h2><a class="qh" href="#help/auto-reviews" aria-label="How Auto reviews works" title="How Auto reviews works">?</a><span id="revState"></span><span class="dim small" id="revHead"></span></div><div id="revCtl"></div></div>
           <div id="rulesSet"></div></div>
-          <div data-sp="upkeep" class="mstack">
-      <div class="card" id="syncCard" hidden>
-        <div class="sh"><h2>Issue sync</h2><a class="qh" href="#help/issue-sync" aria-label="How Issue sync works" title="How Issue sync works">?</a><span class="note" id="syncNote"></span></div>
-        <div class="synctop"><span id="syncPill"></span><span class="small dim" id="syncWhen"></span><button type="button" id="syncBtn" data-sync="start">Sync now</button></div>
-        <div class="skline" id="syncLine"></div>
-        <div class="small dim" id="syncHelp" style="margin-top:4px"></div><div id="syncReport" aria-live="polite"></div>
-        <details class="skg" id="syncDet" hidden><summary><b>What it found</b><span class="gd" id="syncSum"></span></summary><div class="skbody" id="syncItems"></div></details>
-      </div>
-      <div class="grid2">
-        <div class="card part"><div class="parthd"><h2 title="Code used for comparison.">Review base</h2><span id="baseState"></span><span class="dim small" id="baseLine"></span></div><div id="baseCtl"></div></div>
-        <div class="card part"><div class="parthd"><h2>Docker auto-start</h2><span id="dockState"></span></div><div id="dockCtl"></div></div>
-      </div>
-          </div>
           <div data-sp="appearance"><div class="card" id="look"></div></div>
           <div data-sp="setup" class="mstack"><div class="card" id="settings"></div><div class="card" id="acctSteer" hidden></div><div class="card"><div class="sh"><h2>Where this runs</h2></div><div id="where" class="small"></div></div><div class="card" id="resetCard"></div></div>
         </div>
@@ -1753,7 +1723,7 @@ const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","
 // Times are shown in the configured zone (a fixed offset), by hand so they never depend on this PC's zone.
 const bdD = (x) => { const ms = typeof x === "number" ? x : Date.parse(x); return ms ? new Date(ms + (Number(UI.tzOffsetHours) || 0) * 3600e3) : null; };
 const dayKey = (x) => bdD(x)?.toISOString().slice(0, 10);
-const clock12 = () => { let v = null; try { v = localStorage.getItem("pitwall-clock"); } catch {} return v ? v === "12" : UI.hour12 === true; };
+const clock12 = () => { let v = null; try { v = localStorage.getItem("hever-clock"); } catch {} return v ? v === "12" : UI.hour12 === true; };
 const hm = (x) => { const d = bdD(x); if (!d) return "?"; const h = d.getUTCHours(), m = pad(d.getUTCMinutes()); return clock12() ? `${h % 12 || 12}:${m} ${h < 12 ? "AM" : "PM"}` : `${pad(h)}:${m}`; };
 const hmDay = (x) => { const d = bdD(x); if (!d) return "?"; return Date.parse(x) - Date.now() > 20 * 3600_000 ? `${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()]} ${d.getUTCDate()} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]}, ${hm(x)}` : hm(x); };
 function when(x) { // "today 15:47", "yesterday 19:14", "25 Nov 17:31"
@@ -1767,7 +1737,7 @@ const repoOf = (r) => String(r ?? "").replace(UI.links?.stripPrefix ?? "", "") |
 const linkTo = (tpl, repo, n) => tpl ? tpl.replace(/\{(\w+)\}/g, (_, k) => String(k === "n" ? +n : k === "repo" ? repoOf(repo) : "").replace(/[^\w./-]/g, "")) : null;
 // Every link built from data goes through safeUrl: only http(s) and "#page" survive, so a bad value can never become a script link.
 const safeUrl = (u) => { const s = String(u ?? "").trim(); return /^https?:\/\//i.test(s) || /^#[\w-]*$/.test(s) ? s : ""; };
-// A link to this PC (127.0.0.1, localhost) opens nothing from a phone: it is shown as plain text marked "PC only".
+// A link to this PC (127.0.0.1, localhost) opens nothing from another computer: it is shown as plain text marked "PC only".
 const pcOnly = (u) => !isLocal() && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/i.test(u);
 const lk = (url, text, cls = "") => { const u = safeUrl(url); return !u ? text : pcOnly(u) ? `${text} <span class="pc">(PC only)</span>` : `<a${cls ? ` class="${cls}"` : ""} href="${esc(u)}" target="_blank" rel="noopener">${text}</a>`; };
 // Write a section only when its HTML changed: no flicker, no lost focus, and screen readers hear nothing on an unchanged push.
@@ -1860,30 +1830,25 @@ const ICON = {
   bad: '<i class="ph ph-warning-circle" aria-hidden="true"></i>',
   ok: '<i class="ph ph-check" aria-hidden="true"></i>',
 };
-const PART = { reviews: "Reviews", base: "Review base", docker: "Docker auto-start", all: "Everything" };
+const PART = { reviews: "Reviews", all: "Everything" };
 // Extra words for a state that is not "on" (the switch itself shows which state it is).
 const statePill = (st) => st && st !== "on" ? `<span class="pill ${st === "paused" ? "warn" : st === "stopped" ? "bad" : "mute"}">${esc(st)}</span>` : "";
 // What is running right now for a part (Stop ends it; Pause lets it finish).
 function runningNow(part) {
   if (!S) return [];
   if (part === "reviews") return (S.watcher?.prs ?? []).filter((p) => p.status === "active").map((p) => "PR " + p.n);
-  if (part === "base") return S.base?.status === "building" ? ["base refresh"] : [];
-  if (part === "all") return ["reviews", "base"].flatMap(runningNow);
+  if (part === "all") return runningNow("reviews");
   return [];
 }
 const STATE_HELP = { on: "", paused: "Finishes the current job", stopped: "Nothing runs" };
-const PART_HELP = {
-  base: { on: "Keeps the shared review copy fresh.", paused: "Finishes a refresh that is running, then leaves the shared copy as it is.", stopped: "Stops refreshing the shared copy. A refresh that was running was ended." },
-  docker: { on: "Starts Docker again if it stops.", paused: "Leaves Docker alone." },
-};
-const helpFor = (part, state) => PART_HELP[part]?.[state] ?? STATE_HELP[state];
+const helpFor = (part, state) => STATE_HELP[state];
 // A three-way switch (a radio group) that shows the current state; clicking the current one does nothing.
 function ctl(part, stop = true) {
   const st = S?.control?.[part]?.state ?? "?", run = runningNow(part);
   const opt = (state, verb, label) => `<button class="${state === st ? "sel " + state : ""}" role="radio" aria-checked="${state === st}" data-do="${verb}:${part}" ${state === "on" && metered(S.control?.[part]) ? "disabled" : ""} title="${esc(helpFor(part, state))}">${label}</button>`;
   return `<div class="row" style="gap:10px 14px"><span class="seg sw" role="radiogroup" aria-label="${PART[part] ?? part} state">${opt("on", "resume", "On")}${opt("paused", "pause", "Paused")}${stop ? opt("stopped", "stop", "Stopped") : ""}</span><span class="swhelp">${metered(S.control?.[part]) ? 'Quota pause for new jobs. Current work can finish. Check <a href="#models">Limits</a>.' : esc(helpFor(part, st) ?? "")}${run.length ? " Running now: " + esc(run.join(", ")) + "." : ""}</span></div>`;
 }
-const switchParts = s => ["reviews", "base", "docker"].filter(p => s?.control?.[p]);
+const switchParts = s => ["reviews"].filter(p => s?.control?.[p]);
 const switchLabel = (p) => PART[p];
 const metered = c => c?.by === "meter" && c.state === "paused";
 function controlNotes(s) {
@@ -2031,22 +1996,20 @@ const pc = (x) => x == null ? "?" : Math.round(x * 100) + "%";
 // Only what needs you counts. "Fixing itself" and "Waiting on someone" sit in a quiet fold under the real ones.
 const quiet = (n) => n.owner === "auto" || n.owner === "waiting";
 const handled = (n) => (n.actions ?? []).some((a) => a.hides && a.verb && Date.now() - (sent.get(`${a.verb}:${(a.args ?? []).join(",")}`) ?? 0) < 180_000);
-// A card that was handed to a model says so: when, to whom, and where to look (2026-12-09).
-const handoffLine = (h, ext) => !h ? "" : `<p class="ho"><span class="pill info">Handed off</span> ${esc(tidy(h.text ?? ""))}${h.log ? ` <button type="button" class="lnk" data-log="${esc(h.log)}">${esc(h.logLabel ?? "Open")}</button>` : ""}${h.url ? " " + ext(h.url, h.urlLabel ?? "Open", "lnk") : ""}</p>`;
 function overview(x) {
   const all = (S.needsYou ?? []).filter((n) => !handled(n)), nl = all.filter((n) => !quiet(n)), qt = all.filter(quiet), nolive = notLive();
   // Each card: who is on it (fixing itself / waiting on someone / needs you), the status line, and safe buttons.
   const OWN = { auto: ["info", "Fixing itself"], waiting: ["mute", "Waiting on someone"], you: ["warn", "Needs you"] };
   // A card button pressed in the last 3 minutes stays visibly "sent" until the controller's state catches up.
   const ext = (u, label, cls = "btn") => { const w = safeUrl(u); return !w ? "" : pcOnly(w) ? `<span class="small dim">${esc(label)} (PC only)</span>` : `<a class="${cls}" href="${esc(w)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`; };
-  const btn = (a) => a.verb ? (!a.copy && Date.now() - (sent.get(`${a.verb}:${(a.args ?? []).join(",")}`) ?? 0) < 180_000
+  const btn = (a) => a.verb ? (Date.now() - (sent.get(`${a.verb}:${(a.args ?? []).join(",")}`) ?? 0) < 180_000
       ? `<button disabled title="Sent. The card updates when the next state arrives.">Sent ✓</button>`
-      : `<button class="${a.primary || a.verb === "fix" ? "primary" : ""}" data-do="${esc(a.verb)}:${esc((a.args ?? []).join(","))}"${a.input ? ` data-input="${esc(JSON.stringify(a.input))}"` : ""}${a.copy ? ' data-copyout="1"' : ""}${a.confirm ? ` data-confirm="${esc(a.confirm)}"` : ""}>${esc(a.label)}</button>`)
+      : `<button class="${a.primary ? "primary" : ""}" data-do="${esc(a.verb)}:${esc((a.args ?? []).join(","))}"${a.input ? ` data-input="${esc(JSON.stringify(a.input))}"` : ""}${a.confirm ? ` data-confirm="${esc(a.confirm)}"` : ""}>${esc(a.label)}</button>`)
     : a.go ? `<button data-go="${esc(a.go)}" data-gof="${esc(a.filter ?? "")}">${esc(a.label)}</button>`
     : a.log ? `<button data-log="${esc(a.log)}">${esc(a.label)}</button>`
     : a.url ? ext(a.url, a.label) : "";
   const card = (n) => { const [cls, lbl] = OWN[n.owner] ?? OWN.you, sev = n.severity === "high" ? "bad" : "warn", text = String(n.text ?? "Something needs a look"); return `<div class="need ${sev}"><span class="ic">${ICON[sev]}</span><div><b title="${esc(text)}">${esc(tidy(text))}</b>
-      <p><span class="pill ${cls}">${lbl}</span> ${esc(tidy(n.status ?? n.fix ?? ""))}</p>${handoffLine(n.handoff, ext)}${(n.actions ?? []).length ? `<div class="row">${n.actions.map(btn).join("")}</div>` : safeUrl(n.link) ? `<div class="row">${ext(n.link, "Open")}</div>` : ""}</div><span class="since">${n.since ? "since " + when(n.since) : ""}</span></div>`; };
+      <p><span class="pill ${cls}">${lbl}</span> ${esc(tidy(n.status ?? n.fix ?? ""))}</p>${(n.actions ?? []).length ? `<div class="row">${n.actions.map(btn).join("")}</div>` : safeUrl(n.link) ? `<div class="row">${ext(n.link, "Open")}</div>` : ""}</div><span class="since">${n.since ? "since " + when(n.since) : ""}</span></div>`; };
   $("needsNote").textContent = nl.length ? `${nl.length} open` : "";
   const capRow = (S.health ?? []).find((c) => /^Reviews started/.test(c.name ?? "")), capM = String(capRow?.text ?? "").match(/(\d+) of (\d+)/), waitingN = unList("review").filter((u) => u.status !== "active").length;
   const capHit = capM && +capM[1] >= +capM[2] && waitingN;
@@ -2058,23 +2021,9 @@ function overview(x) {
   V("needsQuiet").html = qt.map(card).join("");
 
 
-  const h = [], st = S.stack, k = x.keeper, ph = S.phone;
+  const h = [];
   if (!S.demo && !S.setup) h.push(["Brain", S.stale ? "r" : x.at ? "g" : "a", S.stale ? "not answering" : x.at ? "answered " + hm(x.at) : "waiting"]);
   if (Array.isArray(S.health)) S.health.forEach((c) => h.push([c.name, c.color, c.text, c.url]));
-  else {
-  if (S.docker != null) h.push(["Docker", S.docker === "up" ? "g" : "r", S.docker === "up" ? "up" : "down"]);
-  if (st !== undefined) { const miss = st?.missing ?? [], bad = st?.unhealthy ?? []; h.push(["Build stack", !st ? "a" : miss.length ? "r" : bad.length ? "a" : "g", !st ? "unknown" : miss.length ? "down: " + miss.join(", ") : bad.length ? "unhealthy" : "up"]); }
-  if (S.base) h.push(["Review base", { ready: "g", building: "a", recovering: "a", failing: "r" }[S.base.status] ?? "a", (S.base.status === "recovering" ? "waiting to retry" : S.base.status) ?? "?"]);
-  const kok = k && /^(0|267009|267011)$/.test(String(k.lastResult)) && k.state !== "Disabled";
-  if (k) h.push(["Watch keeper", !k || k.state === "unknown" ? "a" : kok ? "g" : "r", !k || k.state === "unknown" ? "unknown" : kok ? "ok" : "last run failed"]);
-  if (S.watch) h.push(["Autopilot", S.watch.alive ? "g" : "r", S.watch.alive ? ago(S.watch.lastRunMin) : "not running"]);
-  // The controller names its CI and may give its own colour and words (Jenkins, GitLab, ...); one that only
-  // sends { blocked } keeps the GitHub Actions wording.
-  if (S.ci !== undefined) h.push([S.ci?.label ?? "GitHub CI", S.ci == null ? "a" : S.ci.color ?? (S.ci.blocked ? "r" : "g"), S.ci == null ? "unknown" : S.ci.text ?? (S.ci.blocked ? "blocked" : "ok")]);
-  // The production build of the main branch: up, rebuilding, or down, with its commit.
-  if (S.latest) h.push(["Latest build", S.latest.building ? "a" : S.latest.up ? "g" : "r", S.latest.building ? "rebuilding" : S.latest.up ? (S.latest.sha ? S.latest.sha.slice(0, 7) : "up") : "down", S.latest.up ? S.latest.url : null]);
-  if (ph && ph.state !== "off") h.push(["Phone", !ph || ph.state === "starting" ? "a" : ph.state === "ok" ? "g" : ph.state === "fallback" ? "a" : "r", !ph ? "unknown" : ph.state === "down" ? "down" : ph.state === "fallback" ? "port 47800" : "ok"]);
-  }
   // Problems first; when every check is fine they fold into one line (open state survives the refresh).
   const rank = { r: 0, a: 1 }, sorted = [...h].sort((p, q) => (rank[p[1]] ?? 2) - (rank[q[1]] ?? 2));
   const chips = `<div class="chips">${sorted.map(([n, c, t, url]) => { const w = safeUrl(url); return w && !pcOnly(w) ? `<a class="chip" href="${esc(w)}" target="_blank" rel="noopener" style="color:var(--fg)">${dot(c)}${esc(n)} <span class="t">${esc(t)} ↗</span></a>` : `<span class="chip">${dot(c)}${esc(n)} <span class="t">${esc(t)}${w ? " (PC only)" : ""}</span></span>`; }).join("")}</div>`;
@@ -2083,14 +2032,6 @@ function overview(x) {
   $("hchip").hidden = route().p !== "reviews" || !!$("hchip").dataset.quiet;
   V("hchipSum").html = `${dot(nolive ? "a" : hBad ? "r" : hWarn ? "a" : "g")}<span>${!h.length ? "No checks yet" : nolive ? "Not live: last known checks" : hBad ? `${hBad} check${hBad === 1 ? "" : "s"} failing` : hWarn ? `${hWarn} check${hWarn === 1 ? "" : "s"} to look at` : `All clear · ${h.length} checks OK`}</span><span class="t">${esc(hm(x.at ?? S.servedAt))}</span><i class="ph ph-caret-down" aria-hidden="true"></i>`;
   V("health").html = !h.length ? `<div class="empty">No checks yet</div>` : chips;
-
-  // What runs where: the controller lists each app with its link; a down one is shown but not clickable.
-  const pl = Array.isArray(S.places) ? S.places : [];
-  $("placesCard").hidden = !pl.length;
-  V("places").html = [...new Set(pl.map((p) => p.group))].map((g) => { const ps = pl.filter((p) => p.group === g), note = ps.find((p) => p.note)?.note;
-    return `<div class="pgrp"><div class="gh"><b>${esc(g)}</b>${note ? `<span>${esc(note)}</span>` : ""}</div><div class="ptiles">${ps.map((p) => {
-      const u = safeUrl(p.url), pcx = u && pcOnly(u), ok = p.up !== false && u && !pcx, inner = `<span class="n">${dot(p.up === true ? "g" : p.up === false ? "r" : "a")}${esc(p.name)}<span class="port">${p.port != null ? ":" + esc(p.port) : ""}${ok ? " ↗" : ""}</span></span><span class="w">${esc(p.up === false ? "not running" : pcx ? "PC only: open it on the PC" : p.what ?? "")}</span>`;
-      return ok ? `<a class="ptile" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}">${inner}</a>` : `<div class="ptile off" title="${esc(p.url ?? "")}">${inner}</div>`; }).join("")}</div></div>`; }).join("");
 
   const s7 = (x.stats ?? []).slice(-7), sum = (k) => s7.reduce((a, d) => a + num(d, k), 0);
   const rv = sum("approve") + sum("changes") + sum("comment");
@@ -2307,12 +2248,6 @@ function verdictWord(v) {
   const text = status ? [v.verdict?.toLowerCase().replaceAll("_", " "), status].filter(Boolean).join(" · ") : ev === "REQUEST_CHANGES" ? "changes requested" : ev === "APPROVE" ? "approved" : ev.toLowerCase();
   return { st, text: text.charAt(0).toUpperCase() + text.slice(1), tone: ev === "APPROVE" ? "ok" : ev === "REQUEST_CHANGES" ? "warn" : "info" };
 }
-function upkeep() {
-  V("baseState").html = statePill(S.control?.base?.state); $("baseLine").textContent = `${S.base?.status ?? "?"}${S.base?.at ? " · " + S.base.at : ""}`; V("baseCtl").html = ctl("base");
-  V("dockState").html = statePill(S.control?.docker?.state) + ` <span class="dim small">Docker is ${esc(S.docker ?? "?")}</span>`; V("dockCtl").html = ctl("docker", false);
-  $("baseState").closest(".card").hidden = !S.control?.base; $("dockState").closest(".card").hidden = !S.control?.docker;
-  issueSync();
-}
 let CAPED = null;
 const PROV_ROLE = (id, x) => {
   const ord = String(ruleVal(ruleByKey("reviewer.fallback.order") ?? { default: "" }) ?? "").split(",").filter(Boolean);
@@ -2472,7 +2407,7 @@ function activityLinks(text, src, links = UI.links, repos = S.reviewCatalog?.rep
   return out + esc(text.slice(at));
 }
 function activity(x) {
-  const F = [["all", "Everything"], ["reviews", "Reviews"], ["autopilot", "Autopilot"], ["actions", "Your actions"]];
+  const F = [["all", "Everything"], ["reviews", "Reviews"], ["actions", "Your actions"]];
   V("filters").html = F.map(([f, l]) => `<button class="fchip ${f === filter ? "sel" : ""}" data-f="${f}" aria-pressed="${f === filter}">${l}</button>`).join("") + `<span class="sp"></span><button class="small" data-log="watcher:x">Review log</button>`;
   const live = Array.isArray(x.activity) ? x.activity : [], more = actDays > 2 && Array.isArray(olderRows) ? olderRows.filter((e) => e && Number.isFinite(Date.parse(e.t))) : [];
   const rowKey = (e) => `${e.t}|${e.src}|${String(e.text ?? "").slice(0, 200)}`, seen = new Set(more.map(rowKey)), tms = (e) => Date.parse(e?.t) || 0;
@@ -2544,19 +2479,18 @@ function rowsWithSections(list, group) {
   return h;
 }
 const SET_PAGES = [
-  ["Reviewer", [["reviews", "Reviews", "check-square"], ["upkeep", "Upkeep", "wrench"]]],
+  ["Reviewer", [["reviews", "Reviews", "check-square"]]],
   ["General", [["appearance", "Appearance", "palette"], ["setup", "Advanced", "sliders-horizontal"]]],
 ];
 const SET_ALL = SET_PAGES.flatMap(([, it]) => it);
 const SEC_TITLE = { "Reviewer": "Posting", "Reviewer lanes": "PR sizes", "Reviewer caps": "Volume and time", "Reviewer models": "Models by PR type", "Reviewer second look": "Second look", "Reviewer fallback": "When Claude is full", "Claude limits": "Claude", "Codex limits": "Codex", "Antigravity limits": "Antigravity", "Reviewer PR map": "PR map" };
 const SEC_DESC = { "Reviewer": "What reviews do on GitHub.", "Reviewer lanes": "How PRs are sorted by size and risk.", "Reviewer caps": "How much the reviewer runs, and for how long.", "Reviewer models": "Which model reviews each kind of PR.", "Reviewer second look": "Codex checks Claude's review.", "Reviewer fallback": "Who reviews when Claude has no room.", "Claude limits": "New work on Claude stops at these caps.", "Codex limits": "Second looks and fallback reviews stop at these caps.", "Antigravity limits": "Fallback reviews stop at these caps.", "Reviewer PR map": "A cheap model maps each diff first." };
 const SEC_USE = { "reviewer.caps.weekPct": ["c", "week"], "reviewer.claudeBuildWeek": ["c", "week"], "reviewer.claudeBuildFive": ["c", "five"], "reviewer.fallback.claudeFivePct": ["c", "five"], "reviewer.codex.weekCap": ["x", "week"], "reviewer.fallback.codexWeekCap": ["x", "week"], "reviewer.fallback.codexFivePct": ["x", "five"], "reviewer.fallback.agyWeekCap": ["a", "week"], "reviewer.fallback.agyFivePct": ["a", "five"] };
-const hasUpkeep = () => !S || !!(S.issueSync || S.control?.base || S.control?.docker);
-const setSub = () => { const sec = route().sec; return SET_ALL.some(([id]) => id === sec && (id !== "upkeep" || hasUpkeep())) ? sec : SET_ALL[0][0]; };
+const setSub = () => { const sec = route().sec; return SET_ALL.some(([id]) => id === sec ) ? sec : SET_ALL[0][0]; };
 const secName = (r) => r.section ?? r.group;
 function settingsNav() {
   const cur = setSub();
-  V("setnav").html = SET_PAGES.map(([g, items]) => `<div class="sng"><div class="sngl">${esc(g)}</div>${items.filter(([id]) => id !== "upkeep" || hasUpkeep()).map(([id, label, icon]) => `<a href="#settings/${id}" class="${id === cur ? "cur" : ""}"${id === cur ? ' aria-current="page"' : ""}><i class="ph ph-${icon}" aria-hidden="true"></i>${esc(label)}</a>`).join("")}</div>`).join("") + '<div class="sng"><a href="#help"><i class="ph ph-question" aria-hidden="true"></i>How it works</a></div>';
+  V("setnav").html = SET_PAGES.map(([g, items]) => `<div class="sng"><div class="sngl">${esc(g)}</div>${items.map(([id, label, icon]) => `<a href="#settings/${id}" class="${id === cur ? "cur" : ""}"${id === cur ? ' aria-current="page"' : ""}><i class="ph ph-${icon}" aria-hidden="true"></i>${esc(label)}</a>`).join("")}</div>`).join("") + '<div class="sng"><a href="#help"><i class="ph ph-question" aria-hidden="true"></i>How it works</a></div>';
   V("setcrumb").html = "";
   document.querySelectorAll("#p-settings [data-sp]").forEach((b) => { b.hidden = b.dataset.sp !== cur; });
   const R = S?.rules, anyChanged = (R?.catalog ?? []).some((r) => r.key && ruleChanged(r));
@@ -2824,7 +2758,7 @@ function settings() {
   };
   const row = (key, ...a) => (has(key) ? sel(key, ...a) : "");
   const M = S.modelChoices ?? ["fable", "opus", "sonnet", "haiku"];
-  // What the router really runs (autopilot/route.mjs withSettings): the setting is a ceiling, code reviews have an Opus floor.
+  // What the router really runs: the setting is a ceiling, code reviews have an Opus floor.
   const RK = { haiku: 0, sonnet: 1, opus: 2, fable: 3 }, cap = (m, c) => (RK[c] != null && RK[c] < RK[m] ? c : m), floor = (m) => (RK[m] < RK.opus ? "opus" : m), Cap = (m) => m[0].toUpperCase() + m.slice(1);
   const revSub = (c) => `When using Claude: ${Cap(floor(cap("opus", c)))} for code, ${Cap(cap("sonnet", c))} for text.`;
   const critSub = (c) => `When using Claude: ${Cap(floor(cap("fable", c)))} for critical and design reviews.`;
@@ -2835,9 +2769,7 @@ function settings() {
     + sel("review.model", M, "Claude limit for reviews", revSub(rs["review.model"]))
     + sel("review.criticalModel", M, "Claude limit for critical reviews", critSub(rs["review.criticalModel"]));
   $("settings").hidden = !$("settings").innerHTML.trim();
-  const ph = S.phone ?? {};
-  V("where").html = `<div class="set"><div>On this PC<div class="sub">http://127.0.0.1:${esc(S.extra?.port ?? 47800)}</div></div><span class="pill ok">on</span></div>`
-    + `<div class="set"><div>On your phone (Tailscale, your devices only)<div class="sub">${esc(ph.url ?? "not listening")}${ph.why ? " · " + esc(ph.why) : ""}</div></div><span class="pill ${ph.state === "ok" ? "ok" : ph.state === "fallback" ? "warn" : "bad"}">${esc(ph.state ?? "?")}</span></div>`;
+  V("where").html = `<div class="set"><div>On this PC<div class="sub">http://127.0.0.1:${esc(S.extra?.port ?? 47800)}</div></div><span class="pill ok">on</span></div>`;
 }
 
 function render() {
@@ -2881,7 +2813,7 @@ function render() {
   setTitle();
   const views = {
     reviews: [overview, reviews, activity, workDone], models: [accounts, providerRoutingView, usagePage, modelsPage],
-    insights: [overview, accounts, usagePage, reviewQualityView], settings: [settingsNav, providerRoutingView, settings, reviews, upkeep, settingsRules, lookCard],
+    insights: [overview, accounts, usagePage, reviewQualityView], settings: [settingsNav, providerRoutingView, settings, reviews, settingsRules, lookCard],
   };
   for (const f of views[route().p] ?? []) { try { f(x); } catch (e) { console.error(f.name, e); } }
   document.body.classList.remove("loading");
@@ -3097,7 +3029,7 @@ document.addEventListener("dragend", () => { if (!FO_DRAG) return; FO_DRAG = nul
 document.addEventListener("change", (ev) => { const k = ev.target.dataset?.caprule; if (!k) return; const v = Math.min(+ev.target.dataset.hi, Math.max(+ev.target.dataset.lo, Math.round(+ev.target.value))); ev.target.value = v; ev.target.blur(); act("set", ["rule." + k, String(v)]); });
 document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-urange]"); if (b) { URANGE = +b.dataset.urange; render(); } });
 document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-uhr]"); if (b) { UHR = +b.dataset.uhr; render(); } });
-const CMD_NAV = [["Reviews › Running", "#reviews/running", "list-checks"], ["Reviews › Up next", "#reviews/upnext", "list-checks"], ["Reviews › Done", "#reviews/done", "list-checks"], ["Models", "#models", "cpu"], ["Insights", "#insights", "chart-bar"], ["Settings › Reviews", "#settings/reviews", "gear-six"], ["Settings › Upkeep", "#settings/upkeep", "gear-six"], ["Settings › Appearance", "#settings/appearance", "gear-six"], ["Settings › Advanced", "#settings/setup", "gear-six"], ["How it works", "#help", "question"]];
+const CMD_NAV = [["Reviews › Running", "#reviews/running", "list-checks"], ["Reviews › Up next", "#reviews/upnext", "list-checks"], ["Reviews › Done", "#reviews/done", "list-checks"], ["Models", "#models", "cpu"], ["Insights", "#insights", "chart-bar"], ["Settings › Reviews", "#settings/reviews", "gear-six"], ["Settings › Appearance", "#settings/appearance", "gear-six"], ["Settings › Advanced", "#settings/setup", "gear-six"], ["How it works", "#help", "question"]];
 let cmdItems = [], cmdSel = 0;
 function cmdDo(attrs) { const b = document.createElement("button"); b.hidden = true; for (const [k, v] of Object.entries(attrs)) b.setAttribute(k, v); document.body.append(b); b.click(); b.remove(); }
 function ruleHome(k) {
@@ -3106,7 +3038,7 @@ function ruleHome(k) {
 }
 function cmdList() {
   const out = [];
-  for (const [t, h, i] of CMD_NAV) if (h !== "#settings/upkeep" || hasUpkeep()) out.push({ g: "Navigation", t, i, run: () => { location.hash = h; } });
+  for (const [t, h, i] of CMD_NAV) out.push({ g: "Navigation", t, i, run: () => { location.hash = h; } });
   const vis = (id) => { const e = $(id); return e && !e.hidden; };
   if (vis("bPauseAll")) out.push({ g: "Actions", t: "Pause reviews", i: "pause", run: () => $("bPauseAll").click() });
   if (vis("bResumeAll")) out.push({ g: "Actions", t: "Resume reviews", i: "play", run: () => $("bResumeAll").click() });
@@ -3289,7 +3221,7 @@ function wCsv() {
   const q = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
   const rows = doneVisible(S.extra ?? {}).map((r) => [r.t, r.agent, r.repo, r.plain, r.word, r.meta].map(q).join(","));
   const blob = new Blob([["time,agent,repo,item,status,detail", ...rows].join("\n")], { type: "text/csv" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "pitwall-done.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "hever-done.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 document.addEventListener("click", (ev) => {
   const e = ev.target.closest("[data-wexp]"); if (e) { ev.preventDefault(); return wExpand(e.dataset.wexp, e.dataset.wlog); }
@@ -3390,8 +3322,8 @@ function railSet(on) {
   const b = $("railBtn"); b.setAttribute("aria-label", on ? "Expand sidebar" : "Collapse sidebar"); b.title = on ? "Expand sidebar" : "Collapse sidebar";
 }
 document.querySelectorAll("nav a").forEach((a) => { const f = a.querySelector(".full"); if (f) a.title = f.textContent; });
-railSet(localStorage.getItem("pitwall-rail") === "1");
-$("railBtn").onclick = () => { const on = !document.querySelector(".app").classList.contains("rail"); localStorage.setItem("pitwall-rail", on ? "1" : "0"); railSet(on); };
+railSet(localStorage.getItem("hever-rail") === "1");
+$("railBtn").onclick = () => { const on = !document.querySelector(".app").classList.contains("rail"); localStorage.setItem("hever-rail", on ? "1" : "0"); railSet(on); };
 document.addEventListener("click", (ev) => {
   const m = $("smenu"); if (!m.open) return;
   if (!m.contains(ev.target) || ev.target.closest(".smenu-list button,.smenu-list a")) setTimeout(() => { m.open = false; }, 0);
@@ -3413,10 +3345,10 @@ function optimistic(verb, args) {
 }
 const sent = new Map(); // "verb:args" -> when it was pressed
 const who = (a) => (PART[a[0]] ?? a[0]).toLowerCase();
-const ACT_TEXT = { "alert-dismiss": (a) => a.length > 1 ? `Dismissing ${a.length} cards…` : "Dismissing the card…", "alert-retry": (a) => a.length > 1 ? `Queueing ${a.length} reviews again…` : "Queueing the review again…", handoff: (a) => a[0] === "copy" ? "Building the context pack…" : "Sending this card with its logs, code and settings…", defaults: () => "Putting every setting back to its default…", approve: (a) => `Approving PR ${a[0].split("@")[0].split("#").pop()}…`, review: (a) => `Asking for a review of PR ${a[0]}…`, "review-stop": (a) => `Stopping the review of PR ${a[0]}…`, fix: (a) => `Starting the ${a[0]} repair…`, meter: () => "Reading the limits (1 to 3 minutes; the page keeps updating)…", pause: (a) => `Pausing ${who(a)}…`, resume: (a) => `Turning ${who(a)} on…`, stop: (a) => `Stopping ${who(a)}…` };
+const ACT_TEXT = { "alert-dismiss": (a) => a.length > 1 ? `Dismissing ${a.length} cards…` : "Dismissing the card…", "alert-retry": (a) => a.length > 1 ? `Queueing ${a.length} reviews again…` : "Queueing the review again…", defaults: () => "Putting every setting back to its default…", approve: (a) => `Approving PR ${a[0].split("@")[0].split("#").pop()}…`, review: (a) => `Asking for a review of PR ${a[0]}…`, "review-stop": (a) => `Stopping the review of PR ${a[0]}…`, meter: () => "Reading the limits (1 to 3 minutes; the page keeps updating)…", pause: (a) => `Pausing ${who(a)}…`, resume: (a) => `Turning ${who(a)} on…`, stop: (a) => `Stopping ${who(a)}…` };
 const UNDO = { pause: "resume", resume: "pause" };
 // What a finished action says when the controller sent no words (or only a raw prefix).
-const DONE = { "alert-dismiss": "Dismissed.", "alert-retry": "Queued.", defaults: "Every setting is back to its default.", pause: "Paused.", resume: "Turned on.", stop: "Stopped.", approve: "Approved.", review: "Added to Up next.", "review-stop": "Review stopped or skipped for this version.", set: "Saved.", meter: "Limits read.", order: "Order saved.", sync: "Sync started." };
+const DONE = { "alert-dismiss": "Dismissed.", "alert-retry": "Queued.", defaults: "Every setting is back to its default.", pause: "Paused.", resume: "Turned on.", stop: "Stopped.", approve: "Approved.", review: "Added to Up next.", "review-stop": "Review stopped or skipped for this version.", set: "Saved.", meter: "Limits read.", order: "Order saved." };
 const doneText = (verb, out) => { const t = tidy(String(out ?? "")).replace(/^\s*(?:\[[^\]]*\]|(?:ok|done|success)\b[:\s-]*)\s*/i, "").trim(); return t || DONE[verb] || "Done."; };
 // One call to the panel server. Reading the limits takes minutes, everything else answers in seconds.
 async function callDo(verb, args) {
@@ -3430,16 +3362,6 @@ async function callDo(verb, args) {
   finally { clearTimeout(tm); }
 }
 const failText = (e) => e.timeout ? `Timed out: ${e.message}. It may still have gone through, so check the page before trying again.` : "Failed: " + e.message + ". Check that the panel server is running.";
-// Copy text: the clipboard API needs a secure page (not http://shuvo on the phone), so fall back to selecting it in
-// the log window and copying the selection; if even that fails, the text stays open and selected for a long-press copy.
-async function copyText(text, title) {
-  const lines = text.split("\n").length, done = `Copied the context (${lines} lines). Paste it into any model.`;
-  try { if (!window.isSecureContext || !navigator.clipboard) throw 0; await navigator.clipboard.writeText(text); return toast(done, "ok"); } catch {}
-  $("dlgTitle").textContent = title; $("dlgBody").textContent = text; $("dlg").showModal(); $("dlgBody").scrollTop = 0;
-  const r = document.createRange(); r.selectNodeContents($("dlgBody")); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
-  let ok = false; try { ok = document.execCommand("copy"); } catch {}
-  toast(ok ? done : "The context is open and selected: copy it from there.", ok ? "ok" : "");
-}
 const sending = new Set();
 async function submitInput(input, verb, args) {
   const original = input.value;
@@ -3465,12 +3387,11 @@ function act(verb, args) {
           return;
         }
         S = next; lastOk = Date.now(); offline = false;
-        const missed = parts.filter(p => next.control[p].state !== (verb === "resume" ? "on" : verb === "stop" && p !== "docker" ? "stopped" : "paused"));
+        const missed = parts.filter(p => next.control[p].state !== (verb === "resume" ? "on" : verb === "stop" ? "stopped" : "paused"));
         if (missed.length) toast("Still waiting: " + missed.map(p => PART[p] + (metered(next.control[p]) ? " (quota pause)" : " (" + next.control[p].state + ")")).join(", "), "bad");
         else if (verb === "resume") toast((args[0] === "all" ? "Manual switches" : PART[args[0]]) + " on. Account limits still apply.", "ok");
         else toast(doneText(verb, j.output), "ok", UNDO[verb] ? () => act(UNDO[verb], args) : null);
       }
-      else if (verb === "handoff" && args[0] === "copy") { sent.delete(key); await copyText(String(j.output ?? ""), "Context pack"); }
       else toast(doneText(verb, j.output), "ok", UNDO[verb] ? () => act(UNDO[verb], args) : null);
       return j.ok === true;
     } catch (e) { sent.delete(key); toast(failText(e), "bad"); return false; }
@@ -3533,7 +3454,7 @@ function unSet(kind, nums) { // optimistic: the page shows the new order at once
   if (S.control) S.control[key] = nums;
   render();
 }
-// 2026-12-10 (Shuvo: "arrows are fine for two, a long list needs drag and drop, with a number"): each of your picks has a
+// Each of your picks has a
 // position box (type a number, Enter) and can be dragged onto another pick; both save the whole order at once.
 const unPos = (kind, n, i, len) => `<input class="unpos" type="number" inputmode="numeric" min="1" max="${len}" value="${i + 1}" data-unpos="${kind}:${n}" aria-label="Position of PR ${n} (1 to ${len})" title="Type a position and press Enter">`;
 async function unMove(kind, n, to) {
@@ -3601,78 +3522,6 @@ document.addEventListener("click", async (ev) => {
   if (!a.ok) unSet(kind, before); // put it back as it was; the toast says why
   else toast(how === "x" ? `Removed PR ${n} from Up next.` : "Up next order saved.", "ok");
 });
-// ---- Issue sync: the daily check of your open issues against the latest docs and code (2026-12-07) ---------------
-let syncKick = 0, syncSig = "";
-const SYK = { plain: "the issue is updated", look: "the issue is updated and gets Needs review, so you look first", unblocked: "the issue is updated and Blocked comes off" };
-const SYV = { answered: ["Answered", "A blocker closed or the person it waited on replied."], done: ["Already done", "Development already does what the issue asks."], docchanged: ["Doc changed", "A docs line the issue builds on changed. Your own issues are rewritten to the new line."], failed: ["Not finished", "The check did not finish for these; it tries again next run."], valid: ["Checked, not trusted", "The evidence did not check out, so nothing was posted."] };
-function issueSync() {
-  const y = S?.issueSync, card = $("syncCard");
-  card.hidden = !y;
-  if (!y) return;
-  const running = y.status === "running" || (syncKick && Date.now() - syncKick < 20000 && y.status !== "running");
-  const pill = running ? '<span class="pill info">running</span>' : y.status === "done" ? '<span class="pill ok">done</span>' : y.status === "failed" ? '<span class="pill bad">failed</span>' : y.status === "waiting" ? '<span class="pill warn">waiting for limits</span>' : '<span class="pill mute">never run</span>';
-  V("syncPill").html = pill;
-  const next = y.on ? `next automatic run ${y.at} ${UI.tzLabel}` : "daily run is off in Settings";
-  $("syncWhen").textContent = running ? `started ${y.startedAt ? when(y.startedAt) : "just now"}${y.phase ? " · " + y.phase : ""}` : y.finishedAt ? `last run ${when(y.finishedAt)} · ${next}` : next;
-  $("syncNote").textContent = y.docsSha ? `docs ${y.docsSha} · development ${y.devSha ?? "?"}` : "";
-  const btn = $("syncBtn"); btn.disabled = running || (y.scope && !y.on); btn.textContent = running ? "Running…" : y.scope && !y.on?"Paused in Settings":"Sync now";
-  V("syncLine").html = running ? workMeter(y.progress ?? y) + (y.previous?.line ? `<span class="dim">Last time: ${esc(y.previous.line)}</span>` : "") : y.status === "failed" ? `<span class="sy-bad">${esc(y.error ?? "The last run stopped before it finished.")}</span>` : y.line ? esc(y.line) + (y.dry ? ' <span class="dim">(trial run: nothing was posted)</span>' : "") : '<span class="dim">It has not run yet. Press Sync now, or it runs by itself at ' + esc(y.at) + ".</span>";
-  $("syncHelp").textContent = "Checks every open issue you created, are assigned to or are involved in against the newest docs and development. " + (y.post ? "It comments when it is sure." : "It only proposes: each change waits for your Okay.") + (y.rewrite === false ? "" : " When a docs line under one of your own issues changed, it rewrites the issue to the new line (the old wording stays in a collapsed block).") + " It never closes an issue by itself.";
-  if (y.scope) {
-    $("syncHelp").textContent = "AI checks " + y.scope + ". Other issues are monitored without AI. " +
-      (y.post ? "Verified updates are on." : "Updates need approval.") + " " +
-      (y.discover ? y.create && y.post ? "New issues need independent verification." : "New issues are suggested only." : "Gap discovery is off.") +
-      " Sync never closes issues.";
-  }
-  const report = y.discovery;
-  V("syncReport").html = !y.scope ? "" : [
-    y.scopeCounts ? '<div class="sub">' + esc(y.scopeCounts.focus + " in scope · " + y.scopeCounts.monitor + " monitored · " + y.scopeCounts.selected + " selected for AI") + '</div>' : "",
-    y.models?.length ? '<div class="sub">Models used · ' + esc(y.models.join(", ")) + '</div>' : "",
-    report ? '<div class="sub">Missing issues · ' + esc(report.status) + (report.pending ? " · " + esc(report.pending) + " files pending" : "") + '</div>' : "",
-    report?.proposal ? '<div>' + esc(report.proposal) + '</div>' : "",
-    ...(report?.created ?? []).map(i=>'<div>'+lk(i.url,esc(i.title))+'</div>')
-  ].join("");
-  const items = y.items ?? [], det = $("syncDet");
-  det.hidden = !items.length;
-  const sig = JSON.stringify(items);
-  if (sig === syncSig) return;
-  syncSig = sig;
-  $("syncSum").textContent = `${items.length} issue${items.length === 1 ? "" : "s"}`;
-  const order = ["answered", "done", "docchanged", "failed", "valid"];
-  put("syncItems", order.map((v) => {
-    const rows = items.filter((i) => i.verdict === v); if (!rows.length) return "";
-    return `<div class="skwho">${esc(SYV[v][0])} (${rows.length}) <span style="text-transform:none;font-weight:400;letter-spacing:0">${esc(SYV[v][1])}</span></div>` + rows.map((i) => {
-      const num = lk(i.url, `${i.repo === "docs" ? "Docs " : i.repo==="mono"?"issue ":esc(i.repo)+" #"}${+i.issue}`), ev = i.evidence ? (i.evidence.url ? lk(i.evidence.url, esc(i.evidence.label || i.evidence.ref)) : esc(i.evidence.label || i.evidence.ref)) : "";
-      const act = i.action === "done" ? `<span class="sy-ok">✓ ${esc(i.actionNote)}</span>` : i.action === "proposed" ? `<span class="sy-warn">Waiting for your Okay${i.newText ? ": " + SYK[i.kind ?? "plain"] : ""}</span>${i.actionNote && !/^Waiting for your Okay/.test(i.actionNote) ? ` <span class="dim">· ${esc(i.actionNote)}</span>` : ""}` : i.action === "close-proposed" ? `<span class="sy-warn">Looks done. Close it on GitHub if you agree.</span>` : i.action === "failed" ? `<span class="sy-bad">${esc(i.actionNote || "Not finished")}</span>` : i.action === "skipped" ? `<span class="dim">Nothing posted: ${esc(i.actionNote)}</span>` : `<span class="dim">${esc(i.actionNote || "No change on GitHub.")}</span>`;
-      const okay = (i.action === "proposed" && i.newText ? `<details><summary class="small">The new issue text</summary><div class="sy-comment">${esc(i.newText)}</div></details>` : "") + (i.action === "proposed" && i.comment ? `<div class="sy-comment">${esc(i.comment)}</div>` : "");
-      return `<div class="skrow"><div class="skmain"><div class="t">${num} · ${esc(i.title ?? "")}${i.his ? "" : ' <span class="dim">(not yours)</span>'}</div><div class="skline">${esc(i.why ?? "")}${ev ? " · " + ev : ""}</div><div class="small" style="margin-top:4px">${act}</div>${okay}</div>${i.action === "proposed" && (i.comment || i.newText) ? `<div class="skact"><button type="button" data-sync="apply:${esc(i.repo)}:${+i.issue}">${i.newText ? "Okay: update the issue" : "Okay: post this comment"}</button></div>` : ""}</div>`;
-    }).join("");
-  }).join(""));
-}
-document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-sync]"); if (!t) return;
-  ev.preventDefault();
-  const [verb, repo, num] = t.dataset.sync.split(":");
-  if (verb === "start") {
-    t.disabled = true; syncKick = Date.now();
-    const a = await skAct("sync", []);
-    if (!a.ok) { syncKick = 0; t.disabled = false; }
-    return;
-  }
-  if (verb === "apply") {
-    const it = (S?.issueSync?.items ?? []).find((i) => i.repo === repo && +i.issue === +num); if (!it) return;
-    const label=repo==="mono"?"issue":repo==="docs"?"Docs":repo+" issue";
-    const what = it.newText ? `Update ${label} ${num}?` : `Post this comment on ${label} ${num}?`;
-    const body = it.newText ? `It rewrites the issue to the new docs line and keeps the old wording in a collapsed block. Then: ${SYK[it.kind ?? "plain"]}.${it.comment ? " It also posts: " + it.comment : ""}` : (it.verdict === "answered" && it.his ? "It takes Blocked off the issue and posts: " : "It posts: ") + it.comment;
-    const preview = JSON.stringify(it);
-    if (!(await skConfirm(what, (it.newText ? it.newText + "\n\n" : "") + body, it.newText ? "Update issue" : "Post comment"))) return;
-    const current = S?.issueSync?.items?.find(i => i.repo === repo && +i.issue === +num);
-    if (notLive() || JSON.stringify(current) !== preview) return toast("The suggestion changed or disconnected. Check it again.", "bad");
-    t.disabled = true;
-    const a = await skAct("sync-apply", [`${repo}:${num}`], false);
-    t.disabled = false; syncSig = "";
-  }
-});
 const issueRequests = new Set();
 async function skAct(verb, args, quiet = false) {
   const key = JSON.stringify([verb, args[0]]);
@@ -3690,7 +3539,6 @@ async function sendIssueAction(verb, args, quiet) {
     return { ok: true, output: j.output ?? "" };
   } catch (e) { toast(failText(e), "bad"); return { ok: false, output: e.message }; }
 }
-const skConfirm = (title, body, yes) => ask({ title, body, yes });
 let confirming = false;
 function ask({ title, body = "", yes, no = "Cancel", danger = false, list = null, comment = null }) {
   return new Promise((res) => {
@@ -3727,7 +3575,7 @@ function readable(lines) {
   }
   return out.join("\n") || "(nothing readable yet)";
 }
-// Compare two server readings, never the server clock with the phone's clock.
+// Compare two server readings, never the server clock with the browser's clock.
 function accept(next) {
   if (pendingN > 0 || Date.parse(next.extra?.at) < Date.parse(S?.extra?.at)) return;
   lastOk = Date.now(); offline = false; S = next; render();
@@ -3790,8 +3638,6 @@ document.addEventListener("click", async (ev) => {
   }
   const [verb, part] = t.dataset.do.split(":");
   if (verb === "review" && Array.isArray(S?.upNext?.review)) { const i = S.upNext.review.findIndex((u) => u.target === part); if (i > 0) { S.upNext.review.unshift(...S.upNext.review.splice(i, 1)); render(); } }
-  if (verb === "proc-stop" && !(await ask({ title: "Stop this program?", danger: true, yes: "Stop it", no: "Keep it", body: "It ends at once and anything it was doing is lost. Windows parts are never stopped from here." }))) return;
-  if (verb === "restart" && part === "now" && !(await ask({ title: "Restart the PC now?", danger: true, yes: "Restart in 60 seconds", no: "Not yet", body: "The PC restarts after a 60 second countdown. Running jobs end. Press Cancel on the card during the countdown to stop it. Reviews switch back on after you log in." }))) return;
   if (verb === "stop") {
     if (runningNow(part).length) { if (!(await confirmStop(part))) return; }
     else if (!(await ask({title:"Stop " + (part === "all" ? "all automation" : PART[part]) + "?", body:"New jobs will be blocked. A job started since the last check could be interrupted.", yes:"Stop", no:"Cancel", danger:true}))) return;
@@ -3816,7 +3662,6 @@ document.addEventListener("click", async (ev) => {
   }
   // A card button may carry its own question (a hand-off to a model that may change files, for one): ask it first.
   if (t.dataset.confirm && !(await ask({ title: `${t.textContent.trim()}?`, yes: "Go ahead", no: "Not now", body: t.dataset.confirm }))) return;
-  if (verb === "handoff") return act(verb, part.split(",")); // target, card key
   if (verb === "alert-dismiss" || verb === "alert-retry") { const done = act(verb, part.split(",")); if (typeof render === "function") render(); return done; }
   act(verb, part ? [part] : []);
 });
@@ -3841,7 +3686,7 @@ document.addEventListener("click", (ev) => {
   const stp = ev.target.closest("[data-stp]");
   if (stp) { const i = stp.dataset.stp.lastIndexOf(":"), d = Number(stp.dataset.stp.slice(i + 1)), inp = stp.closest(".nf")?.querySelector("input[data-nf]"); if (inp) { const lo = Number(inp.min), hi = Number(inp.max), n = Math.min(hi, Math.max(lo, (Number(inp.value) || 0) + d)); inp.value = String(n); nfMark(inp); } return; }
   const t = ev.target.closest("[data-sview],[data-sreset],[data-theme-set],[data-clock-set]"); if (!t) return;
-  if (t.dataset.clockSet) { try { localStorage.setItem("pitwall-clock", t.dataset.clockSet); } catch {} lookCard(); render(); return; }
+  if (t.dataset.clockSet) { try { localStorage.setItem("hever-clock", t.dataset.clockSet); } catch {} lookCard(); render(); return; }
   if (t.dataset.sview) { setView = t.dataset.sview; return render(); }
   if (t.dataset.sreset) return resetAll();
   if (t.dataset.themeSet) return setTheme(t.dataset.themeSet);

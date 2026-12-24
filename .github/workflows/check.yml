@@ -24,28 +24,16 @@ jobs:
         run: node core/ghlimit.selftest.mjs
       - name: Local efficiency rules and privacy
         run: node core/efficiency.selftest.mjs
-      - name: Review timing and log privacy
-        run: node core/review-progress.selftest.mjs
-      - name: Repository isolation
-        run: node server/projects.selftest.mjs
-      - name: Project routing and discussion completeness
-        run: node core/project-routing.selftest.mjs
-      - name: Issue sync policy
-        run: node core/sync-policy.selftest.mjs
       - name: Router selftest
         run: node core/route.selftest.mjs
       - name: Provider peer routing selftest
         run: node core/providers.selftest.mjs
       - name: Provider settings and brain refusals
         run: node core/provider-settings.selftest.mjs
-      - name: Check review-base health
-        run: node --test core/base-health.selftest.mjs
       - name: Provider dashboard and server refusals
         run: node server/provider-routing.selftest.mjs
       - name: Reviewer selftest
         run: node reviewer/selftest.mjs
-      - name: Combined brain selftest
-        run: node brains/selftest.mjs
       - name: Panel selftest (activity, no-brain page, logs)
         run: node server/panel.selftest.mjs
       - name: Usage breakdown demo selftest
@@ -74,7 +62,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.61.1
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
-          PITWALL_PLAYWRIGHT="$RUNNER_TEMP/browser/node_modules/playwright" node scripts/dashboard-actions.cjs
+          HEVER_PLAYWRIGHT="$RUNNER_TEMP/browser/node_modules/playwright" node scripts/dashboard-actions.cjs
 
   app:
     runs-on: ubuntu-22.04
