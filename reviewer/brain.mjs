@@ -8,6 +8,7 @@
 //   node reviewer/brain.mjs review-stop <PR number>     end its running review, or skip it until its next push
 //   node reviewer/brain.mjs approve <owner/repo#N@commit>  approve this PR on GitHub at this commit
 //   node reviewer/brain.mjs set rule.reviewer.<key> <value>
+//   node reviewer/brain.mjs log review <PR number>       the newest run log of this PR
 //   node reviewer/brain.mjs defaults                         every setting back to its default (settings.json is copied first)
 //
 // Point Hever at it in config.json:  "brain": ["node", "/path/to/reviewer/brain.mjs"]
@@ -32,6 +33,7 @@ import { appendLog, DEFAULTS, gh, killTree, loadConfig, now, paths, pidUp, readJ
 import { manualApproval, prStates } from "./prstate.mjs";
 import { reviewQuality } from "./quality.mjs";
 import { approvePr, noteApproval, TARGET } from "./approve.mjs";
+import { reviewLog } from "./runlog.mjs";
 
 const cfg = loadConfig();
 const P = paths(cfg);
@@ -130,7 +132,7 @@ const SECTION_ORDER = ["Reviewer", "Reviewer lanes", "Reviewer models", "Reviewe
 CATALOG.sort((a, b) => (SECTION_ORDER.indexOf(a.section) + 1 || 99) - (SECTION_ORDER.indexOf(b.section) + 1 || 99));
 
 function wakeTick() {
-  if (process.env.PITWALL_NO_WAKE) return false;
+  if (process.env.HEVER_NO_WAKE) return false;
   try { spawn(process.execPath, [fileURLToPath(new URL("./tick.mjs", import.meta.url)), "--config", cfg.configFile], { detached: true, stdio: "ignore", env: process.env }).unref(); return true; } catch { return false; }
 }
 
@@ -263,6 +265,13 @@ if (verb && verb !== "--json") {
     saveControl({ ...control, reviewFirst: nums });
     appendLog(cfg, `panel: order reviews ${nums.join(",") || "none"}`);
     say(true, nums.length ? `Up next order saved: PR ${nums.join(", PR ")}.` : "Up next cleared: no PR is picked.");
+  }
+  if (verb === "log") {
+    if (arg !== "review" || REST.length !== 3 || !/^\d{1,6}$/.test(arg2)) say(false, "log review needs one PR number, up to 6 digits.");
+    const found = reviewLog(cfg.runsDir, String(Number(arg2)));
+    if (!found) say(false, `No review log for PR ${Number(arg2)} yet.`);
+    await new Promise((done) => process.stdout.write(JSON.stringify(found) + "\n", done));
+    process.exit(0);
   }
   if (verb === "set") setRule(arg, arg2 ?? "");
   if (verb === "defaults") resetRules();
@@ -433,7 +442,7 @@ const out = {
     { name: "Posting", color: cfg.post ? "g" : "a", text: cfg.post ? "on: comments are posted" : "dry run: nothing is posted" },
     { name: "Reviews started (24 h)", color: "g", text: `${(state.starts ?? []).filter((t) => Date.now() - Date.parse(t) < 864e5).length} of ${cfg.caps.startsPer24h}` },
   ],
-  needsYou,
+  needsYou: [...needsYou].sort((x, y) => (y.severity === "high") - (x.severity === "high")),
   ...(accounts ? { accounts } : {}),
   rules: { reset: true, catalog: CATALOG, values },
   settings: {},
@@ -445,4 +454,4 @@ const out = {
     activity,
   },
 };
-console.log(JSON.stringify(out));
+await new Promise((done) => process.stdout.write(JSON.stringify(out) + "\n", done));

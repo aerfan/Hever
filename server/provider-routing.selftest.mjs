@@ -31,7 +31,7 @@ assert.equal(demo.state().providerRouting.roles.reviewer.pick, pick, "refusal ke
 
 const { validateRoleSetting } = await import("../core/provider-settings.mjs");
 const server = readFileSync(new URL("./server.mjs", import.meta.url), "utf8");
-const gate = server.slice(server.indexOf("const SET_KEYS ="), server.indexOf("// ---- logs:"));
+const gate = server.slice(server.indexOf("const SET_KEYS ="), server.indexOf("// ---- http"));
 const argsFor = runInNewContext(`${gate}\nargsFor`, {
   CFG: { setKeys: ["route.providers.command", "route.roles.builder.command", "providers.shell", "route.roles.builder.pick", "route.reviewMcpConfig"] },
   DEMO: true, demo, cache: { data: {} }, validateRoleSetting, loadRouteConfig: demo.routeConfig,
@@ -131,12 +131,12 @@ assert.equal(element("providerSummary").hidden, true);
 demo.act("set", ["route.roles.reviewer.fallbackToAuto", "off"]);
 demo.act("set", ["route.roles.reviewer.pick", "auto"]);
 assert.equal(demo.act("set", ["route.roles.reviewer.fallbackToAuto", "on"]).ok, false, "fallback requires a fixed choice");
-// Control acknowledgements reflect the post-action read, not a phone clock or an optimistic switch.
+// Control acknowledgements reflect the post-action read, not the browser clock or an optimistic switch.
 const controls = page.slice(page.indexOf("const PART ="), page.indexOf("const css ="));
 const actions = page.slice(page.indexOf("let queue = Promise.resolve()"), page.indexOf("// ---- Up next and Do next"));
 const accept = page.slice(page.indexOf("function accept(next)"), page.indexOf("// First load:"));
 const messages = [];
-const initialState = { control: { base: { state: "paused", by: "meter", why: "account <100%>" }, reviews: { state: "paused", by: "user" } },
+const initialState = { control: { reviews: { state: "paused", by: "user", why: "account <100%>" } },
   routing: { prefs: { review: { mode: "off" } } }, accounts: [{ key: "review" }] };
 let answer, requestCount = 0;
 const ui = { ...ctx, S: structuredClone(initialState), render: () => controlsUI.topControls(), AbortController, clearTimeout, setTimeout,
@@ -144,8 +144,7 @@ const ui = { ...ctx, S: structuredClone(initialState), render: () => controlsUI.
   fetch: async () => { requestCount++; return { ok: answer.http !== false, status: 403, json: async () => answer }; } };
 const controlsUI = runInNewContext(controls + actions + accept + "\n({topControls,act,accept,pending:()=>pendingN})", ui);
 controlsUI.topControls();
-assert.match(element("controlNote").html, /Review base.*quota.*&lt;100%&gt;/i);
-assert.match(element("controlNote").html, /reviews.*manually paused/i);
+assert.match(element("controlNote").html, /reviews.*manually paused.*&lt;100%&gt;/i);
 assert.match(element("controlNote").html, /review.*off/i);
 assert.match(element("controlNote").html, /href="#models"/);
 assert.doesNotMatch(element("controlNote").html, /builder/i);
@@ -162,21 +161,21 @@ answer = { ok: true, output: "Everything is now on", state: confirmed };
 await Promise.all([controlsUI.act("resume", ["all"]), controlsUI.act("resume", ["all"])]);
 assert.equal(requestCount, 2, "duplicate tap sends no second request");
 assert.equal(ui.S.control.reviews.state, "on");
-assert.equal(element("bResumeAll").hidden, true, "meter-only pauses cannot be lifted here");
-assert.match(messages.at(-1)[0], /Review base.*quota/i);
+assert.equal(element("bResumeAll").hidden, true, "nothing left to resume");
+assert.equal(messages.at(-1)[1], "ok");
 assert.doesNotMatch(messages.at(-1)[0], /everything is now on/i);
 controlsUI.accept({ ...initialState, extra: { at: "2025-12-11T00:00:00Z" } });
 assert.equal(ui.S.control.reviews.state, "on", "a previous read cannot undo the confirmed state");
-controlsUI.accept({ control: { base: { state: "on" } }, extra: { at: "2025-12-12T00:00:01Z" } });
-assert.equal(ui.S.control.base.state, "on", "phone clock cannot block fresh server pushes");
+controlsUI.accept({ control: { reviews: { state: "on" } }, extra: { at: "2025-12-12T00:00:01Z" } });
+assert.equal(ui.S.extra.at, "2025-12-12T00:00:01Z", "the browser clock cannot block fresh server pushes");
 answer = { ok: true, state: { ...initialState, stale: "no response" } };
 await controlsUI.act("pause", ["all"]);
 assert.equal(messages.at(-1)[1], "bad");
-assert.equal(ui.S.control.base.state, "on", "stale acknowledgements do not overwrite live state");
+assert.equal(ui.S.control.reviews.state, "on", "stale acknowledgements do not overwrite live state");
 assert.equal(controlsUI.pending(), 0);
 assert.match(page, /V\("limitDecisions"\).html = decisionsBlock/, "Limits shows decisions from the latest state");
 assert.match(page, /hidesLimits\(\) \|\| ruleByKey\("reviewer.codex.weekCap"\) \? null : \(\{ \.\.\.capRoute\("route.codex.weekCap"/, "keepLimits includes the Codex cap");
-ui.S = { control: { reviews: { state: "on" }, base: { state: "on" } }, watcher: { prs: [{ n: 7, status: "active" }] } };
+ui.S = { control: { reviews: { state: "on" } }, watcher: { prs: [{ n: 7, status: "active" }] } };
 controlsUI.topControls();
 assert.match(element("allState").html, /Reviews running/);
 assert.doesNotMatch(element("smAgents").html, /Builder/);
@@ -187,7 +186,7 @@ state.providerRouting = partial;
 render();
 assert.equal((element("providerSettings").html.match(/<select /g) ?? []).length, 2);
 assert.doesNotMatch(element("providerSettings").html + element("providerSummary").html, /provider-live|Live:/);
-const word = runInNewContext(page.slice(page.indexOf("function verdictWord("), page.indexOf("function upkeep()")) + "\nverdictWord", {});
+const word = runInNewContext(page.slice(page.indexOf("function verdictWord("), page.indexOf("let CAPED")) + "\nverdictWord", {});
 assert.match(word({ t: 1, n: 21, posted: false, verdict: "LOOKS_GOOD", event: "SAVED" }).text, /looks good.*saved locally/i);
 assert.match(word({ t: 2, n: 22, posted: true, verdict: "BLOCKERS", event: "COMMENT" }).text, /blockers.*comment posted/i);
 assert.doesNotMatch(word({ t: 1, n: 21, posted: false, verdict: "LOOKS_GOOD", event: "SAVED" }).text + word({ t: 2, n: 22, posted: true, verdict: "BLOCKERS", event: "COMMENT" }).text, /approved|changes requested/i);
@@ -231,27 +230,13 @@ console.log("provider routing selftest: ok (demo choices, server refusal, condit
   assert.match(reviewsPage, /id="revPr"[\s\S]*id="revUp"[\s\S]*id="revList"/, "Long queues must never push the manual review form off screen");
 }
 
-await import("../core/independent-check.selftest.mjs");
-
-await import("../core/controller-policy.selftest.mjs");
-
-await import("../core/review-message.selftest.mjs");
-
-const {reviewHistory} = await import("./review-history.mjs");
-const receipt = {repo:"docs", n:13, id:"123", head:"a".repeat(40), state:"CHANGES_REQUESTED", t:day};
-const saved = {repo:"docs",n:13,head:receipt.head,posted:false,event:"SAVED",t:day};
-const receipts = [receipt,receipt,{...receipt,id:"14",state:"PENDING"},{...receipt,id:"15",t:"invalid"}].map(x=>JSON.stringify(x));
-const rows = reviewHistory([saved,{...saved,n:14}],["{",...receipts],()=>null);
-assert.equal(rows.length,2);
-assert.equal(aggregate(rows,[]).at(-1).changes,1);
-assert.equal(rows.filter(v=>v.posted===false).length,1);
 const urls={pr:"https://github.com/demo/{repo}/pull/{n}",issue:"https://github.com/demo/{repo}/issues/{n}",defaultRepo:"app"};
 const activityLink=runInNewContext(page.slice(page.indexOf("function activityLinks("),page.indexOf("function activity(x)"))+"\nactivityLinks",{
   esc:ctx.esc, lk:(u,t)=>"["+t+"]("+u+")",linkTo:(tpl,repo,n)=>tpl.replace("{repo}",repo).replace("{n}",n)
 });
 const linked=(t,src)=>activityLink(t,src,urls,["demo/docs","demo/app"]);
 assert.match(linked("review of docs 73 in docs","reviews"),/docs\/pull\/73/);
-assert.match(linked("PR 82: tracked in #91","autopilot"),/app\/pull\/82.*app\/issues\/91/);
-assert.doesNotMatch(linked("started build 51","autopilot"),/https:/, "build is not a link word any more");
+assert.match(linked("PR 82: tracked in #91","reviews"),/app\/pull\/82.*app\/issues\/91/);
+assert.doesNotMatch(linked("started build 51","reviews"),/https:/, "build is not a link word any more");
 assert.match(linked("issue #9","actions"),/issues\/9/);
-assert.doesNotMatch(linked("run 15 min, 2026-12-13, #123abc <img>","autopilot"),/https:|<img>/);
+assert.doesNotMatch(linked("run 15 min, 2026-12-13, #123abc <img>","reviews"),/https:|<img>/);

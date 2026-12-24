@@ -13,6 +13,8 @@ On the first run it also creates the config files that are missing. It never ove
   --remove      Remove both services. Your data and config files stay.
   --help        Show this text.
 
+Your data lives in ~/.hever. To use another folder, set HEVER_DATA before you run this script.
+
 Safe to run again: it rewrites the service files and reloads them.
 USAGEEOF
 }
@@ -33,11 +35,10 @@ done
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVER="$ROOT/server/server.mjs"
 TICK="$ROOT/reviewer/tick.mjs"
-BRAIN="$ROOT/reviewer/brain.mjs"
-DATA="$HOME/.claude/control-panel"
+DATA="${HEVER_DATA:-$HOME/.hever}"
 REVIEWER_CONFIG="$DATA/reviewer.config.json"
 PANEL_CONFIG="$DATA/config.json"
-ROUTE_CONFIG="$ROOT/core/route.config.json"
+ROUTE_CONFIG="$DATA/route.config.json"
 TICK_LOG="$DATA/reviewer-tick.out"
 NODE="$(command -v node || true)"
 OS="$(uname -s)"
@@ -94,21 +95,21 @@ remove_services() {
     Darwin)
       local domain label
       domain="gui/$(id -u)"
-      for label in com.pitwall.panel com.pitwall.reviewer; do
+      for label in com.hever.panel com.hever.reviewer; do
         if [ "$DRY" = 1 ]; then echo "would run: launchctl bootout $domain/$label"; else launchctl bootout "$domain/$label" 2>/dev/null || true; fi
         remove_file "$HOME/Library/LaunchAgents/$label.plist"
       done
-      echo "Removed com.pitwall.panel and com.pitwall.reviewer. Your data in $DATA stays."
+      echo "Removed com.hever.panel and com.hever.reviewer. Your data in $DATA stays."
       ;;
     Linux)
       command -v systemctl >/dev/null || { echo "systemctl was not found, so there is nothing to remove." >&2; exit 1; }
       local unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user" unit
-      for unit in pitwall-reviewer.timer pitwall-reviewer.service pitwall.service; do
+      for unit in hever-reviewer.timer hever-reviewer.service hever.service; do
         if [ "$DRY" = 1 ]; then echo "would run: systemctl --user disable --now $unit"; else systemctl --user disable --now "$unit" 2>/dev/null || true; fi
         remove_file "$unit_dir/$unit"
       done
       run systemctl --user daemon-reload
-      echo "Removed pitwall.service and the pitwall-reviewer timer. Your data in $DATA stays."
+      echo "Removed hever.service and the hever-reviewer timer. Your data in $DATA stays."
       ;;
     *)
       echo "This script supports macOS and Linux. On Windows run scripts/install-task.ps1 -Remove." >&2; exit 1 ;;
@@ -161,45 +162,22 @@ if [ "$MISSING" = 1 ]; then echo; echo "Install the missing tools above, then ru
 [ -f "$SERVER" ] || { echo "Cannot find $SERVER" >&2; exit 1; }
 [ -f "$TICK" ] || { echo "Cannot find $TICK" >&2; exit 1; }
 
-CREATED=()
-KEPT=()
-BRAIN_NOTE="ok"
+create_config() {
+  if [ -f "$2" ]; then echo "  kept     $2 (already there, not changed)"
+  elif [ "$DRY" = 1 ]; then echo "  would create  $2"
+  else
+    "$NODE" -e 'const fs=require("fs");const [from,to,root]=process.argv.slice(1);fs.writeFileSync(to,fs.readFileSync(from,"utf8").split("/path/to/hever").join(JSON.stringify(root).slice(1,-1)),{flag:"wx"})' "$ROOT/$1" "$2" "$ROOT"
+    echo "  created  $2"
+  fi
+}
+
 if [ "$PANEL_ONLY" = 0 ]; then
   echo
-  echo "Config files:"
-  if [ -d "$DATA" ]; then KEPT+=("$DATA"); else run mkdir -p "$DATA"; CREATED+=("$DATA"); fi
-  if [ -f "$REVIEWER_CONFIG" ]; then
-    KEPT+=("$REVIEWER_CONFIG")
-  elif [ "$DRY" = 1 ]; then
-    echo "would create: $REVIEWER_CONFIG from reviewer/reviewer.config.example.json, with dataDir ~/.claude/control-panel/reviewer"
-    CREATED+=("$REVIEWER_CONFIG")
-  else
-    "$NODE" -e 'const fs=require("fs");const c=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));c.dataDir="~/.claude/control-panel/reviewer";fs.writeFileSync(process.argv[2],JSON.stringify(c,null,2)+"\n",{flag:"wx"})' "$ROOT/reviewer/reviewer.config.example.json" "$REVIEWER_CONFIG"
-    CREATED+=("$REVIEWER_CONFIG")
-  fi
-  if [ -f "$ROUTE_CONFIG" ]; then
-    KEPT+=("$ROUTE_CONFIG")
-  else
-    run cp -n "$ROOT/core/route.config.example.json" "$ROUTE_CONFIG"
-    CREATED+=("$ROUTE_CONFIG")
-  fi
-  if [ -f "$PANEL_CONFIG" ]; then
-    KEPT+=("$PANEL_CONFIG")
-    BRAIN_NOTE="$("$NODE" -e 'try{const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).brain;const s=Array.isArray(b)?b.join(" "):"";process.stdout.write(/reviewer\/brain\.mjs|brains\/both\.mjs/.test(s.split("\\").join("/"))?"ok":"other")}catch{process.stdout.write("bad")}' "$PANEL_CONFIG")"
-  elif [ "$DRY" = 1 ]; then
-    echo "would create: $PANEL_CONFIG with the brain set to reviewer/brain.mjs --config $REVIEWER_CONFIG"
-    CREATED+=("$PANEL_CONFIG")
-  else
-    "$NODE" -e 'const [file,node,brain,cfg]=process.argv.slice(1);const c={brain:[node,brain,"--config",cfg],port:47800,ui:{title:"Hever",links:{pr:"https://github.com/{repo}/pull/{n}",issue:"https://github.com/{repo}/issues/{n}"}}};require("fs").writeFileSync(file,JSON.stringify(c,null,2)+"\n",{flag:"wx"})' "$PANEL_CONFIG" "$NODE" "$BRAIN" "$REVIEWER_CONFIG"
-    CREATED+=("$PANEL_CONFIG")
-  fi
-  NEW_WORD="created"; [ "$DRY" = 1 ] && NEW_WORD="to create"
-  for f in ${CREATED[@]+"${CREATED[@]}"}; do echo "  $NEW_WORD  $f"; done
-  for f in ${KEPT[@]+"${KEPT[@]}"}; do echo "  kept     $f (already there, not changed)"; done
-  if [ "$BRAIN_NOTE" != "ok" ]; then
-    echo "  note     $PANEL_CONFIG does not point at the reviewer brain. To show the reviewer, set:"
-    echo "           \"brain\": [\"$NODE\", \"$BRAIN\", \"--config\", \"$REVIEWER_CONFIG\"]"
-  fi
+  echo "Settings files:"
+  run mkdir -p "$DATA"
+  create_config reviewer/reviewer.config.example.json "$REVIEWER_CONFIG"
+  create_config core/route.config.example.json "$ROUTE_CONFIG"
+  create_config config.example.json "$PANEL_CONFIG"
 fi
 
 PATH_VALUE="$(service_path)"
@@ -208,22 +186,25 @@ case "$OS" in
   Darwin)
     DOMAIN="gui/$(id -u)"
     AGENTS="$HOME/Library/LaunchAgents"
-    PANEL_PLIST="$AGENTS/com.pitwall.panel.plist"
-    REVIEWER_PLIST="$AGENTS/com.pitwall.reviewer.plist"
-    PANEL_LOG="$HOME/Library/Logs/pitwall.log"
+    PANEL_PLIST="$AGENTS/com.hever.panel.plist"
+    REVIEWER_PLIST="$AGENTS/com.hever.reviewer.plist"
+    PANEL_LOG="$HOME/Library/Logs/hever.log"
     PANEL_BODY="$(cat <<PLISTEOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.pitwall.panel</string>
+  <key>Label</key><string>com.hever.panel</string>
   <key>ProgramArguments</key>
   <array>
     <string>$(xml "$NODE")</string>
     <string>$(xml "$SERVER")</string>
   </array>
   <key>EnvironmentVariables</key>
-  <dict><key>PATH</key><string>$(xml "$PATH_VALUE")</string></dict>
+  <dict>
+    <key>PATH</key><string>$(xml "$PATH_VALUE")</string>
+    <key>HEVER_DATA</key><string>$(xml "$DATA")</string>
+  </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>10</integer>
@@ -238,7 +219,7 @@ PLISTEOF
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.pitwall.reviewer</string>
+  <key>Label</key><string>com.hever.reviewer</string>
   <key>ProgramArguments</key>
   <array>
     <string>$(xml "$NODE")</string>
@@ -247,7 +228,10 @@ PLISTEOF
     <string>$(xml "$REVIEWER_CONFIG")</string>
   </array>
   <key>EnvironmentVariables</key>
-  <dict><key>PATH</key><string>$(xml "$PATH_VALUE")</string></dict>
+  <dict>
+    <key>PATH</key><string>$(xml "$PATH_VALUE")</string>
+    <key>HEVER_DATA</key><string>$(xml "$DATA")</string>
+  </dict>
   <key>StartInterval</key><integer>300</integer>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>$(xml "$TICK_LOG")</string>
@@ -259,16 +243,16 @@ PLISTEOF
     echo
     echo "Services:"
     [ "$DRY" = 1 ] || mkdir -p "$AGENTS" "$(dirname "$PANEL_LOG")" "$DATA"
-    if [ "$DRY" = 1 ]; then echo "would run: launchctl bootout $DOMAIN/com.pitwall.panel"; else launchctl bootout "$DOMAIN/com.pitwall.panel" 2>/dev/null || true; fi
+    if [ "$DRY" = 1 ]; then echo "would run: launchctl bootout $DOMAIN/com.hever.panel"; else launchctl bootout "$DOMAIN/com.hever.panel" 2>/dev/null || true; fi
     write_file "$PANEL_PLIST" "$PANEL_BODY"
     load_agent "$DOMAIN" "$PANEL_PLIST"
-    echo "  panel     com.pitwall.panel runs $NODE $SERVER"
+    echo "  panel     com.hever.panel runs $NODE $SERVER"
     echo "            file $PANEL_PLIST, log $PANEL_LOG"
     if [ "$PANEL_ONLY" = 0 ]; then
-      if [ "$DRY" = 1 ]; then echo "would run: launchctl bootout $DOMAIN/com.pitwall.reviewer"; else launchctl bootout "$DOMAIN/com.pitwall.reviewer" 2>/dev/null || true; fi
+      if [ "$DRY" = 1 ]; then echo "would run: launchctl bootout $DOMAIN/com.hever.reviewer"; else launchctl bootout "$DOMAIN/com.hever.reviewer" 2>/dev/null || true; fi
       write_file "$REVIEWER_PLIST" "$REVIEWER_BODY"
       load_agent "$DOMAIN" "$REVIEWER_PLIST"
-      echo "  reviewer  com.pitwall.reviewer runs $NODE $TICK --config $REVIEWER_CONFIG every 5 minutes"
+      echo "  reviewer  com.hever.reviewer runs $NODE $TICK --config $REVIEWER_CONFIG every 5 minutes"
       echo "            file $REVIEWER_PLIST, log $TICK_LOG"
     fi
     echo "They start at every login. The panel restarts if it stops."
@@ -283,6 +267,7 @@ Description=Hever panel server
 [Service]
 ExecStart="$NODE" "$SERVER"
 Environment="PATH=$PATH_VALUE"
+Environment="HEVER_DATA=$DATA"
 Restart=always
 RestartSec=10
 
@@ -299,6 +284,7 @@ Type=oneshot
 KillMode=process
 ExecStart="$NODE" "$TICK" --config "$REVIEWER_CONFIG"
 Environment="PATH=$PATH_VALUE"
+Environment="HEVER_DATA=$DATA"
 StandardOutput=append:$TICK_LOG
 StandardError=append:$TICK_LOG
 UNITEOF
@@ -310,7 +296,7 @@ Description=Run the Hever reviewer tick every 5 minutes
 [Timer]
 OnActiveSec=10s
 OnUnitActiveSec=5min
-Unit=pitwall-reviewer.service
+Unit=hever-reviewer.service
 
 [Install]
 WantedBy=timers.target
@@ -319,20 +305,20 @@ UNITEOF
     echo
     echo "Services:"
     [ "$DRY" = 1 ] || mkdir -p "$UNIT_DIR" "$DATA"
-    write_file "$UNIT_DIR/pitwall.service" "$PANEL_BODY"
+    write_file "$UNIT_DIR/hever.service" "$PANEL_BODY"
     if [ "$PANEL_ONLY" = 0 ]; then
-      write_file "$UNIT_DIR/pitwall-reviewer.service" "$REVIEWER_SERVICE_BODY"
-      write_file "$UNIT_DIR/pitwall-reviewer.timer" "$REVIEWER_TIMER_BODY"
+      write_file "$UNIT_DIR/hever-reviewer.service" "$REVIEWER_SERVICE_BODY"
+      write_file "$UNIT_DIR/hever-reviewer.timer" "$REVIEWER_TIMER_BODY"
     fi
     run systemctl --user daemon-reload
-    run systemctl --user enable --now pitwall.service
-    run systemctl --user restart pitwall.service
-    echo "  panel     pitwall.service runs $NODE $SERVER"
-    echo "            logs: journalctl --user -u pitwall -f"
+    run systemctl --user enable --now hever.service
+    run systemctl --user restart hever.service
+    echo "  panel     hever.service runs $NODE $SERVER"
+    echo "            logs: journalctl --user -u hever -f"
     if [ "$PANEL_ONLY" = 0 ]; then
-      run systemctl --user enable pitwall-reviewer.timer
-      run systemctl --user restart pitwall-reviewer.timer
-      echo "  reviewer  pitwall-reviewer.timer runs $NODE $TICK --config $REVIEWER_CONFIG every 5 minutes"
+      run systemctl --user enable hever-reviewer.timer
+      run systemctl --user restart hever-reviewer.timer
+      echo "  reviewer  hever-reviewer.timer runs $NODE $TICK --config $REVIEWER_CONFIG every 5 minutes"
       echo "            log $TICK_LOG"
     fi
     echo "They start at every login. To keep them running when you are logged out:  loginctl enable-linger \"$USER\""
@@ -343,11 +329,9 @@ esac
 
 if [ "$PANEL_ONLY" = 0 ]; then
   echo
-  echo "What you still need to do:"
-  echo "  1. Edit $REVIEWER_CONFIG: set repos, trustedAuthors and checkouts (a throwaway clone for each repo). Keep \"post\": false until you like the reviews."
-  echo "  2. Edit $ROUTE_CONFIG if you use Codex, Antigravity or NVIDIA models: set each provider's command and models. The Codex command in the example is a placeholder."
-  echo "  3. Sign in to gh and to each AI CLI you want to use (see the checks above)."
-  echo "  4. Try  node $TICK --config $REVIEWER_CONFIG --plan  to see what it would review."
-  echo "  5. Open http://127.0.0.1:47800"
-  echo "The full guide is docs/setup.md."
+  echo "Next:"
+  echo "  1. Open $REVIEWER_CONFIG and set \"repos\" and \"trustedAuthors\"."
+  echo "  2. See what it would review:  node \"$TICK\" --config \"$REVIEWER_CONFIG\" --plan"
+  echo "  3. Open http://127.0.0.1:47800"
+  echo "Nothing is posted to GitHub until you turn posting on. The guide is docs/setup.md."
 fi

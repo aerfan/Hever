@@ -27,7 +27,7 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
   assert.equal(f.modelLimitText(), "Fable at its limit, back 1:00 AM.");
   ctx.S.reviews.modelLimits[0].resetsAt = until;
   assert.equal(f.modelLimitText(), "Fable at its limit, resets 1:00 AM, tries again 1:00 AM.");
-  const sent = new Map(), h = runInNewContext(`${cut("const handled =", "// A card that was handed")}\nhandled`, { sent });
+  const sent = new Map(), h = runInNewContext(`${cut("const handled =", "function overview(x)")}\nhandled`, { sent });
   const card = { actions: [{ verb: "alert-retry", args: ["o/r#1-abc1234", "o/r#2-abc1234"], hides: true }, { url: "u", label: "#1" }, { verb: "alert-dismiss", args: ["o/r#1-abc1234", "o/r#2-abc1234"], hides: true }] };
   assert.equal(h(card), false);
   sent.set("alert-dismiss:o/r#1-abc1234,o/r#2-abc1234", Date.now());
@@ -43,8 +43,8 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
   const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();
   const long = "a long line " + "x".repeat(240);
   const cutAt = ago(0.2);
-  const x = { activity: [{ t: ago(0.1), src: "reviews", text: "recent line" }, { t: cutAt, src: "autopilot", text: long.slice(0, 200) }] };
-  const older = [{ t: cutAt, src: "autopilot", text: long }, { t: ago(4), src: "autopilot", text: "older line" }];
+  const x = { activity: [{ t: ago(0.1), src: "reviews", text: "recent line" }, { t: cutAt, src: "system", text: long.slice(0, 200) }] };
+  const older = [{ t: cutAt, src: "system", text: long }, { t: ago(4), src: "system", text: "older line" }];
   const draw = (days, rows, f = "all") => { ctx.actDays = days; ctx.olderRows = rows; ctx.filter = f; activity(x); return { act: el("act").html, more: el("actMore").html }; };
   const count = (h, re) => (h.match(re) ?? []).length;
   let r = draw(7, []);
@@ -58,13 +58,13 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
   assert.equal(count(r.act, /a long line/g), 1, "a line the brain cut at 200 characters is shown once");
   assert.ok(r.act.indexOf("recent line") < r.act.indexOf("older line"), "newest first");
   assert.match(r.more, /Showing the last 7 days\./);
-  r = draw(7, [{ t: ago(1), src: "autopilot", text: "autopilot only" }]);
+  r = draw(7, [{ t: ago(1), src: "system", text: "system only" }]);
   assert.match(r.act, /recent line/, "older rows from one source never hide the live rows of another");
-  assert.match(r.act, /autopilot only/);
+  assert.match(r.act, /system only/);
   assert.match(r.more, /No older lines were found/);
-  r = draw(7, [{ t: ago(1), src: "autopilot", text: "autopilot only" }], "reviews");
+  r = draw(7, [{ t: ago(1), src: "system", text: "system only" }], "reviews");
   assert.match(r.act, /recent line/, "the Reviews filter still shows the live reviews in the 7-day view");
-  assert.ok(!/autopilot only/.test(r.act));
+  assert.ok(!/system only/.test(r.act));
   r = draw(2, older);
   assert.match(r.act, /recent line/, "the 2-day view uses the live rows");
   assert.ok(!/older line/.test(r.act));
@@ -89,18 +89,16 @@ const el = (id) => { if (!nodes.has(id)) nodes.set(id, { html: "", hidden: false
   assert.equal(el("setupPill").textContent, "The brain did not start");
 }
 
-const base = mkdtempSync(join(tmpdir(), "pitwall-panel-"));
+const base = mkdtempSync(join(tmpdir(), "hever-panel-"));
 let server = null;
 try {
-  const DATA = join(base, "data"), logs = join(base, "logs"), brainFile = join(base, "brain.mjs"), brainCalls = join(base, "brain-calls.txt");
-  for (const d of ["autopilot/handoffs", "watcher"]) mkdirSync(join(logs, d), { recursive: true });
+  const DATA = join(base, "data"), brainFile = join(base, "brain.mjs"), brainCalls = join(base, "brain-calls.txt");
   mkdirSync(DATA, { recursive: true });
-  writeFileSync(join(logs, "autopilot", "handoffs", "pack-1.md"), "2026-12-12T10:00:00Z handoff 7 written\n");
   writeFileSync(brainCalls, "");
   const day = 864e5, at = (n) => new Date(Date.now() - n * day).toISOString();
   const state = { control: {}, settings: {}, extra: {
     activity: [{ t: at(0.1), src: "reviews", text: "recent" }],
-    activityAll: [...Array.from({ length: 5000 }, (_, i) => ({ t: at(25), src: "autopilot", text: `filler ${i}` })), { t: at(5), src: "autopilot", text: "five days" }, { t: at(1), src: "reviews", text: "one day" }, { t: at(20), src: "autopilot", text: "twenty days" }, { t: "not a time", src: "x", text: "bad" }, "junk", null],
+    activityAll: [...Array.from({ length: 5000 }, (_, i) => ({ t: at(25), src: "system", text: `filler ${i}` })), { t: at(5), src: "system", text: "five days" }, { t: at(1), src: "reviews", text: "one day" }, { t: at(20), src: "system", text: "twenty days" }, { t: "not a time", src: "x", text: "bad" }, "junk", null],
   } };
   writeFileSync(brainFile, [
     `import { appendFileSync } from "node:fs";`,
@@ -110,9 +108,8 @@ try {
     `else if (a[0] === "log" && a[1] === "watcher") console.log(JSON.stringify({ name: "watcher from the brain", lines: ["one", "two"] }));`,
     `else { console.log(a[0] + " is not supported by this brain"); process.exitCode = 1; }`,
   ].join("\n"));
-  writeFileSync(join(DATA, "config.json"), JSON.stringify({ brain: [process.execPath, brainFile], port: 47861,
-    paths: { autopilot: join(logs, "autopilot"), watcher: join(logs, "watcher") } }));
-  server = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url)), "--port", "47861"], { env: { ...process.env, PITWALL_DATA: DATA, PITWALL_DEMO: "" }, stdio: "ignore" });
+  writeFileSync(join(DATA, "config.json"), JSON.stringify({ brain: [process.execPath, brainFile], port: 47861 }));
+  server = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url)), "--port", "47861"], { env: { ...process.env, HEVER_DATA: DATA, HEVER_DEMO: "" }, stdio: "ignore" });
   let port = null;
   for (let i = 0; i < 100 && !port; i++) {
     await new Promise((r) => setTimeout(r, 100));
@@ -130,12 +127,8 @@ try {
   assert.equal(a.rows.length, 3000);
   let l = await get("/api/log?kind=watcher&id=x");
   assert.equal(l.code, 200);
-  assert.equal(l.body.name, "watcher from the brain", "a missing watcher.log asks the brain");
+  assert.equal(l.body.name, "watcher from the brain", "a log comes from the brain");
   assert.deepEqual(l.body.lines, ["one", "two"]);
-  l = await get("/api/log?kind=handoff&id=pack-1.md");
-  assert.equal(l.code, 200);
-  assert.equal(l.body.name, "pack-1.md", "a log file that exists is read from disk");
-  assert.match(l.body.lines[0], /handoff 7 written/);
   l = await get("/api/log?kind=events&id=x");
   assert.equal(l.code, 404);
   assert.equal(l.body.error, "No log yet.");
@@ -144,8 +137,8 @@ try {
     assert.equal(r.code, 404, `refused: ${q}`);
   }
   const asked = readFileSync(brainCalls, "utf8").split("\n").filter((x) => x.startsWith("log "));
-  assert.deepEqual(asked, ["log watcher x", "log events x"], "the brain is asked only for a missing log with a safe kind and id");
-  console.log("panel selftest: ok (activity fallback, no-brain page, activityAll, missing logs ask the brain)");
+  assert.deepEqual(asked, ["log watcher x", "log events x"], "the brain is asked only for a safe kind and id");
+  console.log("panel selftest: ok (activity fallback, no-brain page, activityAll, logs from the brain)");
 } finally {
   if (server) { server.kill("SIGTERM"); await new Promise((r) => { server.once("exit", r); setTimeout(r, 3000); }); }
   rmSync(base, { recursive: true, force: true });

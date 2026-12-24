@@ -1,33 +1,8 @@
-# The starter reviewer
+# The reviewer
 
-A small, config-driven pull request reviewer you can run on your own repository, plus a Hever brain that shows it on the panel. Plain Node 20 or newer, no packages. It uses `gh` and a locally configured provider. Claude is the default runner; with routing enabled, any eligible provider can be the reviewer.
+Everything the reviewer can do, and every setting. To install it, follow the [setup guide](../docs/setup.md).
 
-It is built around one idea: **a review should cost as few tokens as it can without getting worse.** Every saving below is a setting you can read, change or turn off.
-
-## Try it without risk
-
-It is a **dry run until you say otherwise**. A finished review is written to a file in the run folder, and nothing is posted to GitHub until `"post": true`.
-
-1. Copy `reviewer.config.example.json` to `reviewer.config.json` (next to `tick.mjs`). Set `repos`, `trustedAuthors` and `dataDir`. `checkouts` is optional.
-2. `gh auth login`, and sign in to your provider. For the default runner, sign in once with `claude`; for peers, enable `router` and follow [Provider routing](#provider-routing).
-3. `node reviewer/tick.mjs --plan` reads GitHub, prints which PRs it would review (lane, model, whether the optional second look and PR map take part) and why it skips the others. It starts nothing and writes nothing.
-4. `node reviewer/tick.mjs` starts the reviews. Read `<dataDir>/runs/<run>/review.md`. The selected provider receives the prompt and any context its configured tools read; the tick does not post the review yet.
-5. When you like what it writes, set `"post": true`. It then posts a plain comment. To let it approve a PR that looks good, set `"approve": true`; to let it request changes when it finds problems, set `"requestChanges": true`. Both are off by default and can be switched in Settings › Reviews › Posting. Only a review with blockers requests changes unless `"requestChangesOn": "concerns"`. A new push dismisses the reviewer's older approvals and change requests at once (`withdrawOnPush`, on by default), and each new review dismisses the older ones it replaces and opens with a `Replaces <commit>: F1 fixed, S2 still open` line. It never approves your own PRs, because GitHub does not allow it.
-6. Schedule `node reviewer/tick.mjs` every 5 minutes.
-
-   Windows:
-
-   ```powershell
-   schtasks /Create /TN "Pitwall reviewer" /SC MINUTE /MO 5 /TR "node C:\path\to\pitwall\reviewer\tick.mjs"
-   ```
-
-   macOS or Linux (cron):
-
-   ```
-   */5 * * * * cd /path/to/pitwall && node reviewer/tick.mjs >> /tmp/pitwall-reviewer.out 2>&1
-   ```
-
-To show it on the panel, set `"brain": ["node", "/path/to/pitwall/reviewer/brain.mjs"]` in Hever's `config.json`. The panel runs one brain at a time.
+`tick.mjs` runs every 5 minutes. It lists the open pull requests, starts reviews and posts the finished ones. `node reviewer/tick.mjs --plan` shows what it would do and starts nothing.
 
 ## Review format
 
@@ -65,16 +40,26 @@ Reviews are written for the PR author's coding agent (Claude Code or Codex), so 
 | **PR map (off)** | A free NVIDIA model writes a short map of the diff in the background, through the `opencode` CLI and the NVIDIA login already set up. It runs in an empty folder with no checkout and gets only the diff. The reviewer reads the map only if it is already there, never waits for it, and never quotes it. |
 | **Time and silence limits** | A runaway run cannot burn tokens for hours. |
 
-## Config keys
+## Settings
+
+These go in `~/.hever/reviewer.config.json`. Changes you make on the dashboard are saved in `~/.hever/reviewer/settings.json` and win over the file.
 
 | Key | What it does |
 | --- | --- |
 | `repos`, `trustedAuthors` | Required. `owner/name` list, and the logins whose PRs may be reviewed. |
 | `skipLabels` | A PR with one of these labels is skipped (default `no-review`). Drafts are always skipped. |
 | `checkouts` | `{ "owner/name": "path" }`, a throwaway clone per repo. Optional. One review per clone at a time. |
-| `post` | `false` (default) writes `review.md` only. `true` posts it as a comment. Only a real `true` counts. |
+| `post` | `false` (default) writes `review.md` only. `true` posts it. Only a real `true` counts. |
+| `approve`, `requestChanges` | `false` by default. `true` lets a posted review approve the PR, or request changes when it finds a blocker. |
+| `approveOptional`, `testsOptional` | `true` by default. Optional points, and points that only ask for a missing test, do not hold the approval. |
+| `withdrawOnPush` | `true` by default. A new push withdraws Hever's older approvals and change requests. |
+| `ownPrs` | `false` by default. `true` also reviews the PRs you opened. GitHub never lets you approve your own. |
+| `manualOnly` | `false` by default. `true` reviews only the PRs you queue. |
+| `bothLooks` | `true` posts a review only when a second tool has looked too. The example file sets `false`, so one tool is enough. |
+| `cooldown` | `enabled`, `minutes`: wait until a PR has had no push for this long. |
+| `code` | `enabled`, `path`, `branch`: a read-only copy of your code to check names against. |
 | `maxParallel` | Reviews at once (default 2). |
-| `dataDir` | State, log, settings and `runs/`. Default `reviewer/data`. A relative path is relative to the config file. `~` is your home folder. |
+| `dataDir` | State, log, settings and `runs/`. Default `~/.hever/reviewer`. A relative path is relative to the config file. `~` is your home folder. |
 | `claudeCommand` | How `claude` is started. A full path works too. |
 | `router`, `models` | Use shared provider routing, or the legacy lane-to-Claude-model table when routing is off. |
 | `triage` | `wordsPaths`, `screensPaths`, `criticalPaths`, `ignorePaths` (glob lists: `**` any folders, `*` inside one folder), `criticalMinLines`, `hugeLines`, `hugeFiles`. |
@@ -83,37 +68,16 @@ Reviews are written for the PR author's coding agent (Claude Code or Codex), so 
 | `fallback` | Off by default. `enabled`: when Claude is over `caps.weekPct` or its 5 h is at `claudeFivePct` (95), the review runs on the first of `providers` (default `["codex"]`, read-only `cli` providers from the route config) that has room, instead of waiting. A provider's lane model comes from `models.<id>.<lane>`, then `codex.models` for Codex, then its first review model. A provider is skipped when its week reaches `weekCap` (90) or its 5 h reaches `fivePct` (95), set per provider under `caps.<id>`. Usage is read for `codex` from its session files and for `agy` (Antigravity) from `agy usage --json`; any other provider has no reading and is skipped. Providers in `noShell` (default `["agy"]`) are told to read files with their file tools, because a headless run cannot approve a shell command. Fallback reviews get no second look and post as comments unless `approve` is true. |
 | `prmap` | `enabled`, `via` (`opencode`), `command` (the `opencode` CLI), `model` (default `nvidia/nvidia/nemotron-3-ultra-550b-a55b`), `maxDiffChars`. |
 
-Settings changed on the panel are saved in `<dataDir>/settings.json` and win over the file.
+## Choosing the AI tool
 
-## Provider routing
-
-Set `"router": true` and configure `providers` in the local route file. Every provider can be the primary reviewer if its model tier, allowed job kinds and tools meet the lane's requirements. Settings > Who does what lets you choose **Auto** or a locally configured provider/model for Reviewer, independently of Builder, Quick and Live. Auto compares eligible peers using capacity and pacing. A fixed pair waits when it cannot run, unless you explicitly turn on its `fallbackToAuto` switch.
-
-The default screen-review requirement is tier 4, floor 4, with `needs: ["pen"]`. Only declare `pen` on a provider after making that tool available to its runner. A Claude peer also needs local `reviewAllowedTools` with the actual MCP tool names, and may specify `reviewMcpConfig` for a local MCP config file. Without that file, its account's configured MCP servers load; with it, only that file's servers load. Missing capabilities or reviewer tool bindings make the route wait or choose another eligible provider; the prompt cannot grant them.
-
-CLI commands, arguments, login folders, meters and tools stay in the local config. The runner resolves the selected provider again, passes whole argument placeholders such as `{model}` and `{promptFile}` without a shell, and enforces the run timeout. The CLI must return the review on stdout beginning with `VERDICT:`, return a compatible stream-JSON result, or write `primary.md` in the run folder. Give it access to that folder. See [the provider guide](../core/README.md) for configuration, the route result fields and Windows command rules.
-
-The optional Codex second look and PR map remain separate additions. They do not reserve the primary reviewer role for Claude or prevent another provider from producing the review. The existing `post` switch still controls whether the tick posts a comment; choosing a provider does not grant approval or merge actions.
-
-Old `accounts`, `first` and string `models` continue to work. Role choices from the panel are stored separately in the shared Hever `route-settings.json`; the panel cannot change executable configuration.
-
-## On the panel
-
-`brain.mjs` shows running reviews (provider, model, lane, step, time against the limit), the queue, and the latest verdicts. Each review's own verdict is shown in the panel's words (`LOOKS_GOOD` as approve, `BLOCKERS` as request changes), but the reviewer only ever comments. In dry run, a card says how many reviews are saved and not posted. Settings has the main switches, caps and role choices. `pause`, `resume`, `stop`, `review <PR>` and `review-stop <PR>` work. With `"router": true` the panel also shows provider routing and available usage readings.
+- With `"router": false` (the default), Claude reviews with the model in `models`. **Models › Review order** and **Fall back when Claude is full** bring in the other tools.
+- With `"router": true`, the [shared router](../core/README.md) picks a tool and model for each review.
+- The tools come from `~/.hever/route.config.json`. The dashboard can pick only what that file lists.
+- A tool must start its answer with `VERDICT:`, or write `primary.md` in the run folder.
 
 ## GitHub limits
 
 A used-up GitHub rate limit pauses the whole tick: the shared pause (`core/ghlimit.mjs`) is recorded, one line is logged, state is saved and the tick exits. This holds for the PR list, the file list and the diff reads too, so a limit is never turned into a skipped PR. A finished review that cannot be posted because of the limit waits and is posted once the limit refills.
-
-## The combined brain
-
-`brains/both.mjs` is kept so an older `config.json` that points at it keeps working. It now runs only `reviewer/brain.mjs` and ignores an old `--builder-config` flag:
-
-```json
-{ "brain": ["node", "/path/to/brains/both.mjs", "--reviewer-config", "/path/to/reviewer.config.json"] }
-```
-
-Without the flag the reviewer uses `REVIEWER_CONFIG` or its default file. `node brains/selftest.mjs` checks the routing.
 
 ## Files
 
@@ -123,6 +87,6 @@ Without the flag the reviewer uses `REVIEWER_CONFIG` or its default file. `node 
 | `runner.mjs` | Runs the selected provider and any optional second look with the time and silence limits. |
 | `triage.mjs`, `plan.mjs`, `prompt.mjs` | The decisions and the prompt, as pure functions. |
 | `codexmeter.mjs`, `prmap.mjs` | The Codex week reading and the PR map worker. |
-| `brain.mjs`, `common.mjs` | The Hever brain; config and helpers. |
+| `brain.mjs`, `common.mjs` | Answers the dashboard; config and helpers. |
 | `prompts/` | `review.md` (fixed) and `second-look.md`. Edit them to taste, and keep them fixed. |
 | `selftest.mjs` | `node reviewer/selftest.mjs`: checks lanes, re-reviews, the Codex cap, when the PR map runs, prompt order and the dry-run default on fixtures. It calls no GitHub, Claude, Codex or NVIDIA. |

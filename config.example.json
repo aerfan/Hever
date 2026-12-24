@@ -1,5 +1,4 @@
 {
-  "brain": ["node", "C:/path/to/examples/minimal-brain.mjs"],
   "port": 47800,
   "ui": {
     "title": "Hever",
@@ -8,25 +7,8 @@
     "tzName": "UTC",
     "hour12": false,
     "links": {
-      "pr": "https://github.com/your-org/{repo}/pull/{n}",
-      "issue": "https://github.com/your-org/{repo}/issues/{n}",
-      "defaultRepo": "your-repo",
-      "stripPrefix": ""
-    },
-    "tokenHint": null
-  },
-  "setKeys": [],
-  "keeperTask": null,
-  "preload": null,
-  "phone": {
-    "tailscaleIp": "100.x.y.z",
-    "hostNames": ["my-pc", "my-pc.tailnet-name.ts.net"],
-    "name": "my-pc",
-    "ownerLogin": "you@example.com"
-  },
-  "paths": {
-    "autopilot": "C:/Users/you/.claude/autopilot",
-    "watcher": "C:/Users/you/.claude/pr-autoreview",
-    "reviewRuns": "C:/Users/you/work/autoreview-runs"
+      "pr": "https://github.com/{repo}/pull/{n}",
+      "issue": "https://github.com/{repo}/issues/{n}"
+    }
   }
 }

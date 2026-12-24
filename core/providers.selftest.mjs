@@ -69,8 +69,8 @@ r = run({ kind: 'review', size: 'screens' }, { main: reading(.1) }, { providers:
   const { join } = await import('node:path');
   const { tmpdir } = await import('node:os');
   const dir = mkdtempSync(join(tmpdir(), 'auto-'));
-  const savedData = process.env.PITWALL_DATA;
-  process.env.PITWALL_DATA = dir;
+  const savedData = process.env.HEVER_DATA;
+  process.env.HEVER_DATA = dir;
   try {
     const file = join(dir, 'setup-providers.json'), script = join(dir, 'codex.js');
     writeFileSync(script, 'process.stdin.resume(); process.stdin.on("end",()=>console.log("Check the boundary case"))');
@@ -159,7 +159,7 @@ r = run({ kind: 'review', size: 'screens' }, { main: reading(.1) }, { providers:
     writeFileSync(script, 'process.exit(1)');
     assert.equal(await guidance(cfg,review.provider,review.advisor,'diff',dir),'');
     assert.equal(JSON.parse(readFileSync(join(dir,'guidance.json'))).state,'failed');
-  } finally { if (savedData === undefined) delete process.env.PITWALL_DATA; else process.env.PITWALL_DATA = savedData; rmSync(dir,{recursive:true,force:true}); }
+  } finally { if (savedData === undefined) delete process.env.HEVER_DATA; else process.env.HEVER_DATA = savedData; rmSync(dir,{recursive:true,force:true}); }
 }
 
 console.log('all provider routing scenarios passed');

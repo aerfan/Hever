@@ -96,7 +96,7 @@ export function discover(p, cwd) {
       }
     });
     send(claude ? { type: 'control_request', request_id: randomUUID(), request: { subtype: 'initialize' } }
-      : { id: 1, method: 'initialize', params: { clientInfo: { name: 'pitwall', version: '1.0.0' } } });
+      : { id: 1, method: 'initialize', params: { clientInfo: { name: 'hever', version: '1.0.0' } } });
   });
 }
 

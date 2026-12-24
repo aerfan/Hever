@@ -5,8 +5,8 @@
 ## How I checked it
 
 - [ ] `Check` passes (selftests, contrast, demo server)
-- [ ] Panel checked in Dark and Light, at a desktop width and at 390 px (screenshots below if the page changed)
-- [ ] Docs updated if behaviour, a verb or a setting changed (`README.md`, `docs/state-schema.md`, `docs/how-it-works.md`)
+- [ ] Panel checked in Dark and Light (screenshots below if the page changed)
+- [ ] Docs updated if behaviour, a button or a setting changed (`README.md`, `docs/state-schema.md`, `docs/how-it-works.md`)
 - [ ] No personal settings, paths, tokens or runtime data in the diff
 
 ## Screenshots

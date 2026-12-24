@@ -5,13 +5,13 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { readRoleSettings } from "./provider-settings.mjs";
+import { dataDir, routeConfigFile } from "./paths.mjs";
 
 export const CORE_DIR = dirname(fileURLToPath(import.meta.url));
 const slash = (p) => String(p).split(String.fromCharCode(92)).join("/");
 export const expand = (p) => (typeof p !== "string" || !p ? "" : slash(/^~(\/|\\|$)/.test(p) ? join(homedir(), p.slice(1)) : isAbsolute(p) ? p : resolve(p)));
 
-// The Hever data folder: $PITWALL_DATA, else the same default the panel server uses.
-export const dataDir = () => slash(process.env.PITWALL_DATA || join(homedir(), ".claude", "control-panel"));
+export { dataDir };
 
 export const DEFAULTS = {
   accounts: [{ key: "main", label: "Main account", configDir: "~/.claude" }],
@@ -41,13 +41,13 @@ const merge = (a, b) => {
   return o;
 };
 
-// File: explicit path, else $PITWALL_ROUTE_CONFIG, else core/route.config.json. A missing file gives the defaults.
+// File: explicit path, else $HEVER_ROUTE_CONFIG, else route.config.json in the data folder. A missing file gives the defaults.
 export function loadRouteConfig(file) {
-  const f = file || process.env.PITWALL_ROUTE_CONFIG || join(CORE_DIR, "route.config.json");
+  const f = file || routeConfigFile();
   let raw = {};
   try { raw = JSON.parse(readFileSync(f, "utf8")); }
   catch (e) {
-    if (e.code !== "ENOENT" || file || process.env.PITWALL_ROUTE_CONFIG) throw new Error("Cannot read the selected provider configuration");
+    if (e.code !== "ENOENT" || file || process.env.HEVER_ROUTE_CONFIG) throw new Error("Cannot read the selected provider configuration");
   }
   const c = merge(DEFAULTS, raw);
   if (!Array.isArray(raw.accounts) || !raw.accounts.length) c.accounts = DEFAULTS.accounts;

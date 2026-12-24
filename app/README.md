@@ -14,11 +14,11 @@ A small Tauri 2 app (Rust) for Windows, macOS and Linux. It puts a tray icon and
 
 On start, and whenever the panel stops answering, the app calls `/api/ping` on the saved port (`port.txt` in the data folder, default 47800). If nothing answers it starts `node server.mjs` using the first of these:
 
-1. `PITWALL_SERVER` environment variable: a path to `server.mjs`, or to a folder that holds it.
+1. `HEVER_SERVER` environment variable: a path to `server.mjs`, or to a folder that holds it.
 2. `server-path.txt` in the data folder: the same kind of path on one line.
 3. The copy bundled in the app (`server/*.mjs` and `server/index.html`, shipped as Tauri resources).
 
-The data folder is `PITWALL_DATA` if set, otherwise `~/.claude/control-panel` (`%USERPROFILE%` on Windows). Node.js 20.11 or newer must be installed; without it the tray menu says "Node.js not found: install Node 20.11+". On macOS the app also looks in `/opt/homebrew/bin` and `/usr/local/bin`, because apps started at login get a short PATH.
+The data folder is `HEVER_DATA` if set, otherwise `~/.hever`. Node.js 20.11 or newer must be installed; without it the tray menu says "Node.js not found: install Node 20.11+". On macOS the app also looks in `/opt/homebrew/bin` and `/usr/local/bin`, because apps started at login get a short PATH.
 
 ## Build
 
@@ -45,7 +45,7 @@ The builds are not code signed.
 
 - Windows: SmartScreen warns "Windows protected your PC". Click "More info", then "Run anyway".
 - macOS: Gatekeeper blocks the first launch. Right-click the app, choose Open, then Open again. If macOS says the app is damaged, run `xattr -dr com.apple.quarantine /Applications/Hever.app`.
-- Linux: `chmod +x Pitwall_*.AppImage`, then run it, or `sudo apt install ./Pitwall_*.deb`.
+- Linux: `chmod +x Hever_*.AppImage`, then run it, or `sudo apt install ./Hever_*.deb`.
 
 ## Icons
 

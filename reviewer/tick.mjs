@@ -583,7 +583,7 @@ function startJob(p) {
   writeJsonAtomic(`${runDir}/receipt.json`, { at: now(), pr: key, head: pr.headRefOid, lane: tri.lane, advisor: job.advisor, reasons: tri.reasons, mode: p.mode, since: p.since, model: p.model, provider: job.provider, builder: job.builder, account: p.route?.account ?? null, fixedChars: prompt.fixedChars, fixedSha1: createHash("sha1").update(fixed.trimEnd()).digest("hex").slice(0, 12), headerChars: header.length, diffChars: p.diff.length, codex: p.codex.why, second: p.second?.why ?? null, map: p.map.why, code: code ? { sha: code.sha, branch: code.branch, primary: primaryCode, codex: Boolean(job.codex), second: Boolean(job.second?.code), backups: job.backups.filter((b) => b.code).map((b) => b.provider) } : null });
   if (p.map.use) { try { startMap({ runDir, inputDir, diffFile: `${inputDir}/diff.patch`, prmap: { ...cfg.prmap, codexCommand: cfg.codex.command, fast: codexFastOn() } }); } catch (e) { log(`${key}: could not start the PR map: ${oneLine(e.message)}`); } }
   const env = { ...process.env };
-  if (env.PITWALL_ROUTE_CONFIG) env.PITWALL_ROUTE_CONFIG = resolve(env.PITWALL_ROUTE_CONFIG);
+  if (env.HEVER_ROUTE_CONFIG) env.HEVER_ROUTE_CONFIG = resolve(env.HEVER_ROUTE_CONFIG);
   if (ownClaudeDir(p.route?.configDir)) env.CLAUDE_CONFIG_DIR = p.route.configDir;
   if (p.route?.tokenEnv && process.env[p.route.tokenEnv]) env.CLAUDE_CODE_OAUTH_TOKEN = process.env[p.route.tokenEnv];
   const child = spawn(process.execPath, [join(HERE, "runner.mjs"), runDir], { detached: true, stdio: "ignore", windowsHide: true, env });
