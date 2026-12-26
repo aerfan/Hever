@@ -419,10 +419,11 @@ const values = Object.fromEntries(CATALOG.map((r) => { const v = (r.path ?? r.ke
 
 const { codexStatus, agyStatus } = writeMeters();
 const pauseOf = (id) => (Date.parse(state.providerPauses?.[id]) > Date.now() ? state.providerPauses[id] : null);
+const liftOf = (id) => { const l = state.pauseLifts?.[id]; return !pauseOf(id) && Date.now() - Date.parse(l?.at) < 864e5 ? l.at : null; };
 const dailyStatus = DAILY.map((id) => { const since = Date.now() - 864e5, cap = Number(cfg.fallback?.caps?.[id]?.dayReviews ?? 10), day = history.filter((h) => (h.provider === id || h.second === id || h.tried?.includes(id)) && Date.parse(h.at) > since).length + (state.jobs ?? []).filter((j) => j.provider === id || j.second === id).length;
   return { id, name: NAMES[id], day, dayCap: cap, order: fallbackIds(cfg.fallback).indexOf(id) + 1, pausedUntil: Date.parse(state.providerPauses?.[id]) > Date.now() ? state.providerPauses[id] : null, models: modelsOf(id) }; });
 const out = {
-  ...(codexStatus || agyStatus || dailyStatus.length || accounts ? { usage: { ...(accounts ? { at: readCache()?.at ?? null } : {}), ...(codexStatus ? { codex: { ...codexStatus, pausedUntil: pauseOf("codex"), pauseResets: resetOf(state, "codex", pauseOf("codex")) } } : {}), ...(agyStatus ? { agy: { ...agyStatus, pausedUntil: pauseOf("agy"), pauseResets: resetOf(state, "agy", pauseOf("agy")) } } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
+  ...(codexStatus || agyStatus || dailyStatus.length || accounts ? { usage: { ...(accounts ? { at: readCache()?.at ?? null } : {}), ...(codexStatus ? { codex: { ...codexStatus, pausedUntil: pauseOf("codex"), pauseResets: resetOf(state, "codex", pauseOf("codex")), liftedAt: liftOf("codex") } } : {}), ...(agyStatus ? { agy: { ...agyStatus, pausedUntil: pauseOf("agy"), pauseResets: resetOf(state, "agy", pauseOf("agy")), liftedAt: liftOf("agy") } } : {}), ...(dailyStatus.length ? { daily: dailyStatus } : {}) } } : {}),
   ...(cfg.router ? { providerRouting: routingState({ usage: { ...readCache(), providerPauses: state.providerPauses } }) } : {}),
   control: { reviews: { state: ctl, since: control.since ?? null, ...(cfg.manualOnly ? { manual: true } : {}) }, reviewFirst: (control.reviewFirst ?? []).filter(Number.isInteger) },
   reviews: {

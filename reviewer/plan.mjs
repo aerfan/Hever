@@ -72,6 +72,14 @@ export function orderDecision({ cfg, lane, claudeFull, claudeWeekPct, claudeFive
   return fallbackDecision({ cfg: { ...cfg, fallback: { ...fb, providers: behind.length ? behind : ["none"] } }, lane, claudeWeekPct, claudeFivePct, options: only(behind), nowMs });
 }
 
+export function pauseIsOver({ pausedUntil, hitAt, lastLift = null, status, nowMs = Date.now(), roomBelow = 0.5, settleMs = 30 * 60_000, retryMs = 6 * 3600_000 }) {
+  const hit = Date.parse(hitAt), lift = Date.parse(lastLift);
+  if (!(Date.parse(pausedUntil) > nowMs) || !(nowMs - hit >= settleMs)) return false;
+  if (hit >= lift && hit - lift < retryMs) return false;
+  if (!status || status.blocked || !(Date.parse(status.at) - hit >= settleMs)) return false;
+  return typeof status.week === "number" && status.week < roomBelow && (status.five == null || status.five < roomBelow);
+}
+
 export const STRONG = ["claude", "codex"];
 
 export function pickFallback({ cfg, lane, options = [], nowMs = Date.now(), exclude = [], forSecond = false, primary = null, primaryModel = null }) {

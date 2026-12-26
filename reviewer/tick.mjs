@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { ANSWERS_RULE, OTHERS_RULE, readOthers } from "./others.mjs";
 import { codeCopy, codePlan } from "./code.mjs";
 import { appendLog, gh, ghJson, hasFlag, killTree, loadConfig, now, paths, pidUp, prKey, readJson, readText, resetOf, runName, slash, tailText, writeJsonAtomic } from "./common.mjs";
-import { backoffMin, claudeSecond, codexDecision, composeReview, earlierTasks, finalVerdict, waitsIn, eligibility, fallbackDecision, orderDecision, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseReview, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, settleTests, splitVerdict } from "./plan.mjs";
+import { backoffMin, claudeSecond, codexDecision, composeReview, earlierTasks, finalVerdict, waitsIn, eligibility, fallbackDecision, orderDecision, pauseIsOver, fallbackIds, fallbackSecond, laneSecond, secondBackups, heldAction, EARLIER_RULE, PREVIOUS_RULE, previousFor, mergeReview, mapDecision, modelFor, MAX_RETRIES, parseReview, parseRun, publishReview, withdrawStale, reviewMode, secondBlocks, onlyNotBlocking, settleTests, splitVerdict } from "./plan.mjs";
 import { filesFromDiff, filterDiff, matcher, riskyFiles, triage } from "./triage.mjs";
 import { assemble, readFixed, runHeader } from "./prompt.mjs";
 import { readCodexStatus, readCodexWeek } from "./codexmeter.mjs";
@@ -246,6 +246,25 @@ function pauseProvider(id, lim) {
   const at = noteReset(id, state.providerPauses?.[id], lim);
   (state.providerPauses ??= {})[id] = at;
   return at;
+}
+async function liftPauses() {
+  const ids = Object.keys(state.providerPauses ?? {}).filter((id) => Date.parse(state.providerPauses[id]) > Date.now() && state.limitResets?.[id]?.hitAt);
+  if (!ids.length) return;
+  const others = ids.some((id) => id !== "claude") ? fallbackOptions() : [];
+  for (const id of ids) {
+    const status = id === "claude" ? await claudeStatus() : others.find((o) => o.id === id)?.status;
+    const { hitAt } = state.limitResets[id], pausedUntil = state.providerPauses[id];
+    if (!pauseIsOver({ pausedUntil, hitAt, lastLift: state.pauseLifts?.[id]?.at, status })) continue;
+    (state.pauseLifts ??= {})[id] = { at: now(), was: pausedUntil };
+    delete state.providerPauses[id];
+    delete state.limitResets[id];
+    log(`${{ claude: "Claude", codex: "Codex", agy: "Antigravity" }[id] ?? id} has room again (week at ${Math.round(status.week * 100)}%), so its pause until ${hhmm(pausedUntil)} is lifted early`);
+  }
+}
+async function claudeStatus() {
+  const all = Object.values((await readUsage().catch(() => null))?.accounts ?? {}).filter((a) => !a.error);
+  if (!all.length || all.some((a) => typeof a.week !== "number")) return null;
+  return { at: all.map((a) => a.readAt).sort()[0], week: Math.max(...all.map((a) => a.week)), five: Math.max(...all.map((a) => a.fiveHour ?? 0)), blocked: null };
 }
 function failed(j, st, why, extra, ms) {
   const key = prKey(j.repo, j.number);
@@ -601,6 +620,7 @@ const paused = (control.state ?? "on") !== "on";
 const MANUAL_WAIT = "manual mode: add it with Queue a PR to review it";
 state.waiting = null;
 let heldBy = null;
+if (!cfg.router && !paused) await liftPauses();
 const claudePause = !cfg.router && Date.parse(state.providerPauses?.claude) > Date.now() ? state.providerPauses.claude : null;
 let slots = cfg.maxParallel - state.jobs.length;
 const weekCap = Number(cfg.caps.weekPct ?? 100);

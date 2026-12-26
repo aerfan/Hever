@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULTS, loadConfig, pidUp, readText } from "./common.mjs";
 import { killCommandTree } from "../core/util.mjs";
-import { orderDecision, claudeSecond, queueTimes, waitingFor } from "./plan.mjs";
+import { pauseIsOver, orderDecision, claudeSecond, queueTimes, waitingFor } from "./plan.mjs";
 import { keepAwake } from "./awake.mjs";
 import { packOld } from "./archive.mjs";
 import { scheduleWake, wakeAt } from "./wake.mjs";
@@ -139,6 +139,15 @@ check("28b invalid second look meter fails closed without blocking the primary",
   check("29g4 a second look that ignores the task shape is still kept in the review, with no Second look section", (() => { const t = composeReview({ head: "abcdef1", mode: "full", lane: "light", model: "m", body: "Okay, this reads right.", second: "1. X is off", base: "LOOKS_GOOD", verdict: "LOOKS_GOOD" }); return t.includes("1. X is off") && !/Second look/.test(t); })());
   check("29h screens never fall back to a provider that cannot open design files", !fd({ lane: "screens" }).use);
   check("29i a paused or missing provider is skipped", fd({ paused: new Date(Date.now() + 6e5).toISOString() }).route?.provider === "agy" && fd({ provider: null }).route?.provider === "agy" && !fd({ provider: null, agy: null }).use);
+  {
+    const t0 = Date.parse("2026-12-26T08:00:00Z"), at = (h) => new Date(t0 + h * 3600_000).toISOString();
+    const over = (o = {}) => pauseIsOver({ pausedUntil: at(80), hitAt: at(-48), nowMs: t0, ...o, status: "status" in o ? o.status : { at: at(0), five: 0, week: 0, blocked: null, ...(o.use ?? {}) } });
+    check("LIFT1 a pause ends early once fresh usage shows clear room, also with no 5-hour window", over() && over({ use: { five: null, week: 0.3 } }));
+    check("LIFT2 it stays while either limit is half used, blocked, unread or not reported", !over({ use: { week: 0.5 } }) && !over({ use: { five: 0.99 } }) && !over({ use: { blocked: "credits" } }) && !over({ use: { week: null } }) && !over({ status: null }));
+    check("LIFT3 it stays right after the hit, with usage read before the hit, or when the hit time is unknown", !over({ hitAt: at(-0.2) }) && !over({ use: { at: at(-49) } }) && !over({ hitAt: undefined }));
+    check("LIFT4 a limit hit again within 6 hours of an early end waits for its full reset, a later one may end early", !over({ lastLift: at(-50) }) && over({ lastLift: at(-60) }));
+    check("LIFT5 a pause that already ended is left alone", !over({ pausedUntil: at(-1) }));
+  }
   check("29j the old single provider setting still works", fallbackIds({ provider: "codex" }).join() === "codex" && fallbackIds({ providers: ["codex", "agy"] }).join() === "codex,agy"); }
 { const now = Date.parse("2026-12-13T17:00:00Z"), u = (f, w) => JSON.stringify({ command: { data: { groups: [{ buckets: [{ window: "weekly", remaining_fraction: w, reset_time: "2026-12-15T18:46:06Z" }, { window: "5h", remaining_fraction: f, reset_time: "2026-12-13T22:00:00Z" }] }] } } });
   const a = parseAgyUsage(u(0.25, 0.9), now);
@@ -768,6 +777,23 @@ check("51 an over-long review is cut under GitHub's limit and keeps the marker",
       const woke = JSON.parse(readText(join(data, "wake.json")) || "{}");
       check("LIM2 a check is set for the moment a limit's wait ends", t.code === 0 && Math.abs(woke.at - (Date.now() + 60_000)) < 15_000, { t, woke });
       if (woke.pid) try { process.kill(woke.pid); } catch {}
+      if (process.platform !== "win32") {
+        const fake = join(root, "agy"), route = join(root, "lift-route.json"), h = (n) => new Date(Date.now() + n * 3600_000).toISOString();
+        const left = (f) => writeFileSync(fake, `#!/bin/sh\necho '${JSON.stringify({ command: { data: { groups: [{ buckets: [{ window: "weekly", remaining_fraction: f, reset_time: h(80) }, { window: "5h", remaining_fraction: 1, reset_time: h(5) }] }] } } })}'\n`, { mode: 0o755 });
+        writeFileSync(route, JSON.stringify({ providers: [{ id: "agy", label: "Antigravity", kind: "cli", command: [fake, "-p", "{prompt}"], tools: ["read"], models: [{ id: "g", tier: 3, kinds: ["review"] }] }] }));
+        const liftEnv = { ...env, HEVER_ROUTE_CONFIG: route }, until = h(80);
+        const paused = () => writeFileSync(join(data, "state.json"), JSON.stringify({ providerPauses: { agy: until }, limitResets: { agy: { resetsAt: h(79.9), retryAt: until, hitAt: h(-48) } } }));
+        setCfg({ models, manualOnly: true, fallback: { enabled: true, providers: ["claude", "agy"] } });
+        left(0);
+        paused();
+        t = run(TICK, ["--config", cfgFile], liftEnv);
+        check("LIFT6 a check keeps the pause while the provider is still full", t.code === 0 && readState().providerPauses?.agy === until && !readState().pauseLifts, { t, st: readState() });
+        left(1);
+        paused();
+        t = run(TICK, ["--config", cfgFile], liftEnv);
+        const lifted = readState(), bl = JSON.parse(run(BRAIN, ["--config", cfgFile, "--json"], liftEnv).out || "{}");
+        check("LIFT7 a check lifts the pause once the provider has room, logs it, and the panel gets the time", t.code === 0 && !lifted.providerPauses?.agy && !lifted.limitResets?.agy && !lifted.reviewCapacity && /Antigravity has room again \(week at 0%\)/.test(readText(join(data, "reviewer.log"))) && bl.usage?.agy?.pausedUntil === null && bl.usage.agy.liftedAt === lifted.pauseLifts?.agy?.at, { t, lifted, usage: bl.usage });
+      }
       gh.setReply({ reply: { "pr list": listed, "pr view": { files: [{ path: "a.js", additions: 3, deletions: 1 }] }, "pr diff": "diff --git a/a.js b/a.js\n-old\n+new\n" } });
     }
     {
