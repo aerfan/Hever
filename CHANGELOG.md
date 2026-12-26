@@ -4,6 +4,8 @@ What a user would notice, newest first. For everything before Hever, see the [Pi
 
 ## Unreleased
 
+- **A pause ends as soon as there is room again.** When a provider hits its limit, Hever still waits for the reset time it was given, but it now also rechecks the provider's usage. If less than half of its limits is used, the pause is lifted early and the Usage page says so. If the provider hits its limit again within 6 hours, Hever waits for the full reset time.
+
 - **Hever keeps its data in `~/.hever`** and its settings files with it, so the repo folder holds no personal files. Set `HEVER_DATA` to use another folder. The services are now called `com.hever.panel` and `com.hever.reviewer`, and the `PITWALL_*` settings are now `HEVER_*`.
 
 - **Setup is shorter.** The example settings work as they are: set `repos` and `trustedAuthors` and run the installer. One AI tool is enough.

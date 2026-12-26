@@ -2288,6 +2288,7 @@ function provRest(sec, placed) {
   return rows.length ? `<div class="acaps">${rows.map((r) => mCardDeps(r)).join("")}</div>` : "";
 }
 const pausedPill = (p, r) => p && Date.parse(p) > Date.now() ? [r ? `At its limit, tries again ${hmDay(p)}` : `Paused until ${when(Date.parse(p))}`, "warn"] : null;
+const liftedNote = (x) => x.liftedAt && !(Date.parse(x.pausedUntil) > Date.now()) ? `<div class="pwn">Had room again before its reset time, so reviews on it resumed ${esc(hmDay(x.liftedAt))}.</div>` : "";
 function dailyCard(x, rest = "") {
   const logo = x.id === "nvidia" ? "nv" : x.id, nm = String(x.name ?? x.id).replace(/ \(free\)$/, ""), full = x.day >= x.dayCap;
   const cap = capRule(`reviewer.fallback.${x.id}DayCap`, null);
@@ -2322,13 +2323,13 @@ function accounts(x) {
     const sl = capRule("reviewer.codex.weekCap", "second looks"), fb = capRule("reviewer.fallback.codexWeekCap", "fallback"), f5 = capRule("reviewer.fallback.codexFivePct", "fallback");
     const foot = amt != null ? `<div class="pwn"><b>${esc(amt)}</b> extra credits</div>` : "";
     return provCard("codex", "Codex", PROV_ROLE("codex"), pill, [provWin("5 h", x.five, x.fiveResets, [f5]), provWin("Week", x.week, x.weekResets, [sl ?? cxRoute, fb])],
-      foot + provRest("Codex limits", ["reviewer.codex.weekCap", "reviewer.fallback.codexWeekCap", "reviewer.fallback.codexFivePct"]));
+      foot + liftedNote(x) + provRest("Codex limits", ["reviewer.codex.weekCap", "reviewer.fallback.codexWeekCap", "reviewer.fallback.codexFivePct"]));
   };
   const agyCard = (x) => {
     capUsed.add("Antigravity limits");
     const wk = capRule("reviewer.fallback.agyWeekCap", null), f5 = capRule("reviewer.fallback.agyFivePct", null);
     return provCard("agy", "Antigravity", PROV_ROLE("agy"), pausedPill(x.pausedUntil, x.pauseResets) ?? (x.blocked ? ["Limit reached", "warn"] : null), [provWin("5 h", x.five, x.fiveResets, [f5]), provWin("Week", x.week, x.weekResets, [wk])],
-      provRest("Antigravity limits", ["reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct"]));
+      liftedNote(x) + provRest("Antigravity limits", ["reviewer.fallback.agyWeekCap", "reviewer.fallback.agyFivePct"]));
   };
   const accFocus = document.activeElement?.matches?.("input,select") && $("accts").contains(document.activeElement);
   if (!accFocus) V("accts").html = u || S.accounts?.length ? (S.accounts ?? []).map(acct).join("")
